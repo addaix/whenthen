@@ -252,7 +252,8 @@ def test_a_damaged_job_record_is_reported_and_hides_nothing(root, clock):
 def test_an_event_job_from_the_verbs(root, clock):
     added = tools.add("on-build", command="echo built", on_event="build-finished", root=root, clock=clock)
     assert added["registered"] and "clock" not in added and clock.installed is False  # nothing for a clock to do
-    assert added["echo"] == "on-build: runs `/bin/echo built` whenever the event 'build-finished' is fired from outside: `whenthen fire on-build --occurrence <unique id>`."
+    echo = __import__("shutil").which("echo")  # /bin/echo on macOS, /usr/bin/echo on Linux
+    assert added["echo"] == f"on-build: runs `{echo} built` whenever the event 'build-finished' is fired from outside: `whenthen fire on-build --occurrence <unique id>`."
     (row,) = tools.ls(root=root)
     assert (row["state"], row["next"]) == ("waiting", None)
     report = tools.status(root=root, clock=clock)
