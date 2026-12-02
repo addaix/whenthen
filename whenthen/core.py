@@ -1,0 +1,830 @@
+"""The engine: a job is ``(trigger, task, policy)``; a tick finds what is due; ``fire`` runs it.
+
+Three verbs carry the whole design.
+
+- :func:`make_job` builds and checks a job record (plain JSON) and :func:`put_job`
+  stores it.
+- :func:`tick` is stateless: it derives what is due from the records and the time it
+  is given, claims each due occurrence by writing its key, and starts one detached
+  ``fire`` per occurrence. Nothing is held in memory between ticks, so a tick that
+  crashes is repaired by the next one, and a machine that slept catches up on waking.
+- :func:`fire` is the single entry point every run goes through, whoever asks: the
+  tick, a person (``whenthen run``), or an outside program with an event. Dedupe by occurrence
+  key, the overlap lock, the environment, the timeout, the log and the run record
+  all live here and nowhere else.
+
+That last point is the seam for conditions that are not about time: anything that
+can decide "now" calls ``fire`` with a key of its own and inherits every guarantee.
+
+The tick knows nothing about time: it asks each job's trigger whether an occurrence
+is due (:func:`whenthen.triggers.due`), so a new kind of condition is an entry in
+:data:`whenthen.triggers.KINDS` and no change here.
+
+Keyword arguments with working defaults: ``root`` (the data directory), ``now`` (the
+time, for tests and replays), and ``spawn`` (how the tick starts a run, for a program
+that embeds the tick; default a detached process).
+"""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import json
+import os
+import re
+import secrets
+import shlex
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+from collections.abc import Mapping, MutableMapping
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+from . import triggers
+from .errors import WhenthenError
+from .store import (
+    JsonFiles,
+    check_name,
+    clock_log_path,
+    data_dir,
+    file_lock,
+    heartbeat_path,
+    lock_path,
+    write_atomic,
+)
+
+Job = dict[str, Any]
+
+#: Set in the environment of every task whenthen runs. ``put_job`` refuses to add a
+#: job when it is present: a scheduled run may not schedule more runs.
+FIRE_ENV = "WHENTHEN_FIRE"
+
+#: Variables copied from the firing process into a task's environment. A scheduler
+#: hands a job almost nothing; these are the ones a program needs to find its home.
+BASE_ENV = ("HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "TMPDIR")
+
+#: The clock is called stale when its last tick is older than this many seconds.
+STALE_CLOCK_SECONDS = 180
+
+#: An occurrence the tick claimed is reported if it has no run record after this long.
+UNSTARTED_SECONDS = 120
+
+#: The clock's own log (what the tick wrote to stderr) is cut back when it passes this size.
+MAX_CLOCK_LOG_BYTES = 1_000_000
+
+#: Run records (and their logs) kept per job; older ones are dropped after each run.
+DFLT_KEEP_RUNS = 200
+
+OVERLAP_POLICIES = ("skip", "allow")
+
+#: Run statuses that mean the task did not do its work.
+FAILED_STATUSES = ("failed", "timeout", "error", "interrupted")
+
+#: A claimed occurrence whose run never started is started again at most this many times.
+MAX_RESPAWNS = 3
+
+
+class JobError(WhenthenError, ValueError):
+    """A job could not be made, found or run as asked."""
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _iso(when: datetime) -> str:
+    return when.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+# ----------------------------------------------------------------------------- stores
+
+
+def jobs_store(root: str | os.PathLike | None = None) -> MutableMapping:
+    """Job definitions by name."""
+    return JsonFiles(data_dir(root) / "jobs")
+
+
+def state_store(root: str | os.PathLike | None = None) -> MutableMapping:
+    """Per job, the last occurrence the tick handled."""
+    return JsonFiles(data_dir(root) / "state")
+
+
+def runs_dir(name: str, root: str | os.PathLike | None = None) -> Path:
+    """The folder of one job's run records and logs."""
+    return data_dir(root) / "runs" / check_name(name, what="job name")
+
+
+def get_job(name: str, *, root: str | os.PathLike | None = None) -> Job:
+    """The job called ``name``; an error naming the jobs that exist when there is none."""
+    jobs = jobs_store(root)
+    try:
+        return jobs[name]
+    except KeyError:
+        known = ", ".join(jobs) or "none yet"
+        raise JobError(f"no job named {name!r} (jobs: {known})") from None
+
+
+# --------------------------------------------------------------------------- the task
+
+
+def resolve_program(program: str, *, path: str | None = None, cwd: str | None = None) -> str:
+    """The absolute path of ``program``, looked up on ``path`` as the scheduler would.
+
+    A job stores an absolute program path because the process that fires it has a
+    minimal ``PATH``; resolving when the job is made is what turns "command not
+    found, every tick, silently" into an error the person sees at once.
+    """
+    expanded = os.path.expanduser(program)
+    if os.sep in expanded:
+        candidate = Path(expanded) if os.path.isabs(expanded) else Path(cwd or os.getcwd()) / expanded
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            # abspath, never resolve(): following the symlink of a virtual environment's
+            # python lands on the base interpreter, which has none of its packages.
+            return os.path.abspath(candidate)
+        raise JobError(f"{program!r} is not an executable file")
+    found = shutil.which(program, path=path)
+    if found is None:
+        raise JobError(
+            f"{program!r} was not found on the PATH the job will run with; give its full path, or pass the PATH it needs"
+        )
+    return os.path.abspath(found)
+
+
+def command_task(
+    argv: list[str],
+    *,
+    cwd: str | None = None,
+    env: Mapping[str, str] | None = None,
+    env_file: str | None = None,
+) -> dict:
+    """A command task: one program and its arguments, run without a shell.
+
+    The program is pinned to its absolute path and the ``PATH`` of the caller is kept
+    with the task (unless ``env`` gives one), so the run finds the same tools the
+    caller has. ``env`` holds names and values that are not secret; secrets belong
+    in ``env_file`` (``NAME=value`` lines), read when the task runs and never copied
+    into the record.
+    """
+    if not argv:
+        raise JobError("the command is empty")
+    kept = dict(env or {})
+    kept.setdefault("PATH", os.environ.get("PATH", os.defpath))
+    for key, value in kept.items():
+        if "\n" in key or "\n" in str(value) or "=" in key:
+            raise JobError(f"the environment entry {key!r} cannot be stored")
+    if cwd is not None and not Path(cwd).expanduser().is_dir():
+        raise JobError(f"the working directory {cwd!r} does not exist")
+    if env_file is not None and not Path(env_file).expanduser().is_file():
+        raise JobError(f"the environment file {env_file!r} does not exist")
+    resolved_cwd = str(Path(cwd).expanduser().resolve()) if cwd else None
+    program = resolve_program(argv[0], path=kept["PATH"], cwd=resolved_cwd)
+    return {
+        "kind": "command",
+        "argv": [program, *map(str, argv[1:])],
+        "cwd": resolved_cwd,
+        "env": kept,
+        "env_file": str(Path(env_file).expanduser().resolve()) if env_file else None,
+    }
+
+
+def describe_task(task: Mapping) -> str:
+    """A task as one line a person can read (and, for a command, paste into a shell)."""
+    return shlex.join(task["argv"])
+
+
+def _read_env_file(path: str) -> dict[str, str]:
+    found = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.removeprefix("export ").partition("=")
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+            value = value[1:-1]
+        found[key.strip()] = value
+    return found
+
+
+def task_environment(task: Mapping, *, name: str, occurrence: str) -> dict[str, str]:
+    """The environment a task runs with: a small base, the task's own, the file's, ours."""
+    env = {key: os.environ[key] for key in BASE_ENV if key in os.environ}
+    env.update(task.get("env") or {})
+    if task.get("env_file"):
+        env.update(_read_env_file(task["env_file"]))
+    env.update({FIRE_ENV: "1", "WHENTHEN_JOB": name, "WHENTHEN_OCCURRENCE": occurrence})
+    return env
+
+
+# ---------------------------------------------------------------------------- the job
+
+
+def make_job(
+    name: str,
+    *,
+    trigger: Mapping,
+    task: Mapping,
+    overlap: str = "skip",
+    timeout_s: float | None = None,
+    misfire_grace_s: float | None = None,
+    source: str | None = None,
+    quote: str | None = None,
+    intent: str | None = None,
+    now: datetime | None = None,
+) -> Job:
+    """A checked job record, not yet stored.
+
+    ``overlap`` says what to do when the previous run is still going (``skip`` or
+    ``allow``); ``timeout_s`` stops a run that outlives it; ``misfire_grace_s`` is how
+    late an occurrence may start (``None``: however late, once). ``source`` and
+    ``quote`` record who asked and in which words.
+    """
+    now = now or _now()
+    check_name(name, what="job name")
+    if overlap not in OVERLAP_POLICIES:
+        raise JobError(f"overlap must be one of {', '.join(OVERLAP_POLICIES)}; got {overlap!r}")
+    if task.get("kind") != "command" or not task.get("argv"):
+        raise JobError("this version runs one kind of task: a command (a program and its arguments)")
+    if triggers.finished(trigger, state={}, since=now):
+        raise JobError(f"this trigger never fires after now: {triggers.describe(trigger)}")
+    for label, value in (("timeout", timeout_s), ("grace", misfire_grace_s)):
+        if value is not None and value <= 0:
+            raise JobError(f"the {label} must be a positive number of seconds")
+    return {
+        "name": name,
+        "trigger": dict(trigger),
+        "task": dict(task),
+        "policy": {"overlap": overlap, "timeout_s": timeout_s, "misfire_grace_s": misfire_grace_s},
+        "paused": False,
+        "created_at": _iso(now),
+        "machine": socket.gethostname(),
+        "source": source,
+        "quote": quote,
+        "intent": intent,
+    }
+
+
+def refuse_inside_a_run(what: str) -> None:
+    """Raise when this process was started by whenthen: a scheduled run may not ``what``.
+
+    Every verb that changes what will run (jobs, scripts, the vocabulary, the clock)
+    calls this. It is a guard against accident and against an agent that follows its
+    instructions loosely, not a security boundary: a process running as the same
+    user can always write the files directly.
+    """
+    if os.environ.get(FIRE_ENV):
+        raise JobError(f"a scheduled run may not {what}: this process was started by whenthen itself")
+
+
+def file_sha256(path: str | os.PathLike) -> str:
+    """The SHA-256 of a file's bytes, as hex."""
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def put_job(job: Job, *, replace: bool = False, root: str | os.PathLike | None = None) -> Job:
+    """Store ``job``. Refuses a name that exists unless ``replace``; refuses inside a run."""
+    refuse_inside_a_run("add or change jobs")
+    jobs = jobs_store(root)
+    if job["name"] in jobs and not replace:
+        raise JobError(f"a job named {job['name']!r} exists; remove it first, or replace it on purpose")
+    jobs[job["name"]] = job
+    _forget_state(job["name"], root)  # a replaced job starts its schedule afresh
+    return job
+
+
+def _forget_state(name: str, root) -> None:
+    """Drop a job's scheduling state, readable or not."""
+    with contextlib.suppress(KeyError):
+        del state_store(root)[name]
+
+
+def remove_job(name: str, *, root: str | os.PathLike | None = None) -> Path:
+    """Take a job out of the schedule. Its definition is kept under ``removed/``."""
+    refuse_inside_a_run("remove jobs")
+    job = get_job(name, root=root)
+    kept = data_dir(root) / "removed" / f"{name}.{triggers.key_of(_now())}.json"
+    write_atomic(kept, json.dumps(job, indent=2, sort_keys=True) + "\n")
+    del jobs_store(root)[name]
+    _forget_state(name, root)
+    return kept
+
+
+def set_paused(name: str, paused: bool, *, root: str | os.PathLike | None = None, now: datetime | None = None) -> Job:
+    """Pause or resume a job. Resuming does not replay what was missed while paused."""
+    refuse_inside_a_run("pause or resume jobs")
+    job = get_job(name, root=root)
+    job["paused"] = paused
+    jobs_store(root)[name] = job
+    if not paused:
+        state = state_store(root)
+        state[name] = {**triggers.skip_to(job["trigger"], state.get(name) or {}, now or _now()), "note": "resumed"}
+    return job
+
+
+def _since(job: Mapping) -> datetime:
+    return triggers.instant(job["created_at"])
+
+
+def next_run(job: Mapping, *, root: str | os.PathLike | None = None, now: datetime | None = None) -> datetime | None:
+    """The first occurrence not yet handled (``None`` if paused, finished, or not forecastable).
+
+    It can be in the past: an occurrence that came due while the machine slept is
+    fired, late, by the next tick. With ``now``, a remembered occurrence later than
+    ``now`` (written while the machine's clock was wrong) is disregarded, as the tick does.
+    """
+    if job.get("paused"):
+        return None
+    state = state_store(root).get(job["name"]) or {}
+    return triggers.first_unhandled(job["trigger"], state=state, since=_since(job), now=now)
+
+
+def job_state(job: Mapping, *, root: str | os.PathLike | None = None, now: datetime | None = None) -> str:
+    """``paused``, ``done`` (it will never fire again), ``waiting`` (for an event) or ``active``."""
+    if job.get("paused"):
+        return "paused"
+    if not triggers.can_forecast(job["trigger"]):
+        return "waiting"
+    state = state_store(root).get(job["name"]) or {}
+    return "done" if triggers.finished(job["trigger"], state=state, since=_since(job), now=now) else "active"
+
+
+def unstarted(job: Mapping, *, root: str | os.PathLike | None = None, now: datetime | None = None) -> dict | None:
+    """The occurrence the tick claimed for ``job`` that never got a run record, if any.
+
+    The tick claims an occurrence, then starts its run in another process. If that
+    process never came up (a broken interpreter, a bad flag), nothing else would say.
+    """
+    state = state_store(root).get(job["name"]) or {}
+    key, claimed = state.get("last_key"), state.get("claimed_at")
+    if not key or not claimed or _record_path(job["name"], key, root).exists():
+        return None
+    age = ((now or _now()) - triggers.instant(claimed)).total_seconds()
+    return {"job": job["name"], "occurrence": key, "claimed_at": claimed} if age > UNSTARTED_SECONDS else None
+
+
+def _alive(pid: Any) -> bool:
+    """Whether a process with this id exists on this machine."""
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:  # it exists, and is someone else's
+        return True
+    return True
+
+
+def _in_flight(record: Mapping) -> bool:
+    """Whether a run record marked ``started`` is a run still going on this machine."""
+    return record.get("status") == "started" and record.get("machine") == socket.gethostname() and _alive(record.get("pid"))
+
+
+def running(name: str, *, root: str | os.PathLike | None = None) -> dict | None:
+    """The record of a run of ``name`` that is going on right now, if there is one."""
+    folder = runs_dir(name, root)
+    paths = sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True) if folder.is_dir() else []
+    for path in paths[:20]:
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if _in_flight(record):
+            return record
+    return None
+
+
+# --------------------------------------------------------------------------- the tick
+
+
+def _spawn_fire(occurrence: Mapping, *, root) -> None:
+    """Start ``whenthen fire`` detached, so a long run never holds up the next tick.
+
+    ``occurrence`` has ``job``, ``key``, ``scheduled_for`` (an ISO instant or ``None``)
+    and ``coalesced``. A spawner must ignore fields it does not know.
+    """
+    argv = [sys.executable, "-m", "whenthen", "fire", occurrence["job"],
+            "--occurrence", occurrence["key"], "--source", "tick"]  # fmt: skip
+    if occurrence.get("scheduled_for"):
+        argv += ["--scheduled-for", occurrence["scheduled_for"]]
+    if occurrence.get("coalesced"):
+        argv.append("--coalesced")
+    env = dict(os.environ)
+    if root is not None:
+        env["WHENTHEN_DATA_DIR"] = str(data_dir(root))
+    log = clock_log_path(root)
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with open(log, "ab") as errors:  # a run that cannot even start says why here
+        subprocess.Popen(
+            argv, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=errors, start_new_session=True,
+        )  # fmt: skip
+
+
+def tick(
+    *,
+    root: str | os.PathLike | None = None,
+    now: datetime | None = None,
+    spawn: Callable[..., None] | None = None,
+) -> dict:
+    """Fire every job that is due at ``now``; return what was done.
+
+    The tick asks each job's trigger one question (:func:`whenthen.triggers.due`) and
+    knows nothing about instants. Each due occurrence is claimed (its key and the
+    trigger's new state written to the state store) before its run is started, so a
+    second tick cannot start it again; if the run cannot be started the claim is
+    undone and the next tick retries. An occurrence later than the job's grace is
+    recorded as missed and not run.
+
+    ``spawn(occurrence, *, root)`` starts one run; the default starts a detached
+    ``whenthen fire`` on this machine. It is a seam for a Python caller that embeds
+    the tick (and for tests); the tick that cron runs always uses the default.
+    """
+    now = now or _now()
+    spawn = spawn or _spawn_fire
+    result: dict[str, Any] = {"ticked_at": _iso(now), "fired": [], "missed": [], "errors": []}
+    with file_lock(lock_path(root, "tick")) as mine:
+        if not mine:
+            return {**result, "skipped": "another tick is running"}
+        jobs, state = jobs_store(root), state_store(root)
+        for name in list(jobs):
+            try:
+                job = jobs[name]
+                if job.get("paused"):
+                    continue
+                before = state.get(name)
+                lost = unstarted(job, root=root, now=now)
+                if lost and (before or {}).get("respawns", 0) < MAX_RESPAWNS:
+                    # Claimed, and its run never came up (or found the job busy): start it again.
+                    # `fire` refuses a key that has a record, so this cannot run it twice.
+                    state[name] = {**before, "claimed_at": _iso(now), "respawns": before.get("respawns", 0) + 1}
+                    again = {"job": name, "key": lost["occurrence"], "scheduled_for": before.get("last_occurrence"), "coalesced": False}
+                    spawn(again, root=root)
+                    result["fired"].append({"job": name, "occurrence": lost["occurrence"], "respawned": True})
+                    continue
+                found = triggers.due(job["trigger"], state=before or {}, since=_since(job), now=now)
+                if found is None:
+                    continue
+                recurring = triggers.kind_of(job["trigger"]).recurring
+                if not recurring and job["policy"].get("overlap", "skip") == "skip" and running(name, root=root):
+                    continue  # a one-off is the whole job: it waits for the run in progress, it is not skipped
+                key, when = found.key, found.scheduled_for
+                state[name] = {**found.state, "last_key": key, "claimed_at": _iso(now)}
+                late = (now - when).total_seconds() if when else 0.0
+                grace = job["policy"].get("misfire_grace_s")
+                if grace is not None and late > grace:
+                    _write_record(name, key, {
+                        "job": name, "occurrence": key, "status": "missed", "source": "tick",
+                        "scheduled_for": _iso(when), "late_s": round(late),
+                        "detail": f"due {triggers.format_duration(late)} ago, beyond the job's grace of {triggers.format_duration(grace)}",
+                    }, root=root)  # fmt: skip
+                    _prune(name, keep=DFLT_KEEP_RUNS, root=root)
+                    result["missed"].append({"job": name, "occurrence": key})
+                    continue
+                occurrence = {"job": name, "key": key, "scheduled_for": _iso(when) if when else None, "coalesced": found.coalesced}
+                try:
+                    spawn(occurrence, root=root)
+                except Exception:  # not started: give the occurrence back so the next tick retries it
+                    if before is None:
+                        _forget_state(name, root)
+                    else:
+                        state[name] = before
+                    raise
+                result["fired"].append({"job": name, "occurrence": key, "late_s": round(late), "coalesced": found.coalesced})
+            except Exception as e:  # one unreadable job must not stop the others
+                result["errors"].append({"job": name, "error": f"{type(e).__name__}: {e}"})
+        stamp = {"last_tick": _iso(now), "errors": result["errors"]}
+        write_atomic(heartbeat_path(root), json.dumps(stamp) + "\n")
+        _trim(clock_log_path(root))
+    return result
+
+
+def _trim(path: Path, *, limit: int = MAX_CLOCK_LOG_BYTES, keep: int = MAX_CLOCK_LOG_BYTES // 10) -> None:
+    """Keep a log from growing without bound: past ``limit``, keep only its last ``keep`` bytes."""
+    try:
+        if path.stat().st_size <= limit:
+            return
+        with open(path, "rb") as f:
+            f.seek(-keep, os.SEEK_END)
+            tail = f.read()
+        write_atomic(path, tail.decode("utf-8", errors="replace"))
+    except OSError:
+        pass
+
+
+# ---------------------------------------------------------------------------- the run
+
+
+_PLAIN_KEY = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
+_OUR_KEY = re.compile(r"(manual-)?\d{8}T\d{6}Z(-[0-9a-f]{6})?")
+
+
+def record_stem(occurrence: str) -> str:
+    """The file name a run record gets for an occurrence key.
+
+    Keys come from outside too (an event's id), so any non-empty text is a key and
+    two keys that differ at all are different occurrences, on a file system that
+    ignores case as well. A plain lower-case key is its own file name, a key whenthen
+    made keeps its readable form, and anything else is named by its hash. The key
+    itself is always in the record.
+
+    >>> record_stem('20261203T060000Z'), record_stem('evt-42')
+    ('20261203t060000z', 'evt-42')
+    >>> record_stem('Order:17/a') == record_stem('order:17/a')
+    False
+    """
+    if not occurrence:
+        raise JobError("an occurrence key cannot be empty")
+    if _PLAIN_KEY.fullmatch(occurrence):
+        return occurrence
+    if _OUR_KEY.fullmatch(occurrence):
+        return occurrence.lower()
+    return "k-" + hashlib.sha256(occurrence.encode("utf-8")).hexdigest()[:40]
+
+
+def _record_path(name: str, occurrence: str, root) -> Path:
+    return runs_dir(name, root) / f"{record_stem(occurrence)}.json"
+
+
+def _write_record(name: str, occurrence: str, record: Mapping, *, root) -> None:
+    write_atomic(_record_path(name, occurrence, root), json.dumps(record, indent=2, sort_keys=True) + "\n")
+
+
+def _claim(name: str, occurrence: str, record: Mapping, *, root) -> bool:
+    """Create the run record, failing if it exists: the dedupe by occurrence key."""
+    path = _record_path(name, occurrence, root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with open(path, "x", encoding="utf-8") as f:
+            f.write(json.dumps(record, indent=2, sort_keys=True) + "\n")
+    except FileExistsError:
+        return False
+    os.chmod(path, 0o600)
+    return True
+
+
+def _tail(path: Path, *, limit: int = 4096) -> str:
+    """The last non-empty line of a log, read from its tail only."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - limit))
+            lines = f.read().decode("utf-8", "replace").strip().splitlines()
+    except OSError:
+        return ""
+    return lines[-1].strip()[:300] if lines else ""
+
+
+class _Stopped(BaseException):
+    """whenthen itself was told to stop (SIGTERM) while a task ran."""
+
+
+@contextlib.contextmanager
+def _stoppable():
+    """For the block, turn SIGTERM into :class:`_Stopped`, so a run can end its task and say so.
+
+    Only the main thread can take signals; elsewhere the block runs unchanged.
+    """
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    def stop(signum, frame):
+        raise _Stopped(signum)
+
+    previous = signal.signal(signal.SIGTERM, stop)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+
+
+def _run_command(task: Mapping, env: Mapping[str, str], log_path: Path, timeout_s: float | None) -> tuple[str, int | None, str]:
+    """Run the task; return ``(status, exit_code, detail)``. Output goes to the log."""
+    cwd = task.get("cwd") or env.get("HOME")
+    if cwd and not os.path.isdir(cwd):
+        return "error", None, f"the folder the job runs in does not exist: {cwd}"
+    with open(log_path, "ab") as log:
+        os.chmod(log_path, 0o600)
+        try:
+            process = subprocess.Popen(
+                task["argv"], cwd=cwd, env=dict(env),
+                stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )  # fmt: skip
+        except OSError as e:
+            return "error", 127, f"could not start {task['argv'][0]}: {e.strerror or e}"
+        try:
+            code = process.wait(timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            _stop(process)
+            return "timeout", None, f"stopped after {triggers.format_duration(timeout_s)}"
+        except (KeyboardInterrupt, _Stopped):
+            _stop(process)
+            return "interrupted", None, "whenthen was told to stop while the task ran, and stopped the task"
+    return ("ok" if code == 0 else "failed"), code, ""
+
+
+def _group_gone(pgid: int) -> bool:
+    try:
+        os.killpg(pgid, 0)
+    except (ProcessLookupError, PermissionError):  # nobody left (or only what is not ours)
+        return True
+    return False
+
+
+def _stop(process: subprocess.Popen, *, patience_s: float = 5.0) -> None:
+    """Stop a run and everything it started: ask, wait a little, then insist.
+
+    The task is the leader of its own process group. The group is asked to stop;
+    whatever is left of it after ``patience_s`` (a child that ignores the request,
+    even when the task itself has gone) is killed.
+    """
+    pgid = process.pid
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(pgid, signal.SIGTERM)
+    deadline = time.monotonic() + patience_s
+    while time.monotonic() < deadline:
+        process.poll()  # reap the task, so that a group of one counts as gone
+        if process.returncode is not None and _group_gone(pgid):
+            return
+        time.sleep(0.05)
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(pgid, signal.SIGKILL)
+    process.wait()
+
+
+def _script_changed(task: Mapping) -> str | None:
+    """Why the task's script may not run: it is not the script the job was added with."""
+    expected = task.get("script_sha256")
+    if not expected:
+        return None
+    script = task["argv"][0]
+    try:
+        actual = file_sha256(script)
+    except OSError as e:
+        return f"the job's script could not be read: {e.strerror or e}"
+    if actual != expected:
+        return (
+            "the job's script changed after the job was added, so it was not run: "
+            "check the script, then add the job again with --replace to accept it"
+        )
+    return None
+
+
+def fire(
+    name: str,
+    *,
+    occurrence: str | None = None,
+    scheduled_for: str | None = None,
+    source: str = "manual",
+    coalesced: bool = False,
+    root: str | os.PathLike | None = None,
+    now: datetime | None = None,
+    keep_runs: int = DFLT_KEEP_RUNS,
+) -> dict:
+    """Run job ``name`` once, for one occurrence, and return the run record.
+
+    ``occurrence`` is the key that makes the run happen at most once: the tick passes
+    the scheduled instant, an event source passes the event's id (any non-empty
+    text), and a run asked for by hand gets a key of its own. A second ``fire`` with
+    a key already recorded does nothing and says so (``status: duplicate``). A key is
+    remembered for as long as its run record is kept: the latest ``keep_runs`` runs of
+    the job.
+    """
+    job = get_job(name, root=root)
+    started = now or _now()
+    key = occurrence or f"manual-{triggers.key_of(started)}-{secrets.token_hex(3)}"
+    if job.get("paused") and source != "manual":
+        # Not recorded: the key is not used up, so the same event can be sent again after a resume.
+        return {"job": name, "occurrence": key, "status": "paused", "recorded": False, "detail": "the job is paused: nothing was run"}
+    record_path = _record_path(name, key, root)
+    log_path = record_path.with_suffix(".log")
+    record: dict[str, Any] = {
+        "job": name,
+        "occurrence": key,
+        "source": source,
+        "status": "started",
+        "started_at": _iso(started),
+        "scheduled_for": scheduled_for,
+        "coalesced": coalesced,
+        "machine": socket.gethostname(),
+        "pid": os.getpid(),
+        "task": describe_task(job["task"]),
+        "argv": job["task"]["argv"],
+        "log": str(log_path),
+    }
+    if scheduled_for:
+        record["late_s"] = round((started - triggers.instant(scheduled_for)).total_seconds())
+    if not _claim(name, key, record, root=root):
+        return {"job": name, "occurrence": key, "status": "duplicate", "detail": "this occurrence already has a run record"}
+
+    def finish(status: str, **more: Any) -> dict:
+        record.update(status=status, **more)
+        _write_record(name, key, record, root=root)
+        return record
+
+    try:
+        with _stoppable(), file_lock(lock_path(root, f"job.{name}")) as free:
+            if not free and job["policy"].get("overlap", "skip") == "skip":
+                if not triggers.kind_of(job["trigger"]).recurring:
+                    # A one-off or an event is not skipped because the job was busy: give the
+                    # key back, so the tick (or the event's sender) can fire it again.
+                    record_path.unlink(missing_ok=True)
+                    return {"job": name, "occurrence": key, "status": "busy", "recorded": False, "detail": "the previous run is still going: fire this occurrence again later"}
+                return finish("skipped_overlap", detail="the previous run is still going")
+            clock = time.monotonic()
+            changed = _script_changed(job["task"])
+            if changed:
+                return finish("error", exit_code=None, detail=changed)
+            try:
+                env = task_environment(job["task"], name=name, occurrence=key)
+            except (OSError, ValueError) as e:
+                return finish("error", exit_code=None, detail=f"could not read the environment file: {getattr(e, 'strerror', None) or e}")
+            status, code, detail = _run_command(job["task"], env, log_path, job["policy"].get("timeout_s"))
+            return finish(
+                status,
+                exit_code=code,
+                detail=detail,
+                ended_at=_iso(_now()),
+                duration_s=round(time.monotonic() - clock, 1),
+                last_line=_tail(log_path),
+            )
+    except _Stopped:
+        return finish("interrupted", detail="whenthen was told to stop before the task ended")
+    except Exception as e:  # whatever went wrong, the record must say so rather than stay "started"
+        return finish("error", exit_code=None, detail=f"whenthen could not run the task: {type(e).__name__}: {e}")
+    finally:
+        _prune(name, keep=keep_runs, root=root)
+
+
+def _prune(name: str, *, keep: int, root) -> None:
+    """Drop the oldest run records (and logs) beyond ``keep``."""
+    records = sorted(runs_dir(name, root).glob("*.json"), key=lambda p: p.stat().st_mtime)
+    for old in records[: max(0, len(records) - keep)]:
+        for path in (old, old.with_suffix(".log")):
+            try:
+                path.unlink()
+            except OSError:
+                pass
+
+
+# ------------------------------------------------------------------------ the reading
+
+
+def runs(name: str, *, limit: int = 10, root: str | os.PathLike | None = None) -> list[dict]:
+    """A job's latest run records, newest first."""
+    folder = runs_dir(name, root)
+    paths = sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True) if folder.is_dir() else []
+    found = []
+    for path in paths[:limit]:
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if record.get("status") == "started" and not _in_flight(record):
+            record["status"] = "interrupted"
+            record["detail"] = "the run started and left no result: it was killed, or the machine went down"
+        found.append(record)
+    return found
+
+
+def failures_in_a_row(records: list[Mapping], *, since: str | None = None) -> int:
+    """How many of the latest runs failed, counting back from the newest.
+
+    ``since`` (an ISO instant: when the job was added or last replaced) leaves out the
+    runs of an earlier definition of the job, which say nothing about this one.
+    """
+    floor = triggers.instant(since) if since else None
+    count = 0
+    for record in records:
+        if floor and record.get("started_at") and triggers.instant(record["started_at"]) < floor:
+            break
+        if record.get("status") in FAILED_STATUSES:
+            count += 1
+        elif record.get("status") in ("ok",):
+            break
+    return count
+
+
+def clock_heartbeat(*, root: str | os.PathLike | None = None, now: datetime | None = None) -> dict:
+    """When the tick last ran, and whether that is too long ago."""
+    path = heartbeat_path(root)
+    try:
+        stamp = json.loads(path.read_text(encoding="utf-8"))
+        last = triggers.instant(stamp["last_tick"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"last_tick": None, "stale": True, "tick_errors": []}
+    age = ((now or _now()) - last).total_seconds()
+    return {
+        "last_tick": _iso(last),
+        "age_s": round(age),
+        "stale": age > STALE_CLOCK_SECONDS,
+        "tick_errors": stamp.get("errors") or [],
+    }
