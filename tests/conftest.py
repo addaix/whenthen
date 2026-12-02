@@ -41,7 +41,10 @@ def clock():
 def spawn_inline():
     """A ``spawn`` for ``tick`` that fires in this process, so a test sees the result at once."""
 
-    def spawn(name, occurrence, scheduled_for, coalesced, *, root):
-        return core.fire(name, occurrence=occurrence, scheduled_for=scheduled_for, source="tick", coalesced=coalesced, root=root)
+    def spawn(occurrence, *, root):
+        return core.fire(
+            occurrence["job"], occurrence=occurrence["key"], scheduled_for=occurrence["scheduled_for"],
+            source="tick", coalesced=occurrence["coalesced"], root=root,
+        )  # fmt: skip
 
     return spawn

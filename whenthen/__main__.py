@@ -14,17 +14,21 @@ import sys
 
 import cw
 
-from .clock import ClockError
+from .errors import WhenthenError
 from .tools import _dispatch_funcs
 
 #: Errors that mean "what was asked cannot be done", as opposed to a bug.
-_EXPECTED = (ValueError, ClockError)
+_EXPECTED = (WhenthenError,)
 
 #: Keyword arguments that are seams for Python callers, not options for a command line.
 _HIDDEN = ("root", "clock")
 
 #: Options whose Python name cannot be their flag.
 _FLAGS = {"in_": ["--in"], "from_": ["--from"]}
+
+
+#: How a list option is read from the command line.
+_REPEATABLE = {"action": "extend", "nargs": "+", "default": None}
 
 
 def _plain_errors(func):
@@ -50,6 +54,10 @@ def _config(funcs) -> dict:
                 entry[name] = cw.HIDE
             elif name in _FLAGS:
                 entry[name] = {"flags": _FLAGS[name]}
+            elif str(parameter.annotation).startswith("list["):
+                # `--env A=1 --env B=2` and `--env A=1 B=2` both give two values: a
+                # repeated flag adds to the list instead of replacing it.
+                entry[name] = dict(_REPEATABLE)
         if entry:
             config[cw.command_name(func)] = entry
     return config

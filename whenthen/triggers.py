@@ -1,7 +1,6 @@
 """Triggers: the "when" of a job, as plain data, and the maths that says when it is due.
 
-A trigger is a JSON-ready dict with a ``kind``. Three kinds are evaluated today, all
-of them about time:
+A trigger is a JSON-ready dict with a ``kind``. Three kinds are about time:
 
 - ``{"kind": "at", "at": "2026-12-03T07:00:00+01:00"}``: once, at an instant.
 - ``{"kind": "every", "seconds": 1800, "anchor": "<instant>"}``: at ``anchor`` plus
@@ -10,11 +9,15 @@ of them about time:
   "days": [1, 15] | None, "months": [1, ...] | None, "tz": "Europe/Paris" | None}``:
   at those wall-clock times on the days that match.
 
+and one is not: ``{"kind": "event", "event": "build-finished"}``, a job the tick
+never finds due, which runs only when something outside calls ``fire``.
+
 Everything here is pure: no clock is read, no file is touched. A caller passes the
-instants in. That is what lets :func:`whenthen.core.tick` derive "what is due" from
-the record alone, and it is the seam for conditions that are not about time: a new
-kind is one more entry in :data:`EVALUATORS` (or, for an event that arrives from
-outside, no evaluator at all, only a call to ``fire``).
+instants and the remembered state in. That is what lets :func:`whenthen.core.tick`
+derive "what is due" from the records alone. The tick asks one question of a
+trigger, :func:`due`, and knows nothing about instants; each kind answers it through
+its :class:`Kind` in :data:`KINDS`. A condition that is not a time is a new entry
+there, with its own key and its own state.
 
 The model never stores a cron string. A cron expression is accepted as input
 (:func:`parse_cron`) and turned into the calendar form, because the calendar form
@@ -24,9 +27,12 @@ can be read back to a person in plain words and checked.
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Iterable, Mapping
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from .errors import WhenthenError
 
 Trigger = dict[str, Any]
 
@@ -47,8 +53,20 @@ _SEARCH_DAYS = 366 * 8
 #: so anything shorter could not be honoured.
 MIN_EVERY_SECONDS = 60
 
+#: The longest duration accepted (ten years): beyond it the arithmetic is a typo, not a plan.
+MAX_DURATION_SECONDS = 10 * 366 * 86400
 
-class TriggerError(ValueError):
+_FULL_WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+_FULL_MONTHS = (
+    "january", "february", "march", "april", "may", "june",
+    "july", "august", "september", "october", "november", "december",
+)  # fmt: skip
+_INSTANT_SHAPE = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})?")
+
+_EVENT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}")
+
+
+class TriggerError(WhenthenError, ValueError):
     """A trigger could not be read, or would never fire."""
 
 
@@ -73,7 +91,10 @@ def parse_duration(text: str | int | float | timedelta) -> timedelta:
         raise TriggerError(
             f"cannot read the duration {text!r}: write it as 90s, 20m, 3h, 2d, 1w or 1h30m"
         )
-    return timedelta(seconds=sum(float(n) * _UNIT_SECONDS[u] for n, u in parts))
+    seconds = sum(float(n) * _UNIT_SECONDS[u] for n, u in parts)
+    if not 0 < seconds <= MAX_DURATION_SECONDS:
+        raise TriggerError(f"the duration {text!r} is out of range: more than nothing, at most ten years")
+    return timedelta(seconds=seconds)
 
 
 def zone_of(tz: str | None):
@@ -88,8 +109,35 @@ def zone_of(tz: str | None):
         ) from e
 
 
-def _aware(naive: datetime, zone) -> datetime:
+def local_zone_name() -> str | None:
+    """This machine's IANA zone name (``Europe/Paris``), or ``None`` if it cannot be told.
+
+    Read from ``$TZ`` when it names a zone, else from where ``/etc/localtime`` points.
+    A job stores this name when it is added, so the process that later evaluates the
+    rule (started by cron, with another environment) reads the clock the same way.
+    """
+    import os
+
+    candidates = [os.environ.get("TZ", "").lstrip(":")]
+    try:
+        target = os.path.realpath("/etc/localtime")
+        if "zoneinfo/" in target:
+            candidates.append(target.split("zoneinfo/", 1)[1])
+    except OSError:
+        pass
+    for name in candidates:
+        if name and "/" in name or name == "UTC":
+            try:
+                ZoneInfo(name)
+                return name
+            except (ZoneInfoNotFoundError, ValueError):
+                continue
+    return None
+
+
+def _aware(naive: datetime, zone, *, fold: int = 0) -> datetime:
     """``naive`` read as wall-clock time in ``zone`` (``None``: this machine's zone)."""
+    naive = naive.replace(fold=fold)
     return naive.replace(tzinfo=zone) if zone is not None else naive.astimezone()
 
 
@@ -123,13 +171,17 @@ def parse_instant(text: str, *, now: datetime, tz: str | None = None) -> datetim
         raise TriggerError(
             f"{text!r} is a date with no time: write it as {text}T09:00 (or the time you mean)"
         )
+    problem = TriggerError(
+        f"cannot read the time {text!r}: write an ISO date-time such as "
+        "2026-12-03T07:00 (optionally with seconds and an offset such as +01:00), "
+        "or HH:MM for the next time the clock shows it"
+    )
+    if not _INSTANT_SHAPE.fullmatch(text):  # one accepted shape on every Python version
+        raise problem
     try:
-        when = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        when = datetime.fromisoformat(text.replace("Z", "+00:00").replace(" ", "T"))
     except ValueError as e:
-        raise TriggerError(
-            f"cannot read the time {text!r}: write an ISO date-time such as "
-            "2026-12-03T07:00, or HH:MM for the next time the clock shows it"
-        ) from e
+        raise problem from e
     return when if when.tzinfo is not None else _aware(when, zone)
 
 
@@ -148,29 +200,48 @@ def _as_list(value: str | Iterable | None) -> list[str]:
     return [str(v) for v in value]
 
 
-def _expand(spec: str | Iterable | None, *, low: int, high: int, names: tuple[str, ...] = (), what: str) -> list[int] | None:
+def _expand(
+    spec: str | Iterable | None,
+    *,
+    low: int,
+    high: int,
+    names: tuple[str, ...] = (),
+    full_names: tuple[str, ...] = (),
+    numbers: bool = True,
+    what: str,
+) -> list[int] | None:
     """A field such as ``1,15``, ``mon-fri`` or ``*/15`` as a sorted list of numbers.
 
-    ``None`` or ``*`` means "any", returned as ``None``. ``names`` maps names to
-    numbers starting at ``low`` (``mon`` is ``low``).
+    ``None`` or ``*`` means "any", returned as ``None``. ``names`` (and their
+    ``full_names``) map to numbers starting at ``low`` (``mon`` is ``low``); a name
+    must match exactly. ``numbers=False`` refuses digits where a name is expected.
     """
     parts = _as_list(spec)
     if not parts or parts == ["*"]:
         return None
     index = {n: low + i for i, n in enumerate(names)}
+    index.update({n: low + i for i, n in enumerate(full_names)})
+
+    def digits(token: str) -> bool:
+        return token.isascii() and token.isdigit()
 
     def number(token: str) -> int:
         token = token.lower()
-        if token[:3] in index:
-            return index[token[:3]]
-        if not token.isdigit():
+        if token in index:
+            return index[token]
+        if not digits(token):
             raise TriggerError(f"cannot read {token!r} as {what}")
+        if not numbers:
+            raise TriggerError(
+                f"write {what} by name ({names[0]}, {names[1]}, ...), not as the number {token}: "
+                "tools disagree on which day a number means"
+            )
         return int(token)
 
     found: set[int] = set()
     for part in parts:
         body, _, step_text = part.partition("/")
-        step = int(step_text) if step_text.isdigit() and int(step_text) > 0 else None
+        step = int(step_text) if digits(step_text) and int(step_text) > 0 else None
         if step_text and step is None:
             raise TriggerError(f"cannot read the step in {part!r} ({what})")
         if body == "*":
@@ -205,9 +276,9 @@ def calendar(
     clock_times = sorted({"%02d:%02d" % _clock_time(t) for t in _as_list(times)})
     if not clock_times:
         raise TriggerError("a calendar trigger needs at least one time (HH:MM)")
-    weekday_numbers = _expand(weekdays, low=0, high=6, names=WEEKDAYS, what="a weekday")
+    weekday_numbers = _expand(weekdays, low=0, high=6, names=WEEKDAYS, full_names=_FULL_WEEKDAYS, numbers=False, what="a weekday")
     day_numbers = _expand(days, low=1, high=31, what="a day of the month")
-    month_numbers = _expand(months, low=1, high=12, names=MONTHS, what="a month")
+    month_numbers = _expand(months, low=1, high=12, names=MONTHS, full_names=_FULL_MONTHS, what="a month")
     if weekday_numbers and day_numbers:
         raise TriggerError(
             "give weekdays or days of the month, not both: schedulers disagree on "
@@ -318,10 +389,18 @@ def _day_instants(trigger: Mapping, day: date, zone) -> list[datetime]:
     clock; a time that happens twice (clocks go back) fires the first time only. So a
     daily job runs exactly once on both days.
     """
+    clock_times = [_clock_time(text) for text in trigger["times"]]
+    hours_at: dict[int, set[int]] = {}
+    for hour, minute in clock_times:
+        hours_at.setdefault(minute, set()).add(hour)
     found = set()
-    for text in trigger["times"]:
-        hour, minute = _clock_time(text)
-        found.add(_aware(datetime(day.year, day.month, day.day, hour, minute), zone).astimezone(timezone.utc))
+    for hour, minute in clock_times:
+        naive = datetime(day.year, day.month, day.day, hour, minute)
+        found.add(_aware(naive, zone).astimezone(timezone.utc))
+        if len(hours_at[minute]) == 24:
+            # A rule that names every hour is about elapsed time, not about a wall-clock
+            # time: the hour that happens twice fires both times, so there is no gap.
+            found.add(_aware(naive, zone, fold=1).astimezone(timezone.utc))
     return sorted(found)
 
 
@@ -351,61 +430,177 @@ def _calendar_prev(trigger: Mapping, now: datetime) -> datetime | None:
     return None
 
 
-#: kind -> (next instant strictly after a given one, latest instant at or before one).
-#: The seam for new trigger kinds: a condition that a tick can evaluate adds a pair
-#: here; an event that arrives from outside needs no pair, it calls ``fire``.
-EVALUATORS: dict[str, tuple[Callable, Callable]] = {
-    "at": (_at_next, _at_prev),
-    "every": (_every_next, _every_prev),
-    "calendar": (_calendar_next, _calendar_prev),
+@dataclass(frozen=True)
+class Due:
+    """One occurrence that should fire now.
+
+    ``key`` identifies it (a run happens at most once per key); ``scheduled_for`` is
+    the instant it was meant for, when the kind has one; ``coalesced`` says earlier
+    occurrences were skipped in its favour; ``state`` is what the kind wants
+    remembered so that the same occurrence is not found again.
+    """
+
+    key: str
+    scheduled_for: datetime | None
+    coalesced: bool
+    state: dict
+
+
+def _keep_state(trigger: Mapping, state: Mapping, now: datetime) -> dict:
+    return dict(state)
+
+
+@dataclass(frozen=True)
+class Kind:
+    """How one kind of trigger is evaluated: the seam for conditions that are not times.
+
+    ``due(trigger, *, state, since, now)`` is the only thing the tick asks of a kind:
+    is there an occurrence to fire now, under which key, and what must be remembered
+    so it is not found again. ``state`` is whatever this kind returned last time
+    (empty at first); ``since`` is when the job was made. The tick knows nothing
+    about instants: a kind that polls a condition returns its own key and state.
+
+    The rest is optional and only kinds that live on a timeline have it:
+    ``next_after(trigger, instant)`` and ``previous(trigger, instant)`` are pure
+    time maths, and ``cursor(state, since)`` is the instant up to which occurrences
+    are handled. A kind without ``next_after`` cannot be forecast: it is shown as
+    waiting, never as finished. ``skip_to(trigger, state, now)`` gives the state that
+    forgets everything before ``now`` (a paused job being resumed).
+    """
+
+    due: Callable[..., "Due | None"]
+    #: Whether another occurrence follows by itself. When false (a one-off, an event),
+    #: an occurrence that could not run because the job was busy is not used up.
+    recurring: bool = True
+    next_after: Callable[[Mapping, datetime], "datetime | None"] | None = None
+    previous: Callable[[Mapping, datetime], "datetime | None"] | None = None
+    cursor: Callable[..., datetime] | None = None  # (state, since, now=None) -> instant
+    skip_to: Callable[[Mapping, Mapping, datetime], dict] = _keep_state
+
+
+def _stamp(when: datetime) -> str:
+    return when.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def _timed(next_after: Callable, previous: Callable, *, recurring: bool = True) -> Kind:
+    """A kind that fires at computable instants; missed ones coalesce into the latest."""
+
+    def cursor(state: Mapping, since: datetime, now: datetime | None = None) -> datetime:
+        """The instant up to which occurrences are handled.
+
+        A remembered instant later than ``now`` was written while the machine's clock
+        was wrong: it is not believed, and the search starts over from ``since``
+        (what really ran is still refused by its run record).
+        """
+        last = instant(state["last_occurrence"]) if state.get("last_occurrence") else since
+        return since if now is not None and last > now else last
+
+    def due(trigger: Mapping, *, state: Mapping, since: datetime, now: datetime) -> Due | None:
+        first = next_after(trigger, cursor(state, since, now))
+        if first is None or first > now:
+            return None
+        latest = previous(trigger, now) or first
+        return Due(key_of(latest), latest, latest > first, {"last_occurrence": _stamp(latest)})
+
+    def skip_to(trigger: Mapping, state: Mapping, now: datetime) -> dict:
+        # A one-off that has not run is not skipped: it is the whole job.
+        return {"last_occurrence": _stamp(now)} if recurring else dict(state)
+
+    return Kind(due=due, recurring=recurring, next_after=next_after, previous=previous, cursor=cursor, skip_to=skip_to)
+
+
+def _never_due(trigger: Mapping, *, state: Mapping, since: datetime, now: datetime) -> None:
+    return None
+
+
+#: kind -> how it is evaluated. A new kind of condition is an entry here, plus its
+#: wording in :func:`describe` and its flags in :func:`build`. ``event`` is the kind
+#: the tick never finds due: its job runs only when something outside calls ``fire``
+#: with a key of its own.
+KINDS: dict[str, Kind] = {
+    "at": _timed(_at_next, _at_prev, recurring=False),
+    "every": _timed(_every_next, _every_prev),
+    "calendar": _timed(_calendar_next, _calendar_prev),
+    "event": Kind(due=_never_due, recurring=False),
 }
 
 
-def _evaluators(trigger: Mapping) -> tuple[Callable, Callable]:
+def kind_of(trigger: Mapping) -> Kind:
+    """The :class:`Kind` that evaluates ``trigger``; an unknown kind is an error that names it."""
     kind = trigger.get("kind")
-    if kind not in EVALUATORS:
+    if kind not in KINDS:
         raise TriggerError(
             f"no evaluator for the trigger kind {kind!r}; this version evaluates: "
-            + ", ".join(sorted(EVALUATORS))
+            + ", ".join(sorted(KINDS))
         )
-    return EVALUATORS[kind]
+    return KINDS[kind]
+
+
+def can_forecast(trigger: Mapping) -> bool:
+    """Whether the trigger's next fire time can be computed (false for an event)."""
+    return kind_of(trigger).next_after is not None
 
 
 def next_fire(trigger: Mapping, after: datetime) -> datetime | None:
     """The first instant strictly after ``after`` at which ``trigger`` fires, if any.
 
+    ``None`` also for a trigger that cannot be forecast; ask :func:`can_forecast`.
+
     >>> t = {'kind': 'every', 'seconds': 3600, 'anchor': '2026-12-02T10:00:00+00:00'}
     >>> next_fire(t, datetime(2026, 12, 2, 10, 30, tzinfo=timezone.utc)).isoformat()
     '2026-12-02T11:00:00+00:00'
     """
-    return _evaluators(trigger)[0](trigger, after)
+    kind = kind_of(trigger)
+    return kind.next_after(trigger, after) if kind.next_after else None
 
 
 def prev_fire(trigger: Mapping, now: datetime) -> datetime | None:
     """The latest instant at or before ``now`` at which ``trigger`` fires, if any."""
-    return _evaluators(trigger)[1](trigger, now)
+    kind = kind_of(trigger)
+    return kind.previous(trigger, now) if kind.previous else None
 
 
-def due(trigger: Mapping, *, after: datetime, now: datetime) -> tuple[datetime, bool] | None:
-    """The occurrence to fire now, or ``None`` when nothing is due.
+def due(trigger: Mapping, *, state: Mapping, since: datetime, now: datetime) -> Due | None:
+    """The occurrence to fire now, or ``None``. What the tick calls, whatever the kind.
 
-    ``after`` is the last occurrence already handled (or the moment the job was made).
-    When several occurrences were missed (the machine was asleep), they are
-    coalesced: only the latest is returned, with ``True`` to say that others were
-    skipped.
+    For a kind on a timeline, occurrences missed since the last one handled (the
+    machine was asleep) are coalesced: only the latest is returned, marked so.
 
     >>> t = {'kind': 'every', 'seconds': 3600, 'anchor': '2026-12-02T10:00:00+00:00'}
     >>> at = lambda h, m=0: datetime(2026, 12, 2, h, m, tzinfo=timezone.utc)
-    >>> due(t, after=at(10), now=at(10, 30)) is None
+    >>> due(t, state={}, since=at(9), now=at(9, 30)) is None
     True
-    >>> when, coalesced = due(t, after=at(10), now=at(14, 5)); when.hour, coalesced
-    (14, True)
+    >>> found = due(t, state={}, since=at(9), now=at(14, 5))
+    >>> found.key, found.coalesced, found.state
+    ('20261202T140000Z', True, {'last_occurrence': '2026-12-02T14:00:00+00:00'})
+    >>> due(t, state=found.state, since=at(9), now=at(14, 6)) is None
+    True
+    >>> due({'kind': 'event', 'event': 'build-finished'}, state={}, since=at(9), now=at(14)) is None
+    True
     """
-    first = next_fire(trigger, after)
-    if first is None or first > now:
+    return kind_of(trigger).due(trigger, state=state, since=since, now=now)
+
+
+def first_unhandled(trigger: Mapping, *, state: Mapping, since: datetime, now: datetime | None = None) -> datetime | None:
+    """The first occurrence not yet handled; ``None`` if finished or not forecastable.
+
+    It can be in the past: an occurrence that came due while the machine slept.
+    Pass ``now`` to disregard a remembered instant that lies in the future.
+    """
+    kind = kind_of(trigger)
+    if kind.next_after is None:
         return None
-    latest = prev_fire(trigger, now) or first
-    return latest, latest > first
+    return kind.next_after(trigger, kind.cursor(state, since, now))
+
+
+def finished(trigger: Mapping, *, state: Mapping, since: datetime, now: datetime | None = None) -> bool:
+    """Whether the trigger will never fire again. A trigger that cannot be forecast never finishes."""
+    return can_forecast(trigger) and first_unhandled(trigger, state=state, since=since, now=now) is None
+
+
+def skip_to(trigger: Mapping, state: Mapping, now: datetime) -> dict:
+    """The state that forgets every occurrence before ``now``."""
+    return kind_of(trigger).skip_to(trigger, state, now)
 
 
 def upcoming(trigger: Mapping, *, after: datetime, count: int = 3) -> list[datetime]:
@@ -470,6 +665,8 @@ def describe(trigger: Mapping) -> str:
         if trigger.get("months"):
             text += " in " + ", ".join(MONTHS[m - 1] for m in trigger["months"])
         return text + (f" ({trigger['tz']})" if trigger.get("tz") else "")
+    if kind == "event":
+        return f"whenever the event {trigger.get('event')!r} is fired from outside"
     return f"when the {kind!r} trigger fires"
 
 
@@ -485,27 +682,33 @@ def build(
     days: str | Iterable | None = None,
     months: str | Iterable | None = None,
     tz: str | None = None,
+    on_event: str | None = None,
 ) -> Trigger:
     """One trigger from the flat fields a command line carries; exactly one form.
 
     ``at`` or ``in_`` make a one-off, ``every`` an interval, ``cron`` or ``times``
-    (with ``weekdays``, ``days``, ``months``) a calendar rule.
+    (with ``weekdays``, ``days``, ``months``) a calendar rule, ``on_event`` a job
+    that runs only when something outside fires it.
 
     >>> now = datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc)
     >>> build(now=now, in_='10h')
     {'kind': 'at', 'at': '2026-12-02T20:00:00+00:00'}
     >>> build(now=now, every='30m')
-    {'kind': 'every', 'seconds': 1800.0, 'anchor': '2026-12-02T10:30:00+00:00'}
+    {'kind': 'every', 'seconds': 1800, 'anchor': '2026-12-02T10:30:00+00:00'}
     """
-    forms = {"at": at, "in": in_, "every": every, "cron": cron, "times": times}
+    forms = {"at": at, "in": in_, "every": every, "cron": cron, "times": times, "on-event": on_event}
     given = [name for name, value in forms.items() if value]
     if len(given) != 1:
         raise TriggerError(
-            "say when with exactly one of: --at, --in, --every, --cron, --times"
+            "say when with exactly one of: --at, --in, --every, --cron, --times, --on-event"
             + (f" (got {', '.join('--' + g for g in given)})" if given else " (got none)")
         )
     if (weekdays or days or months) and not times:
         raise TriggerError("--weekdays, --days and --months go with --times")
+    if on_event:
+        if not _EVENT_NAME.fullmatch(on_event):
+            raise TriggerError(f"{on_event!r} cannot be an event name: use letters, digits, '.', '_', '-' and ':' (up to 80)")
+        return {"kind": "event", "event": on_event}
     if at:
         when = parse_instant(at, now=now, tz=tz)
         if when <= now:
@@ -517,8 +720,12 @@ def build(
         seconds = parse_duration(every).total_seconds()
         if seconds < MIN_EVERY_SECONDS:
             raise TriggerError(f"the shortest interval is {MIN_EVERY_SECONDS}s: the clock ticks once a minute")
+        if seconds != int(seconds):
+            raise TriggerError("an interval is a whole number of seconds")
+        seconds = int(seconds)
         first = now + timedelta(seconds=seconds)
         return {"kind": "every", "seconds": seconds, "anchor": first.isoformat(timespec="seconds")}
+    tz = tz or local_zone_name()  # pinned now: the tick may run with another environment
     trigger = parse_cron(cron, tz=tz) if cron else calendar(times=times, weekdays=weekdays, days=days, months=months, tz=tz)
     if next_fire(trigger, now) is None:
         raise TriggerError(f"this rule never fires: {describe(trigger)}")

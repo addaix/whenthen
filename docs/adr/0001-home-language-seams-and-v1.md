@@ -32,9 +32,10 @@ No scheduling library is a dependency. Cron-expression maths is about 100 lines 
 ### 3. The model
 
 - A **job** is `(trigger, task, policy)`, one JSON file.
-- A **trigger** is a tagged record: `{"kind": "at", ...}`, `{"kind": "every", ...}`, `{"kind": "calendar", ...}`. The kind selects an evaluator: two pure functions giving the next and the previous fire time.
-- An **occurrence** is one firing, identified by a key. For time triggers the key is the scheduled instant in UTC (`20261203T060000Z`).
-- **`fire(job, occurrence)`** is the single entry point that runs a task. It refuses a key it has already seen, skips when the previous run is still going (unless the job allows overlap), builds a small fixed environment, enforces the time limit, and writes a run record and a log. Every policy lives here, behind one function.
+- A **trigger** is a tagged record: `{"kind": "at", ...}`, `{"kind": "every", ...}`, `{"kind": "calendar", ...}`, `{"kind": "event", ...}`. The kind answers one question for the tick, `due(trigger, state, since, now)`: is an occurrence due, under which key, and what should be remembered. The tick knows nothing about instants. The three time kinds answer from a next and a previous fire time; the `event` kind always answers no, because its occurrences arrive from outside.
+- An **occurrence** is one firing, identified by a key. For time triggers the key is the scheduled instant in UTC (`20261203T060000Z`); for an event it is whatever identifies the event, any non-empty text.
+- **`fire(job, occurrence)`** is the single entry point that runs a task. It refuses a key it has already seen, skips when the previous run is still going (unless the job allows overlap), builds a small fixed environment, enforces the time limit on the task and on everything the task started, and writes a run record and a log. Every policy lives here, behind one function.
+- A trigger that does not recur by itself (a one-off, an event) is never used up by a busy job: the tick leaves a one-off due until the job is free, and an event that finds the job busy is answered `busy`, unrecorded, so its sender can send it again.
 
 ### 4. The clock is one cron line and a stateless tick, not one cron line per job
 
@@ -44,18 +45,22 @@ Chosen: a single crontab line runs `whenthen tick` each minute. The tick reads t
 
 - "in 10 hours", "every 90 minutes" and "the 1st and 15th" all work on the weakest scheduler there is;
 - a machine that slept runs what it missed, once, when it wakes, and the run record says how late it was;
-- a later, stronger clock (a launchd agent, a systemd user timer) changes one line, not every job;
+- a later, stronger clock (a launchd agent, a systemd user timer) changes one line, not every job (`clocks.tick_spec` gives the command in parts for those);
 - polling a condition every minute, which the next phase needs, is the same loop.
 
 The costs, accepted: a process start every minute (tens of milliseconds); times honoured to the minute, not the second; nothing runs while the machine sleeps.
+
+The tick claims an occurrence, then starts its run in another process. Two things keep an occurrence from being lost in that gap: a run that could not be started gives the claim back, and a claim that never got a run record is started again on a later tick, three times at most, then reported by `status`. Running twice is prevented where it matters, in `fire`, by the run record of the key.
 
 ### 5. Code does not parse English
 
 The agent reads the person's sentence and emits typed flags (`--in 10h`, `--times 07:00 --weekdays mon-fri`). The command validates them, refuses what it cannot honour exactly, and returns a plain-English reading with the next three fire times, which the agent repeats to the person. A cron expression is accepted as input and immediately converted to the structured form; it is never the stored form.
 
+Input that two tools read differently is refused rather than guessed: a weekday is a name, never a number; a date-time has one accepted shape on every Python version; an interval is a whole number of seconds. A calendar rule stores the IANA name of the zone it was added in, so the process cron starts later reads the clock as the person did.
+
 ### 6. A task is a command
 
-One program and its arguments, no shell. The program's path is resolved and stored when the job is added, with the `PATH` it will need, because cron supplies almost none. Anything with several steps is a script stored under the data root; a Python function is reached through `whenthen call package.module:function`. A run by an agent (`claude -p …`) is a command like any other for now.
+One program and its arguments, no shell. The program's path is resolved and stored when the job is added, with the `PATH` it will need, because cron supplies almost none. Anything with several steps is a script stored under the data root; a Python function is reached through `whenthen call package.module:function`, and is imported once when the job is added, in the folder and environment the run will have. A run by an agent (`claude -p …`) is a command like any other for now.
 
 ### 7. The vocabulary is data
 
@@ -76,16 +81,32 @@ These are guards against accident and against an agent that follows its instruct
 
 A skill (`whenthen`) for any session, and a subagent (`whenthen-keeper`) that does multi-job set-up, script writing, audits and diagnosis in a fresh context and returns a short JSON report. Both ship inside the package (`whenthen/data/`) and are linked into a Claude Code home by `whenthen install-skills`. No hook: nothing in a scheduling request needs to run on every tool call.
 
+### 10. Surfaces
+
+The functions are the interface; a surface is generated from them. `tools.verbs` is what any surface may expose; `tools.machine_verbs` (install or remove the clock, the tick, calling an importable function, linking the skill) is plumbing for the machine whenthen runs on and belongs on the command line only. Would another surface need the core to change?
+
+- A command line: built, generated by `cw` from both lists.
+- An MCP server or an HTTP service: no change to the core. Generate it from `tools.verbs`; the content arguments (`text=` on `script_put` and `intent_add`) exist so that such a surface never needs a file path or standard input. It must not expose `machine_verbs`.
+- A page in a browser: it reads the JSON records or calls an HTTP surface; nothing here would run in the browser, since the whole point is a process on the machine.
+
+### 11. What was reused, and what was not
+
+- `cw` for the command line (a dependency).
+- The linking of bundled skills and agents into Claude Code homes is the `skill` package's `install_bundled`, copied into `whenthen/_bundled.py` with its origin noted, because depending on `skill` would bring a large dependency tree into a package whose promise is to be light.
+- The crontab handling follows the same in-house installer the research describes (one marked line, every other line untouched, split on newlines only, bytes that are not UTF-8 kept as they are).
+- The JSON-files store is forty lines of standard library here rather than `dol`: the records are the contract, and nothing else from a storage library is needed.
+
 ## Seams
 
 | Seam | Where | Default (works with nothing else installed) | A replacement that already exists |
 |---|---|---|---|
-| The clock: what wakes the tick | `clock=` on `add`, `status`, `clock`; any object with `install()`, `remove()`, `status()` | `CronClock`: one marked line in the user's crontab | a launchd agent or a systemd user timer running the same `tick` command |
-| Trigger kinds | `triggers.EVALUATORS`: kind → (next, previous) | `at`, `every`, `calendar` | a predicate polled by the tick; RFC 5545 recurrence rules; `cronsim` for full cron syntax |
-| Where records live | `root=` on every function; the stores are `MutableMapping`s of JSON records | files under `~/.local/share/whenthen/` (or `$WHENTHEN_DATA_DIR`) | any mapping-shaped store |
-| How a due occurrence is started | `spawn=` on `tick` | a detached `whenthen fire` process on this machine | a transient systemd unit; the same command over SSH on another machine |
+| Trigger kinds | `triggers.KINDS`: kind → `Kind(due, recurring, next_after, previous, cursor, skip_to)`; only `due` is required | `at`, `every`, `calendar`, `event` | a predicate polled by the tick (its own key, its own remembered state, no instants); RFC 5545 recurrence rules; `cronsim` for full cron syntax |
+| The clock: what wakes the tick | `clock=` on `add`, `status`, `clock`: an object with `install()`, `remove()`, `status()`, or a name in `clocks.CLOCKS`; one function chooses the default | `cron`: one marked line per data root in the user's crontab | a launchd agent or a systemd user timer running the same tick (`clocks.tick_spec`) |
+| Occurrences from outside | `fire(job, occurrence=<any text>)`, the same function the tick ends in | the tick | a webhook receiver, a file watcher, a phone reporting a named place |
+| Where records live | `root=` on every function | the data directory `~/.local/share/whenthen/` (or `$WHENTHEN_DATA_DIR`) | another directory. Not another kind of store: locks, logs and scripts are files, and the run that the tick starts is told the directory by an environment variable |
+| How a due occurrence is started | `spawn=` on `tick`, for a Python program that embeds the tick (and for tests); the tick cron runs always uses the default | a detached `whenthen fire` process on this machine | a caller's own process supervisor |
 
-NOT seams (decided, and deliberately closed for now): the run-record and job-record formats; the policy fields; the command-line adapter; the task kind (only `command`; a second kind is an issue, not a hidden switch); English parsing (there is none, by decision 5).
+NOT seams (decided, and deliberately closed for now): the run-record and job-record formats; the policy fields; the command-line adapter; the task kind (only `command`; a second kind is an issue, not a hidden switch); English parsing (there is none, by decision 5); which clock is installed is not recorded (the default is asked; a second clock needs that recorded first, and the place is marked in `tools._clock_for`).
 
 One-command test of the whole path with every seam on a test double: `pytest tests/test_tools.py::test_smoke_add_tick_run_status`.
 
@@ -95,11 +116,11 @@ One-command test of the whole path with every seam on a test double: `pytest tes
 |---|---|
 | one-off jobs (`--in`, `--at`), intervals (`--every`), calendar rules (`--times` with weekdays, days of the month, months), cron expressions as input | "every other Friday", "last day of the month", "first Monday"; several triggers on one job; end conditions |
 | the cron clock | launchd and systemd clocks; rendering a job natively to an OS scheduler where exact timing or wake-from-sleep matters |
-| catch-up after sleep, a grace period, overlap skip or allow, a time limit, pause and resume | retries with back-off, jitter, "replace the running one", a policy for exit codes that mean "do not retry" |
+| catch-up after sleep, a grace period, overlap skip or allow, a time limit that reaches the whole process group, pause and resume | retries with back-off, jitter, "replace the running one", a policy for exit codes that mean "do not retry" |
 | run records, logs, `status` reporting failing jobs, overdue jobs and a stopped clock | telling the person without being asked: a push, an entry in an attention list, a dead-man ping |
 | commands, stored scripts, Python functions | a first-class agent task with its own limits and result contract |
 | the vocabulary, contributed as JSON; a job bound to its script's hash | packages shipping their entries; typed parameters |
-| `fire <job> --occurrence <key>` callable by any outside program | conditions other than time: predicates polled by the tick, events from outside, places (as named-place events from a phone, never coordinates in the store) |
+| jobs that wait for an event sent by an outside program (`--on-event`, then `fire <job> --occurrence <key>`) | conditions whenthen itself watches: predicates polled by the tick; a receiver for events (a payload, a place as a named-place event from a phone, never coordinates in the store) |
 | this machine (the record stores the machine it was added on; nothing reads it yet) | honouring that field when a data root is shared; fan-out to other machines |
 | owner's-words rule and risk review in the skill | a risk floor enforced in code |
 
@@ -107,5 +128,6 @@ One-command test of the whole path with every seam on a test double: `pytest tes
 
 - An agent can be handed "do this every weekday at six" and return a checked job and one line to read back, without knowing cron.
 - The registry is readable JSON, so any other tool (a dashboard, a second implementation) can read it without importing whenthen.
-- Adding a condition that is not a time is an addition (an evaluator, or a caller of `fire`), not a change to jobs, policy or records.
+- Adding a condition that is not a time is an addition (an entry in `KINDS`, or a caller of `fire`), not a change to the tick, jobs, policy or records. A test adds a polled kind in ten lines to keep that true.
+- Retries are not an addition yet: an occurrence key runs at most once, and "not before" has no place in the remembered state. The retry issue says what has to move.
 - Because the tick is the only thing cron runs, a broken interpreter path stops every job at once; `whenthen status` reports a clock that has stopped ticking, and nothing reports it unasked until the "telling the person" issue is done. Until then the readers of `status` are the agents: the skill makes every scheduling request start with `whenthen status` and repeat any problem it lists.

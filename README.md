@@ -59,11 +59,14 @@ A job runs the script it was added with and no other: the script's hash is store
 | `--every 90m` | repeatedly, at any interval of a minute or more |
 | `--times 07:00,19:00` with `--weekdays mon-fri`, `--days 1,15`, `--months jun-aug` | on a calendar rule |
 | `--cron "0 6 * * 1-6"` | a five-field cron expression, converted to the calendar form |
-| `--tz Europe/Paris` | the zone for wall-clock times (default: the machine's) |
+| `--tz Europe/Paris` | the zone for wall-clock times (default: the machine's, stored by name when the job is added) |
+| `--on-event build-finished` | no time: the job runs when another program says so (below) |
 
-A rule whenthen cannot honour exactly is refused with the reason, not approximated. On the days clocks change, a daily job runs once.
+A rule whenthen cannot honour exactly is refused with the reason, not approximated. On the days clocks change, a daily job runs once and an hourly one runs every hour.
 
-Policy: `--timeout 30m` stops a long run; `--grace 1h` skips an occurrence that would start later than that (default: run it once, however late); `--overlap allow` lets a run start while the previous one is going (default: skip and record it).
+A job added with `--on-event` waits for a program that already knows the moment: a build script, a git hook, a shortcut on a phone. That program calls `whenthen fire <job> --occurrence <id>`, with an id unique to the event; the same id never runs twice.
+
+Policy: `--timeout 30m` stops a long run and everything it started; `--grace 1h` skips an occurrence that would start later than that (default: run it once, however late); `--overlap allow` lets a run start while the previous one is going (default: skip and record it).
 
 ## Looking after jobs
 
@@ -77,7 +80,7 @@ whenthen pause <name>       # resume <name>, rm <name>
 whenthen clock              # the crontab line: status | install | remove
 ```
 
-`whenthen status` reports the things that go wrong silently: a clock that stopped ticking, a job that keeps failing, a job that is overdue, a job record that cannot be read.
+`whenthen status` reports the things that go wrong silently: a clock that stopped ticking, a job that keeps failing, a job that is overdue, an occurrence skipped as too late or whose run never started, a job record that cannot be read.
 
 A job record and the JSON these commands print hold the machine's name, absolute paths and the stored request. Quote the `echo` line in a bug report, not the raw output.
 
@@ -104,20 +107,21 @@ print(result["echo"])
 whenthen.status()
 ```
 
-The verbs are plain functions in `whenthen.tools`; the command line is generated from them.
+The verbs are plain functions (`whenthen.tools.verbs`, each importable from `whenthen`); the command line is generated from them. Everything whenthen raises on purpose is a `whenthen.WhenthenError`.
 
 ## How it is built, and where it grows
 
-A job is `(trigger, task, policy)`. One function, `fire(job, occurrence)`, runs a task: it refuses an occurrence it has already seen, applies the overlap rule and the time limit, and writes a run record. Four things are replaceable by a keyword argument:
+A job is `(trigger, task, policy)`. One function, `fire(job, occurrence)`, runs a task: it refuses an occurrence it has already seen, applies the overlap rule and the time limit, and writes a run record. The tick asks each job's trigger one question, "is an occurrence due, and under which key?", and knows nothing about times. The places made to be extended:
 
 | Seam | Default | Could be |
 |---|---|---|
-| `clock=` | one line in the crontab | a launchd agent, a systemd user timer |
-| `triggers.EVALUATORS` | `at`, `every`, `calendar` | a polled condition, recurrence rules |
-| `root=` | JSON files under `~/.local/share/whenthen/` (or `$WHENTHEN_DATA_DIR`) | any mapping-shaped store |
-| `spawn=` on `tick` | a detached process on this machine | a transient unit, another machine |
+| `triggers.KINDS`: a kind of trigger and its answer to the tick | `at`, `every`, `calendar`, `event` | a condition polled each minute, recurrence rules |
+| `clock=` (an object, or a name in `clocks.CLOCKS`) | `cron`: one line in the crontab | a launchd agent, a systemd user timer |
+| `fire <job> --occurrence <key>`, from any program | the tick | a webhook, a file watcher, a phone reporting a named place |
+| `root=` | the data directory: `~/.local/share/whenthen/` (or `$WHENTHEN_DATA_DIR`) | another directory |
+| `spawn=` on `tick` | a detached process on this machine | a Python program that embeds the tick |
 
-Conditions other than time (an event, a place, a state) are the next phase. The entry point exists already: any program can fire a job with its own unique key, `whenthen fire <name> --occurrence <key>`.
+Conditions that whenthen itself watches (a state, a place) are the next phase: each is one more entry in `KINDS`.
 
 The reasoning is in [the decision record](docs/adr/0001-home-language-seams-and-v1.md); the evidence in [the research](docs/research/README.md).
 
@@ -125,6 +129,8 @@ The reasoning is in [the decision record](docs/adr/0001-home-language-seams-and-
 
 - Times are honoured to the minute, and only while the machine is awake.
 - Jobs run on the machine where they were added.
+- Two data roots on one machine each get their own crontab line.
+- The guards (a run cannot reschedule; a job is bound to its script) protect against accidents and careless agents. They are not a security boundary: anything running as the same user can edit the records.
 - The clock is cron: macOS and Linux. On macOS, cron may need Full Disk Access to reach protected folders.
 - Nothing reports a failure unasked: ask `whenthen status`.
 - Requires Python 3.10 or later. One dependency: [`cw`](https://pypi.org/project/cw/), which generates the command line.

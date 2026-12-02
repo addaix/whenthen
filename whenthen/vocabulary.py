@@ -31,12 +31,13 @@ import sys
 from collections.abc import Mapping, MutableMapping
 from typing import Any
 
+from .errors import WhenthenError
 from .store import JsonFiles, check_name, data_dir
 
 _FIELD = re.compile(r"\{([a-z_][a-z0-9_]*)(\?)?\}")
 
 
-class IntentError(ValueError):
+class IntentError(WhenthenError, ValueError):
     """An intent could not be read, stored or expanded."""
 
 
@@ -70,8 +71,12 @@ def make_intent(
 ) -> dict:
     """A checked intent record."""
     check_name(key, what="intent key")
-    if not argv or not all(isinstance(a, str) and a for a in argv):
+    if not isinstance(argv, (list, tuple)) or not argv or not all(isinstance(a, str) and a for a in argv):
         raise IntentError("an intent needs a non-empty argv: a list of non-empty strings")
+    if phrases is not None and (not isinstance(phrases, (list, tuple)) or not all(isinstance(p, str) for p in phrases)):
+        raise IntentError("an intent's phrases are a list of strings")
+    if [name for name, _ in _FIELD.findall(argv[0]) if name != "python"]:
+        raise IntentError(f"the program of an intent cannot be a parameter (got {argv[0]!r}): a parameter value must not choose what runs")
     for element in argv:
         for name, optional in _FIELD.findall(element):
             if optional and element != f"{{{name}?}}":

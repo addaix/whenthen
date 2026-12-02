@@ -22,7 +22,8 @@ def job(root, name, code, *, now, **when):
 NOW = datetime(2026, 12, 2, 10, 0, tzinfo=UTC)
 
 
-def test_one_off_fires_once_and_only_when_due(root, spawn_inline):
+def test_one_off_fires_once_and_only_when_due(root, spawn_inline, monkeypatch):
+    monkeypatch.setattr(tools, "_now", lambda: NOW + timedelta(hours=11))  # the verbs read the same clock as the ticks
     job(root, "hello", "print('hi from the job')", now=NOW, in_="10h")
     early = core.tick(root=root, now=NOW + timedelta(hours=9, minutes=59), spawn=spawn_inline)
     assert early["fired"] == []
@@ -70,7 +71,7 @@ def test_overlap_is_skipped_and_recorded(root):
     from whenthen.store import data_dir, file_lock
 
     job(root, "slow", "print('x')", now=NOW, every="1h")
-    with file_lock(data_dir(root) / "locks" / "job.slow.lock") as held:
+    with file_lock(data_dir(root) / "locks" / "job.slow.lock") as held:  # the path lock_path() gives
         assert held
         # flock is per open file, so a second handle in this process contends like another process
         skipped = core.fire("slow", occurrence="k1", root=root)
@@ -212,3 +213,212 @@ def test_the_clock_log_cannot_grow_without_bound(root, spawn_inline):
     log.write_text("x" * (core.MAX_CLOCK_LOG_BYTES + 5000))
     core.tick(root=root, now=NOW, spawn=spawn_inline)
     assert log.stat().st_size == core.MAX_CLOCK_LOG_BYTES // 10
+
+
+def test_any_text_is_an_occurrence_key_and_case_matters(root):
+    job(root, "evt", "print('x')", now=NOW, every="1h")
+    keys = ["Order:17/a", "order:17/a", "https://example.com/e?id=1", "x" * 300, "ÉVÉNEMENT 1"]
+    assert [core.fire("evt", occurrence=key, root=root)["status"] for key in keys] == ["ok"] * 5
+    assert [core.fire("evt", occurrence=key, root=root)["status"] for key in keys] == ["duplicate"] * 5
+    assert {record["occurrence"] for record in core.runs("evt", root=root)} == set(keys)
+    with pytest.raises(core.JobError, match="cannot be empty"):
+        core.record_stem("")
+
+
+def test_a_job_that_waits_for_an_event_runs_only_when_fired(root, spawn_inline):
+    task = core.command_task([sys.executable, "-c", "print('event handled')"])
+    made = core.make_job("on-build", trigger=triggers.build(now=NOW, on_event="build-finished"), task=task, now=NOW)
+    core.put_job(made, root=root)
+    assert core.job_state(made, root=root) == "waiting" and core.next_run(made, root=root) is None
+    assert core.tick(root=root, now=NOW + timedelta(days=30), spawn=spawn_inline)["fired"] == []
+    assert core.fire("on-build", occurrence="build-881", source="ci", root=root)["last_line"] == "event handled"
+    assert core.fire("on-build", occurrence="build-881", source="ci", root=root)["status"] == "duplicate"
+
+
+def test_the_default_spawn_really_starts_a_run(root):
+    """The one path with no test double: the tick starts `python -m whenthen fire` itself."""
+    import time
+
+    job(root, "real", "print('started by the tick')", now=NOW, every="1h")
+    fired = core.tick(root=root, now=NOW + timedelta(hours=1, minutes=1))
+    assert [f["job"] for f in fired["fired"]] == ["real"]
+    for _ in range(100):
+        records = core.runs("real", root=root)
+        if records and records[0]["status"] == "ok":
+            break
+        time.sleep(0.1)
+    assert records and records[0]["status"] == "ok", records
+    assert records[0]["last_line"] == "started by the tick" and records[0]["source"] == "tick"
+    assert records[0]["occurrence"] == "20261202T110000Z" and records[0]["late_s"] is not None
+
+
+def test_a_claimed_occurrence_whose_run_never_started_is_reported(root):
+    job(root, "lost", "print('x')", now=NOW, every="1h")
+    later = NOW + timedelta(hours=1, minutes=1)
+    core.tick(root=root, now=later, spawn=lambda occurrence, *, root: None)  # claims, starts nothing
+    made = core.get_job("lost", root=root)
+    assert core.unstarted(made, root=root, now=later + timedelta(seconds=30)) is None  # give it time
+    lost = core.unstarted(made, root=root, now=later + timedelta(minutes=5))
+    assert lost["occurrence"] == "20261202T110000Z"
+
+
+# ---- what an adversarial review found: each of these was a way to lose or double a run
+
+
+def test_a_timeout_stops_what_the_task_started_even_if_it_ignores_the_request(root, tmp_path):
+    """The task starts a child that ignores SIGTERM and exits; the child must not survive."""
+    pid_file = tmp_path / "child.pid"
+    child = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)"
+    parent = (
+        "import subprocess, sys, time; "
+        f"p = subprocess.Popen([sys.executable, '-c', {child!r}]); "
+        f"open({str(pid_file)!r}, 'w').write(str(p.pid)); time.sleep(60)"
+    )
+    made = core.make_job("stubborn", trigger=triggers.build(now=NOW, every="1h"), task=core.command_task([sys.executable, "-c", parent]), timeout_s=1.0, now=NOW)
+    core.put_job(made, root=root)
+    import whenthen.core as engine
+
+    stop = engine._stop
+    record = None
+    try:
+        engine._stop = lambda process: stop(process, patience_s=0.5)
+        record = core.fire("stubborn", root=root)
+    finally:
+        engine._stop = stop
+    assert record["status"] == "timeout"
+    assert not core._alive(int(pid_file.read_text()))
+
+
+def test_a_one_off_is_not_used_up_while_the_job_is_busy(root, spawn_inline):
+    job(root, "once", "print('ran')", now=NOW, in_="1h")
+    due = NOW + timedelta(hours=1, minutes=1)
+    busy = {"job": "once", "occurrence": "manual-x", "status": "started", "machine": __import__("socket").gethostname(), "pid": os.getpid()}
+    core._claim("once", "manual-x", busy, root=root)  # a run of this job, by this very process, is going
+    assert core.running("once", root=root)["occurrence"] == "manual-x"
+    assert core.tick(root=root, now=due, spawn=spawn_inline)["fired"] == []
+    assert core.next_run(core.get_job("once", root=root), root=root) is not None  # still to come
+    core._write_record("once", "manual-x", {**busy, "status": "ok"}, root=root)
+    assert [f["job"] for f in core.tick(root=root, now=due + timedelta(minutes=1), spawn=spawn_inline)["fired"]] == ["once"]
+
+
+def test_an_event_that_finds_the_job_busy_can_be_sent_again(root):
+    from whenthen.store import file_lock, lock_path
+
+    task = core.command_task([sys.executable, "-c", "print('handled')"])
+    core.put_job(core.make_job("evt", trigger=triggers.build(now=NOW, on_event="e"), task=task, now=NOW), root=root)
+    with file_lock(lock_path(root, "job.evt")):
+        busy = core.fire("evt", occurrence="e-1", source="hook", root=root)
+    assert (busy["status"], busy["recorded"]) == ("busy", False) and core.runs("evt", root=root) == []
+    assert core.fire("evt", occurrence="e-1", source="hook", root=root)["status"] == "ok"
+
+
+def test_a_paused_job_is_not_fired_from_outside_and_keeps_the_key(root):
+    job(root, "p", "print('x')", now=NOW, every="1h")
+    core.set_paused("p", True, root=root)
+    assert core.fire("p", occurrence="e-9", source="hook", root=root)["status"] == "paused"
+    assert core.fire("p", root=root)["status"] == "ok"  # a run asked for by hand is a decision
+    core.set_paused("p", False, root=root, now=NOW)
+    assert core.fire("p", occurrence="e-9", source="hook", root=root)["status"] == "ok"
+
+
+def test_a_one_off_paused_over_its_time_runs_after_resume(root, spawn_inline):
+    job(root, "later", "print('x')", now=NOW, in_="1h")
+    core.set_paused("later", True, root=root)
+    after = NOW + timedelta(hours=3)
+    assert core.tick(root=root, now=after, spawn=spawn_inline)["fired"] == []
+    core.set_paused("later", False, root=root, now=after)
+    assert [f["job"] for f in core.tick(root=root, now=after, spawn=spawn_inline)["fired"]] == ["later"]
+
+
+def test_a_run_that_never_started_is_started_again_a_few_times_only(root):
+    job(root, "ghost", "print('x')", now=NOW, every="1d")
+    spawned = []
+    spawn = lambda occurrence, *, root: spawned.append(occurrence["key"])  # noqa: E731  starts nothing
+    core.tick(root=root, now=NOW + timedelta(days=1, minutes=1), spawn=spawn)
+    for minute in range(4, 40, 3):
+        core.tick(root=root, now=NOW + timedelta(days=1, minutes=minute), spawn=spawn)
+    assert spawned == ["20261203T100000Z"] * (1 + core.MAX_RESPAWNS)
+    assert core.unstarted(core.get_job("ghost", root=root), root=root, now=NOW + timedelta(days=1, hours=1))
+
+
+def test_a_damaged_state_file_does_not_block_ticks_or_repairs(root, spawn_inline):
+    job(root, "good", "print('x')", now=NOW, every="1h")
+    state_file = core.data_dir(root) / "state" / "good.json"
+    state_file.parent.mkdir(parents=True, exist_ok=True)
+    state_file.write_text("")  # what a power cut can leave
+    fired = core.tick(root=root, now=NOW + timedelta(hours=1, minutes=1), spawn=spawn_inline)
+    assert fired["errors"] == [] and [f["job"] for f in fired["fired"]] == ["good"]
+    state_file.write_text("{")
+    assert core.next_run(core.get_job("good", root=root), root=root) is not None
+    core.remove_job("good", root=root)
+    assert not state_file.exists()
+
+
+def test_a_clock_set_in_the_future_does_not_silence_a_job(root, spawn_inline):
+    job(root, "steady", "print('x')", now=NOW, every="1h")
+    assert core.tick(root=root, now=NOW + timedelta(days=3650), spawn=spawn_inline)["fired"]  # the clock was wrong
+    # Back at the right time: what the wrong clock "handled" is not believed, so the
+    # job carries on instead of waiting ten years.
+    back = NOW + timedelta(hours=2, minutes=1)
+    assert [f["occurrence"] for f in core.tick(root=root, now=back, spawn=spawn_inline)["fired"]] == ["20261202T120000Z"]
+    assert core.tick(root=root, now=back + timedelta(minutes=1), spawn=spawn_inline)["fired"] == []
+    later = NOW + timedelta(hours=3, minutes=1)
+    assert [f["occurrence"] for f in core.tick(root=root, now=later, spawn=spawn_inline)["fired"]] == ["20261202T130000Z"]
+
+
+def test_any_failure_inside_fire_ends_the_record(root, tmp_path):
+    bad = tmp_path / "secrets.env"
+    bad.write_bytes(b"A=\xff\xfe\n")
+    task = core.command_task([sys.executable, "-c", "print('x')"], env_file=str(bad))
+    core.put_job(core.make_job("badenv", trigger=triggers.build(now=NOW, every="1h"), task=task, now=NOW), root=root)
+    record = core.fire("badenv", root=root)
+    assert record["status"] == "error" and "environment file" in record["detail"]
+    (tmp_path / "was-here").mkdir()
+    gone = core.command_task([sys.executable, "-c", "print('x')"], cwd=str(tmp_path / "was-here"))
+    (tmp_path / "was-here").rmdir()
+    core.put_job(core.make_job("nocwd", trigger=triggers.build(now=NOW, every="1h"), task=gone, now=NOW), root=root)
+    assert "does not exist" in core.fire("nocwd", root=root)["detail"]
+
+
+def test_records_are_pruned_on_every_path(root):
+    from whenthen.store import file_lock, lock_path
+
+    job(root, "busy", "print('x')", now=NOW, every="1h")
+    with file_lock(lock_path(root, "job.busy")):
+        for n in range(12):
+            assert core.fire("busy", occurrence=f"k{n}", root=root, keep_runs=5)["status"] == "skipped_overlap"
+    assert len(list(core.runs_dir("busy", root).glob("*.json"))) == 5
+
+
+def test_runs_of_an_earlier_definition_do_not_count_as_failures(root):
+    job(root, "x", "raise SystemExit(3)", now=NOW, every="1h")
+    assert core.fire("x", root=root)["status"] == "failed"
+    records = core.runs("x", root=root)
+    assert core.failures_in_a_row(records, since=_iso_later()) == 0 and core.failures_in_a_row(records) == 1
+
+
+def _iso_later():
+    return (datetime.now(UTC) + timedelta(minutes=1)).isoformat(timespec="seconds")
+
+
+def test_stopping_whenthen_stops_the_task_and_says_so(root, tmp_path):
+    """SIGTERM to the `fire` process: the task must not run on unrecorded and unlocked."""
+    import signal
+    import subprocess
+    import time
+
+    pid_file = tmp_path / "task.pid"
+    code = f"import os, time; open({str(pid_file)!r}, 'w').write(str(os.getpid())); time.sleep(60)"
+    job(root, "long", code, now=NOW, every="1h")
+    env = {**os.environ, "WHENTHEN_DATA_DIR": str(root)}
+    runner = subprocess.Popen([sys.executable, "-m", "whenthen", "fire", "long", "--occurrence", "o1"], env=env, stdout=subprocess.DEVNULL)
+    for _ in range(100):
+        if pid_file.exists() and pid_file.read_text():
+            break
+        time.sleep(0.1)
+    task_pid = int(pid_file.read_text())
+    runner.send_signal(signal.SIGTERM)
+    runner.wait(timeout=20)
+    (record,) = core.runs("long", root=root)
+    assert record["status"] == "interrupted" and "told to stop" in record["detail"]
+    assert not core._alive(task_pid)

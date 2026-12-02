@@ -19,14 +19,15 @@ to a log, the ordinary result is discarded.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import shlex
 import shutil
 import subprocess
 import sys
-from pathlib import Path
 
-from .store import DATA_DIR_ENV, data_dir
+from .errors import WhenthenError
+from .store import DATA_DIR_ENV, DFLT_DATA_DIR, clock_log_path, data_dir
 
 #: The comment that marks whenthen's crontab line. Only a line carrying it is ever
 #: replaced or removed; every other line of the crontab is left exactly as it was.
@@ -35,23 +36,56 @@ MARKER = "# whenthen:clock"
 _NO_SUCH_TOOL = 127
 
 
-class ClockError(RuntimeError):
+class ClockError(WhenthenError, RuntimeError):
     """The clock could not be read or written on this machine."""
 
 
+def tick_spec(*, python: str | None = None, root: str | os.PathLike | None = None) -> dict:
+    """What a clock must run each minute, in parts: ``argv``, ``env`` and the ``log`` path.
+
+    A crontab line joins them into one shell command; a launchd agent or a systemd
+    unit takes them separately. The tick's standard output is to be discarded (what
+    ran is in the run records, and the tick leaves a heartbeat); only its standard
+    error, a crash, belongs in the log.
+    """
+    pinned = root or os.environ.get(DATA_DIR_ENV)
+    spec = {
+        "argv": [python or sys.executable, "-m", "whenthen", "tick"],
+        "env": {DATA_DIR_ENV: str(pinned)} if pinned else {},
+        "log": str(clock_log_path(root)),
+    }
+    for text in (*spec["argv"], *spec["env"].values(), spec["log"]):
+        if "\n" in text or "\r" in text:
+            raise ClockError("a path with a line break in it cannot be put in a scheduler entry")
+    return spec
+
+
 def tick_command(*, python: str | None = None, root: str | os.PathLike | None = None) -> str:
-    """The shell command the clock runs each minute.
+    """The shell command the cron clock runs each minute.
 
     >>> print(tick_command(python='/usr/bin/python3', root='/data/wt'))
     WHENTHEN_DATA_DIR=/data/wt /usr/bin/python3 -m whenthen tick > /dev/null 2>> /data/wt/clock.log
+    """
+    spec = tick_spec(python=python, root=root)
+    prefix = "".join(f"{name}={shlex.quote(value)} " for name, value in spec["env"].items())
+    return f"{prefix}{shlex.join(spec['argv'])} > /dev/null 2>> {shlex.quote(spec['log'])}"
 
-    The tick's result is discarded (what ran is in the run records, and the tick
-    leaves a heartbeat); only what it writes to stderr, a crash, reaches the log.
+
+def marker_for(root: str | os.PathLike | None = None) -> str:
+    """The comment that marks the crontab line of one data root.
+
+    The default data root has the plain marker. A root that was pinned (given, or
+    set in the environment) and is another folder gets a marker of its own, so that
+    two data roots each keep their line and neither replaces the other's.
+
+    >>> marker_for('/data/wt') == marker_for('/data/wt') != marker_for('/data/other')
+    True
     """
     pinned = root or os.environ.get(DATA_DIR_ENV)
-    log = data_dir(root) / "clock.log"
-    prefix = f"{DATA_DIR_ENV}={shlex.quote(str(pinned))} " if pinned else ""
-    return f"{prefix}{shlex.quote(python or sys.executable)} -m whenthen tick > /dev/null 2>> {shlex.quote(str(log))}"
+    if not pinned or data_dir(pinned) == data_dir(DFLT_DATA_DIR):
+        return MARKER
+    digest = hashlib.sha256(str(data_dir(pinned)).encode("utf-8")).hexdigest()[:8]
+    return f"{MARKER}:{digest}"
 
 
 def cron_line(*, python: str | None = None, root: str | os.PathLike | None = None) -> str:
@@ -59,29 +93,48 @@ def cron_line(*, python: str | None = None, root: str | os.PathLike | None = Non
 
     cron turns an unescaped ``%`` into a newline, so each one is escaped.
     """
-    return f"* * * * * {tick_command(python=python, root=root).replace('%', chr(92) + '%')} {MARKER}"
+    return f"* * * * * {tick_command(python=python, root=root).replace('%', chr(92) + '%')} {marker_for(root)}"
 
 
-def without_line(crontab: str) -> str:
-    """``crontab`` with whenthen's line removed; every other line untouched.
+def _lines(crontab: str) -> list[str]:
+    """``crontab`` split on newlines only.
+
+    ``str.splitlines`` also breaks on form feeds, vertical tabs and U+2028, none of
+    which ends a crontab line: a user's command containing one would be written back
+    as two entries.
+    """
+    return crontab.split("\n")
+
+
+def _is_ours(line: str, marker: str = MARKER) -> bool:
+    """Whether ``line`` is the live entry with ``marker`` (a commented-out copy is not)."""
+    return line.startswith("* * * * * ") and line.rstrip().endswith(" " + marker)
+
+
+def without_line(crontab: str, marker: str = MARKER) -> str:
+    """``crontab`` with the line marked ``marker`` removed; every other line untouched.
 
     >>> without_line('0 1 * * * backup\\n* * * * * x # whenthen:clock\\n')
     '0 1 * * * backup\\n'
+    >>> without_line('# * * * * * x # whenthen:clock\\n')
+    '# * * * * * x # whenthen:clock\\n'
     """
-    kept = [line for line in crontab.splitlines() if not line.rstrip().endswith(MARKER)]
+    kept = [line for line in _lines(crontab) if not _is_ours(line, marker)]
+    while kept and kept[-1] == "":
+        kept.pop()
     return "\n".join(kept) + "\n" if kept else ""
 
 
-def with_line(crontab: str, line: str) -> str:
-    """``crontab`` with whenthen's line replaced by (or appended as) ``line``."""
-    return without_line(crontab) + line + "\n"
+def with_line(crontab: str, line: str, marker: str = MARKER) -> str:
+    """``crontab`` with the line marked ``marker`` replaced by (or appended as) ``line``."""
+    return without_line(crontab, marker) + line + "\n"
 
 
-def find_line(crontab: str) -> str | None:
-    """whenthen's line in ``crontab``, if it has one."""
-    for line in crontab.splitlines():
-        if line.rstrip().endswith(MARKER):
-            return line
+def find_line(crontab: str, marker: str = MARKER) -> str | None:
+    """The line marked ``marker`` in ``crontab``, if it has one."""
+    for line in _lines(crontab):
+        if _is_ours(line, marker):
+            return line.rstrip("\r")
     return None
 
 
@@ -93,6 +146,7 @@ class CronClock:
     def __init__(self, *, python: str | None = None, root: str | os.PathLike | None = None):
         self.python = python or sys.executable
         self.root = root
+        self.marker = marker_for(root)
 
     # The two methods below are the whole contact with the OS; a test replaces them.
     def read(self) -> str:
@@ -121,7 +175,7 @@ class CronClock:
     def status(self) -> dict:
         """Whether the line is installed, and what it is."""
         try:
-            found = find_line(self.read())
+            found = find_line(self.read(), self.marker)
         except ClockError as e:
             return {"clock": self.name, "installed": False, "problem": str(e)}
         status = {"clock": self.name, "installed": found is not None, "line": found}
@@ -133,17 +187,17 @@ class CronClock:
         """Add or refresh the line. Idempotent; every other crontab line is kept."""
         current = self.read()
         wanted = self.line()
-        action = "unchanged" if find_line(current) == wanted else "installed"
+        action = "unchanged" if find_line(current, self.marker) == wanted else "installed"
         if action == "installed":
-            self.write(with_line(current, wanted))
+            self.write(with_line(current, wanted, self.marker))
         return {"clock": self.name, "installed": True, "line": wanted, "action": action}
 
     def remove(self) -> dict:
         """Remove the line. Idempotent; every other crontab line is kept."""
         current = self.read()
-        had = find_line(current) is not None
+        had = find_line(current, self.marker) is not None
         if had:
-            self.write(without_line(current))
+            self.write(without_line(current, self.marker))
         return {"clock": self.name, "installed": False, "action": "removed" if had else "unchanged"}
 
 
@@ -151,9 +205,15 @@ def _run(argv: list[str], *, stdin: str | None = None) -> subprocess.CompletedPr
     """Run ``argv`` capturing text; a missing tool is exit 127, not an exception."""
     if shutil.which(argv[0]) is None:
         return subprocess.CompletedProcess(argv, _NO_SUCH_TOOL, "", f"{argv[0]}: not found")
-    return subprocess.run(argv, input=stdin, capture_output=True, text=True, check=False)
+    # surrogateescape: a crontab holding a byte that is not UTF-8 is read without an
+    # error and written back byte for byte.
+    done = subprocess.run(
+        argv, input=None if stdin is None else stdin.encode("utf-8", "surrogateescape"), capture_output=True, check=False
+    )
+    return subprocess.CompletedProcess(
+        argv, done.returncode, done.stdout.decode("utf-8", "surrogateescape"), done.stderr.decode("utf-8", "replace")
+    )
 
 
-def stamp_path(root: str | os.PathLike | None = None) -> Path:
-    """Where the tick writes the time of its last run: the clock's heartbeat."""
-    return data_dir(root) / "clock.json"
+#: name -> clock class. Each takes ``root=`` and has ``install()``, ``remove()``, ``status()``.
+CLOCKS = {CronClock.name: CronClock}

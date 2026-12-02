@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from whenthen import clock as clock_module
+from whenthen import clocks as clock_module
 from whenthen import core, tools
 from whenthen.__main__ import main
 
@@ -71,6 +71,8 @@ def test_status_names_what_is_wrong_and_what_to_do(root, clock):
     assert "has not ticked" in stale["problems"][0]
     core.tick(root=root, spawn=lambda *a, **k: None)
     assert tools.status(root=root, clock=clock)["ok"] is True
+    with pytest.raises(core.JobError, match="no clock named 'sundial'"):
+        tools.status(root=root, clock="sundial")
 
 
 def test_vocabulary_round_trip_and_expansion(root, clock, tmp_path):
@@ -145,8 +147,9 @@ def test_cron_clock_owns_exactly_one_marked_line():
     first = cron.install()
     assert first["action"] == "installed" and cron.install()["action"] == "unchanged"
     assert cron.text.startswith(others) and cron.text.count(clock_module.MARKER) == 1
-    line = clock_module.find_line(cron.text)
-    assert line == "* * * * * WHENTHEN_DATA_DIR=/data/wt /opt/py/bin/python -m whenthen tick > /dev/null 2>> /data/wt/clock.log # whenthen:clock"
+    assert cron.marker.startswith(clock_module.MARKER + ":")  # a pinned root has a marker of its own
+    line = clock_module.find_line(cron.text, cron.marker)
+    assert line == f"* * * * * WHENTHEN_DATA_DIR=/data/wt /opt/py/bin/python -m whenthen tick > /dev/null 2>> /data/wt/clock.log {cron.marker}"
     moved = FakeCrontab(cron.text, python="/new/python", root="/data/wt")
     assert "differs" in moved.status()["note"]
     assert moved.install()["action"] == "installed" and moved.text.count(clock_module.MARKER) == 1 and "/new/python" in moved.text
@@ -161,7 +164,7 @@ def test_cron_line_quotes_paths_and_escapes_percent():
 
 def test_command_line_end_to_end(root, clock, capsys, monkeypatch):
     monkeypatch.setenv("WHENTHEN_DATA_DIR", root)
-    monkeypatch.setattr(tools, "CronClock", lambda **kwargs: clock)
+    monkeypatch.setitem(clock_module.CLOCKS, "cron", lambda **kwargs: clock)
     assert main(["add", "cli-job", "--command", "echo from the cli", "--in", "10h", "--source", "me"]) == 0
     added = json.loads(capsys.readouterr().out)
     assert added["registered"] and added["clock"]["installed"]
@@ -178,12 +181,12 @@ def test_command_line_end_to_end(root, clock, capsys, monkeypatch):
 
 
 def test_bundled_skill_and_agent_install_as_links(tmp_path):
-    rows = tools.install_skills(home=str(tmp_path))
-    assert {r["name"] for r in rows} >= {"whenthen", "whenthen-keeper.md"}
+    rows = tools.install_skills(home=[str(tmp_path)])
+    assert {r["name"] for r in rows} >= {"whenthen", "whenthen-keeper"}
     assert all(r["action"] == "install" for r in rows)
     assert (tmp_path / "skills" / "whenthen" / "SKILL.md").is_file()
     assert (tmp_path / "agents" / "whenthen-keeper.md").is_file()
-    assert all(r["action"] == "ok" for r in tools.install_skills(home=str(tmp_path)))
+    assert all(r["action"] == "ok" for r in tools.install_skills(home=[str(tmp_path)]))
 
 
 def test_a_job_runs_the_script_it_was_added_with_and_no_other(root, clock, tmp_path):
@@ -244,3 +247,141 @@ def test_a_damaged_job_record_is_reported_and_hides_nothing(root, clock):
     report = tools.status(root=root, clock=clock)
     assert report["ok"] is False and report["jobs"]["unreadable"] == 2
     assert sum("cannot be read or evaluated" in line for line in report["problems"]) == 2
+
+
+def test_an_event_job_from_the_verbs(root, clock):
+    added = tools.add("on-build", command="echo built", on_event="build-finished", root=root, clock=clock)
+    assert added["registered"] and "clock" not in added and clock.installed is False  # nothing for a clock to do
+    assert added["echo"] == "on-build: runs `/bin/echo built` whenever the event 'build-finished' is fired from outside: `whenthen fire on-build --occurrence <unique id>`."
+    (row,) = tools.ls(root=root)
+    assert (row["state"], row["next"]) == ("waiting", None)
+    report = tools.status(root=root, clock=clock)
+    assert report["ok"] is True and report["jobs"]["waiting_for_an_event"] == 1
+    assert tools.fire("on-build", occurrence="Build #881", source="ci", root=root)["last_line"] == "built"
+    assert tools.show("on-build", root=root)["runs"][0]["occurrence"] == "Build #881"
+
+
+def test_status_reports_a_run_that_never_started(root, clock, monkeypatch):
+    tools.add("lost", command="echo hi", every="1m", root=root, clock=clock)
+    from datetime import datetime, timedelta, timezone
+
+    past = datetime.now(timezone.utc) - timedelta(minutes=10)
+    core.state_store(root)["lost"] = {"last_occurrence": past.isoformat(timespec="seconds"), "last_key": "20200101T000000Z", "claimed_at": past.isoformat(timespec="seconds")}
+    core.tick(root=root, now=past, spawn=lambda *a, **k: None)
+    problems = tools.status(root=root, clock=clock)["problems"]
+    assert any("its run never started" in line for line in problems), problems
+
+
+def test_text_can_be_given_directly_to_script_put_and_intent_add(root):
+    assert tools.script_put("inline", text="#!/bin/sh\necho inline\n", root=root)["script"] == "inline"
+    assert tools.intent_add(text='{"key": "k", "argv": ["echo", "{what}"]}', root=root)["key"] == "k"
+    with pytest.raises(core.JobError, match="not both"):
+        tools.script_put("both", text="#!/bin/sh\n", from_="x", root=root)
+    with pytest.raises(ValueError, match="must be a JSON object"):
+        tools.intent_add(text="[1, 2]", root=root)
+
+
+def test_every_verb_is_importable_from_the_package_and_no_plumbing_is():
+    import whenthen
+
+    assert {f.__name__ for f in tools.verbs} == set(whenthen.__all__) - {"WhenthenError"}
+    assert all(getattr(whenthen, f.__name__) is f for f in tools.verbs)
+    assert not {f.__name__ for f in tools.machine_verbs} & set(whenthen.__all__)
+
+
+def test_every_expected_error_shares_one_base():
+    from whenthen import WhenthenError, store, triggers, vocabulary
+
+    for error in (core.JobError, triggers.TriggerError, vocabulary.IntentError, store.BadName, clock_module.ClockError):
+        assert issubclass(error, WhenthenError)
+
+
+def test_crontab_handling_keeps_odd_lines_exactly():
+    odd = "0 1 * * * printf 'a\x0cb\u2028c'\n# * * * * * old # whenthen:clock\n0 2 * * * caf\udce9\r\n"
+    cron = FakeCrontab(odd, python="/py", root="/d")
+    assert cron.status()["installed"] is False  # a commented-out copy is not ours
+    cron.install()
+    assert cron.text.startswith(odd) and cron.text.count("\n") == odd.count("\n") + 1
+    cron.remove()
+    assert cron.text == odd
+
+
+def test_two_data_roots_each_keep_their_clock_line(monkeypatch):
+    monkeypatch.delenv("WHENTHEN_DATA_DIR", raising=False)
+    default = FakeCrontab("", python="/py")
+    default.install()
+    assert default.marker == clock_module.MARKER
+    other = FakeCrontab(default.text, python="/py", root="/data/B")
+    other.install()
+    third = FakeCrontab(other.text, python="/py", root="/data/C")
+    third.install()
+    assert third.text.count("\n") == 3
+    for clock_ in (FakeCrontab(third.text, python="/py"), FakeCrontab(third.text, python="/py", root="/data/B")):
+        assert clock_.status()["installed"] is True
+    other.text = third.text
+    other.remove()
+    assert FakeCrontab(other.text, python="/py").status()["installed"] and "/data/C" in other.text and "/data/B" not in other.text
+
+
+def test_a_line_break_in_a_path_never_reaches_the_crontab():
+    with pytest.raises(clock_module.ClockError, match="line break"):
+        clock_module.cron_line(python="/py", root="/tmp/x\n* * * * * touch /tmp/pwned #")
+
+
+def test_a_repeated_flag_adds_to_the_list(root, capsys, monkeypatch):
+    from whenthen.__main__ import main
+
+    monkeypatch.setenv("WHENTHEN_DATA_DIR", str(root))
+    main(["add", "a", "--command", "echo hi", "--env", "A=1", "--env", "B=x=y", "--times", "06:00", "--tz", "UTC", "--dry-run"])
+    env = json.loads(capsys.readouterr().out)["job"]["task"]["env"]
+    assert (env["A"], env["B"]) == ("1", "x=y")
+    main(["intent-add", "k", "--command", "echo {a} {b}", "--phrase", "one two", "--phrase", "three"])
+    assert json.loads(capsys.readouterr().out)["phrases"] == ["one two", "three"]
+    main(["add", "b", "--intent", "k", "--param", "a=1", "--param", "b=2", "--every", "1h", "--dry-run"])
+    assert json.loads(capsys.readouterr().out)["job"]["task"]["argv"][-2:] == ["1", "2"]
+
+
+def test_shell_syntax_in_a_command_is_pointed_out(root):
+    added = tools.add("piped", command="echo hi | wc -l", every="1h", dry_run=True, root=root)
+    assert "without a shell" in added["warnings"][0] and "'|'" in added["warnings"][0]
+    assert tools.add("plain", command="echo hi", every="1h", dry_run=True, root=root)["warnings"] == []
+
+
+def test_a_function_is_checked_where_the_job_will_run(root, tmp_path, monkeypatch):
+    (tmp_path / "only_here.py").write_text("def f():\n    return 1\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.syspath_prepend(str(tmp_path))
+    with pytest.raises(core.JobError, match="not where the job will run"):
+        tools.add("c", call="only_here:f", every="1h", dry_run=True, root=root)
+    assert tools.add("c", call="only_here:f", every="1h", cwd=str(tmp_path), dry_run=True, root=root)["job"]
+
+
+def test_expected_failures_are_one_line_not_a_traceback(root, capsys, monkeypatch):
+    from whenthen.__main__ import main
+
+    monkeypatch.setenv("WHENTHEN_DATA_DIR", str(root))
+    for argv in (
+        ["add", "a", "--command", "echo hi", "--in", "99999999d"],
+        ["add", "a", "--command", "echo hi", "--every", "600.5s"],
+        ["add", "a", "--command", "echo hi", "--times", "07:00", "--weekdays", "1-5"],
+        ["add", "a", "--command", "echo hi", "--times", "07:00", "--weekdays", "monkey"],
+        ["add", "a", "--command", "echo hi", "--at", "20261203"],
+        ["script-put", "s", "--from", "/nonexistent/file"],
+        ["intent-add", "--from", "/nonexistent.json"],
+        ["call", "os.path:basename", "--kwargs", "[1]"],
+    ):
+        try:
+            code = main(argv)
+        except SystemExit as stopped:
+            code = stopped.code
+        assert code not in (0, None), argv
+        said = capsys.readouterr().err
+        assert "Traceback" not in said and said.strip(), argv
+
+
+def test_log_shows_the_newest_run_that_has_a_log(root, clock):
+    tools.add("g", command="echo logged", every="1h", root=root, clock=clock)
+    tools.run("g", root=root)
+    core._write_record("g", "20300101T000000Z", {"job": "g", "occurrence": "20300101T000000Z", "status": "missed", "detail": "due 2h ago"}, root=root)
+    assert tools.log("g", root=root)["lines"] == ["logged"]
+    assert any("was not run" in line for line in tools.status(root=root, clock=clock)["problems"])

@@ -1,36 +1,77 @@
-"""The verbs: plain functions, JSON-ready values in and out. The single list every surface reads.
+"""The verbs: plain functions, JSON-ready values in and out. The lists every surface reads.
 
-This module is the one description of what whenthen can do. The command line
-(``python -m whenthen``) is generated from :data:`_dispatch_funcs`; an MCP server or
-an HTTP service would be generated from the same list. Nothing here prints or exits:
-a function returns a dict (or raises one of the package's errors), and the surface
-decides how to show it.
+This module is the one description of what whenthen can do. :data:`verbs` is what any
+surface may expose (a command line, an MCP server, an HTTP service);
+:data:`machine_verbs` is plumbing for the machine whenthen runs on and belongs on the
+command line only. ``python -m whenthen`` is generated from both. Nothing here prints
+or exits: a function returns a dict (or raises a
+:class:`~whenthen.errors.WhenthenError`), and the surface decides how to show it.
 
-Two keyword arguments recur and are the seams: ``root`` (the data root; default
+Two keyword arguments recur: ``root`` (the data directory; default
 ``$WHENTHEN_DATA_DIR`` or ``~/.local/share/whenthen``) and ``clock`` (what wakes the
-tick; default the cron clock). The command line hides both.
+tick: an object, or a name in :data:`whenthen.clocks.CLOCKS`; default cron). The
+command line hides both.
 """
 
 from __future__ import annotations
 
 import importlib
 import json
-import os
 import shlex
-import shutil
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
-from . import core, intents as _intents, triggers
-from .clock import ClockError, CronClock
-from .store import check_name, data_dir, write_atomic
+from . import core, triggers
+from . import vocabulary as _intents
+from ._bundled import claude_homes, install_bundled
+from .clocks import CLOCKS, ClockError
+from .store import check_name, scripts_dir, write_atomic
 
 DATA = Path(__file__).parent / "data"
 
+#: The clock used when none is named.
+DFLT_CLOCK = "cron"
+
+#: Arguments that only mean something to a shell, which a job's command never has.
+_SHELL_WORDS = ("|", "||", "&&", ";", ">", ">>", "<", "2>", "2>&1", "&")
+
+#: How long the add-time check of a ``--call`` target may take.
+CALL_CHECK_TIMEOUT_S = 30
+
 #: A job whose next occurrence is this many seconds in the past is called overdue.
 OVERDUE_SECONDS = 600
+
+
+def _clock_for(clock: Any, root) -> Any:
+    """The clock to use: an object as given, one named in ``clocks.CLOCKS``, or the default.
+
+    The one place a default clock is chosen.
+    # seam candidate: remember the installed clock's name in the heartbeat, so that
+    # `status` asks the clock that was installed rather than the default.
+    """
+    if clock is None or isinstance(clock, str):
+        name = clock or DFLT_CLOCK
+        if name not in CLOCKS:
+            raise core.JobError(f"no clock named {name!r}; this version has: {', '.join(sorted(CLOCKS))}")
+        return CLOCKS[name](root=root)
+    return clock
+
+
+def _text_from(text: str | None, from_: str | None, *, what: str) -> str:
+    """The content given directly (``text``) or to be read (``from_``: a file, ``-`` for stdin)."""
+    if text is not None and from_ is not None:
+        raise core.JobError(f"give {what} as text or with --from, not both")
+    if text is not None:
+        return text
+    if from_ in (None, "-"):
+        return sys.stdin.read()
+    try:
+        return Path(from_).expanduser().read_text(encoding="utf-8")
+    except OSError as e:
+        raise core.JobError(f"cannot read {from_}: {e.strerror or e}") from e
 
 
 def _now() -> datetime:
@@ -60,7 +101,9 @@ def _when_text(when: datetime | None, now: datetime) -> str | None:
 
 def _echo(job: dict, upcoming: list[datetime], now: datetime) -> str:
     """The one line a person checks before trusting a job."""
-    text = f"{job['name']}: runs `{shlex.join(job['task']['argv'])}` "
+    text = f"{job['name']}: runs `{core.describe_task(job['task'])}` "
+    if not triggers.can_forecast(job["trigger"]):
+        return text + triggers.describe(job["trigger"]) + f": `whenthen fire {job['name']} --occurrence <unique id>`."
     if not upcoming:
         return text + triggers.describe(job["trigger"]) + "; it will not fire again."
     if job["trigger"].get("kind") == "at":
@@ -90,13 +133,52 @@ def _task_argv(*, command, intent, script, call, params, root) -> tuple[list[str
         return _intents.expand(record, params), record.get("cwd"), None
     if script:
         name, *rest = shlex.split(script)
-        path = data_dir(root) / "scripts" / check_name(name, what="script name")
+        path = scripts_dir(root) / check_name(name, what="script name")
         if not path.is_file():
             raise core.JobError(f"no script named {name!r}; store it first with `whenthen script-put {name} --from <file>`")
         return [str(path), *rest], None, core.file_sha256(path)
-    _resolve(call)  # an import that fails should fail now, not at 3 a.m.
+    _resolve(call)  # a misspelt name fails here; add() then checks it where the job will run
     argv = [sys.executable, "-m", "whenthen", "call", call]
     return argv + (["--kwargs", json.dumps(params, sort_keys=True)] if params else []), None, None
+
+
+def _shell_warnings(argv: list[str]) -> list[str]:
+    """Say so when a command looks written for a shell: it is not run by one."""
+    odd = [a for a in argv[1:] if a in _SHELL_WORDS or a.startswith(("$", "~")) or "$(" in a or "`" in a]
+    if not odd:
+        return []
+    return [
+        f"the command is run without a shell, so {', '.join(repr(a) for a in odd[:4])} "
+        "reach the program as plain arguments (no pipe, no redirection, no $VARIABLE, no ~): "
+        "for more than one program with arguments, store a script (`whenthen script-put`) and use --script"
+    ]
+
+
+def _check_call_where_it_runs(ref: str, task: dict) -> None:
+    """Import a ``--call`` target the way the run will: its folder, its small environment.
+
+    The process adding the job may find the module (the current folder is on its
+    path) when the run, started in another folder with a pinned environment, will not.
+    """
+    try:
+        env = core.task_environment(task, name="check", occurrence="check")
+    except (OSError, ValueError):
+        env = core.task_environment({**task, "env_file": None}, name="check", occurrence="check")
+    cwd = task.get("cwd") or env.get("HOME")
+    try:
+        done = subprocess.run(
+            [task["argv"][0], "-m", "whenthen", "call", ref, "--check"],
+            cwd=cwd if cwd and Path(cwd).is_dir() else None, env=env, capture_output=True, text=True,
+            timeout=CALL_CHECK_TIMEOUT_S, check=False,
+        )  # fmt: skip
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise core.JobError(f"could not check {ref!r} where the job will run: {e}") from e
+    if done.returncode != 0:
+        why = (done.stderr.strip().splitlines() or ["no reason given"])[-1]
+        raise core.JobError(
+            f"{ref!r} can be imported here but not where the job will run (folder {cwd}, a small fixed environment): {why}. "
+            "Install the package for this interpreter, or give the job its folder with --cwd"
+        )
 
 
 def add(
@@ -106,7 +188,7 @@ def add(
     intent: str | None = None,
     script: str | None = None,
     call: str | None = None,
-    param: list[str] = (),
+    param: list[str] | None = None,
     at: str | None = None,
     in_: str | None = None,
     every: str | None = None,
@@ -116,8 +198,9 @@ def add(
     days: str | None = None,
     months: str | None = None,
     tz: str | None = None,
+    on_event: str | None = None,
     cwd: str | None = None,
-    env: list[str] = (),
+    env: list[str] | None = None,
     env_file: str | None = None,
     timeout: str | None = None,
     grace: str | None = None,
@@ -140,6 +223,8 @@ def add(
     from now: 10h, 1h30m), ``every`` (an interval: 30m, 1d), ``cron`` (five fields), or
     ``times`` (HH:MM, several with commas) with optional ``weekdays``, ``days``,
     ``months``. ``tz`` is an IANA zone for wall-clock times; default this machine's.
+    Or ``on_event`` (a name): no time at all, the job runs only when something
+    outside calls ``whenthen fire <job> --occurrence <unique id>``.
 
     ``dry_run`` checks everything and stores nothing. ``timeout`` and ``grace`` are
     durations. ``source`` and ``quote`` record who asked, and in which words.
@@ -150,9 +235,11 @@ def add(
     task = core.command_task(argv, cwd=cwd or intent_cwd, env=_pairs(env, what="--env"), env_file=env_file)
     if script_hash:  # the job runs this script and no other: fire() refuses a changed one
         task["script_sha256"] = script_hash
+    if call:
+        _check_call_where_it_runs(call, task)
     trigger = triggers.build(
         now=now, at=at, in_=in_, every=every, cron=cron, times=times,
-        weekdays=weekdays, days=days, months=months, tz=tz,
+        weekdays=weekdays, days=days, months=months, tz=tz, on_event=on_event,
     )  # fmt: skip
     job = core.make_job(
         name,
@@ -172,14 +259,15 @@ def add(
         "echo": _echo(job, upcoming, now),
         "next": [w.isoformat(timespec="seconds") for w in upcoming],
         "job": job,
-        "warnings": [],
+        "warnings": _shell_warnings(shlex.split(command)) if command else [],
     }
     if dry_run:
         return result
     core.put_job(job, replace=replace, root=root)
     result["registered"] = True
     try:
-        result["clock"] = (clock or CronClock(root=root)).install()
+        if triggers.can_forecast(trigger):  # a job that waits for an event needs no clock
+            result["clock"] = _clock_for(clock, root).install()
     except ClockError as e:
         result["clock"] = {"installed": False, "problem": str(e)}
         result["warnings"].append(f"the job is stored but nothing will run it: {e}")
@@ -193,8 +281,8 @@ def _read_jobs(root) -> tuple[list[dict], list[dict]]:
     for name in store:
         try:
             job = store[name]
-            core.next_run(job, root=root)
-            shlex.join(job["task"]["argv"])
+            core.job_state(job, root=root)
+            core.describe_task(job["task"])
             good.append(job)
         except Exception as e:  # a damaged record must not hide the others
             unreadable.append({"name": name, "state": "unreadable", "error": f"{type(e).__name__}: {e}"})
@@ -203,15 +291,15 @@ def _read_jobs(root) -> tuple[list[dict], list[dict]]:
 
 def _summary(job: dict, *, root, now: datetime) -> dict:
     latest = core.runs(job["name"], limit=1, root=root)
-    nxt = core.next_run(job, root=root)
-    state = "paused" if job.get("paused") else ("done" if nxt is None else "active")
+    nxt = core.next_run(job, root=root, now=now)
+    state = core.job_state(job, root=root, now=now)
     return {
         "name": job["name"],
         "state": state,
         "when": triggers.describe(job["trigger"]),
         "next": _when_text(nxt, now),
         "last": f"{latest[0]['status']} at {latest[0].get('started_at') or latest[0].get('scheduled_for')}" if latest else None,
-        "command": shlex.join(job["task"]["argv"]),
+        "command": core.describe_task(job["task"]),
     }
 
 
@@ -227,7 +315,7 @@ def show(name: str, *, root: str | None = None) -> dict:
     """One job in full: its record, its echo line, its next fire times and its latest runs."""
     now = _now()
     job = core.get_job(name, root=root)
-    nxt = core.next_run(job, root=root)
+    nxt = core.next_run(job, root=root, now=now)
     upcoming = [nxt, *triggers.upcoming(job["trigger"], after=max(nxt, now), count=2)] if nxt else []
     return {
         **_summary(job, root=root, now=now),
@@ -273,9 +361,11 @@ def runs(name: str, *, limit: int = 10, root: str | None = None) -> list[dict]:
 def log(name: str, *, occurrence: str | None = None, lines: int = 40, root: str | None = None) -> dict:
     """The end of a run's log (the latest run, or the one with ``occurrence``)."""
     records = core.runs(name, limit=200, root=root)
-    chosen = next((r for r in records if occurrence in (None, r["occurrence"])), None)
-    if chosen is None or not chosen.get("log"):
-        raise core.JobError(f"no run with a log found for {name!r}")
+    wanted = [r for r in records if occurrence in (None, r["occurrence"])]
+    chosen = next((r for r in wanted if r.get("log") and Path(r["log"]).is_file()), None)
+    if chosen is None:
+        why = f"; the latest is {wanted[0]['status']!r}, which ran nothing" if wanted else ""
+        raise core.JobError(f"no run with a log found for {name!r}{why}")
     try:
         text = Path(chosen["log"]).read_text(encoding="utf-8", errors="replace").splitlines()[-lines:]
     except OSError:
@@ -291,8 +381,8 @@ def status(*, root: str | None = None, clock: Any = None) -> dict:
     """
     now = _now()
     jobs, unreadable = _read_jobs(root)
-    active = [j for j in jobs if not j.get("paused") and core.next_run(j, root=root) is not None]
-    installed = (clock or CronClock(root=root)).status()
+    active = [j for j in jobs if core.job_state(j, root=root, now=now) == "active"]
+    installed = _clock_for(clock, root).status()
     beat = core.clock_heartbeat(root=root, now=now)
     problems = []
     if active and not installed.get("installed"):
@@ -313,11 +403,16 @@ def status(*, root: str | None = None, clock: Any = None) -> dict:
     failing, overdue = [], []
     for job in jobs:
         records = core.runs(job["name"], limit=10, root=root)
-        streak = core.failures_in_a_row(records)
+        streak = core.failures_in_a_row(records, since=job.get("created_at"))
         if streak:
             failing.append({"name": job["name"], "failures_in_a_row": streak, "last": records[0]["status"], "last_line": records[0].get("last_line", "")})
             problems.append(f"{job['name']}: the last {streak} run(s) failed ({records[0]['status']}): `whenthen log {job['name']}`")
-        nxt = None if job.get("paused") else core.next_run(job, root=root)
+        if records and records[0]["status"] == "missed":
+            problems.append(f"{job['name']}: the latest occurrence was not run ({records[0].get('detail', 'missed')}): `whenthen run {job['name']}` to run it now")
+        lost = core.unstarted(job, root=root, now=now)
+        if lost:
+            problems.append(f"{job['name']}: the occurrence {lost['occurrence']} was claimed at {lost['claimed_at']} and its run never started: read the end of the clock log, then `whenthen run {job['name']}`")
+        nxt = None if job.get("paused") else core.next_run(job, root=root, now=now)
         if nxt is not None and (now - nxt).total_seconds() > OVERDUE_SECONDS:
             overdue.append({"name": job["name"], "due": nxt.isoformat(timespec="seconds")})
             problems.append(f"{job['name']}: due {triggers.format_duration((now - nxt).total_seconds())} ago and not run")
@@ -325,7 +420,7 @@ def status(*, root: str | None = None, clock: Any = None) -> dict:
         "ok": not problems,
         "problems": problems,
         "clock": {**installed, **beat},
-        "jobs": {"total": len(jobs) + len(unreadable), "active": len(active), "paused": sum(1 for j in jobs if j.get("paused")), "unreadable": len(unreadable)},
+        "jobs": {"total": len(jobs) + len(unreadable), "active": len(active), "paused": sum(1 for j in jobs if j.get("paused")), "waiting_for_an_event": sum(1 for j in jobs if core.job_state(j, root=root) == "waiting"), "unreadable": len(unreadable)},
         "failing": failing,
         "overdue": overdue,
     }
@@ -355,7 +450,7 @@ def fire(
 
 def clock(action: str = "status", *, root: str | None = None, clock: Any = None) -> dict:
     """The clock that wakes whenthen each minute: ``status``, ``install`` or ``remove``."""
-    it = clock or CronClock(root=root)
+    it = _clock_for(clock, root)
     if action not in ("status", "install", "remove"):
         raise core.JobError(f"the clock takes status, install or remove; got {action!r}")
     if action != "status":
@@ -384,26 +479,30 @@ def intent_add(
     key: str | None = None,
     *,
     command: str | None = None,
-    phrase: list[str] = (),
+    phrase: list[str] | None = None,
     description: str = "",
     cwd: str | None = None,
     contributed_by: str | None = None,
+    text: str | None = None,
     from_: str | None = None,
     replace: bool = False,
     root: str | None = None,
 ) -> dict:
-    """Add an intent to the vocabulary, from flags or from a JSON document (``from_``, ``-`` for stdin).
+    """Add an intent to the vocabulary, from flags or from a JSON document.
 
     ``command`` is a template: ``{name}`` is a required parameter, an argument that is
     exactly ``{name?}`` an optional one, ``{python}`` the interpreter running whenthen.
+    The JSON document (how a package contributes its entry) is given as ``text``, or
+    read from ``from_``: a file, or ``-`` for standard input.
     """
     core.refuse_inside_a_run("change the vocabulary")
-    if from_:
-        text = sys.stdin.read() if from_ == "-" else Path(from_).expanduser().read_text(encoding="utf-8")
+    if text is not None or from_:
         try:
-            given = json.loads(text)
+            given = json.loads(_text_from(text, from_, what="the intent"))
         except ValueError as e:
-            raise _intents.IntentError(f"{from_} is not a JSON document: {e}") from e
+            raise _intents.IntentError(f"the intent is not a JSON document: {e}") from e
+        if not isinstance(given, dict):
+            raise _intents.IntentError("the intent document must be a JSON object")
         record = _intents.make_intent(
             key or given.get("key", ""),
             argv=given.get("argv") or shlex.split(given.get("command", "")),
@@ -416,7 +515,7 @@ def intent_add(
         if not key or not command:
             raise _intents.IntentError("an intent needs a key and a --command (or --from a JSON document)")
         record = _intents.make_intent(
-            key, argv=shlex.split(command), phrases=list(phrase), description=description, cwd=cwd, contributed_by=contributed_by
+            key, argv=shlex.split(command), phrases=list(phrase or ()), description=description, cwd=cwd, contributed_by=contributed_by
         )
     store = _intents.intents_store(root)
     if record["key"] in store and not replace:
@@ -433,8 +532,13 @@ def intent_rm(key: str, *, root: str | None = None) -> dict:
     return {"removed": key}
 
 
-def script_put(name: str, *, from_: str = "-", replace: bool = False, root: str | None = None) -> dict:
-    """Store a script under the data root so a job can point at it (``from_``: a file, or ``-`` for stdin).
+def script_put(
+    name: str, *, text: str | None = None, from_: str | None = None, replace: bool = False, root: str | None = None
+) -> dict:
+    """Store a script under the data root so a job can point at it.
+
+    The script is given as ``text``, or read from ``from_``: a file, or ``-`` (the
+    default) for standard input.
 
     For work that is more than one program with arguments: several steps, a pipe, a
     condition. The script must start with a ``#!`` line. It is stored executable and
@@ -445,18 +549,17 @@ def script_put(name: str, *, from_: str = "-", replace: bool = False, root: str 
     it is added again (``needs_re_adding`` lists them).
     """
     core.refuse_inside_a_run("store or change scripts")
-    text = sys.stdin.read() if from_ == "-" else Path(from_).expanduser().read_text(encoding="utf-8")
+    text = _text_from(text, from_, what="the script")
     if not text.startswith("#!"):
         raise core.JobError("a script must start with a #! line (for example #!/bin/sh) so it can be run directly")
-    path = data_dir(root) / "scripts" / check_name(name, what="script name")
+    path = scripts_dir(root) / check_name(name, what="script name")
     if path.exists() and not replace:
         raise core.JobError(f"a script named {name!r} exists; pass --replace to change it (jobs using it must then be added again)")
+    jobs, _ = _read_jobs(root)  # read before writing: a damaged record must not stop half-way
     write_atomic(path, text if text.endswith("\n") else text + "\n", mode=0o700)
     digest = core.file_sha256(path)
     stale = sorted(
-        job["name"]
-        for job in core.jobs_store(root).values()
-        if job["task"]["argv"][0] == str(path) and job["task"].get("script_sha256") != digest
+        job["name"] for job in jobs if job["task"]["argv"][0] == str(path) and job["task"].get("script_sha256") != digest
     )
     return {"script": name, "path": str(path), "sha256": digest, "needs_re_adding": stale, "use": f"whenthen add <job> --script {name} ..."}
 
@@ -476,16 +579,22 @@ def _resolve(ref: str):
     return target
 
 
-def call(ref: str, *, kwargs: str | None = None) -> Any:
+def call(ref: str, *, kwargs: str | None = None, check: bool = False) -> Any:
     """Call a Python function (``package.module:function``) with JSON keyword arguments.
 
     What a job made with ``--call`` runs. An exception is the run's failure.
+    ``check`` only finds the function and calls nothing.
     """
     try:
         given = json.loads(kwargs) if kwargs else {}
     except ValueError as e:
         raise core.JobError(f"--kwargs is not JSON: {e}") from e
-    result = _resolve(ref)(**given)
+    if not isinstance(given, dict):
+        raise core.JobError("--kwargs must be a JSON object of keyword arguments")
+    target = _resolve(ref)
+    if check:
+        return {"found": ref}
+    result = target(**given)
     try:
         json.dumps(result)
     except TypeError:
@@ -493,32 +602,27 @@ def call(ref: str, *, kwargs: str | None = None) -> Any:
     return result
 
 
-def install_skills(*, home: str | None = None, force: bool = False, dry_run: bool = False) -> list[dict]:
-    """Link the bundled skill and agent into a Claude Code home (default ``~/.claude``). Idempotent.
+def install_skills(*, home: list[str] | None = None, force: bool = False, dry_run: bool = False) -> list[dict]:
+    """Link the bundled skill and agent into Claude Code homes. Idempotent.
 
+    ``home`` names one or more homes; by default every home on this machine
+    (``~/.claude``, any ``~/.claude-*`` that has skills, ``$CLAUDE_CONFIG_DIR``).
     Something else already at a name is reported as ``conflict`` and left alone
     unless ``force``.
     """
-    target = Path(home or os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude").expanduser()
-    assets = [(p, target / "skills" / p.name) for p in sorted((DATA / "skills").iterdir()) if p.is_dir()]
-    assets += [(p, target / "agents" / p.name) for p in sorted((DATA / "agents").glob("*.md"))]
-    rows = []
-    for src, dest in assets:
-        linked = dest.is_symlink() and Path(os.readlink(dest)).resolve() == src.resolve()
-        exists = dest.exists() or dest.is_symlink()
-        action = "ok" if linked else ("conflict" if exists and not force else "install")
-        if action == "install" and not dry_run:
-            if exists:
-                dest.unlink() if dest.is_symlink() or dest.is_file() else shutil.rmtree(dest)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            os.symlink(src, dest, target_is_directory=src.is_dir())
-        rows.append({"name": src.name, "to": str(dest), "action": action})
-    return rows
+    homes = [home] if isinstance(home, str) else list(home or ())
+    return install_bundled(DATA, homes=homes or claude_homes(), force=force, dry_run=dry_run)
 
 
-#: The single list the command line (and any later surface) is generated from.
-_dispatch_funcs = [
+#: What whenthen does, as functions any surface may expose (a command line, an MCP
+#: server, an HTTP service): the single list they are generated from.
+verbs = [
     add, ls, show, rm, pause, resume, run, runs, log, status,
-    clock, intents, intent_add, intent_rm, script_put, install_skills,
-    tick, fire, call,
+    intents, intent_add, intent_rm, script_put, fire,
 ]  # fmt: skip
+
+#: Plumbing for the machine whenthen runs on. Command line only: these install or
+#: remove an OS entry, run arbitrary importable code, or write into a Claude home.
+machine_verbs = [clock, tick, call, install_skills]
+
+_dispatch_funcs = [*verbs, *machine_verbs]

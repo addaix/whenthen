@@ -17,13 +17,18 @@ when it wakes.
 'at 07:00 on mon, tue, wed, thu, fri (UTC)'
 
 The verbs live in :mod:`whenthen.tools` (``add``, ``ls``, ``status``, ``run``, ...)
-and on the command line as ``python -m whenthen <verb>``.
+and on the command line as ``python -m whenthen <verb>``. Every verb in
+``tools.verbs`` is importable from here; a test keeps the two lists the same.
 """
 
-from .core import JobError, fire, make_job, put_job, tick
+from .errors import WhenthenError
 from .tools import (
     add,
+    fire,
     intent_add,
+    intent_rm,
+    intents,
+    log,
     ls,
     pause,
     resume,
@@ -34,18 +39,17 @@ from .tools import (
     show,
     status,
 )
-from .triggers import TriggerError
 
 __all__ = [
-    "JobError",
-    "TriggerError",
+    "WhenthenError",
     "add",
     "fire",
     "intent_add",
+    "intent_rm",
+    "intents",
+    "log",
     "ls",
-    "make_job",
     "pause",
-    "put_job",
     "resume",
     "rm",
     "run",
@@ -53,5 +57,4 @@ __all__ = [
     "script_put",
     "show",
     "status",
-    "tick",
 ]

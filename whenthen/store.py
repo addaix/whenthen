@@ -25,19 +25,45 @@ from collections.abc import MutableMapping
 from pathlib import Path
 from typing import Any, Iterator
 
+from .errors import WhenthenError
+
 DATA_DIR_ENV = "WHENTHEN_DATA_DIR"
 
 _NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,79}")
 
 
-class BadName(ValueError):
+class BadName(WhenthenError, ValueError):
     """A name that cannot be used as a job, intent or script name."""
+
+
+#: Where the records live when nothing says otherwise.
+DFLT_DATA_DIR = "~/.local/share/whenthen"
 
 
 def data_dir(root: str | os.PathLike | None = None) -> Path:
     """The data root: ``root``, else ``$WHENTHEN_DATA_DIR``, else ``~/.local/share/whenthen``."""
-    chosen = root or os.environ.get(DATA_DIR_ENV) or "~/.local/share/whenthen"
+    chosen = root or os.environ.get(DATA_DIR_ENV) or DFLT_DATA_DIR
     return Path(chosen).expanduser()
+
+
+def lock_path(root: str | os.PathLike | None, name: str) -> Path:
+    """The lock file called ``name`` (``tick``, or ``job.<job name>``)."""
+    return data_dir(root) / "locks" / f"{name}.lock"
+
+
+def scripts_dir(root: str | os.PathLike | None = None) -> Path:
+    """Where stored scripts live."""
+    return data_dir(root) / "scripts"
+
+
+def heartbeat_path(root: str | os.PathLike | None = None) -> Path:
+    """Where the tick writes the time of its last run."""
+    return data_dir(root) / "clock.json"
+
+
+def clock_log_path(root: str | os.PathLike | None = None) -> Path:
+    """Where a crash of the tick, or of a run it started, is appended."""
+    return data_dir(root) / "clock.log"
 
 
 def check_name(name: str, *, what: str = "name") -> str:
@@ -61,6 +87,8 @@ def write_atomic(path: Path, text: str, *, mode: int = 0o600) -> None:
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as f:
             f.write(text)
+            f.flush()
+            os.fsync(f.fileno())  # a power cut must not leave an empty record behind
         os.chmod(temp, mode)
         os.replace(temp, path)
     except BaseException:
@@ -90,6 +118,20 @@ class JsonFiles(MutableMapping):
             return json.loads(self._path(key).read_text(encoding="utf-8"))
         except (FileNotFoundError, BadName):
             raise KeyError(key) from None
+
+    def __contains__(self, key: object) -> bool:
+        """Whether a record file exists for ``key``, readable or not."""
+        try:
+            return isinstance(key, str) and self._path(key).is_file()
+        except BadName:
+            return False
+
+    def get(self, key: str, default: Any = None) -> Any:
+        """The record, or ``default`` when it is missing or cannot be decoded."""
+        try:
+            return self[key]
+        except (KeyError, ValueError, OSError):
+            return default
 
     def __setitem__(self, key: str, value: Any) -> None:
         write_atomic(self._path(key), json.dumps(value, indent=2, sort_keys=True) + "\n")
@@ -122,18 +164,10 @@ def file_lock(path: str | os.PathLike) -> Iterator[bool]:
     with open(path, "a") as handle:
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
+        except BlockingIOError:  # taken; any other error (no locks on this file system) is raised
             yield False
             return
         try:
             yield True
         finally:
             fcntl.flock(handle, fcntl.LOCK_UN)
-
-
-def is_locked(path: str | os.PathLike) -> bool:
-    """Whether another process holds the lock on ``path`` right now."""
-    if not Path(path).exists():
-        return False
-    with file_lock(path) as mine:
-        return not mine

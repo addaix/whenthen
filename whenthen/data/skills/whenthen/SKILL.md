@@ -30,8 +30,8 @@ Add or change a job only on **the owner's own words**, and only within what they
 ## 3. What to run: four forms, in this order of preference
 
 1. **A vocabulary entry.** Run `whenthen intents` first. If what the owner said matches an entry's phrases, use it: `--intent <key>`, parameters as `--param name=value`.
-2. **One existing command**: `--command "program arg arg"`. No shell syntax: no pipes, `&&`, redirection, `~` or `$VAR` (use `--cwd`, `--env NAME=value`). The program is looked up now and stored with its full path.
-3. **A Python function**: `--call package.module:function`, keyword arguments as `--param name=value`. It runs under the interpreter you are using now, so use the one that has the package.
+2. **One existing command**: `--command "program arg arg"`. No shell syntax: no pipes, `&&`, redirection, `~` or `$VAR` (use `--cwd`, `--env NAME=value`); when the command contains some, the result's `warnings` says so, and a warning there is never to be passed over. The program is looked up now and stored with its full path.
+3. **A Python function**: `--call package.module:function`, keyword arguments as `--param name=value`. It runs under the interpreter you are using now, so use the one that has the package. The function is imported once at add time the way the run will find it (in the job's folder, with the job's small environment); if that fails, install the package for that interpreter or give `--cwd`.
 4. **Anything with several steps**: write a script, store it with `whenthen script-put <name> --from <file>` (it must start with a `#!` line), then `--script "<name> arg arg"`. Never point a job at a file in a scratch or temporary folder: it will be gone when the job fires. If the steps belong to one package, that package should have a command for them: say so, and file the issue.
 
 A task that needs an agent rather than a program is still a command: `claude -p "<prompt>"` with explicit limits. Read `references/agent-tasks.md` before scheduling one, and always get the owner's yes first (step 3 below): it acts with the owner's rights and nobody watching.
@@ -51,12 +51,14 @@ You do the reading; the command does not parse English. Use exactly one form.
 | at 3pm (the next time it is 3pm) | `--at 15:00` |
 | every 30 minutes, every 90 minutes, every 2 days | `--every 30m`, `--every 90m`, `--every 2d` (first run one interval from now) |
 | every day at 7, every morning | `--times 07:00` (when "morning" has no hour and the job is harmless, pick one and say which; otherwise ask once) |
-| weekdays at 6 and 18 | `--times 06:00,18:00 --weekdays mon-fri` |
+| weekdays at 6 and 18 | `--times 06:00,18:00 --weekdays mon-fri` (weekdays by name only: a number is refused, because tools disagree on which day it means) |
 | the 1st and 15th at 9 | `--times 09:00 --days 1,15` |
 | Mondays in summer at 8 | `--times 08:00 --weekdays mon --months jun-aug` |
 | a cron expression the owner wrote | `--cron "0 6 * * 1-6"` (it is converted; check the echo) |
 
-Add `--tz Europe/Paris` (an IANA name) only when the owner named a place or a zone. What cannot be said yet: "every other Friday", "the last day of the month", "the first Monday", and any condition that is not a time ("when the build finishes", "when I get home"). Say so in one line and offer the nearest thing that can be said; do not approximate silently.
+Add `--tz Europe/Paris` (an IANA name) only when the owner named a place or a zone; without it the job stores this machine's zone, by name, when it is added. What cannot be said yet: "every other Friday", "the last day of the month", "the first Monday", and a condition that whenthen itself would have to watch ("when the build finishes", "when I get home"). Say so in one line and offer the nearest thing that can be said; do not approximate silently.
+
+When another program already knows the moment (a build script, a hook, a phone shortcut), the job can wait for it instead of for a time: `--on-event <name>`. Nothing runs until that program calls `whenthen fire <job> --occurrence <an id unique to this event>`; the same id never runs twice. The clock plays no part.
 
 ## 5. The procedure: check, read back, add, test
 
@@ -73,7 +75,9 @@ whenthen add nightly-sync --intent update-correspondences --times 03:30 \
 5. **Test it when running it now is harmless** (it only reads, or is safe to repeat): `whenthen run <name>` runs it once, exactly as the clock will, and returns the status and the log's last line. If it is not harmless to run now, say that it was not tested.
 6. **Repeat the `echo` line to the owner word for word.** It is how a misread time gets caught. If you chose something the owner did not say (an hour for "morning", a zone), say that too. For a recurring job, say once that a failure will not announce itself: `whenthen status` shows it.
 
-Other options: `--timeout 30m` stops a run that goes on longer; `--grace 1h` skips an occurrence that would start later than that (default: run it once, however late); `--overlap allow` lets a run start while the previous one is going (default: skip, and record it); `--cwd <dir>`; `--replace` to change an existing job.
+A list option takes several values after one flag or is repeated, as you prefer: `--env A=1 B=2` and `--env A=1 --env B=2` are the same.
+
+Other options: `--timeout 30m` stops a run that goes on longer (and everything the run started); `--grace 1h` skips an occurrence that would start later than that (default: run it once, however late); `--overlap allow` lets a run start while the previous one is going (default: skip, and record it); `--cwd <dir>`; `--replace` to change an existing job.
 
 ## 6. Looking after jobs
 
@@ -89,7 +93,7 @@ whenthen clock           # the clock itself: status | install | remove
 
 Never paste a raw job record or a command's JSON into an issue, a pull request or a message: it holds the machine's name, absolute paths, the `PATH` and the owner's quoted words. Quote the `echo` line.
 
-Start any "is it working?" question with `whenthen status`: `ok` is true when there is nothing to look at, and each line of `problems` says what is wrong and which command shows more. A job that keeps failing, a clock that stopped ticking and a job that is overdue are the three things it reports.
+Start any "is it working?" question with `whenthen status`: `ok` is true when there is nothing to look at, and each line of `problems` says what is wrong and which command shows more. It reports a clock that is not installed or stopped ticking, a job that keeps failing, a job that is overdue, an occurrence that was skipped as too late or whose run never started, and a record that cannot be read.
 
 ## 7. The vocabulary
 
@@ -108,7 +112,8 @@ whenthen intent-add update-correspondences \
 
 - Times are honoured to the minute, and only while the machine is awake; what came due during sleep runs once on waking (`late_s` in the run record says how late).
 - Jobs run on the machine where they were added. Another machine is the same command run there.
-- The clock is cron. Tasks are commands. Conditions other than time are not evaluated yet (an outside program can already fire a job: `whenthen fire <name> --occurrence <unique-id>`).
+- The clock is cron. Tasks are commands. whenthen watches no condition other than time yet; a job can wait for an event that an outside program sends (`--on-event`, then `whenthen fire <name> --occurrence <unique-id>`).
+- A one-off that comes due while the same job is running waits for it. A recurring job's occurrence is skipped instead, and recorded.
 - Nothing tells the owner about a failure by itself: `whenthen status` has to be asked.
 
 ## 9. When to hand over to the keeper
