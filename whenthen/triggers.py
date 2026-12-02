@@ -56,6 +56,9 @@ MIN_EVERY_SECONDS = 60
 #: The longest duration accepted (ten years): beyond it the arithmetic is a typo, not a plan.
 MAX_DURATION_SECONDS = 10 * 366 * 86400
 
+#: A one-off further away than this is refused: a typo in the year, not a plan.
+MAX_YEARS_AWAY = 100
+
 _FULL_WEEKDAYS = (
     "monday",
     "tuesday",
@@ -198,6 +201,8 @@ def parse_instant(text: str, *, now: datetime, tz: str | None = None) -> datetim
         when = datetime.fromisoformat(text.replace("Z", "+00:00").replace(" ", "T"))
     except ValueError as e:
         raise problem from e
+    if abs(when.year - now.year) > MAX_YEARS_AWAY:  # also keeps zone arithmetic inside the calendar
+        raise TriggerError(f"{text!r} is more than {MAX_YEARS_AWAY} years away: check the year")
     return when if when.tzinfo is not None else _aware(when, zone)
 
 
