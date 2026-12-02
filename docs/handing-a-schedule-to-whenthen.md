@@ -65,3 +65,5 @@ On macOS the launchd clock gives a run what the logged-in user has, the login Ke
 ## Checking the move
 
 `whenthen status` is `ok` when the clock ticks and no job is failing or overdue. After a day, `whenthen runs <job>` should show the expected number of `ok` runs started by the tick, and the old entry should be neither loaded nor on disk.
+
+Compare how long a run takes, too, on the day of the move: `duration_s` of a run started by the tick (not one you started by hand, which runs with your shell's priority) against what the old entry's log shows. A job that became several times slower is being limited or is contending with another one, and a slow job that reaches its `--timeout` is stopped on every run while `whenthen status` still shows the clock ticking. Look at this within the hour for a job that runs every minute; a daily check is too late for it.
