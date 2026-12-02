@@ -127,6 +127,8 @@ Conditions that whenthen itself watches (a state, a place) are the next phase: e
 
 The reasoning is in [the decision record](); the evidence in [the research]().
 
+A package that installs its own launchd agent, systemd timer or crontab line can hand that schedule over: [how]().
+
 ## Limits
 
 - Times are honoured to the minute, and only while the machine is awake.

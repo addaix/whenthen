@@ -1,4 +1,4 @@
-> built 2026-12-02 14:50 UTC from 937f13d (main) · whenthen 0.0.4. Details: build_info.json
+> built 2026-12-02 17:34 UTC from 93a6ed5 (main) · whenthen 0.0.5. Details: build_info.json
 
 # index.html.md
 
@@ -130,6 +130,8 @@ A job is `(trigger, task, policy)`. One function, `fire(job, occurrence)`, runs 
 Conditions that whenthen itself watches (a state, a place) are the next phase: each is one more entry in `KINDS`.
 
 The reasoning is in [the decision record](); the evidence in [the research]().
+
+A package that installs its own launchd agent, systemd timer or crontab line can hand that schedule over: [how]().
 
 ## Limits
 
@@ -393,12 +395,17 @@ True
 whenthen’s launchd agent as the dict its file holds: the tick, every minute.
 
 `AbandonProcessGroup` keeps launchd from ending the runs a tick started when the
-tick itself exits a moment later.
+tick itself exits a moment later. `ProcessType` is `Interactive`: without it,
+launchd applies its light limits to the agent and every run it starts, throttling
+their CPU and disk, and a job that takes half a minute in a shell runs past its
+timeout (a courier that walks a few hundred session folders did, every minute).
 
 ```pycon
 >>> agent = launchd_agent(python='/usr/bin/python3', root='/data/wt')
 >>> agent['ProgramArguments'], agent['StartInterval'], agent['EnvironmentVariables']
 (['/usr/bin/python3', '-m', 'whenthen', 'tick'], 60, {'WHENTHEN_DATA_DIR': '/data/wt'})
+>>> agent['ProcessType']
+'Interactive'
 ```
 
 * **Return type:**
@@ -1940,18 +1947,16 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-02 14:50 UTC** from commit <a href="https://github.com/thorwhalen/whenthen/commit/937f13dc59c85d20075f49610ebf57d2775181ce"><code>937f13d</code></a> on branch <code>main</code>, for **whenthen 0.0.4** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-02 17:34 UTC** from commit <a href="https://github.com/thorwhalen/whenthen/commit/93a6ed5a88d916caeb95cd31243fd3f558b36170"><code>93a6ed5</code></a> on branch <code>main</code>, for **whenthen 0.0.5** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.4) is behind the latest release on PyPI (0.0.5): `pip install whenthen` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                            |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/whenthen/commit/937f13dc59c85d20075f49610ebf57d2775181ce"><code>937f13dc59c85d20075f49610ebf57d2775181ce</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/whenthen/commit/93a6ed5a88d916caeb95cd31243fd3f558b36170"><code>93a6ed5a88d916caeb95cd31243fd3f558b36170</code></a> |
 | Branch              | <code>main</code>                                                                                                                                          |
 | Tags at this commit | none                                                                                                                                                       |
 | Working tree        | clean                                                                                                                                                      |
@@ -1962,9 +1967,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/whenthen</code>                                                           |
-| Run          | <a href="https://github.com/thorwhalen/whenthen/actions/runs/46907016400">46907016400</a>  |
+| Run          | <a href="https://github.com/thorwhalen/whenthen/actions/runs/46933753070">46933753070</a>  |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>937f13dc59c85d20075f49610ebf57d2775181ce</code> (in the history of the built commit) |
+| Event commit | <code>93a6ed5a88d916caeb95cd31243fd3f558b36170</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -1989,13 +1994,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.5/">0.0.5</a>, newer than the documented version (0.0.4).
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.5/">0.0.5</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/whenthen && cd whenthen
-git checkout 937f13dc59c85d20075f49610ebf57d2775181ce
+git checkout 93a6ed5a88d916caeb95cd31243fd3f558b36170
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

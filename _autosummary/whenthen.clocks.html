@@ -466,10 +466,15 @@ that session), cron everywhere else: Linux, and a Mac reached only over ssh.</p>
 <span class="sig-prename descclassname"><span class="pre">whenthen.clocks.</span></span><span class="sig-name descname"><span class="pre">launchd_agent</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">python</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/clocks.html#launchd_agent"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.launchd_agent" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.launchd_agent'">¶</a></dt>
 <dd><p>whenthen’s launchd agent as the dict its file holds: the tick, every minute.</p>
 <p><code class="docutils literal notranslate"><span class="pre">AbandonProcessGroup</span></code> keeps launchd from ending the runs a tick started when the
-tick itself exits a moment later.</p>
+tick itself exits a moment later. <code class="docutils literal notranslate"><span class="pre">ProcessType</span></code> is <code class="docutils literal notranslate"><span class="pre">Interactive</span></code>: without it,
+launchd applies its light limits to the agent and every run it starts, throttling
+their CPU and disk, and a job that takes half a minute in a shell runs past its
+timeout (a courier that walks a few hundred session folders did, every minute).</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">agent</span> <span class="o">=</span> <span class="n">launchd_agent</span><span class="p">(</span><span class="n">python</span><span class="o">=</span><span class="s1">'/usr/bin/python3'</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="s1">'/data/wt'</span><span class="p">)</span>
 </span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="n">agent</span><span class="p">[</span><span class="s1">'ProgramArguments'</span><span class="p">],</span> <span class="n">agent</span><span class="p">[</span><span class="s1">'StartInterval'</span><span class="p">],</span> <span class="n">agent</span><span class="p">[</span><span class="s1">'EnvironmentVariables'</span><span class="p">]</span>
 </span><span id="line-3"><span class="go">(['/usr/bin/python3', '-m', 'whenthen', 'tick'], 60, {'WHENTHEN_DATA_DIR': '/data/wt'})</span>
+</span><span id="line-4"><span class="gp">&gt;&gt;&gt; </span><span class="n">agent</span><span class="p">[</span><span class="s1">'ProcessType'</span><span class="p">]</span>
+</span><span id="line-5"><span class="go">'Interactive'</span>
 </span></code></pre></div>
 </div>
 <dl class="field-list simple">
@@ -603,7 +608,7 @@ error, a crash, belongs in the log.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=8c5712d9"></script>
+<script src="../_static/documentation_options.js?v=282f96c0"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

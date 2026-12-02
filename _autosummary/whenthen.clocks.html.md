@@ -245,12 +245,17 @@ True
 whenthen’s launchd agent as the dict its file holds: the tick, every minute.
 
 `AbandonProcessGroup` keeps launchd from ending the runs a tick started when the
-tick itself exits a moment later.
+tick itself exits a moment later. `ProcessType` is `Interactive`: without it,
+launchd applies its light limits to the agent and every run it starts, throttling
+their CPU and disk, and a job that takes half a minute in a shell runs past its
+timeout (a courier that walks a few hundred session folders did, every minute).
 
 ```pycon
 >>> agent = launchd_agent(python='/usr/bin/python3', root='/data/wt')
 >>> agent['ProgramArguments'], agent['StartInterval'], agent['EnvironmentVariables']
 (['/usr/bin/python3', '-m', 'whenthen', 'tick'], 60, {'WHENTHEN_DATA_DIR': '/data/wt'})
+>>> agent['ProcessType']
+'Interactive'
 ```
 
 * **Return type:**
