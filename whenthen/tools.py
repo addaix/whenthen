@@ -157,6 +157,8 @@ def _echo(job: dict, upcoming: list[datetime], now: datetime) -> str:
     if job["trigger"].get("kind") == "at":
         return text + f"once, {_when_text(upcoming[0], now)}."
     text += triggers.describe(job["trigger"])
+    if job["policy"].get("delay_s"):
+        text += f", each run starting {triggers.format_duration(job['policy']['delay_s'])} after it is due"
     text += f"; next {_when_text(upcoming[0], now)}"
     if len(upcoming) > 1:
         text += ", then " + ", ".join(triggers.format_instant(w) for w in upcoming[1:])
@@ -277,6 +279,7 @@ def add(
     env_file: str | None = None,
     timeout: str | None = None,
     grace: str | None = None,
+    delay: str | None = None,
     overlap: str = "skip",
     source: str | None = None,
     quote: str | None = None,
@@ -299,8 +302,10 @@ def add(
     Or ``on_event`` (a name): no time at all, the job runs only when something
     outside calls ``whenthen fire <job> --occurrence <unique id>``.
 
-    ``dry_run`` checks everything and stores nothing. ``timeout`` and ``grace`` are
-    durations. ``source`` and ``quote`` record who asked, and in which words.
+    ``dry_run`` checks everything and stores nothing. ``timeout``, ``grace`` and
+    ``delay`` are durations; ``delay`` (20s, 2m) makes each run the clock starts wait
+    that long first, which keeps jobs that fall due together from starting together.
+    ``source`` and ``quote`` record who asked, and in which words.
     """
     now = _now()
     params = _pairs(param, what="--param")
@@ -334,6 +339,7 @@ def add(
         misfire_grace_s=triggers.parse_duration(grace).total_seconds()
         if grace
         else None,
+        delay_s=triggers.parse_duration(delay).total_seconds() if delay else None,
         source=source,
         quote=quote,
         intent=intent,

@@ -81,6 +81,9 @@ MAX_CLOCK_LOG_BYTES = 1_000_000
 #: Run records (and their logs) kept per job; older ones are dropped after each run.
 DFLT_KEEP_RUNS = 200
 
+#: The longest a job's start may be delayed after the tick finds it due.
+MAX_DELAY_SECONDS = 600
+
 OVERLAP_POLICIES = ("skip", "allow")
 
 #: Run statuses that mean the task did not do its work.
@@ -239,6 +242,7 @@ def make_job(
     overlap: str = "skip",
     timeout_s: float | None = None,
     misfire_grace_s: float | None = None,
+    delay_s: float | None = None,
     source: str | None = None,
     quote: str | None = None,
     intent: str | None = None,
@@ -248,8 +252,10 @@ def make_job(
 
     ``overlap`` says what to do when the previous run is still going (``skip`` or
     ``allow``); ``timeout_s`` stops a run that outlives it; ``misfire_grace_s`` is how
-    late an occurrence may start (``None``: however late, once). ``source`` and
-    ``quote`` record who asked and in which words.
+    late an occurrence may start (``None``: however late, once); ``delay_s`` is how
+    long a run the tick starts waits before its task begins, so that jobs falling due
+    on the same tick do not all start in the same second. ``source`` and ``quote``
+    record who asked and in which words.
     """
     now = now or _now()
     check_name(name, what="job name")
@@ -265,9 +271,17 @@ def make_job(
         raise JobError(
             f"this trigger never fires after now: {triggers.describe(trigger)}"
         )
-    for label, value in (("timeout", timeout_s), ("grace", misfire_grace_s)):
+    for label, value in (
+        ("timeout", timeout_s),
+        ("grace", misfire_grace_s),
+        ("delay", delay_s),
+    ):
         if value is not None and value <= 0:
             raise JobError(f"the {label} must be a positive number of seconds")
+    if delay_s is not None and delay_s > MAX_DELAY_SECONDS:
+        raise JobError(
+            f"a delay spreads out jobs that fall due together; it can be at most {triggers.format_duration(MAX_DELAY_SECONDS)} (for a later start, give a later time)"
+        )
     return {
         "name": name,
         "trigger": dict(trigger),
@@ -276,6 +290,7 @@ def make_job(
             "overlap": overlap,
             "timeout_s": timeout_s,
             "misfire_grace_s": misfire_grace_s,
+            "delay_s": delay_s,
         },
         "paused": False,
         "created_at": _iso(now),
@@ -890,6 +905,11 @@ def fire(
                     exit_code=None,
                     detail=f"could not read the environment file: {getattr(e, 'strerror', None) or e}",
                 )
+            delay = job["policy"].get("delay_s")
+            if delay and source == "tick":
+                # Holding the job's lock, so the wait counts as the run for the overlap rule.
+                time.sleep(delay)
+                clock = time.monotonic()
             status, code, detail = _run_command(
                 job["task"], env, log_path, job["policy"].get("timeout_s")
             )
