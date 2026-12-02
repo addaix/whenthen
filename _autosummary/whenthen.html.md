@@ -1,0 +1,211 @@
+# whenthen
+
+whenthen: when a condition holds, then run a task.
+
+One light interface for scheduling commands, made to be driven by AI agents:
+
+- a **job** is `(trigger, task, policy)`, stored as a small JSON record;
+- a **clock** (one line in the user’s crontab) calls `whenthen tick` each minute;
+- the tick derives what is due from the records, and `fire` runs it, once.
+
+So a one-off (“in 10 hours”), an interval (“every 90 minutes”) and a calendar rule
+(“07:00 on weekdays”) all work the same way, and a machine that slept catches up
+when it wakes.
+
+```pycon
+>>> from whenthen import triggers
+>>> from datetime import datetime, timezone
+>>> now = datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc)
+>>> triggers.describe(triggers.build(now=now, times='07:00', weekdays='mon-fri', tz='UTC'))
+'at 07:00 on mon, tue, wed, thu, fri (UTC)'
+```
+
+The verbs live in [`whenthen.tools`](whenthen.tools.html.md#module-whenthen.tools) (`add`, `ls`, `status`, `run`, …)
+and on the command line as `python -m whenthen <verb>`. Every verb in
+`tools.verbs` is importable from here; a test keeps the two lists the same.
+
+### Functions
+
+| [`add`](#whenthen.add)(name, \*[, command, intent, script, ...])      | Add a job: what to run, and when.                                                             |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+| [`fire`](#whenthen.fire)(name, \*[, occurrence, scheduled_for, ...])   | Run a job for one occurrence.                                                                 |
+| [`intent_add`](#whenthen.intent_add)([key, command, phrase, ...])            | Add an intent to the vocabulary, from flags or from a JSON document.                          |
+| [`intent_rm`](#whenthen.intent_rm)(key, \*[, root])                         | Remove an intent from the vocabulary.                                                         |
+| [`intents`](#whenthen.intents)(\*[, root])                                | The vocabulary: each intent's key, the phrases people use for it, its command and parameters. |
+| [`log`](#whenthen.log)(name, \*[, occurrence, lines, root])           | The end of a run's log (the latest run, or the one with `occurrence`).                        |
+| [`ls`](#whenthen.ls)(\*[, all, root])                                | The jobs: name, state, when, next fire, last run, command.                                    |
+| [`pause`](#whenthen.pause)(name, \*[, root])                            | Stop a job from firing until it is resumed.                                                   |
+| [`resume`](#whenthen.resume)(name, \*[, root])                           | Let a paused job fire again.                                                                  |
+| [`rm`](#whenthen.rm)(name, \*[, root])                               | Remove a job from the schedule.                                                               |
+| [`run`](#whenthen.run)(name, \*[, root])                              | Run a job now, once, exactly as the clock would, and return the run record.                   |
+| [`runs`](#whenthen.runs)(name, \*[, limit, root])                      | A job's latest runs, newest first: status, exit code, times, the log's last line.             |
+| [`script_put`](#whenthen.script_put)(name, \*[, text, from_, replace, root]) | Store a script under the data root so a job can point at it.                                  |
+| [`show`](#whenthen.show)(name, \*[, root])                             | One job in full: its record, its echo line, its next fire times and its latest runs.          |
+| [`status`](#whenthen.status)(\*[, root, clock])                          | Is everything running? The clock's heartbeat, and each job that is failing or overdue.        |
+
+### Exceptions
+
+| [`WhenthenError`](#whenthen.WhenthenError)   | What was asked cannot be done; the message says why and what to do.   |
+|------------------------------------------------------------------|-----------------------------------------------------------------------|
+
+### *exception* whenthen.WhenthenError
+
+Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
+
+What was asked cannot be done; the message says why and what to do.
+
+### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, overlap='skip', source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
+
+Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
+
+What (exactly one): `command` (one program with its arguments, no shell syntax),
+`intent` (a vocabulary key, with `param` NAME=value), `script` (a stored
+script’s name, then its arguments), or `call` (a Python function as
+`package.module:function`, with `param` as keyword arguments).
+
+When (exactly one): `at` (an ISO date-time, or HH:MM), `in_` (`--in`; a duration
+from now: 10h, 1h30m), `every` (an interval: 30m, 1d), `cron` (five fields), or
+`times` (HH:MM, several with commas) with optional `weekdays`, `days`,
+`months`. `tz` is an IANA zone for wall-clock times; default this machine’s.
+Or `on_event` (a name): no time at all, the job runs only when something
+outside calls `whenthen fire <job> --occurrence <unique id>`.
+
+`dry_run` checks everything and stores nothing. `timeout` and `grace` are
+durations. `source` and `quote` record who asked, and in which words.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.fire(name, , occurrence=None, scheduled_for=None, source='manual', coalesced=False, root=None)
+
+Run a job for one occurrence. The entry point for the tick and for outside events.
+
+`occurrence` is a key that makes the run happen at most once: fire the same key
+twice and the second call does nothing.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.intent_add(key=None, , command=None, phrase=None, description='', cwd=None, contributed_by=None, text=None, from_=None, replace=False, root=None)
+
+Add an intent to the vocabulary, from flags or from a JSON document.
+
+`command` is a template: `{name}` is a required parameter, an argument that is
+exactly `{name?}` an optional one, `{python}` the interpreter running whenthen.
+The JSON document (how a package contributes its entry) is given as `text`, or
+read from `from_`: a file, or `-` for standard input.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.intent_rm(key, , root=None)
+
+Remove an intent from the vocabulary. Jobs already made from it keep their command.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.intents(, root=None)
+
+The vocabulary: each intent’s key, the phrases people use for it, its command and parameters.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### whenthen.log(name, , occurrence=None, lines=40, root=None)
+
+The end of a run’s log (the latest run, or the one with `occurrence`).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.ls(, all=False, root=None)
+
+The jobs: name, state, when, next fire, last run, command. `all` includes finished one-offs.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### whenthen.pause(name, , root=None)
+
+Stop a job from firing until it is resumed.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.resume(name, , root=None)
+
+Let a paused job fire again. What it missed while paused is not replayed.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.rm(name, , root=None)
+
+Remove a job from the schedule. Its definition is kept aside, and the path is returned.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.run(name, , root=None)
+
+Run a job now, once, exactly as the clock would, and return the run record.
+
+The way to test a job before trusting it: same program, same environment, same
+log. It is a real run, so use it when running the task now is harmless.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.runs(name, , limit=10, root=None)
+
+A job’s latest runs, newest first: status, exit code, times, the log’s last line.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### whenthen.script_put(name, , text=None, from_=None, replace=False, root=None)
+
+Store a script under the data root so a job can point at it.
+
+The script is given as `text`, or read from `from_`: a file, or `-` (the
+default) for standard input.
+
+For work that is more than one program with arguments: several steps, a pipe, a
+condition. The script must start with a `#!` line. It is stored executable and
+readable by its owner only.
+
+A job runs the script it was added with and no other. Changing a stored script
+needs `replace`, and every job that used the old one then refuses to run until
+it is added again (`needs_re_adding` lists them).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.show(name, , root=None)
+
+One job in full: its record, its echo line, its next fire times and its latest runs.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.status(, root=None, clock=None)
+
+Is everything running? The clock’s heartbeat, and each job that is failing or overdue.
+
+`ok` is true when there is nothing to look at. Read `problems`: each line says
+what is wrong and what to do.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### Modules
+
+| [`clocks`](whenthen.clocks.html.md#module-whenthen.clocks)         | The clock: the one OS entry that wakes whenthen once a minute.                            |
+|----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`core`](whenthen.core.html.md#module-whenthen.core)             | The engine: a job is `(trigger, task, policy)`; a tick finds what is due; `fire` runs it. |
+| [`errors`](whenthen.errors.html.md#module-whenthen.errors)         | The one base class of every error whenthen raises on purpose.                             |
+| [`store`](whenthen.store.html.md#module-whenthen.store)           | Where whenthen keeps its records: JSON files behind a mapping, and file locks.            |
+| [`tools`](whenthen.tools.html.md#module-whenthen.tools)           | The verbs: plain functions, JSON-ready values in and out.                                 |
+| [`triggers`](whenthen.triggers.html.md#module-whenthen.triggers)     | Triggers: the "when" of a job, as plain data, and the maths that says when it is due.     |
+| [`vocabulary`](whenthen.vocabulary.html.md#module-whenthen.vocabulary) | The vocabulary: names for tasks that come back, each one a command template.              |

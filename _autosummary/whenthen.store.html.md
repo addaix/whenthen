@@ -1,0 +1,138 @@
+# whenthen.store
+
+Where whenthen keeps its records: JSON files behind a mapping, and file locks.
+
+Everything whenthen remembers is a small JSON document in a folder under one data
+root (`$WHENTHEN_DATA_DIR`, else `~/.local/share/whenthen`):
+
+- `jobs/<name>.json`: a job’s definition, written when it is added or changed;
+- `state/<name>.json`: the last occurrence the clock handled, written by the tick;
+- `runs/<name>/<occurrence>.json` and `.log`: one record and one log per run;
+- `intents/<key>.json`: the vocabulary;
+- `scripts/<name>`: scripts that jobs point at;
+- `removed/`: definitions that were removed (kept, so a removal can be undone).
+
+[`JsonFiles`](#whenthen.store.JsonFiles) is a `MutableMapping`, so any other mapping (a `dict` in a
+test, a `dol` store over S3) can stand in for it: that is the `store` seam.
+
+### Module Attributes
+
+| [`DFLT_DATA_DIR`](#whenthen.store.DFLT_DATA_DIR)   | Where the records live when nothing says otherwise.   |
+|------------------------------------------------------------------|-------------------------------------------------------|
+
+### Functions
+
+| [`check_name`](#whenthen.store.check_name)(name, \*[, what])         | `name` if it is a usable key (lowercase letters, digits, `.`, `_`, `-`).          |
+|---------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`clock_log_path`](#whenthen.store.clock_log_path)([root])               | Where a crash of the tick, or of a run it started, is appended.                   |
+| [`data_dir`](#whenthen.store.data_dir)([root])                     | The data root: `root`, else `$WHENTHEN_DATA_DIR`, else `~/.local/share/whenthen`. |
+| [`file_lock`](#whenthen.store.file_lock)(path)                      | Hold an exclusive lock on `path` for the block; yields `False` if it is taken.    |
+| [`heartbeat_path`](#whenthen.store.heartbeat_path)([root])               | Where the tick writes the time of its last run.                                   |
+| [`lock_path`](#whenthen.store.lock_path)(root, name)                | The lock file called `name` (`tick`, or `job.<job name>`).                        |
+| [`scripts_dir`](#whenthen.store.scripts_dir)([root])                  | Where stored scripts live.                                                        |
+| [`write_atomic`](#whenthen.store.write_atomic)(path, text, \*[, mode]) | Replace `path` with `text` in one step, so a reader never sees half a file.       |
+
+### Classes
+
+| [`JsonFiles`](#whenthen.store.JsonFiles)(rootdir)   | A folder of `<key>.json` files as a mapping from key to the decoded document.   |
+|-----------------------------------------------------------------------|---------------------------------------------------------------------------------|
+
+### Exceptions
+
+| [`BadName`](#whenthen.store.BadName)   | A name that cannot be used as a job, intent or script name.   |
+|------------------------------------------------------------|---------------------------------------------------------------|
+
+### *exception* whenthen.store.BadName
+
+Bases: [`WhenthenError`](whenthen.errors.html.md#whenthen.errors.WhenthenError), [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
+
+A name that cannot be used as a job, intent or script name.
+
+### whenthen.store.DFLT_DATA_DIR *= '~/.local/share/whenthen'*
+
+Where the records live when nothing says otherwise.
+
+### *class* whenthen.store.JsonFiles(rootdir)
+
+Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
+
+A folder of `<key>.json` files as a mapping from key to the decoded document.
+
+```pycon
+>>> import tempfile
+>>> store = JsonFiles(tempfile.mkdtemp())
+>>> store['a-job'] = {'x': 1}
+>>> store['a-job'], list(store), 'nope' in store
+({'x': 1}, ['a-job'], False)
+```
+
+#### get(key, default=None)
+
+The record, or `default` when it is missing or cannot be decoded.
+
+* **Return type:**
+  [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
+
+### whenthen.store.check_name(name, , what='name')
+
+`name` if it is a usable key (lowercase letters, digits, `.`, `_`, `-`).
+
+```pycon
+>>> check_name('nightly-sync')
+'nightly-sync'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### whenthen.store.clock_log_path(root=None)
+
+Where a crash of the tick, or of a run it started, is appended.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### whenthen.store.data_dir(root=None)
+
+The data root: `root`, else `$WHENTHEN_DATA_DIR`, else `~/.local/share/whenthen`.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### whenthen.store.file_lock(path)
+
+Hold an exclusive lock on `path` for the block; yields `False` if it is taken.
+
+Never waits. The lock belongs to the process and is released when it exits, however
+it exits, so a crashed run cannot leave a job locked.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
+
+### whenthen.store.heartbeat_path(root=None)
+
+Where the tick writes the time of its last run.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### whenthen.store.lock_path(root, name)
+
+The lock file called `name` (`tick`, or `job.<job name>`).
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### whenthen.store.scripts_dir(root=None)
+
+Where stored scripts live.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### whenthen.store.write_atomic(path, text, , mode=384)
+
+Replace `path` with `text` in one step, so a reader never sees half a file.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)

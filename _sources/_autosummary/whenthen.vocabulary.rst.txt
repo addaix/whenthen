@@ -1,0 +1,22 @@
+whenthen.vocabulary
+===================
+
+.. automodule:: whenthen.vocabulary
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      expand
+      get_intent
+      intents_store
+      make_intent
+      parameters
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      IntentError
+   

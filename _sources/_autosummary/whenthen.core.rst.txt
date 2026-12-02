@@ -1,0 +1,54 @@
+whenthen.core
+=============
+
+.. automodule:: whenthen.core
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      FIRE_ENV
+      BASE_ENV
+      STALE_CLOCK_SECONDS
+      UNSTARTED_SECONDS
+      MAX_CLOCK_LOG_BYTES
+      DFLT_KEEP_RUNS
+      FAILED_STATUSES
+      MAX_RESPAWNS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      clock_heartbeat
+      command_task
+      describe_task
+      failures_in_a_row
+      file_sha256
+      fire
+      get_job
+      job_state
+      jobs_store
+      make_job
+      next_run
+      put_job
+      record_stem
+      refuse_inside_a_run
+      remove_job
+      resolve_program
+      running
+      runs
+      runs_dir
+      set_paused
+      state_store
+      task_environment
+      tick
+      unstarted
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      JobError
+   

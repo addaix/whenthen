@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+
+<html :class="{ 'dark' : darkMode === true }" data-content_root="../" lang="en" x-data="{ darkMode: $persist(window.matchMedia('(prefers-color-scheme: dark)').matches), activeSection: ''}">
+<head>
+<script>
+    (function () {
+      // Set initial color scheme
+      if ((localStorage.getItem("_x_darkMode") === "true") || (window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+        document.documentElement.classList.add("dark");
+      }
+
+      // Watch for media preference changes
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (event) => {
+        localStorage.setItem("_x_darkMode", event.matches);
+        document.documentElement.classList.toggle("dark", event.matches);
+      });
+    })();
+  </script>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta charset="utf-8"/>
+<meta content="#ffffff" media="(prefers-color-scheme: light)" name="theme-color"/>
+<meta content="#030711" media="(prefers-color-scheme: dark)" name="theme-color"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<link href="whenthen.triggers.html.md" rel="alternate" type="text/markdown"/>
+<link href="../llms.txt" rel="describedby" type="text/markdown"/>
+<link href="whenthen.triggers.html.md" rel="alternate" type="text/markdown"/>
+<link href="llms.txt" rel="describedby"/>
+<title>whenthen.triggers | whenthen</title>
+<meta content="whenthen.triggers | whenthen" property="og:title"/>
+<meta content="whenthen.triggers | whenthen" name="twitter:title"/>
+<link href="../_static/pygments.css?v=d75fae25" rel="stylesheet" type="text/css"/>
+<link href="../_static/theme.css?v=009055c6" rel="stylesheet" type="text/css"/>
+<link href="../_static/sphinx_autodoc_typehints.css?v=057ac668" rel="stylesheet" type="text/css"/>
+<link href="../_static/copybutton.css?v=76b2166b" rel="stylesheet" type="text/css"/>
+<link href="../_static/epythet.css?v=920416d0" rel="stylesheet" type="text/css"/>
+<link href="../search.html" rel="search" title="Search"/>
+<link href="../genindex.html" rel="index" title="Index"/>
+<link href="whenthen.vocabulary.html" rel="next" title="whenthen.vocabulary"/>
+<link href="whenthen.tools.html" rel="prev" title="whenthen.tools"/>
+</head>
+<body :class="{ 'overflow-hidden': showSidebar }" class="min-h-screen font-sans antialiased bg-background text-foreground" x-data="{ showSidebar: false, showScrollTop: false }">
+<div @click.self="showSidebar = false" class="fixed inset-0 z-50 overflow-hidden bg-background/80 backdrop-blur-sm md:hidden" x-cloak="" x-show="showSidebar"></div><div class="relative flex flex-col min-h-screen" id="page"><a class="absolute top-0 left-0 z-[100] block bg-background p-4 text-xl transition -translate-x-full opacity-0 focus:translate-x-0 focus:opacity-100" href="#content">
+      Skip to content
+    </a><header class="sticky top-0 z-40 w-full border-b shadow-xs border-border bg-background/90 backdrop-blur"><div class="container flex items-center h-14">
+<div class="hidden mr-4 md:flex">
+<a class="flex items-center mr-6" href="../index.html"><span class="hidden font-bold sm:inline-block text-clip whitespace-nowrap">whenthen</span>
+</a><nav class="flex items-center gap-6 text-sm font-medium">
+<a class="transition-colors hover:text-foreground/80 text-foreground/60" href="https://github.com/thorwhalen/whenthen" rel="noopener nofollow">GitHub</a>
+</nav></div><button @click="showSidebar = true" class="inline-flex items-center justify-center h-10 px-0 py-2 mr-2 text-base font-medium transition-colors rounded-md hover:text-accent-foreground hover:bg-transparent md:hidden" type="button">
+<svg aria-hidden="true" fill="currentColor" height="24" viewbox="0 96 960 960" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M152.587 825.087q-19.152 0-32.326-13.174t-13.174-32.326q0-19.152 13.174-32.326t32.326-13.174h440q19.152 0 32.326 13.174t13.174 32.326q0 19.152-13.174 32.326t-32.326 13.174h-440Zm0-203.587q-19.152 0-32.326-13.174T107.087 576q0-19.152 13.174-32.326t32.326-13.174h320q19.152 0 32.326 13.174T518.087 576q0 19.152-13.174 32.326T472.587 621.5h-320Zm0-203.587q-19.152 0-32.326-13.174t-13.174-32.326q0-19.152 13.174-32.326t32.326-13.174h440q19.152 0 32.326 13.174t13.174 32.326q0 19.152-13.174 32.326t-32.326 13.174h-440ZM708.913 576l112.174 112.174q12.674 12.674 12.674 31.826t-12.674 31.826Q808.413 764.5 789.261 764.5t-31.826-12.674l-144-144Q600 594.391 600 576t13.435-31.826l144-144q12.674-12.674 31.826-12.674t31.826 12.674q12.674 12.674 12.674 31.826t-12.674 31.826L708.913 576Z"></path>
+</svg>
+<span class="sr-only">Toggle navigation menu</span>
+</button>
+<div class="flex items-center justify-between flex-1 gap-2 sm:gap-4 md:justify-end">
+<div class="flex-1 w-full md:w-auto md:flex-none"><form @keydown.k.window.meta="$refs.search.focus()" action="../search.html" class="relative flex items-center group" id="searchbox" method="get">
+<input aria-label="Search the docs" class="inline-flex items-center font-medium transition-colors bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background border border-input hover:bg-accent focus:bg-accent hover:text-accent-foreground focus:text-accent-foreground hover:placeholder-accent-foreground py-2 px-4 relative h-9 w-full justify-start rounded-[0.5rem] text-sm text-muted-foreground sm:pr-12 md:w-40 lg:w-64" id="search-input" name="q" placeholder="Search ..." type="search" x-ref="search"/>
+<kbd class="pointer-events-none absolute right-1.5 top-2 hidden h-5 select-none text-muted-foreground items-center gap-1 rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium opacity-100 sm:flex group-hover:bg-accent group-hover:text-accent-foreground">
+<span class="text-xs">⌘</span>
+    K
+  </kbd>
+</form>
+</div>
+<nav class="flex items-center gap-1">
+<button @click="darkMode = !darkMode" class="relative inline-flex items-center justify-center px-0 text-sm font-medium transition-colors rounded-md hover:bg-accent hover:text-accent-foreground h-9 w-9" title="Toggle color scheme" type="button">
+<svg class="absolute transition-all scale-100 rotate-0 dark:-rotate-90 dark:scale-0" fill="currentColor" height="16" viewbox="0 96 960 960" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M480 685q45.456 0 77.228-31.772Q589 621.456 589 576q0-45.456-31.772-77.228Q525.456 467 480 467q-45.456 0-77.228 31.772Q371 530.544 371 576q0 45.456 31.772 77.228Q434.544 685 480 685Zm0 91q-83 0-141.5-58.5T280 576q0-83 58.5-141.5T480 376q83 0 141.5 58.5T680 576q0 83-58.5 141.5T480 776ZM80 621.5q-19.152 0-32.326-13.174T34.5 576q0-19.152 13.174-32.326T80 530.5h80q19.152 0 32.326 13.174T205.5 576q0 19.152-13.174 32.326T160 621.5H80Zm720 0q-19.152 0-32.326-13.174T754.5 576q0-19.152 13.174-32.326T800 530.5h80q19.152 0 32.326 13.174T925.5 576q0 19.152-13.174 32.326T880 621.5h-80Zm-320-320q-19.152 0-32.326-13.174T434.5 256v-80q0-19.152 13.174-32.326T480 130.5q19.152 0 32.326 13.174T525.5 176v80q0 19.152-13.174 32.326T480 301.5Zm0 720q-19.152 0-32.326-13.17Q434.5 995.152 434.5 976v-80q0-19.152 13.174-32.326T480 850.5q19.152 0 32.326 13.174T525.5 896v80q0 19.152-13.174 32.33-13.174 13.17-32.326 13.17ZM222.174 382.065l-43-42Q165.5 327.391 166 308.239t13.174-33.065q13.435-13.674 32.587-13.674t32.065 13.674l42.239 43q12.674 13.435 12.555 31.706-.12 18.272-12.555 31.946-12.674 13.674-31.445 13.413-18.772-.261-32.446-13.174Zm494 494.761-42.239-43q-12.674-13.435-12.674-32.087t12.674-31.565Q686.609 756.5 705.38 757q18.772.5 32.446 13.174l43 41.761Q794.5 824.609 794 843.761t-13.174 33.065Q767.391 890.5 748.239 890.5t-32.065-13.674Zm-42-494.761Q660.5 369.391 661 350.62q.5-18.772 13.174-32.446l41.761-43Q728.609 261.5 747.761 262t33.065 13.174q13.674 13.435 13.674 32.587t-13.674 32.065l-43 42.239q-13.435 12.674-31.706 12.555-18.272-.12-31.946-12.555Zm-495 494.761Q165.5 863.391 165.5 844.239t13.674-32.065l43-42.239q13.435-12.674 32.087-12.674t31.565 12.674Q299.5 782.609 299 801.38q-.5 18.772-13.174 32.446l-41.761 43Q231.391 890.5 212.239 890t-33.065-13.174ZM480 576Z"></path>
+</svg>
+<svg class="absolute transition-all scale-0 rotate-90 dark:rotate-0 dark:scale-100" fill="currentColor" height="16" viewbox="0 96 960 960" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M480 936q-151 0-255.5-104.5T120 576q0-138 90-239.5T440 218q25-3 39 18t-1 44q-17 26-25.5 55t-8.5 61q0 90 63 153t153 63q31 0 61.5-9t54.5-25q21-14 43-1.5t19 39.5q-14 138-117.5 229T480 936Zm0-80q88 0 158-48.5T740 681q-20 5-40 8t-40 3q-123 0-209.5-86.5T364 396q0-20 3-40t8-40q-78 32-126.5 102T200 576q0 116 82 198t198 82Zm-10-270Z"></path>
+</svg>
+</button>
+</nav>
+</div>
+</div>
+</header>
+<div class="flex-1"><div class="container md:grid md:grid-cols-[220px_minmax(0,1fr)] md:gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-10"><aside :aria-hidden="!showSidebar" :class="{ 'translate-x-0': showSidebar }" class="fixed inset-y-0 left-0 md:top-14 z-50 md:z-30 bg-background md:bg-transparent transition-all duration-100 -translate-x-full md:translate-x-0 ml-0 p-6 md:p-0 md:-ml-2 md:h-[calc(100vh-3.5rem)] w-5/6 md:w-full overflow-y-auto border-r border-border md:sticky" id="left-sidebar">
+<a class="justify-start text-sm md:!hidden bg-background" href="../index.html"><span class="font-bold text-clip whitespace-nowrap">whenthen</span>
+</a>
+<div class="relative overflow-hidden md:overflow-auto my-4 md:my-0">
+<div class="overflow-y-auto h-full w-full relative pr-6"><nav class="flex md:hidden flex-col font-medium mt-4">
+<a href="https://github.com/thorwhalen/whenthen" rel="nofollow noopener">GitHub</a>
+</nav><nav class="table w-full min-w-full my-6 lg:my-8">
+<ul class="current">
+<li class="toctree-l1 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="../api.html">API reference<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
+<li class="toctree-l2 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="whenthen.html">whenthen<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
+<li class="toctree-l3"><a class="reference internal" href="whenthen.clocks.html">whenthen.clocks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="whenthen.core.html">whenthen.core</a></li>
+<li class="toctree-l3"><a class="reference internal" href="whenthen.errors.html">whenthen.errors</a></li>
+<li class="toctree-l3"><a class="reference internal" href="whenthen.store.html">whenthen.store</a></li>
+<li class="toctree-l3"><a class="reference internal" href="whenthen.tools.html">whenthen.tools</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">whenthen.triggers</a></li>
+<li class="toctree-l3"><a class="reference internal" href="whenthen.vocabulary.html">whenthen.vocabulary</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+</nav>
+</div>
+</div>
+<button @click="showSidebar = false" class="absolute md:hidden right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100" type="button">
+<svg class="h-4 w-4" fill="currentColor" height="24" stroke="none" viewbox="0 96 960 960" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M480 632 284 828q-11 11-28 11t-28-11q-11-11-11-28t11-28l196-196-196-196q-11-11-11-28t11-28q11-11 28-11t28 11l196 196 196-196q11-11 28-11t28 11q11 11 11 28t-11 28L536 576l196 196q11 11 11 28t-11 28q-11 11-28 11t-28-11L480 632Z"></path>
+</svg>
+</button>
+</aside>
+<main class="relative py-6 lg:gap-10 lg:py-8 xl:grid xl:grid-cols-[1fr_300px]">
+<div class="w-full min-w-0 mx-auto">
+<nav aria-label="breadcrumbs" class="flex items-center mb-4 space-x-1 text-sm text-muted-foreground">
+<a class="overflow-hidden text-ellipsis whitespace-nowrap hover:text-foreground" href="../index.html">
+<span class="hidden md:inline">whenthen</span>
+<svg aria-label="Home" class="md:hidden" fill="currentColor" height="18" stroke="none" viewbox="0 96 960 960" width="18" xmlns="http://www.w3.org/2000/svg">
+<path d="M240 856h120V616h240v240h120V496L480 316 240 496v360Zm-80 80V456l320-240 320 240v480H520V696h-80v240H160Zm320-350Z"></path>
+</svg>
+</a>
+<div class="mr-1">/</div><a class="hover:text-foreground overflow-hidden text-ellipsis whitespace-nowrap" href="../api.html">API reference</a>
+<div class="mr-1">/</div><a class="hover:text-foreground overflow-hidden text-ellipsis whitespace-nowrap" href="whenthen.html">whenthen</a>
+<div class="mr-1">/</div><span aria-current="page" class="font-medium text-foreground overflow-hidden text-ellipsis whitespace-nowrap">whenthen.triggers</span>
+</nav>
+<div id="content" role="main">
+<section id="module-whenthen.triggers">
+<span id="whenthen-triggers"></span><h1>whenthen.triggers<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#module-whenthen.triggers">¶</a></h1>
+<p>Triggers: the “when” of a job, as plain data, and the maths that says when it is due.</p>
+<p>A trigger is a JSON-ready dict with a <code class="docutils literal notranslate"><span class="pre">kind</span></code>. Three kinds are about time:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">{"kind":</span> <span class="pre">"at",</span> <span class="pre">"at":</span> <span class="pre">"2026-12-03T07:00:00+01:00"}</span></code>: once, at an instant.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">{"kind":</span> <span class="pre">"every",</span> <span class="pre">"seconds":</span> <span class="pre">1800,</span> <span class="pre">"anchor":</span> <span class="pre">"&lt;instant&gt;"}</span></code>: at <code class="docutils literal notranslate"><span class="pre">anchor</span></code> plus
+each multiple of <code class="docutils literal notranslate"><span class="pre">seconds</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">{"kind":</span> <span class="pre">"calendar",</span> <span class="pre">"times":</span> <span class="pre">["07:00"],</span> <span class="pre">"weekdays":</span> <span class="pre">["mon",</span> <span class="pre">...]</span> <span class="pre">|</span> <span class="pre">None,</span>
+<span class="pre">"days":</span> <span class="pre">[1,</span> <span class="pre">15]</span> <span class="pre">|</span> <span class="pre">None,</span> <span class="pre">"months":</span> <span class="pre">[1,</span> <span class="pre">...]</span> <span class="pre">|</span> <span class="pre">None,</span> <span class="pre">"tz":</span> <span class="pre">"Europe/Paris"</span> <span class="pre">|</span> <span class="pre">None}</span></code>:
+at those wall-clock times on the days that match.</p></li>
+</ul>
+<p>and one is not: <code class="docutils literal notranslate"><span class="pre">{"kind":</span> <span class="pre">"event",</span> <span class="pre">"event":</span> <span class="pre">"build-finished"}</span></code>, a job the tick
+never finds due, which runs only when something outside calls <code class="docutils literal notranslate"><span class="pre">fire</span></code>.</p>
+<p>Everything here is pure: no clock is read, no file is touched. A caller passes the
+instants and the remembered state in. That is what lets <a class="reference internal" href="whenthen.core.html#whenthen.core.tick" title="whenthen.core.tick"><code class="xref py py-func docutils literal notranslate"><span class="pre">whenthen.core.tick()</span></code></a>
+derive “what is due” from the records alone. The tick asks one question of a
+trigger, <a class="reference internal" href="#whenthen.triggers.due" title="whenthen.triggers.due"><code class="xref py py-func docutils literal notranslate"><span class="pre">due()</span></code></a>, and knows nothing about instants; each kind answers it through
+its <a class="reference internal" href="#whenthen.triggers.Kind" title="whenthen.triggers.Kind"><code class="xref py py-class docutils literal notranslate"><span class="pre">Kind</span></code></a> in <a class="reference internal" href="#whenthen.triggers.KINDS" title="whenthen.triggers.KINDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">KINDS</span></code></a>. A condition that is not a time is a new entry
+there, with its own key and its own state.</p>
+<p>The model never stores a cron string. A cron expression is accepted as input
+(<a class="reference internal" href="#whenthen.triggers.parse_cron" title="whenthen.triggers.parse_cron"><code class="xref py py-func docutils literal notranslate"><span class="pre">parse_cron()</span></code></a>) and turned into the calendar form, because the calendar form
+can be read back to a person in plain words and checked.</p>
+<p class="rubric">Module Attributes</p>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.triggers.MIN_EVERY_SECONDS" title="whenthen.triggers.MIN_EVERY_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_EVERY_SECONDS</span></code></a></p></td>
+<td><p>The smallest interval an <code class="docutils literal notranslate"><span class="pre">every</span></code> trigger may have.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.triggers.MAX_DURATION_SECONDS" title="whenthen.triggers.MAX_DURATION_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_DURATION_SECONDS</span></code></a></p></td>
+<td><p>beyond it the arithmetic is a typo, not a plan.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.triggers.KINDS" title="whenthen.triggers.KINDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KINDS</span></code></a></p></td>
+<td><p>kind -&gt; how it is evaluated.</p></td>
+</tr>
+</tbody>
+</table>
+<p class="rubric">Functions</p>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.triggers.build" title="whenthen.triggers.build"><code class="xref py py-obj docutils literal notranslate"><span class="pre">build</span></code></a>(*, now[, at, in_, every, cron, times, ...])</p></td>
+<td><p>One trigger from the flat fields a command line carries; exactly one form.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.triggers.calendar" title="whenthen.triggers.calendar"><code class="xref py py-obj docutils literal notranslate"><span class="pre">calendar</span></code></a>(*, times[, weekdays, days, months, tz])</p></td>
+<td><p>A calendar trigger from plain fields, validated.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.triggers.can_forecast" title="whenthen.triggers.can_forecast"><code class="xref py py-obj docutils literal notranslate"><span class="pre">can_forecast</span></code></a>(trigger)</p></td>
+<td><p>Whether the trigger's next fire time can be computed (false for an event).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.triggers.describe" title="whenthen.triggers.describe"><code class="xref py py-obj docutils literal notranslate"><span class="pre">describe</span></code></a>(trigger)</p></td>
+<td><p>A trigger in plain words, for the line a person checks.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.triggers.due" title="whenthen.triggers.due"><code class="xref py py-obj docutils literal notranslate"><span class="pre">due</span></code></a>(trigger, *, state, since, now)</p></td>
+<td><p>The occurrence to fire now, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.triggers.finished" title="whenthen.triggers.finished"><code class="xref py py-obj docutils literal notranslate"><span class="pre">finished</span></code></a>(trigger, *, state, since[, now])</p></td>
+<td><p>Whether the trigger will never fire again.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.triggers.first_unhandled" title="whenthen.triggers.first_unhandled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">first_unhandled</span></code></a>(trigger, *, state, since[, now])</p></td>
+<td><p>The first occurrence not yet handled; <code class="docutils literal notranslate"><span class="pre">None</span></code> if finished or not forecastable.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.triggers.format_duration" title="whenthen.triggers.format_duration"><code class="xref py py-obj docutils literal notranslate"><span class="pre">format_duration</span></code></a>(seconds)</p></td>
+<td><p>Seconds as <code class="docutils literal notranslate"><span class="pre">2d</span> <span class="pre">3h</span></code>, <code class="docutils literal notranslate"><span class="pre">9h</span> <span class="pre">12m</span></code> or <code class="docutils literal notranslate"><span class="pre">45s</span></code>: the two largest units.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.triggers.format_instant" title="whenthen.triggers.format_instant"><code class="xref py py-obj docutils literal notranslate"><span class="pre">format_instant</span></code></a>(when[, tz])</p></td>
+<td><p>An instant as a person reads it: <code class="docutils literal notranslate"><span class="pre">Thu</span> <span class="pre">3</span> <span class="pre">Dec</span> <span class="pre">2026</span> <span class="pre">07:00</span> <span class="pre">CET</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.triggers.instant" title="whenthen.triggers.instant"><code class="xref py py-obj docutils literal notranslate"><span class="pre">instant</span></code></a>(text)</p></td>
+<td><p>A stored instant back as an aware datetime (stored instants carry an offset).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.triggers.key_of" title="whenthen.triggers.key_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">key_of</span></code></a>(when)</p></td>
+<td><p>The occurrence key of a scheduled instant: UTC, to the second, safe in a file name.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.triggers.kind_of" title="whenthen.triggers.kind_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">kind_of</span></code></a>(trigger)</p></td>
+<td><p>The <a class="reference internal" href="#whenthen.triggers.Kind" title="whenthen.triggers.Kind"><code class="xref py py-class docutils literal notranslate"><span class="pre">Kind</span></code></a> that evaluates <code class="docutils literal notranslate"><span class="pre">trigger</span></code>; an unknown kind is an error that names it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.triggers.local_zone_name" title="whenthen.triggers.local_zone_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">local_zone_name</span></code></a>()</p></td>
+<td><p>This machine's IANA zone name (<code class="docutils literal notranslate"><span class="pre">Europe/Paris</span></code>), or <code class="docutils literal notranslate"><span class="pre">None</span></code> if it cannot be told.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.triggers.next_fire" title="whenthen.triggers.next_fire"><code class="xref py py-obj docutils literal notranslate"><span class="pre">next_fire</span></code></a>(trigger, after)</p></td>
+<td><p>The first instant strictly after <code class="docutils literal notranslate"><span class="pre">after</span></code> at which <code class="docutils literal notranslate"><span class="pre">trigger</span></code> fires, if any.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.triggers.parse_cron" title="whenthen.triggers.parse_cron"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_cron</span></code></a>(expression, *[, tz])</p></td>
+<td><p>A five-field cron expression as a calendar trigger (or an <code class="docutils literal notranslate"><span class="pre">every</span></code> hint refused).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.triggers.parse_duration" title="whenthen.triggers.parse_duration"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_duration</span></code></a>(text)</p></td>
+<td><p>A duration such as <code class="docutils literal notranslate"><span class="pre">90s</span></code>, <code class="docutils literal notranslate"><span class="pre">20m</span></code>, <code class="docutils literal notranslate"><span class="pre">3h</span></code>, <code class="docutils literal notranslate"><span class="pre">2d</span></code>, <code class="docutils literal notranslate"><span class="pre">1w</span></code> or <code class="docutils literal notranslate"><span class="pre">1h30m</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.triggers.parse_instant" title="whenthen.triggers.parse_instant"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_instant</span></code></a>(text, *, now[, tz])</p></td>
+<td><p>An instant from <code class="docutils literal notranslate"><span class="pre">2026-12-03T07:00</span></code> (no offset: read in <code class="docutils literal notranslate"><span class="pre">tz</span></code>) or <code class="docutils literal notranslate"><span class="pre">07:00</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.triggers.prev_fire" title="whenthen.triggers.prev_fire"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prev_fire</span></code></a>(trigger, now)</p></td>
+<td><p>The latest instant at or before <code class="docutils literal notranslate"><span class="pre">now</span></code> at which <code class="docutils literal notranslate"><span class="pre">trigger</span></code> fires, if any.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.triggers.skip_to" title="whenthen.triggers.skip_to"><code class="xref py py-obj docutils literal notranslate"><span class="pre">skip_to</span></code></a>(trigger, state, now)</p></td>
+<td><p>The state that forgets every occurrence before <code class="docutils literal notranslate"><span class="pre">now</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.triggers.upcoming" title="whenthen.triggers.upcoming"><code class="xref py py-obj docutils literal notranslate"><span class="pre">upcoming</span></code></a>(trigger, *, after[, count])</p></td>
+<td><p>The next <code class="docutils literal notranslate"><span class="pre">count</span></code> instants <code class="docutils literal notranslate"><span class="pre">trigger</span></code> fires after <code class="docutils literal notranslate"><span class="pre">after</span></code> (fewer if it ends).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.triggers.zone_of" title="whenthen.triggers.zone_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">zone_of</span></code></a>(tz)</p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">tzinfo</span></code> for an IANA name; <code class="docutils literal notranslate"><span class="pre">None</span></code> means this machine's own zone.</p></td>
+</tr>
+</tbody>
+</table>
+<p class="rubric">Classes</p>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.triggers.Due" title="whenthen.triggers.Due"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Due</span></code></a>(key, scheduled_for, coalesced, state)</p></td>
+<td><p>One occurrence that should fire now.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.triggers.Kind" title="whenthen.triggers.Kind"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Kind</span></code></a>(due[, recurring, next_after, previous, ...])</p></td>
+<td><p>How one kind of trigger is evaluated: the seam for conditions that are not times.</p></td>
+</tr>
+</tbody>
+</table>
+<p class="rubric">Exceptions</p>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.triggers.TriggerError" title="whenthen.triggers.TriggerError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TriggerError</span></code></a></p></td>
+<td><p>A trigger could not be read, or would never fire.</p></td>
+</tr>
+</tbody>
+</table>
+<dl class="py class">
+<dt class="sig sig-object py" id="whenthen.triggers.Due">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">Due</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scheduled_for</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">coalesced</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#Due"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.Due" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.Due'">¶</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></p>
+<p>One occurrence that should fire now.</p>
+<p><code class="docutils literal notranslate"><span class="pre">key</span></code> identifies it (a run happens at most once per key); <code class="docutils literal notranslate"><span class="pre">scheduled_for</span></code> is
+the instant it was meant for, when the kind has one; <code class="docutils literal notranslate"><span class="pre">coalesced</span></code> says earlier
+occurrences were skipped in its favour; <code class="docutils literal notranslate"><span class="pre">state</span></code> is what the kind wants
+remembered so that the same occurrence is not found again.</p>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="whenthen.triggers.KINDS">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">KINDS</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><span class="pre">dict</span><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><span class="pre">str</span><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="#whenthen.triggers.Kind" title="whenthen.triggers.Kind"><span class="pre">Kind</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'at':</span> <span class="pre">Kind(due=&lt;function</span> <span class="pre">_timed.&lt;locals&gt;.due&gt;,</span> <span class="pre">recurring=False,</span> <span class="pre">next_after=&lt;function</span> <span class="pre">_at_next&gt;,</span> <span class="pre">previous=&lt;function</span> <span class="pre">_at_prev&gt;,</span> <span class="pre">cursor=&lt;function</span> <span class="pre">_timed.&lt;locals&gt;.cursor&gt;,</span> <span class="pre">skip_to=&lt;function</span> <span class="pre">_timed.&lt;locals&gt;.skip_to&gt;),</span> <span class="pre">'calendar':</span> <span class="pre">Kind(due=&lt;function</span> <span class="pre">_timed.&lt;locals&gt;.due&gt;,</span> <span class="pre">recurring=True,</span> <span class="pre">next_after=&lt;function</span> <span class="pre">_calendar_next&gt;,</span> <span class="pre">previous=&lt;function</span> <span class="pre">_calendar_prev&gt;,</span> <span class="pre">cursor=&lt;function</span> <span class="pre">_timed.&lt;locals&gt;.cursor&gt;,</span> <span class="pre">skip_to=&lt;function</span> <span class="pre">_timed.&lt;locals&gt;.skip_to&gt;),</span> <span class="pre">'event':</span> <span class="pre">Kind(due=&lt;function</span> <span class="pre">_never_due&gt;,</span> <span class="pre">recurring=False,</span> <span class="pre">next_after=None,</span> <span class="pre">previous=None,</span> <span class="pre">cursor=None,</span> <span class="pre">skip_to=&lt;function</span> <span class="pre">_keep_state&gt;),</span> <span class="pre">'every':</span> <span class="pre">Kind(due=&lt;function</span> <span class="pre">_timed.&lt;locals&gt;.due&gt;,</span> <span class="pre">recurring=True,</span> <span class="pre">next_after=&lt;function</span> <span class="pre">_every_next&gt;,</span> <span class="pre">previous=&lt;function</span> <span class="pre">_every_prev&gt;,</span> <span class="pre">cursor=&lt;function</span> <span class="pre">_timed.&lt;locals&gt;.cursor&gt;,</span> <span class="pre">skip_to=&lt;function</span> <span class="pre">_timed.&lt;locals&gt;.skip_to&gt;)}</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.KINDS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.KINDS'">¶</a></dt>
+<dd><p>kind -&gt; how it is evaluated. A new kind of condition is an entry here, plus its
+wording in <a class="reference internal" href="#whenthen.triggers.describe" title="whenthen.triggers.describe"><code class="xref py py-func docutils literal notranslate"><span class="pre">describe()</span></code></a> and its flags in <a class="reference internal" href="#whenthen.triggers.build" title="whenthen.triggers.build"><code class="xref py py-func docutils literal notranslate"><span class="pre">build()</span></code></a>. <code class="docutils literal notranslate"><span class="pre">event</span></code> is the kind
+the tick never finds due: its job runs only when something outside calls <code class="docutils literal notranslate"><span class="pre">fire</span></code>
+with a key of its own.</p>
+</dd></dl>
+<dl class="py class">
+<dt class="sig sig-object py" id="whenthen.triggers.Kind">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">Kind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">due</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">recurring</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">next_after</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">previous</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cursor</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip_to</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_keep_state&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#Kind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.Kind" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.Kind'">¶</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></p>
+<p>How one kind of trigger is evaluated: the seam for conditions that are not times.</p>
+<p><code class="docutils literal notranslate"><span class="pre">due(trigger,</span> <span class="pre">*,</span> <span class="pre">state,</span> <span class="pre">since,</span> <span class="pre">now)</span></code> is the only thing the tick asks of a kind:
+is there an occurrence to fire now, under which key, and what must be remembered
+so it is not found again. <code class="docutils literal notranslate"><span class="pre">state</span></code> is whatever this kind returned last time
+(empty at first); <code class="docutils literal notranslate"><span class="pre">since</span></code> is when the job was made. The tick knows nothing
+about instants: a kind that polls a condition returns its own key and state.</p>
+<p>The rest is optional and only kinds that live on a timeline have it:
+<code class="docutils literal notranslate"><span class="pre">next_after(trigger,</span> <span class="pre">instant)</span></code> and <code class="docutils literal notranslate"><span class="pre">previous(trigger,</span> <span class="pre">instant)</span></code> are pure
+time maths, and <code class="docutils literal notranslate"><span class="pre">cursor(state,</span> <span class="pre">since)</span></code> is the instant up to which occurrences
+are handled. A kind without <code class="docutils literal notranslate"><span class="pre">next_after</span></code> cannot be forecast: it is shown as
+waiting, never as finished. <code class="docutils literal notranslate"><span class="pre">skip_to(trigger,</span> <span class="pre">state,</span> <span class="pre">now)</span></code> gives the state that
+forgets everything before <code class="docutils literal notranslate"><span class="pre">now</span></code> (a paused job being resumed).</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="whenthen.triggers.Kind.recurring">
+<span class="sig-name descname"><span class="pre">recurring</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" rel="nofollow noopener" title="(in Python v3.15)"><span class="pre">bool</span><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.Kind.recurring" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.Kind.recurring'">¶</a></dt>
+<dd><p>Whether another occurrence follows by itself. When false (a one-off, an event),
+an occurrence that could not run because the job was busy is not used up.</p>
+</dd></dl>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="whenthen.triggers.MAX_DURATION_SECONDS">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">MAX_DURATION_SECONDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">316224000</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.MAX_DURATION_SECONDS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.MAX_DURATION_SECONDS'">¶</a></dt>
+<dd><p>beyond it the arithmetic is a typo, not a plan.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The longest duration accepted (ten years)</p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="whenthen.triggers.MIN_EVERY_SECONDS">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">MIN_EVERY_SECONDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">60</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.MIN_EVERY_SECONDS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.MIN_EVERY_SECONDS'">¶</a></dt>
+<dd><p>The smallest interval an <code class="docutils literal notranslate"><span class="pre">every</span></code> trigger may have. The clock ticks once a minute,
+so anything shorter could not be honoured.</p>
+</dd></dl>
+<dl class="py exception">
+<dt class="sig sig-object py" id="whenthen.triggers.TriggerError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">TriggerError</span></span><a class="reference internal" href="../_modules/whenthen/triggers.html#TriggerError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.TriggerError" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.TriggerError'">¶</a></dt>
+<dd><p>Bases: <a class="reference internal" href="whenthen.errors.html#whenthen.errors.WhenthenError" title="whenthen.errors.WhenthenError"><code class="xref py py-class docutils literal notranslate"><span class="pre">WhenthenError</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValueError</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></p>
+<p>A trigger could not be read, or would never fire.</p>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.build">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">build</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">in_</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">every</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cron</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">times</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weekdays</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">days</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">months</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tz</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">on_event</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#build"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.build" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.build'">¶</a></dt>
+<dd><p>One trigger from the flat fields a command line carries; exactly one form.</p>
+<p><code class="docutils literal notranslate"><span class="pre">at</span></code> or <code class="docutils literal notranslate"><span class="pre">in_</span></code> make a one-off, <code class="docutils literal notranslate"><span class="pre">every</span></code> an interval, <code class="docutils literal notranslate"><span class="pre">cron</span></code> or <code class="docutils literal notranslate"><span class="pre">times</span></code>
+(with <code class="docutils literal notranslate"><span class="pre">weekdays</span></code>, <code class="docutils literal notranslate"><span class="pre">days</span></code>, <code class="docutils literal notranslate"><span class="pre">months</span></code>) a calendar rule, <code class="docutils literal notranslate"><span class="pre">on_event</span></code> a job
+that runs only when something outside fires it.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">now</span> <span class="o">=</span> <span class="n">datetime</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="n">build</span><span class="p">(</span><span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">in_</span><span class="o">=</span><span class="s1">'10h'</span><span class="p">)</span>
+</span><span id="line-3"><span class="go">{'kind': 'at', 'at': '2026-12-02T20:00:00+00:00'}</span>
+</span><span id="line-4"><span class="gp">&gt;&gt;&gt; </span><span class="n">build</span><span class="p">(</span><span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">every</span><span class="o">=</span><span class="s1">'30m'</span><span class="p">)</span>
+</span><span id="line-5"><span class="go">{'kind': 'every', 'seconds': 1800, 'anchor': '2026-12-02T10:30:00+00:00'}</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.calendar">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">calendar</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">times</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">weekdays</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">days</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">months</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tz</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#calendar"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.calendar" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.calendar'">¶</a></dt>
+<dd><p>A calendar trigger from plain fields, validated.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">calendar</span><span class="p">(</span><span class="n">times</span><span class="o">=</span><span class="s1">'07:00'</span><span class="p">,</span> <span class="n">weekdays</span><span class="o">=</span><span class="s1">'mon-fri'</span><span class="p">)</span>
+</span><span id="line-2"><span class="go">{'kind': 'calendar', 'times': ['07:00'], 'weekdays': ['mon', 'tue', 'wed', 'thu', 'fri'], 'days': None, 'months': None, 'tz': None}</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.can_forecast">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">can_forecast</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">trigger</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#can_forecast"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.can_forecast" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.can_forecast'">¶</a></dt>
+<dd><p>Whether the trigger’s next fire time can be computed (false for an event).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.describe">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">describe</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">trigger</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#describe"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.describe" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.describe'">¶</a></dt>
+<dd><p>A trigger in plain words, for the line a person checks.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">describe</span><span class="p">(</span><span class="n">calendar</span><span class="p">(</span><span class="n">times</span><span class="o">=</span><span class="s1">'07:00'</span><span class="p">,</span> <span class="n">weekdays</span><span class="o">=</span><span class="s1">'mon-fri'</span><span class="p">,</span> <span class="n">tz</span><span class="o">=</span><span class="s1">'Europe/Paris'</span><span class="p">))</span>
+</span><span id="line-2"><span class="go">'at 07:00 on mon, tue, wed, thu, fri (Europe/Paris)'</span>
+</span><span id="line-3"><span class="gp">&gt;&gt;&gt; </span><span class="n">describe</span><span class="p">({</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'every'</span><span class="p">,</span> <span class="s1">'seconds'</span><span class="p">:</span> <span class="mi">5400</span><span class="p">,</span> <span class="s1">'anchor'</span><span class="p">:</span> <span class="s1">'2026-12-02T10:00:00+00:00'</span><span class="p">})</span>
+</span><span id="line-4"><span class="go">'every 1h 30m'</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.due">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">due</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">trigger</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#due"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.due" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.due'">¶</a></dt>
+<dd><p>The occurrence to fire now, or <code class="docutils literal notranslate"><span class="pre">None</span></code>. What the tick calls, whatever the kind.</p>
+<p>For a kind on a timeline, occurrences missed since the last one handled (the
+machine was asleep) are coalesced: only the latest is returned, marked so.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">t</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'every'</span><span class="p">,</span> <span class="s1">'seconds'</span><span class="p">:</span> <span class="mi">3600</span><span class="p">,</span> <span class="s1">'anchor'</span><span class="p">:</span> <span class="s1">'2026-12-02T10:00:00+00:00'</span><span class="p">}</span>
+</span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="n">at</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">h</span><span class="p">,</span> <span class="n">m</span><span class="o">=</span><span class="mi">0</span><span class="p">:</span> <span class="n">datetime</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">m</span><span class="p">,</span> <span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span id="line-3"><span class="gp">&gt;&gt;&gt; </span><span class="n">due</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">state</span><span class="o">=</span><span class="p">{},</span> <span class="n">since</span><span class="o">=</span><span class="n">at</span><span class="p">(</span><span class="mi">9</span><span class="p">),</span> <span class="n">now</span><span class="o">=</span><span class="n">at</span><span class="p">(</span><span class="mi">9</span><span class="p">,</span> <span class="mi">30</span><span class="p">))</span> <span class="ow">is</span> <span class="kc">None</span>
+</span><span id="line-4"><span class="go">True</span>
+</span><span id="line-5"><span class="gp">&gt;&gt;&gt; </span><span class="n">found</span> <span class="o">=</span> <span class="n">due</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">state</span><span class="o">=</span><span class="p">{},</span> <span class="n">since</span><span class="o">=</span><span class="n">at</span><span class="p">(</span><span class="mi">9</span><span class="p">),</span> <span class="n">now</span><span class="o">=</span><span class="n">at</span><span class="p">(</span><span class="mi">14</span><span class="p">,</span> <span class="mi">5</span><span class="p">))</span>
+</span><span id="line-6"><span class="gp">&gt;&gt;&gt; </span><span class="n">found</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="n">found</span><span class="o">.</span><span class="n">coalesced</span><span class="p">,</span> <span class="n">found</span><span class="o">.</span><span class="n">state</span>
+</span><span id="line-7"><span class="go">('20261202T140000Z', True, {'last_occurrence': '2026-12-02T14:00:00+00:00'})</span>
+</span><span id="line-8"><span class="gp">&gt;&gt;&gt; </span><span class="n">due</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">state</span><span class="o">=</span><span class="n">found</span><span class="o">.</span><span class="n">state</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">at</span><span class="p">(</span><span class="mi">9</span><span class="p">),</span> <span class="n">now</span><span class="o">=</span><span class="n">at</span><span class="p">(</span><span class="mi">14</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span> <span class="ow">is</span> <span class="kc">None</span>
+</span><span id="line-9"><span class="go">True</span>
+</span><span id="line-10"><span class="gp">&gt;&gt;&gt; </span><span class="n">due</span><span class="p">({</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'event'</span><span class="p">,</span> <span class="s1">'event'</span><span class="p">:</span> <span class="s1">'build-finished'</span><span class="p">},</span> <span class="n">state</span><span class="o">=</span><span class="p">{},</span> <span class="n">since</span><span class="o">=</span><span class="n">at</span><span class="p">(</span><span class="mi">9</span><span class="p">),</span> <span class="n">now</span><span class="o">=</span><span class="n">at</span><span class="p">(</span><span class="mi">14</span><span class="p">))</span> <span class="ow">is</span> <span class="kc">None</span>
+</span><span id="line-11"><span class="go">True</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#whenthen.triggers.Due" title="whenthen.triggers.Due"><code class="xref py py-class docutils literal notranslate"><span class="pre">Due</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.finished">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">finished</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">trigger</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#finished"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.finished" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.finished'">¶</a></dt>
+<dd><p>Whether the trigger will never fire again. A trigger that cannot be forecast never finishes.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.first_unhandled">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">first_unhandled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">trigger</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#first_unhandled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.first_unhandled" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.first_unhandled'">¶</a></dt>
+<dd><p>The first occurrence not yet handled; <code class="docutils literal notranslate"><span class="pre">None</span></code> if finished or not forecastable.</p>
+<p>It can be in the past: an occurrence that came due while the machine slept.
+Pass <code class="docutils literal notranslate"><span class="pre">now</span></code> to disregard a remembered instant that lies in the future.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">datetime</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.format_duration">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">format_duration</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">seconds</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#format_duration"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.format_duration" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.format_duration'">¶</a></dt>
+<dd><p>Seconds as <code class="docutils literal notranslate"><span class="pre">2d</span> <span class="pre">3h</span></code>, <code class="docutils literal notranslate"><span class="pre">9h</span> <span class="pre">12m</span></code> or <code class="docutils literal notranslate"><span class="pre">45s</span></code>: the two largest units.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">format_duration</span><span class="p">(</span><span class="mi">33120</span><span class="p">),</span> <span class="n">format_duration</span><span class="p">(</span><span class="mi">45</span><span class="p">),</span> <span class="n">format_duration</span><span class="p">(</span><span class="mi">90000</span><span class="p">)</span>
+</span><span id="line-2"><span class="go">('9h 12m', '45s', '1d 1h')</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.format_instant">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">format_instant</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">when</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tz</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#format_instant"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.format_instant" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.format_instant'">¶</a></dt>
+<dd><p>An instant as a person reads it: <code class="docutils literal notranslate"><span class="pre">Thu</span> <span class="pre">3</span> <span class="pre">Dec</span> <span class="pre">2026</span> <span class="pre">07:00</span> <span class="pre">CET</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.instant">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">instant</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#instant"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.instant" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.instant'">¶</a></dt>
+<dd><p>A stored instant back as an aware datetime (stored instants carry an offset).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">datetime</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.key_of">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">key_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">when</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#key_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.key_of" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.key_of'">¶</a></dt>
+<dd><p>The occurrence key of a scheduled instant: UTC, to the second, safe in a file name.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">key_of</span><span class="p">(</span><span class="n">datetime</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">7</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="p">(</span><span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="mi">1</span><span class="p">))))</span>
+</span><span id="line-2"><span class="go">'20261203T060000Z'</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.kind_of">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">kind_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">trigger</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#kind_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.kind_of" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.kind_of'">¶</a></dt>
+<dd><p>The <a class="reference internal" href="#whenthen.triggers.Kind" title="whenthen.triggers.Kind"><code class="xref py py-class docutils literal notranslate"><span class="pre">Kind</span></code></a> that evaluates <code class="docutils literal notranslate"><span class="pre">trigger</span></code>; an unknown kind is an error that names it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#whenthen.triggers.Kind" title="whenthen.triggers.Kind"><code class="xref py py-class docutils literal notranslate"><span class="pre">Kind</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.local_zone_name">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">local_zone_name</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#local_zone_name"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.local_zone_name" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.local_zone_name'">¶</a></dt>
+<dd><p>This machine’s IANA zone name (<code class="docutils literal notranslate"><span class="pre">Europe/Paris</span></code>), or <code class="docutils literal notranslate"><span class="pre">None</span></code> if it cannot be told.</p>
+<p>Read from <code class="docutils literal notranslate"><span class="pre">$TZ</span></code> when it names a zone, else from where <code class="docutils literal notranslate"><span class="pre">/etc/localtime</span></code> points.
+A job stores this name when it is added, so the process that later evaluates the
+rule (started by cron, with another environment) reads the clock the same way.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.next_fire">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">next_fire</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">trigger</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">after</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#next_fire"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.next_fire" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.next_fire'">¶</a></dt>
+<dd><p>The first instant strictly after <code class="docutils literal notranslate"><span class="pre">after</span></code> at which <code class="docutils literal notranslate"><span class="pre">trigger</span></code> fires, if any.</p>
+<p><code class="docutils literal notranslate"><span class="pre">None</span></code> also for a trigger that cannot be forecast; ask <a class="reference internal" href="#whenthen.triggers.can_forecast" title="whenthen.triggers.can_forecast"><code class="xref py py-func docutils literal notranslate"><span class="pre">can_forecast()</span></code></a>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">t</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'kind'</span><span class="p">:</span> <span class="s1">'every'</span><span class="p">,</span> <span class="s1">'seconds'</span><span class="p">:</span> <span class="mi">3600</span><span class="p">,</span> <span class="s1">'anchor'</span><span class="p">:</span> <span class="s1">'2026-12-02T10:00:00+00:00'</span><span class="p">}</span>
+</span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="n">next_fire</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">datetime</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">30</span><span class="p">,</span> <span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
+</span><span id="line-3"><span class="go">'2026-12-02T11:00:00+00:00'</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">datetime</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.parse_cron">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">parse_cron</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">expression</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">tz</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#parse_cron"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.parse_cron" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.parse_cron'">¶</a></dt>
+<dd><p>A five-field cron expression as a calendar trigger (or an <code class="docutils literal notranslate"><span class="pre">every</span></code> hint refused).</p>
+<p>Minute, hour, day of month, month, day of week; lists, ranges, steps and names.
+Sunday is <code class="docutils literal notranslate"><span class="pre">0</span></code> or <code class="docutils literal notranslate"><span class="pre">7</span></code>. The result is the calendar form, never the string.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">parse_cron</span><span class="p">(</span><span class="s1">'0 6 * * 1-6'</span><span class="p">)[</span><span class="s1">'weekdays'</span><span class="p">]</span>
+</span><span id="line-2"><span class="go">['mon', 'tue', 'wed', 'thu', 'fri', 'sat']</span>
+</span><span id="line-3"><span class="gp">&gt;&gt;&gt; </span><span class="n">parse_cron</span><span class="p">(</span><span class="s1">'*/30 8-9 * * *'</span><span class="p">)[</span><span class="s1">'times'</span><span class="p">]</span>
+</span><span id="line-4"><span class="go">['08:00', '08:30', '09:00', '09:30']</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.parse_duration">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">parse_duration</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#parse_duration"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.parse_duration" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.parse_duration'">¶</a></dt>
+<dd><p>A duration such as <code class="docutils literal notranslate"><span class="pre">90s</span></code>, <code class="docutils literal notranslate"><span class="pre">20m</span></code>, <code class="docutils literal notranslate"><span class="pre">3h</span></code>, <code class="docutils literal notranslate"><span class="pre">2d</span></code>, <code class="docutils literal notranslate"><span class="pre">1w</span></code> or <code class="docutils literal notranslate"><span class="pre">1h30m</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">parse_duration</span><span class="p">(</span><span class="s1">'1h30m'</span><span class="p">)</span>
+</span><span id="line-2"><span class="go">datetime.timedelta(seconds=5400)</span>
+</span><span id="line-3"><span class="gp">&gt;&gt;&gt; </span><span class="n">parse_duration</span><span class="p">(</span><span class="s1">'10h'</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span>
+</span><span id="line-4"><span class="go">36000.0</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.timedelta" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">timedelta</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.parse_instant">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">parse_instant</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tz</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#parse_instant"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.parse_instant" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.parse_instant'">¶</a></dt>
+<dd><p>An instant from <code class="docutils literal notranslate"><span class="pre">2026-12-03T07:00</span></code> (no offset: read in <code class="docutils literal notranslate"><span class="pre">tz</span></code>) or <code class="docutils literal notranslate"><span class="pre">07:00</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">HH:MM</span></code> alone means the next time the clock shows it: today, or tomorrow when
+it has already passed. A date with no time is refused: a task needs a time.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">now</span> <span class="o">=</span> <span class="n">datetime</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="n">parse_instant</span><span class="p">(</span><span class="s1">'07:00'</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">tz</span><span class="o">=</span><span class="s1">'UTC'</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
+</span><span id="line-3"><span class="go">'2026-12-03T07:00:00+00:00'</span>
+</span><span id="line-4"><span class="gp">&gt;&gt;&gt; </span><span class="n">parse_instant</span><span class="p">(</span><span class="s1">'2026-12-02T18:30'</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">tz</span><span class="o">=</span><span class="s1">'UTC'</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
+</span><span id="line-5"><span class="go">'2026-12-02T18:30:00+00:00'</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">datetime</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.prev_fire">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">prev_fire</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">trigger</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#prev_fire"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.prev_fire" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.prev_fire'">¶</a></dt>
+<dd><p>The latest instant at or before <code class="docutils literal notranslate"><span class="pre">now</span></code> at which <code class="docutils literal notranslate"><span class="pre">trigger</span></code> fires, if any.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">datetime</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.skip_to">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">skip_to</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">trigger</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#skip_to"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.skip_to" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.skip_to'">¶</a></dt>
+<dd><p>The state that forgets every occurrence before <code class="docutils literal notranslate"><span class="pre">now</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.upcoming">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">upcoming</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">trigger</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">after</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">count</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#upcoming"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.upcoming" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.upcoming'">¶</a></dt>
+<dd><p>The next <code class="docutils literal notranslate"><span class="pre">count</span></code> instants <code class="docutils literal notranslate"><span class="pre">trigger</span></code> fires after <code class="docutils literal notranslate"><span class="pre">after</span></code> (fewer if it ends).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">datetime</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.triggers.zone_of">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">zone_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tz</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/triggers.html#zone_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.zone_of" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.zone_of'">¶</a></dt>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">tzinfo</span></code> for an IANA name; <code class="docutils literal notranslate"><span class="pre">None</span></code> means this machine’s own zone.</p>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+</section>
+</div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
+<div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
+<ul>
+<li><a :data-current="activeSection === '#whenthen.triggers.Due'" class="reference internal" href="#whenthen.triggers.Due"><code class="docutils literal notranslate"><span class="pre">Due</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.KINDS'" class="reference internal" href="#whenthen.triggers.KINDS"><code class="docutils literal notranslate"><span class="pre">KINDS</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.Kind'" class="reference internal" href="#whenthen.triggers.Kind"><code class="docutils literal notranslate"><span class="pre">Kind</span></code></a><ul>
+<li><a :data-current="activeSection === '#whenthen.triggers.Kind.recurring'" class="reference internal" href="#whenthen.triggers.Kind.recurring"><code class="docutils literal notranslate"><span class="pre">Kind.recurring</span></code></a></li>
+</ul>
+</li>
+<li><a :data-current="activeSection === '#whenthen.triggers.MAX_DURATION_SECONDS'" class="reference internal" href="#whenthen.triggers.MAX_DURATION_SECONDS"><code class="docutils literal notranslate"><span class="pre">MAX_DURATION_SECONDS</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.MIN_EVERY_SECONDS'" class="reference internal" href="#whenthen.triggers.MIN_EVERY_SECONDS"><code class="docutils literal notranslate"><span class="pre">MIN_EVERY_SECONDS</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.TriggerError'" class="reference internal" href="#whenthen.triggers.TriggerError"><code class="docutils literal notranslate"><span class="pre">TriggerError</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.build'" class="reference internal" href="#whenthen.triggers.build"><code class="docutils literal notranslate"><span class="pre">build()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.calendar'" class="reference internal" href="#whenthen.triggers.calendar"><code class="docutils literal notranslate"><span class="pre">calendar()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.can_forecast'" class="reference internal" href="#whenthen.triggers.can_forecast"><code class="docutils literal notranslate"><span class="pre">can_forecast()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.describe'" class="reference internal" href="#whenthen.triggers.describe"><code class="docutils literal notranslate"><span class="pre">describe()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.due'" class="reference internal" href="#whenthen.triggers.due"><code class="docutils literal notranslate"><span class="pre">due()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.finished'" class="reference internal" href="#whenthen.triggers.finished"><code class="docutils literal notranslate"><span class="pre">finished()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.first_unhandled'" class="reference internal" href="#whenthen.triggers.first_unhandled"><code class="docutils literal notranslate"><span class="pre">first_unhandled()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.format_duration'" class="reference internal" href="#whenthen.triggers.format_duration"><code class="docutils literal notranslate"><span class="pre">format_duration()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.format_instant'" class="reference internal" href="#whenthen.triggers.format_instant"><code class="docutils literal notranslate"><span class="pre">format_instant()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.instant'" class="reference internal" href="#whenthen.triggers.instant"><code class="docutils literal notranslate"><span class="pre">instant()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.key_of'" class="reference internal" href="#whenthen.triggers.key_of"><code class="docutils literal notranslate"><span class="pre">key_of()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.kind_of'" class="reference internal" href="#whenthen.triggers.kind_of"><code class="docutils literal notranslate"><span class="pre">kind_of()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.local_zone_name'" class="reference internal" href="#whenthen.triggers.local_zone_name"><code class="docutils literal notranslate"><span class="pre">local_zone_name()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.next_fire'" class="reference internal" href="#whenthen.triggers.next_fire"><code class="docutils literal notranslate"><span class="pre">next_fire()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.parse_cron'" class="reference internal" href="#whenthen.triggers.parse_cron"><code class="docutils literal notranslate"><span class="pre">parse_cron()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.parse_duration'" class="reference internal" href="#whenthen.triggers.parse_duration"><code class="docutils literal notranslate"><span class="pre">parse_duration()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.parse_instant'" class="reference internal" href="#whenthen.triggers.parse_instant"><code class="docutils literal notranslate"><span class="pre">parse_instant()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.prev_fire'" class="reference internal" href="#whenthen.triggers.prev_fire"><code class="docutils literal notranslate"><span class="pre">prev_fire()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.skip_to'" class="reference internal" href="#whenthen.triggers.skip_to"><code class="docutils literal notranslate"><span class="pre">skip_to()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.upcoming'" class="reference internal" href="#whenthen.triggers.upcoming"><code class="docutils literal notranslate"><span class="pre">upcoming()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.zone_of'" class="reference internal" href="#whenthen.triggers.zone_of"><code class="docutils literal notranslate"><span class="pre">zone_of()</span></code></a></li>
+</ul>
+</div>
+</aside>
+</main>
+</div>
+</div><footer class="py-6 border-t border-border md:py-0">
+<div class="container flex flex-col items-center justify-between gap-4 md:h-24 md:flex-row">
+<div class="flex flex-col items-center gap-4 px-8 md:flex-row md:gap-2 md:px-0">
+<p class="text-sm leading-loose text-center text-muted-foreground md:text-left"></p>
+</div>
+</div>
+</footer>
+</div>
+<script src="../_static/documentation_options.js?v=d45e8c67"></script>
+<script src="../_static/doctools.js?v=fd6eb6e6"></script>
+<script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+<script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+<script src="../_static/copybutton.js?v=fd10adb8"></script>
+<script defer="defer" src="../_static/theme.js?v=49cc6205"></script>
+</body>
+</html>

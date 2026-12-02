@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "built_at": "2026-12-02T10:41:33Z",
+  "package": {
+    "name": "whenthen",
+    "version": "0.0.1",
+    "display_name": "whenthen",
+    "source": "pyproject.toml"
+  },
+  "git": {
+    "available": true,
+    "commit": "18c7bc02bf4b0c54ec2528eb07ae67618e8c2352",
+    "short_commit": "18c7bc0",
+    "branch": "main",
+    "tags": [],
+    "dirty": false,
+    "remote_url": "https://github.com/thorwhalen/whenthen",
+    "commit_url": "https://github.com/thorwhalen/whenthen/commit/18c7bc02bf4b0c54ec2528eb07ae67618e8c2352",
+    "error": null
+  },
+  "ci": {
+    "provider": "github",
+    "repository": "thorwhalen/whenthen",
+    "sha": "18c7bc02bf4b0c54ec2528eb07ae67618e8c2352",
+    "sha_in_history": true,
+    "ref": "refs/heads/main",
+    "ref_name": "main",
+    "run_id": "46863496545",
+    "run_url": "https://github.com/thorwhalen/whenthen/actions/runs/46863496545",
+    "server_url": "https://github.com"
+  },
+  "tools": {
+    "epythet": "0.2.25",
+    "sphinx": "9.1.1",
+    "docutils": "0.22.4",
+    "python": "3.12.16"
+  },
+  "config": {
+    "theme": "auto",
+    "html_theme": "sphinxawesome_theme",
+    "accent": "#006c35",
+    "mode": "auto",
+    "api_generator": "autosummary",
+    "ignore": [
+      "tests/",
+      "scrap/",
+      "examples/"
+    ],
+    "agent_outputs": true,
+    "aggregates": [
+      "md"
+    ],
+    "ai_artifacts": true,
+    "provenance": true,
+    "docs_dir": "docsrc"
+  },
+  "site": {
+    "modules_documented": 8,
+    "objects_documented": 137
+  },
+  "pypi": {
+    "checked": true,
+    "latest": "0.0.2",
+    "relation": "behind",
+    "error": null
+  },
+  "reproduce": "git clone https://github.com/thorwhalen/whenthen && cd whenthen\ngit checkout 18c7bc02bf4b0c54ec2528eb07ae67618e8c2352\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "warnings": [],
+  "alignment": {
+    "aligned": false,
+    "notes": [
+      "The documented version (0.0.1) is behind the latest release on PyPI (0.0.2): `pip install whenthen` gives newer code than these docs describe."
+    ]
+  }
+}

@@ -1,0 +1,341 @@
+# whenthen.core
+
+The engine: a job is `(trigger, task, policy)`; a tick finds what is due; `fire` runs it.
+
+Three verbs carry the whole design.
+
+- [`make_job()`](#whenthen.core.make_job) builds and checks a job record (plain JSON) and [`put_job()`](#whenthen.core.put_job)
+  stores it.
+- [`tick()`](#whenthen.core.tick) is stateless: it derives what is due from the records and the time it
+  is given, claims each due occurrence by writing its key, and starts one detached
+  `fire` per occurrence. Nothing is held in memory between ticks, so a tick that
+  crashes is repaired by the next one, and a machine that slept catches up on waking.
+- [`fire()`](#whenthen.core.fire) is the single entry point every run goes through, whoever asks: the
+  tick, a person (`whenthen run`), or an outside program with an event. Dedupe by occurrence
+  key, the overlap lock, the environment, the timeout, the log and the run record
+  all live here and nowhere else.
+
+That last point is the seam for conditions that are not about time: anything that
+can decide “now” calls `fire` with a key of its own and inherits every guarantee.
+
+The tick knows nothing about time: it asks each job’s trigger whether an occurrence
+is due ([`whenthen.triggers.due()`](whenthen.triggers.html.md#whenthen.triggers.due)), so a new kind of condition is an entry in
+[`whenthen.triggers.KINDS`](whenthen.triggers.html.md#whenthen.triggers.KINDS) and no change here.
+
+Keyword arguments with working defaults: `root` (the data directory), `now` (the
+time, for tests and replays), and `spawn` (how the tick starts a run, for a program
+that embeds the tick; default a detached process).
+
+### Module Attributes
+
+| [`FIRE_ENV`](#whenthen.core.FIRE_ENV)            | Set in the environment of every task whenthen runs.                                       |
+|----------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`BASE_ENV`](#whenthen.core.BASE_ENV)            | Variables copied from the firing process into a task's environment.                       |
+| [`STALE_CLOCK_SECONDS`](#whenthen.core.STALE_CLOCK_SECONDS) | The clock is called stale when its last tick is older than this many seconds.             |
+| [`UNSTARTED_SECONDS`](#whenthen.core.UNSTARTED_SECONDS)   | An occurrence the tick claimed is reported if it has no run record after this long.       |
+| [`MAX_CLOCK_LOG_BYTES`](#whenthen.core.MAX_CLOCK_LOG_BYTES) | The clock's own log (what the tick wrote to stderr) is cut back when it passes this size. |
+| [`DFLT_KEEP_RUNS`](#whenthen.core.DFLT_KEEP_RUNS)      | Run records (and their logs) kept per job; older ones are dropped after each run.         |
+| [`FAILED_STATUSES`](#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                      |
+| [`MAX_RESPAWNS`](#whenthen.core.MAX_RESPAWNS)        | A claimed occurrence whose run never started is started again at most this many times.    |
+
+### Functions
+
+| [`clock_heartbeat`](#whenthen.core.clock_heartbeat)(\*[, root, now])                  | When the tick last ran, and whether that is too long ago.                               |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
+| [`command_task`](#whenthen.core.command_task)(argv, \*[, cwd, env, env_file])      | A command task: one program and its arguments, run without a shell.                     |
+| [`describe_task`](#whenthen.core.describe_task)(task)                               | A task as one line a person can read (and, for a command, paste into a shell).          |
+| [`failures_in_a_row`](#whenthen.core.failures_in_a_row)(records, \*[, since])           | How many of the latest runs failed, counting back from the newest.                      |
+| [`file_sha256`](#whenthen.core.file_sha256)(path)                                 | The SHA-256 of a file's bytes, as hex.                                                  |
+| [`fire`](#whenthen.core.fire)(name, \*[, occurrence, scheduled_for, ...])  | Run job `name` once, for one occurrence, and return the run record.                     |
+| [`get_job`](#whenthen.core.get_job)(name, \*[, root])                         | The job called `name`; an error naming the jobs that exist when there is none.          |
+| [`job_state`](#whenthen.core.job_state)(job, \*[, root, now])                   | `paused`, `done` (it will never fire again), `waiting` (for an event) or `active`.      |
+| [`jobs_store`](#whenthen.core.jobs_store)([root])                                | Job definitions by name.                                                                |
+| [`make_job`](#whenthen.core.make_job)(name, \*, trigger, task[, overlap, ...]) | A checked job record, not yet stored.                                                   |
+| [`next_run`](#whenthen.core.next_run)(job, \*[, root, now])                    | The first occurrence not yet handled (`None` if paused, finished, or not forecastable). |
+| [`put_job`](#whenthen.core.put_job)(job, \*[, replace, root])                 | Store `job`.                                                                            |
+| [`record_stem`](#whenthen.core.record_stem)(occurrence)                           | The file name a run record gets for an occurrence key.                                  |
+| [`refuse_inside_a_run`](#whenthen.core.refuse_inside_a_run)(what)                         | Raise when this process was started by whenthen: a scheduled run may not `what`.        |
+| [`remove_job`](#whenthen.core.remove_job)(name, \*[, root])                      | Take a job out of the schedule.                                                         |
+| [`resolve_program`](#whenthen.core.resolve_program)(program, \*[, path, cwd])         | The absolute path of `program`, looked up on `path` as the scheduler would.             |
+| [`running`](#whenthen.core.running)(name, \*[, root])                         | The record of a run of `name` that is going on right now, if there is one.              |
+| [`runs`](#whenthen.core.runs)(name, \*[, limit, root])                     | A job's latest run records, newest first.                                               |
+| [`runs_dir`](#whenthen.core.runs_dir)(name[, root])                            | The folder of one job's run records and logs.                                           |
+| [`set_paused`](#whenthen.core.set_paused)(name, paused, \*[, root, now])         | Pause or resume a job.                                                                  |
+| [`state_store`](#whenthen.core.state_store)([root])                               | Per job, the last occurrence the tick handled.                                          |
+| [`task_environment`](#whenthen.core.task_environment)(task, \*, name, occurrence)      | The environment a task runs with: a small base, the task's own, the file's, ours.       |
+| [`tick`](#whenthen.core.tick)(\*[, root, now, spawn])                      | Fire every job that is due at `now`; return what was done.                              |
+| [`unstarted`](#whenthen.core.unstarted)(job, \*[, root, now])                   | The occurrence the tick claimed for `job` that never got a run record, if any.          |
+
+### Exceptions
+
+| [`JobError`](#whenthen.core.JobError)   | A job could not be made, found or run as asked.   |
+|-------------------------------------------------------------|---------------------------------------------------|
+
+### whenthen.core.BASE_ENV *= ('HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'TMPDIR')*
+
+Variables copied from the firing process into a task’s environment. A scheduler
+hands a job almost nothing; these are the ones a program needs to find its home.
+
+### whenthen.core.DFLT_KEEP_RUNS *= 200*
+
+Run records (and their logs) kept per job; older ones are dropped after each run.
+
+### whenthen.core.FAILED_STATUSES *= ('failed', 'timeout', 'error', 'interrupted')*
+
+Run statuses that mean the task did not do its work.
+
+### whenthen.core.FIRE_ENV *= 'WHENTHEN_FIRE'*
+
+Set in the environment of every task whenthen runs. `put_job` refuses to add a
+job when it is present: a scheduled run may not schedule more runs.
+
+### *exception* whenthen.core.JobError
+
+Bases: [`WhenthenError`](whenthen.errors.html.md#whenthen.errors.WhenthenError), [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
+
+A job could not be made, found or run as asked.
+
+### whenthen.core.MAX_CLOCK_LOG_BYTES *= 1000000*
+
+The clock’s own log (what the tick wrote to stderr) is cut back when it passes this size.
+
+### whenthen.core.MAX_RESPAWNS *= 3*
+
+A claimed occurrence whose run never started is started again at most this many times.
+
+### whenthen.core.STALE_CLOCK_SECONDS *= 180*
+
+The clock is called stale when its last tick is older than this many seconds.
+
+### whenthen.core.UNSTARTED_SECONDS *= 120*
+
+An occurrence the tick claimed is reported if it has no run record after this long.
+
+### whenthen.core.clock_heartbeat(, root=None, now=None)
+
+When the tick last ran, and whether that is too long ago.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.core.command_task(argv, , cwd=None, env=None, env_file=None)
+
+A command task: one program and its arguments, run without a shell.
+
+The program is pinned to its absolute path and the `PATH` of the caller is kept
+with the task (unless `env` gives one), so the run finds the same tools the
+caller has. `env` holds names and values that are not secret; secrets belong
+in `env_file` (`NAME=value` lines), read when the task runs and never copied
+into the record.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.core.describe_task(task)
+
+A task as one line a person can read (and, for a command, paste into a shell).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### whenthen.core.failures_in_a_row(records, , since=None)
+
+How many of the latest runs failed, counting back from the newest.
+
+`since` (an ISO instant: when the job was added or last replaced) leaves out the
+runs of an earlier definition of the job, which say nothing about this one.
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### whenthen.core.file_sha256(path)
+
+The SHA-256 of a file’s bytes, as hex.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### whenthen.core.fire(name, , occurrence=None, scheduled_for=None, source='manual', coalesced=False, root=None, now=None, keep_runs=200)
+
+Run job `name` once, for one occurrence, and return the run record.
+
+`occurrence` is the key that makes the run happen at most once: the tick passes
+the scheduled instant, an event source passes the event’s id (any non-empty
+text), and a run asked for by hand gets a key of its own. A second `fire` with
+a key already recorded does nothing and says so (`status: duplicate`). A key is
+remembered for as long as its run record is kept: the latest `keep_runs` runs of
+the job.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.core.get_job(name, , root=None)
+
+The job called `name`; an error naming the jobs that exist when there is none.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### whenthen.core.job_state(job, , root=None, now=None)
+
+`paused`, `done` (it will never fire again), `waiting` (for an event) or `active`.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### whenthen.core.jobs_store(root=None)
+
+Job definitions by name.
+
+* **Return type:**
+  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
+
+### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, source=None, quote=None, intent=None, now=None)
+
+A checked job record, not yet stored.
+
+`overlap` says what to do when the previous run is still going (`skip` or
+`allow`); `timeout_s` stops a run that outlives it; `misfire_grace_s` is how
+late an occurrence may start (`None`: however late, once). `source` and
+`quote` record who asked and in which words.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### whenthen.core.next_run(job, , root=None, now=None)
+
+The first occurrence not yet handled (`None` if paused, finished, or not forecastable).
+
+It can be in the past: an occurrence that came due while the machine slept is
+fired, late, by the next tick. With `now`, a remembered occurrence later than
+`now` (written while the machine’s clock was wrong) is disregarded, as the tick does.
+
+* **Return type:**
+  [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.core.put_job(job, , replace=False, root=None)
+
+Store `job`. Refuses a name that exists unless `replace`; refuses inside a run.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### whenthen.core.record_stem(occurrence)
+
+The file name a run record gets for an occurrence key.
+
+Keys come from outside too (an event’s id), so any non-empty text is a key and
+two keys that differ at all are different occurrences, on a file system that
+ignores case as well. A plain lower-case key is its own file name, a key whenthen
+made keeps its readable form, and anything else is named by its hash. The key
+itself is always in the record.
+
+```pycon
+>>> record_stem('20261203T060000Z'), record_stem('evt-42')
+('20261203t060000z', 'evt-42')
+>>> record_stem('Order:17/a') == record_stem('order:17/a')
+False
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### whenthen.core.refuse_inside_a_run(what)
+
+Raise when this process was started by whenthen: a scheduled run may not `what`.
+
+Every verb that changes what will run (jobs, scripts, the vocabulary, the clock)
+calls this. It is a guard against accident and against an agent that follows its
+instructions loosely, not a security boundary: a process running as the same
+user can always write the files directly.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.core.remove_job(name, , root=None)
+
+Take a job out of the schedule. Its definition is kept under `removed/`.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### whenthen.core.resolve_program(program, , path=None, cwd=None)
+
+The absolute path of `program`, looked up on `path` as the scheduler would.
+
+A job stores an absolute program path because the process that fires it has a
+minimal `PATH`; resolving when the job is made is what turns “command not
+found, every tick, silently” into an error the person sees at once.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### whenthen.core.running(name, , root=None)
+
+The record of a run of `name` that is going on right now, if there is one.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.core.runs(name, , limit=10, root=None)
+
+A job’s latest run records, newest first.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### whenthen.core.runs_dir(name, root=None)
+
+The folder of one job’s run records and logs.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### whenthen.core.set_paused(name, paused, , root=None, now=None)
+
+Pause or resume a job. Resuming does not replay what was missed while paused.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### whenthen.core.state_store(root=None)
+
+Per job, the last occurrence the tick handled.
+
+* **Return type:**
+  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
+
+### whenthen.core.task_environment(task, , name, occurrence)
+
+The environment a task runs with: a small base, the task’s own, the file’s, ours.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.core.tick(, root=None, now=None, spawn=None)
+
+Fire every job that is due at `now`; return what was done.
+
+The tick asks each job’s trigger one question ([`whenthen.triggers.due()`](whenthen.triggers.html.md#whenthen.triggers.due)) and
+knows nothing about instants. Each due occurrence is claimed (its key and the
+trigger’s new state written to the state store) before its run is started, so a
+second tick cannot start it again; if the run cannot be started the claim is
+undone and the next tick retries. An occurrence later than the job’s grace is
+recorded as missed and not run.
+
+`spawn(occurrence, *, root)` starts one run; the default starts a detached
+`whenthen fire` on this machine. It is a seam for a Python caller that embeds
+the tick (and for tests); the tick that cron runs always uses the default.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.core.unstarted(job, , root=None, now=None)
+
+The occurrence the tick claimed for `job` that never got a run record, if any.
+
+The tick claims an occurrence, then starts its run in another process. If that
+process never came up (a broken interpreter, a bad flag), nothing else would say.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)

@@ -1,0 +1,12 @@
+whenthen.errors
+===============
+
+.. automodule:: whenthen.errors
+
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      WhenthenError
+   

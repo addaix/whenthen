@@ -1,0 +1,27 @@
+# whenthen
+
+> When a condition holds, then run a task: one light interface for one-off and recurring commands over the OS scheduler, made to be driven by AI agents.
+
+
+## Pages
+
+- [whenthen](index.html.md): When a condition holds, then run a task: a light scheduler for commands, made to be driven by AI age...
+- [API reference](api.html.md): | &#96;whenthen&#96;   | whenthen: when a condition holds, then run a task.   |
+- [whenthen](_autosummary/whenthen.html.md): whenthen: when a condition holds, then run a task.
+- [whenthen.clocks](_autosummary/whenthen.clocks.html.md): The clock: the one OS entry that wakes whenthen once a minute.
+- [whenthen.core](_autosummary/whenthen.core.html.md): The engine: a job is &#96;(trigger, task, policy)&#96;; a tick finds what is due; &#96;fire&#96; runs it.
+- [whenthen.errors](_autosummary/whenthen.errors.html.md): The one base class of every error whenthen raises on purpose.
+- [whenthen.store](_autosummary/whenthen.store.html.md): Where whenthen keeps its records: JSON files behind a mapping, and file locks.
+- [whenthen.tools](_autosummary/whenthen.tools.html.md): The verbs: plain functions, JSON-ready values in and out. The lists every surface reads.
+- [whenthen.triggers](_autosummary/whenthen.triggers.html.md): Triggers: the “when” of a job, as plain data, and the maths that says when it is due.
+- [whenthen.vocabulary](_autosummary/whenthen.vocabulary.html.md): The vocabulary: names for tasks that come back, each one a command template.
+- [For AI agents](ai-agents.html.md): &#96;whenthen&#96; ships artifacts for coding agents alongside its code. This page lists
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-02 10:41 UTC&#42;&#42; from commit &lt;a href="https://github.com/tho...
+
+## Optional
+
+- [whenthen.md](whenthen.md): Complete documentation in a single file.
+
+## Build
+
+- [build_info.json](build_info.json): build provenance (commit, version, tool versions, whether the docs match the package)

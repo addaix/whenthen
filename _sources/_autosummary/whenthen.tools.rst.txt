@@ -1,0 +1,40 @@
+whenthen.tools
+==============
+
+.. automodule:: whenthen.tools
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_CLOCK
+      CALL_CHECK_TIMEOUT_S
+      OVERDUE_SECONDS
+      verbs
+      machine_verbs
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      add
+      call
+      clock
+      fire
+      install_skills
+      intent_add
+      intent_rm
+      intents
+      log
+      ls
+      pause
+      resume
+      rm
+      run
+      runs
+      script_put
+      show
+      status
+      tick
+   
