@@ -25,6 +25,7 @@ to a log, the ordinary result is discarded.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import plistlib
@@ -59,6 +60,11 @@ TICK_SECONDS = 60
 
 #: How long to wait for launchd to let go of an agent before loading its new file.
 UNLOAD_WAIT_S = 5.0
+
+#: How long one call to the machine's scheduler may take before it counts as failed.
+RUN_TIMEOUT_S = 20
+
+_TIMED_OUT = 124
 
 _NO_SUCH_TOOL = 127
 
@@ -342,32 +348,41 @@ class LaunchdClock:
         """What the agent file holds now (``None``: no file, or not a readable one)."""
         try:
             return plistlib.loads(self.path.read_bytes())
-        except (OSError, plistlib.InvalidFileException, ValueError):
+        except Exception:  # a hand-edited file can fail in the XML parser's own ways
             return None
 
     def _loaded(self) -> bool:
         return self.launchctl("print", self.target).returncode == 0
 
-    def _unload(self) -> None:
-        """Ask launchd to let go of the agent, and wait until it has."""
+    def _unload(self) -> bool:
+        """Ask launchd to let go of the agent and wait for it; whether it has."""
         self.launchctl("bootout", self.target)
         deadline = time.monotonic() + UNLOAD_WAIT_S
-        while self._loaded() and time.monotonic() < deadline:
+        while self._loaded():
+            if time.monotonic() >= deadline:
+                return False
             time.sleep(0.1)
+        return True
 
     def status(self) -> dict:
-        """Whether the agent file is there and launchd has loaded it."""
-        if not self.path.exists():
-            return {"clock": self.name, "installed": False, "unit": None}
-        loaded = self._loaded()
-        status = {"clock": self.name, "installed": loaded, "unit": str(self.path)}
-        if not loaded:
+        """Whether launchd has the agent loaded, and whether its file is there."""
+        has_file, loaded = self.path.exists(), self._loaded()
+        status = {
+            "clock": self.name,
+            "installed": loaded,
+            "unit": str(self.path) if has_file else None,
+        }
+        if has_file and not loaded:
             status["problem"] = (
                 "the agent file is there but launchd has not loaded it: `whenthen clock install` loads it"
             )
-        elif self._on_disk() != self.agent():
+        elif loaded and not has_file:
             status["note"] = (
-                "the installed agent differs from the one this environment would write; `whenthen clock install` refreshes it"
+                "launchd has the agent loaded but its file is gone, so it stops at the next logout; `whenthen clock install` writes it again"
+            )
+        elif loaded and self._on_disk() != self.agent():
+            status["note"] = (
+                "the installed agent differs from the one this environment would write; `whenthen clock install` replaces it, hand edits included"
             )
         return status
 
@@ -379,29 +394,39 @@ class LaunchdClock:
                 "this machine has no `launchctl` command, so the launchd clock cannot be used here"
             )
         wanted = self.agent()
-        loaded = probe.returncode == 0
         done = {"clock": self.name, "installed": True, "unit": str(self.path)}
-        if loaded and self._on_disk() == wanted:
-            return {**done, "action": "unchanged"}
-        if loaded:
-            self._unload()
+        if probe.returncode == 0:
+            if self._on_disk() == wanted:
+                return {**done, "action": "unchanged"}
+            if not self._unload():
+                raise ClockError(
+                    "launchd did not let go of the agent that is running, so it was left as it is; try again"
+                )
         try:
+            # launchd creates neither the log's folder nor the agents' one.
+            Path(wanted["StandardErrorPath"]).parent.mkdir(parents=True, exist_ok=True)
             write_atomic(self.path, plistlib.dumps(wanted).decode("utf-8"), mode=0o644)
         except OSError as e:
             raise ClockError(f"could not write the agent file: {e}") from e
         load = self.launchctl("bootstrap", self._domain, str(self.path))
         if load.returncode != 0:
+            if self._loaded() and self._on_disk() == wanted:
+                return {
+                    **done,
+                    "action": "unchanged",
+                }  # another install got there first
+            with contextlib.suppress(OSError):
+                self.path.unlink()  # or it would load at the next login, unannounced
             raise ClockError(
-                f"launchd did not load the agent ({load.stderr.strip() or load.returncode}); it can only be loaded from a session of the logged-in user"
+                f"launchd did not load the agent ({load.stderr.strip() or load.returncode}); it loads only into the session of a user logged in at the screen (`whenthen clock install --clock cron` needs none)"
             )
         return {**done, "action": "installed"}
 
     def remove(self) -> dict:
         """Have launchd let go of the agent and remove its file. Idempotent."""
-        had_file = self.path.exists()
-        loaded = had_file and self._loaded()
-        if loaded:
-            self._unload()
+        had_file, loaded = self.path.exists(), self._loaded()
+        if loaded and not self._unload():
+            raise ClockError("launchd did not let go of the agent; it is still running")
         if had_file:
             try:
                 self.path.unlink()
@@ -410,24 +435,30 @@ class LaunchdClock:
         return {
             "clock": self.name,
             "installed": False,
-            "action": "removed" if had_file else "unchanged",
+            "action": "removed" if had_file or loaded else "unchanged",
         }
 
 
 def _run(argv: list[str], *, stdin: str | None = None) -> subprocess.CompletedProcess:
-    """Run ``argv`` capturing text; a missing tool is exit 127, not an exception."""
+    """Run ``argv`` capturing text; a missing tool is exit 127 and a hung one 124, not an exception."""
     if shutil.which(argv[0]) is None:
         return subprocess.CompletedProcess(
             argv, _NO_SUCH_TOOL, "", f"{argv[0]}: not found"
         )
     # surrogateescape: a crontab holding a byte that is not UTF-8 is read without an
     # error and written back byte for byte.
-    done = subprocess.run(
-        argv,
-        input=None if stdin is None else stdin.encode("utf-8", "surrogateescape"),
-        capture_output=True,
-        check=False,
-    )
+    try:
+        done = subprocess.run(
+            argv,
+            input=None if stdin is None else stdin.encode("utf-8", "surrogateescape"),
+            capture_output=True,
+            check=False,
+            timeout=RUN_TIMEOUT_S,
+        )
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(
+            argv, _TIMED_OUT, "", f"{argv[0]} did not answer in {RUN_TIMEOUT_S} s"
+        )
     return subprocess.CompletedProcess(
         argv,
         done.returncode,
@@ -441,9 +472,15 @@ CLOCKS = {CronClock.name: CronClock, LaunchdClock.name: LaunchdClock}
 
 
 def default_name() -> str:
-    """The clock to install on this machine when none is named: launchd on macOS, cron elsewhere."""
-    on_mac = sys.platform == "darwin" and shutil.which("launchctl") is not None
-    return LaunchdClock.name if on_mac else CronClock.name
+    """The clock to install on this machine when none is named.
+
+    launchd on a Mac whose user is logged in at the screen (an agent loads only into
+    that session), cron everywhere else: Linux, and a Mac reached only over ssh.
+    """
+    if sys.platform != "darwin":
+        return CronClock.name
+    session = _run(["launchctl", "print", f"gui/{os.getuid()}"])
+    return LaunchdClock.name if session.returncode == 0 else CronClock.name
 
 
 def installed_names(root: str | os.PathLike | None = None) -> list[str]:
@@ -453,6 +490,6 @@ def installed_names(root: str | os.PathLike | None = None) -> list[str]:
         try:
             if make(root=root).status().get("installed"):
                 names.append(name)
-        except ClockError:
+        except Exception:  # a clock that cannot even be asked is not one that ticks
             continue
     return names

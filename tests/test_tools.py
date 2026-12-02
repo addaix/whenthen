@@ -261,14 +261,17 @@ def test_cron_clock_owns_exactly_one_marked_line():
 
 
 class FakeLaunchd(clock_module.LaunchdClock):
-    """The launchd clock with launchctl replaced by a record of what was asked."""
+    """The launchd clock with launchctl replaced by a small model of launchd."""
 
-    def __init__(self, *, loaded=False, missing=False, refuses=False, **kwargs):
+    def __init__(
+        self, *, loaded=False, missing=False, refuses=False, stuck=False, **kwargs
+    ):
         super().__init__(**kwargs)
-        self.loaded, self.missing, self.refuses, self.calls = (
+        self.loaded, self.missing, self.refuses, self.stuck, self.calls = (
             loaded,
             missing,
             refuses,
+            stuck,
             [],
         )
 
@@ -280,9 +283,11 @@ class FakeLaunchd(clock_module.LaunchdClock):
         elif args[0] == "print":
             code = 0 if self.loaded else 113
         elif args[0] == "bootstrap":
-            code = 5 if self.refuses else 0
-            self.loaded = not self.refuses
-        elif args[0] == "bootout":
+            code = (
+                5 if self.refuses or self.loaded else 0
+            )  # launchd refuses an agent it already has
+            self.loaded = self.loaded or not self.refuses
+        elif args[0] == "bootout" and not self.stuck:
             self.loaded = False
         return subprocess.CompletedProcess(
             args, code, "", "Bootstrap failed: 5" if code == 5 else ""
@@ -290,8 +295,8 @@ class FakeLaunchd(clock_module.LaunchdClock):
 
 
 def test_launchd_clock_writes_one_agent_and_loads_it(tmp_path):
-    agents = tmp_path / "agents"
-    clock = FakeLaunchd(python="/py", root="/data/wt", agents_dir=agents)
+    agents, data = tmp_path / "agents", str(tmp_path / "wt")
+    clock = FakeLaunchd(python="/py", root=data, agents_dir=agents)
     assert clock.status() == {"clock": "launchd", "installed": False, "unit": None}
     assert clock.install()["action"] == "installed" and clock.loaded
     agent = plistlib.loads(clock.path.read_bytes())
@@ -300,15 +305,18 @@ def test_launchd_clock_writes_one_agent_and_loads_it(tmp_path):
         and agent["StartInterval"] == 60
     )
     assert agent["EnvironmentVariables"] == {
-        "WHENTHEN_DATA_DIR": "/data/wt"
+        "WHENTHEN_DATA_DIR": data
     }  # the job reads the records the installer wrote
     assert (
         agent["AbandonProcessGroup"] is True
     )  # launchd must not end the runs when the tick exits
     assert (
-        agent["StandardErrorPath"] == "/data/wt/clock.log"
+        agent["StandardErrorPath"] == f"{data}/clock.log"
         and agent["StandardOutPath"] == "/dev/null"
     )
+    assert (
+        tmp_path / "wt"
+    ).is_dir()  # launchd does not create the log's folder, and fails the tick without it
     assert agent["Label"] == clock.label and clock.label.startswith(
         clock_module.LAUNCHD_LABEL + "."
     )  # a pinned root has an agent of its own
@@ -316,10 +324,8 @@ def test_launchd_clock_writes_one_agent_and_loads_it(tmp_path):
     clock.calls.clear()
     assert clock.install()["action"] == "unchanged" and "bootstrap" not in clock.calls
     # Another interpreter: the old agent is let go before the new file is loaded.
-    moved = FakeLaunchd(
-        python="/new/python", root="/data/wt", agents_dir=agents, loaded=True
-    )
-    assert "refreshes it" in moved.status()["note"]
+    moved = FakeLaunchd(python="/new/python", root=data, agents_dir=agents, loaded=True)
+    assert "replaces it" in moved.status()["note"]
     assert moved.install()["action"] == "installed" and [
         c for c in moved.calls if c != "print"
     ] == ["bootout", "bootstrap"]
@@ -338,10 +344,10 @@ def test_launchd_clock_writes_one_agent_and_loads_it(tmp_path):
 
 
 def test_launchd_clock_says_what_is_wrong(tmp_path):
-    agents = tmp_path / "agents"
-    FakeLaunchd(python="/py", agents_dir=agents).install()
+    agents, data = tmp_path / "agents", str(tmp_path / "wt")
+    FakeLaunchd(python="/py", root=data, agents_dir=agents).install()
     unloaded = FakeLaunchd(
-        python="/py", agents_dir=agents
+        python="/py", root=data, agents_dir=agents
     )  # the file is there, launchd does not have it
     assert (
         unloaded.status()["installed"] is False
@@ -351,28 +357,96 @@ def test_launchd_clock_says_what_is_wrong(tmp_path):
         unloaded.install()["action"] == "installed" and unloaded.status()["installed"]
     )
     with pytest.raises(clock_module.ClockError, match="no `launchctl` command"):
-        FakeLaunchd(agents_dir=tmp_path / "none", missing=True).install()
-    with pytest.raises(clock_module.ClockError, match="did not load the agent"):
-        FakeLaunchd(agents_dir=tmp_path / "other", refuses=True).install()
+        FakeLaunchd(root=data, agents_dir=tmp_path / "none", missing=True).install()
+    # launchd refuses (no session at the screen): said, with the way out, and no file left to load at the next login
+    refused = FakeLaunchd(root=data, agents_dir=tmp_path / "other", refuses=True)
+    with pytest.raises(clock_module.ClockError, match="--clock cron"):
+        refused.install()
+    assert not refused.path.exists()
+
+
+def test_launchd_clock_survives_hand_edits_and_a_stubborn_launchd(tmp_path):
+    agents, data = tmp_path / "agents", str(tmp_path / "wt")
+    clock = FakeLaunchd(python="/py", root=data, agents_dir=agents)
+    clock.install()
+    clock.path.write_text(
+        "<plist><dict><key>Label</key><string>a & b</string></dict></plist>"
+    )  # not XML any more
+    assert "replaces it" in clock.status()["note"]  # no traceback from the XML parser
     assert (
-        FakeLaunchd(agents_dir=tmp_path / "none", missing=True).remove()["action"]
-        == "unchanged"
-    )  # e.g. on Linux
+        clock.install()["action"] == "installed"
+        and plistlib.loads(clock.path.read_bytes())["Label"] == clock.label
+    )
+    # The file deleted by hand while launchd still runs the agent: seen, and really removed.
+    clock.path.unlink()
+    assert (
+        clock.status()["installed"] is True
+        and "its file is gone" in clock.status()["note"]
+    )
+    assert clock.remove()["action"] == "removed" and not clock.loaded
+    # launchd keeps the old agent: nothing is overwritten, and the failure is said.
+    clock.install()
+    stubborn = FakeLaunchd(
+        python="/other", root=data, agents_dir=agents, loaded=True, stuck=True
+    )
+    before = stubborn.path.read_bytes()
+    with pytest.raises(clock_module.ClockError, match="did not let go"):
+        stubborn.install()
+    assert stubborn.path.read_bytes() == before
+    with pytest.raises(clock_module.ClockError, match="still running"):
+        stubborn.remove()
+    # Two installs at once: the one launchd refuses finds the agent already as wanted, and that is success.
+    racing = FakeLaunchd(python="/py", root=data, agents_dir=tmp_path / "race")
+    racing.launchctl_real, racing.loaded = racing.launchctl, False
+
+    def lost_the_race(*args):
+        if args[0] == "bootstrap":
+            racing.loaded = True  # the other install loaded it a moment ago
+        return racing.launchctl_real(*args)
+
+    racing.launchctl = lost_the_race
+    assert racing.install()["action"] == "unchanged" and racing.path.exists()
 
 
-def test_installing_one_clock_removes_the_other(root, monkeypatch):
-    from conftest import FakeClock
+class _Named:
+    """A clock double with a name, which can be told to fail its removal."""
 
-    cron, launchd = FakeClock(), FakeClock()
-    cron.name, launchd.name = "cron", "launchd"
+    def __init__(self, name, *, installed=False, fails=False):
+        self.name, self.installed, self.fails = name, installed, fails
+
+    def status(self):
+        return {"clock": self.name, "installed": self.installed}
+
+    def install(self):
+        self.installed = True
+        return {"clock": self.name, "installed": True, "action": "installed"}
+
+    def remove(self):
+        if self.fails:
+            raise clock_module.ClockError("Operation not permitted")
+        had, self.installed = self.installed, False
+        return {
+            "clock": self.name,
+            "installed": False,
+            "action": "removed" if had else "unchanged",
+        }
+
+
+def _two_clocks(monkeypatch, **cron_options):
+    cron, launchd = _Named("cron", **cron_options), _Named("launchd")
     monkeypatch.setattr(
         clock_module,
         "CLOCKS",
         {"cron": lambda **kwargs: cron, "launchd": lambda **kwargs: launchd},
     )
+    return cron, launchd
+
+
+def test_installing_one_clock_removes_the_other(root, monkeypatch):
+    cron, launchd = _two_clocks(monkeypatch)
     assert (
         tools.clock("install", root=root)["clock"] == "cron"
-    )  # none installed: the machine's default
+    )  # none installed: the machine's default (pinned to cron in this suite)
     assert tools.clock("status", root=root)["clock"] == "cron"
     switched = tools.clock("install", clock="launchd", root=root)
     assert switched["replaced"] == ["cron"] and launchd.installed and not cron.installed
@@ -383,23 +457,92 @@ def test_installing_one_clock_removes_the_other(root, monkeypatch):
     assert (
         added["clock"]["clock"] == "launchd" and not cron.installed
     )  # a new job keeps the installed clock
-    cron.installed = True
-    assert any("two clocks" in line for line in tools.status(root=root)["problems"])
     # An object handed in is installed and nothing else is looked at.
-    mine = FakeClock()
+    mine = _Named("mine")
     tools.clock("install", clock=mine, root=root)
-    assert mine.installed and cron.installed and launchd.installed
+    assert mine.installed and launchd.installed
     with pytest.raises(core.JobError, match="no clock named 'sundial'"):
         tools.clock("status", clock="sundial", root=root)
+    assert tools.clock("remove", root=root) == {
+        "installed": False,
+        "action": "removed",
+        "removed": ["launchd"],
+    }
+    assert tools.clock("remove", root=root)["action"] == "unchanged"
+
+
+def test_two_clocks_at_once_are_said_and_resolved_towards_the_default(
+    root, monkeypatch
+):
+    cron, launchd = _two_clocks(monkeypatch, installed=True)
+    launchd.installed = True
+    monkeypatch.setattr(clock_module, "default_name", lambda: "launchd")
+    assert any("two clocks" in line for line in tools.status(root=root)["problems"])
+    kept = tools.clock(
+        "install", root=root
+    )  # none named: the machine's default wins, not the first in the table
+    assert (
+        kept["clock"] == "launchd"
+        and kept["replaced"] == ["cron"]
+        and not cron.installed
+    )
+
+
+def test_a_clock_that_cannot_be_removed_is_a_warning_not_a_silence(root, monkeypatch):
+    cron, launchd = _two_clocks(monkeypatch, installed=True, fails=True)
+    monkeypatch.setattr(clock_module, "default_name", lambda: "launchd")  # as on a Mac
+    switched = tools.clock("install", clock="launchd", root=root)
+    assert launchd.installed and "replaced" not in switched
+    assert (
+        "cron clock is still installed" in switched["warnings"][0]
+        and "Operation not permitted" in switched["warnings"][0]
+    )
+    added = tools.add("x", command="echo a", in_="1h", root=root)
+    assert any(
+        "still installed" in line for line in added["warnings"]
+    )  # the agent adding a job sees it too
+    assert (
+        tools.clock("remove", root=root)["installed"] is True
+    )  # and a removal that left one says so
+    # A clock that cannot even be asked (its scheduler is not on this machine) is neither installed nor a warning.
+    cron.installed = False
+    assert "warnings" not in tools.clock("install", clock="launchd", root=root)
+
+
+_REAL_DEFAULT_NAME = clock_module.default_name
 
 
 def test_the_default_clock_suits_the_machine(monkeypatch):
-    monkeypatch.undo()  # the suite pins the default to cron; this test is about the real choice
-    monkeypatch.setattr(clock_module.shutil, "which", lambda name: f"/bin/{name}")
+    monkeypatch.setattr(
+        clock_module, "default_name", _REAL_DEFAULT_NAME
+    )  # the suite pins it to cron
+    session = {"code": 0}
+    monkeypatch.setattr(
+        clock_module,
+        "_run",
+        lambda argv, **kwargs: subprocess.CompletedProcess(
+            argv, session["code"], "", ""
+        ),
+    )
     monkeypatch.setattr(clock_module.sys, "platform", "darwin")
     assert clock_module.default_name() == "launchd"
+    session["code"] = (
+        113  # a Mac reached over ssh, nobody logged in at the screen: an agent cannot load
+    )
+    assert clock_module.default_name() == "cron"
     monkeypatch.setattr(clock_module.sys, "platform", "linux")
     assert clock_module.default_name() == "cron"
+
+
+def test_a_scheduler_that_hangs_is_an_error_not_a_hang(monkeypatch):
+    def hang(argv, **kwargs):
+        raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+
+    monkeypatch.undo()  # this test is about the real _run; it reaches nothing, because subprocess.run is replaced
+    monkeypatch.setattr(clock_module.subprocess, "run", hang)
+    monkeypatch.setattr(clock_module.shutil, "which", lambda name: f"/bin/{name}")
+    with pytest.raises(clock_module.ClockError, match="did not answer"):
+        clock_module.CronClock().read()
 
 
 def test_cron_line_quotes_paths_and_escapes_percent():
@@ -409,7 +552,7 @@ def test_cron_line_quotes_paths_and_escapes_percent():
 
 def test_command_line_end_to_end(root, clock, capsys, monkeypatch):
     monkeypatch.setenv("WHENTHEN_DATA_DIR", root)
-    monkeypatch.setitem(clock_module.CLOCKS, "cron", lambda **kwargs: clock)
+    monkeypatch.setattr(clock_module, "CLOCKS", {"cron": lambda **kwargs: clock})
     assert (
         main(
             [

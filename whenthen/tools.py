@@ -43,21 +43,44 @@ CALL_CHECK_TIMEOUT_S = 30
 OVERDUE_SECONDS = 600
 
 
-def _clock_for(clock: Any, root) -> Any:
+def _clock_for(clock: Any, root, *, installed: list[str] | None = None) -> Any:
     """The clock to use: an object as given, or one named in ``clocks.CLOCKS``.
 
-    With none named, it is the clock already installed for this data root, and on a
-    machine with none, the one ``clocks.default_name`` picks. The one place a default
-    clock is chosen.
+    With none named, it is the clock installed for this data root (``installed``, when
+    the caller has already asked), and on a machine with none, or with two, the one
+    ``clocks.default_name`` picks. The one place a default clock is chosen.
     """
-    if clock is None or isinstance(clock, str):
-        name = clock or next(iter(clocks.installed_names(root)), clocks.default_name())
-        if name not in clocks.CLOCKS:
+    if clock is None:
+        found = clocks.installed_names(root) if installed is None else installed
+        clock = found[0] if len(found) == 1 else clocks.default_name()
+        if found and clock not in found:
+            clock = found[0]
+    if isinstance(clock, str):
+        if clock not in clocks.CLOCKS:
             raise core.JobError(
-                f"no clock named {name!r}; this version has: {', '.join(sorted(clocks.CLOCKS))}"
+                f"no clock named {clock!r}; this version has: {', '.join(sorted(clocks.CLOCKS))}"
             )
-        return clocks.CLOCKS[name](root=root)
+        return clocks.CLOCKS[clock](root=root)
     return clock
+
+
+def _remove_clocks(root, *, but: str | None = None) -> tuple[list[str], list[str]]:
+    """Remove every clock except ``but``: the names removed, and a warning for each that stayed."""
+    removed, warnings = [], []
+    for name, make in clocks.CLOCKS.items():
+        if name == but:
+            continue
+        try:
+            if make(root=root).remove().get("action") == "removed":
+                removed.append(name)
+        except ClockError as e:
+            # A scheduler this machine does not have holds no clock of ours; one that
+            # still holds it after a failed removal has to be said.
+            if name in clocks.installed_names(root):
+                warnings.append(
+                    f"the {name} clock is still installed and could not be removed ({e}): until `whenthen clock remove --clock {name}` works, the tick is woken by both"
+                )
+    return removed, warnings
 
 
 def _install_clock(clock: Any, root) -> dict:
@@ -69,17 +92,11 @@ def _install_clock(clock: Any, root) -> dict:
     it = _clock_for(clock, root)
     done = it.install()
     if clock is None or isinstance(clock, str):
-        replaced = []
-        for name, make in clocks.CLOCKS.items():
-            if name == it.name:
-                continue
-            try:
-                if make(root=root).remove().get("action") == "removed":
-                    replaced.append(name)
-            except ClockError:
-                continue  # a scheduler this machine does not have holds no clock of ours
-        if replaced:
-            done["replaced"] = replaced
+        removed, warnings = _remove_clocks(root, but=it.name)
+        if removed:
+            done["replaced"] = removed
+        if warnings:
+            done["warnings"] = warnings
     return done
 
 
@@ -339,6 +356,7 @@ def add(
             trigger
         ):  # a job that waits for an event needs no clock
             result["clock"] = _install_clock(clock, root)
+            result["warnings"].extend(result["clock"].get("warnings", []))
     except ClockError as e:
         result["clock"] = {"installed": False, "problem": str(e)}
         result["warnings"].append(f"the job is stored but nothing will run it: {e}")
@@ -487,7 +505,11 @@ def status(*, root: str | None = None, clock: Any = None) -> dict:
     now = _now()
     jobs, unreadable = _read_jobs(root)
     active = [j for j in jobs if core.job_state(j, root=root, now=now) == "active"]
-    installed = _clock_for(clock, root).status()
+    named = clock is None or isinstance(clock, str)
+    several = clocks.installed_names(root) if named else []
+    installed = _clock_for(
+        clock, root, installed=several if clock is None else None
+    ).status()
     beat = core.clock_heartbeat(root=root, now=now)
     problems = []
     if active and not installed.get("installed"):
@@ -501,12 +523,10 @@ def status(*, root: str | None = None, clock: Any = None) -> dict:
         problems.append(
             f"the clock is installed but has not ticked {since}: check that the scheduler is running (`whenthen clock`)"
         )
-    if clock is None or isinstance(clock, str):
-        several = clocks.installed_names(root)
-        if len(several) > 1:
-            problems.append(
-                f"two clocks are installed ({', '.join(several)}), so the tick is woken twice a minute: `whenthen clock install --clock <one of them>` keeps that one"
-            )
+    if len(several) > 1:
+        problems.append(
+            f"two clocks are installed ({', '.join(several)}), so the tick is woken twice a minute: `whenthen clock install --clock <one of them>` keeps that one"
+        )
     for row in unreadable:
         problems.append(
             f"{row['name']}: this job's record cannot be read or evaluated ({row['error']}); it will not run. Add it again with --replace, or remove its file"
@@ -603,7 +623,8 @@ def clock(
     """The clock that wakes whenthen each minute: ``status``, ``install`` or ``remove``.
 
     ``clock`` names which one (``cron``, ``launchd``); without it, the one installed, and
-    on a machine with none, the one that suits it. Installing one removes the other.
+    on a machine with none, the one that suits it. Installing one removes the other;
+    ``remove`` with none named removes whichever is installed.
     """
     if action not in ("status", "install", "remove"):
         raise core.JobError(
@@ -613,6 +634,14 @@ def clock(
         core.refuse_inside_a_run("install or remove the clock")
     if action == "install":
         return _install_clock(clock, root)
+    if action == "remove" and clock is None:
+        removed, warnings = _remove_clocks(root)
+        done = {
+            "installed": bool(warnings),
+            "action": "removed" if removed else "unchanged",
+            "removed": removed,
+        }
+        return {**done, "warnings": warnings} if warnings else done
     done = getattr(_clock_for(clock, root), action)()
     return {**done, **core.clock_heartbeat(root=root)} if action == "status" else done
 
