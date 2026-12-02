@@ -66,7 +66,7 @@ A rule whenthen cannot honour exactly is refused with the reason, not approximat
 
 A job added with `--on-event` waits for a program that already knows the moment: a build script, a git hook, a shortcut on a phone. That program calls `whenthen fire <job> --occurrence <id>`, with an id unique to the event; the same id never runs twice.
 
-Policy: `--timeout 30m` stops a long run and everything it started; `--grace 1h` skips an occurrence that would start later than that (default: run it once, however late); `--overlap allow` lets a run start while the previous one is going (default: skip and record it).
+Policy: `--timeout 30m` stops a long run and everything it started; `--grace 1h` skips an occurrence that would start later than that (default: run it once, however late); `--overlap allow` lets a run start while the previous one is going (default: skip and record it); `--delay 20s` makes each run wait that long before it starts, so that several jobs due in the same minute do not all start in the same second.
 
 ## Looking after jobs
 

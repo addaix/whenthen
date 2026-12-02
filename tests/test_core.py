@@ -650,3 +650,42 @@ def test_stopping_whenthen_stops_the_task_and_says_so(root, tmp_path):
     (record,) = core.runs("long", root=root)
     assert record["status"] == "interrupted" and "told to stop" in record["detail"]
     assert not core._alive(task_pid)
+
+
+def test_a_delay_spreads_the_runs_the_clock_starts(
+    root, spawn_inline, clock, monkeypatch
+):
+    waits = []
+    monkeypatch.setattr(core.time, "sleep", waits.append)
+    monkeypatch.setattr(tools, "_now", lambda: NOW)
+    added = tools.add(
+        "spread",
+        command=f"{sys.executable} -c \"print('late on purpose')\"",
+        every="1m",
+        delay="20s",
+        root=root,
+        clock=clock,
+    )
+    assert (
+        added["job"]["policy"]["delay_s"] == 20
+        and "each run starting 20s after it is due" in added["echo"]
+    )
+    core.tick(root=root, now=NOW + timedelta(minutes=1, seconds=5), spawn=spawn_inline)
+    assert (
+        waits == [20] and tools.runs("spread", root=root)[0]["status"] == "ok"
+    )  # the clock's run waited, holding the job's lock
+    assert tools.run("spread", root=root)["status"] == "ok" and waits == [
+        20
+    ]  # a run asked for by hand does not wait
+    with pytest.raises(core.JobError, match="at most 10m"):
+        tools.add(
+            "far", command="echo a", every="1h", delay="11m", root=root, clock=clock
+        )
+    with pytest.raises(core.JobError, match="positive"):
+        core.make_job(
+            "zero",
+            trigger=triggers.build(now=NOW, every="1h"),
+            task=core.command_task(["echo"]),
+            delay_s=0,
+            now=NOW,
+        )

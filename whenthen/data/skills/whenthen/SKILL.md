@@ -77,7 +77,7 @@ whenthen add nightly-sync --intent update-correspondences --times 03:30 \
 
 A list option takes several values after one flag or is repeated, as you prefer: `--env A=1 B=2` and `--env A=1 --env B=2` are the same.
 
-Other options: `--timeout 30m` stops a run that goes on longer (and everything the run started); `--grace 1h` skips an occurrence that would start later than that (default: run it once, however late); `--overlap allow` lets a run start while the previous one is going (default: skip, and record it); `--cwd <dir>`; `--replace` to change an existing job.
+Other options: `--timeout 30m` stops a run that goes on longer (and everything the run started); `--grace 1h` skips an occurrence that would start later than that (default: run it once, however late); `--overlap allow` lets a run start while the previous one is going (default: skip, and record it); `--delay 20s` makes each run the clock starts wait that long first (use different delays on jobs that fall due in the same minute and use the same resource, or they start in the same second and slow each other); `--cwd <dir>`; `--replace` to change an existing job.
 
 ## 6. Looking after jobs
 
