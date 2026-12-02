@@ -9,7 +9,7 @@ metadata:
 
 # whenthen: when a condition holds, then run a task
 
-`whenthen` keeps **jobs**: a job is a trigger (when), a task (what) and a policy (how late, how long, overlapping or not). One line in the crontab, the **clock**, runs `whenthen tick` every minute; the tick works out what is due and runs it. Jobs are records under `~/.local/share/whenthen/`, not cron lines, which is why "in 10 hours" and "every 90 minutes" work, and why a laptop that slept runs what it missed when it wakes.
+`whenthen` keeps **jobs**: a job is a trigger (when), a task (what) and a policy (how late, how long, overlapping or not). One entry in the machine's own scheduler, the **clock** (a launchd agent on macOS, a crontab line elsewhere), runs `whenthen tick` every minute; the tick works out what is due and runs it. Jobs are records under `~/.local/share/whenthen/`, not scheduler entries, which is why "in 10 hours" and "every 90 minutes" work, and why a laptop that slept runs what it missed when it wakes.
 
 Run it as `python -m whenthen <verb>` (or `whenthen <verb>`). Every verb prints JSON.
 
@@ -71,7 +71,7 @@ whenthen add nightly-sync --intent update-correspondences --times 03:30 \
 1. **Dry run first.** It stores nothing and returns `echo`, for example: `nightly-sync: runs `/…/python -m correspond sync` at 03:30 every day (Europe/Paris); next Thu 3 Dec 2026 03:30 CET (in 16h 12m), then Fri 4 Dec …`. An error here (a program not found, a time already past, a rule that never fires) is the point of the dry run: fix it, do not work around it.
 2. **Read the echo against what the owner said**: the program, the time, the zone, the next dates. English to a schedule is where models go wrong, most often on "next Friday", noon and midnight, time zones and the end of a month.
 3. **If the command changes anything beyond its own data** (sends a message, publishes, spends money, deploys, deletes, touches a server or a repository that is not the owner's), **or runs an agent** (`claude -p`, starting or messaging a session), show the owner the exact command, and for a script what each step does, and get a yes before adding it, before replacing it, and before re-storing a script that a job uses. When unsure whether it changes anything else, it does: ask. An independent look helps (a risk-review agent such as `openloops-risk-reviewer`, where installed).
-4. **Add it**: the same command without `--dry-run`. The first job installs the clock (one line in the crontab) and says so.
+4. **Add it**: the same command without `--dry-run`. The first job installs the clock (one scheduler entry) and says so.
 5. **Test it when running it now is harmless** (it only reads, or is safe to repeat): `whenthen run <name>` runs it once, exactly as the clock will, and returns the status and the log's last line. If it is not harmless to run now, say that it was not tested.
 6. **Repeat the `echo` line to the owner word for word.** It is how a misread time gets caught. If you chose something the owner did not say (an hour for "morning", a zone), say that too. For a recurring job, say once that a failure will not announce itself: `whenthen status` shows it.
 
@@ -88,7 +88,7 @@ whenthen show <name>     # the full record and the last three runs
 whenthen runs <name>     # history, newest first
 whenthen log <name>      # the end of the latest run's log
 whenthen pause <name>    # and: resume <name>, rm <name> (the definition is kept aside)
-whenthen clock           # the clock itself: status | install | remove
+whenthen clock           # the clock itself: status | install | remove   (--clock cron | launchd)
 ```
 
 Never paste a raw job record or a command's JSON into an issue, a pull request or a message: it holds the machine's name, absolute paths, the `PATH` and the owner's quoted words. Quote the `echo` line.
@@ -112,7 +112,7 @@ whenthen intent-add update-correspondences \
 
 - Times are honoured to the minute, and only while the machine is awake; what came due during sleep runs once on waking (`late_s` in the run record says how late).
 - Jobs run on the machine where they were added. Another machine is the same command run there.
-- The clock is cron. Tasks are commands. whenthen watches no condition other than time yet; a job can wait for an event that an outside program sends (`--on-event`, then `whenthen fire <name> --occurrence <unique-id>`).
+- The clock is launchd on macOS and cron elsewhere. A run has the owner's files and, under launchd, the login Keychain; under the cron clock on macOS it has no Keychain, so `gh` and tools that keep a token there fail (`whenthen clock` shows which clock is installed and says so; `whenthen clock install --clock launchd` switches). Tasks are commands. whenthen watches no condition other than time yet; a job can wait for an event that an outside program sends (`--on-event`, then `whenthen fire <name> --occurrence <unique-id>`).
 - A one-off that comes due while the same job is running waits for it. A recurring job's occurrence is skipped instead, and recorded.
 - Nothing tells the owner about a failure by itself: `whenthen status` has to be asked.
 

@@ -7,8 +7,14 @@ records that the tick reads, which is why a one-off, an "every 90 minutes" and a
 catch-up after sleep all work on a scheduler (cron) that offers none of them.
 
 A clock is any object with ``install()``, ``remove()`` and ``status()`` returning a
-JSON-ready dict. A launchd agent or a systemd user timer that runs the same
-``tick`` command is a different clock behind the same three methods.
+JSON-ready dict. Two are here: cron (one marked crontab line) and launchd (one agent
+file under ``~/Library/LaunchAgents``). A systemd user timer that runs the same
+``tick`` command would be a third behind the same three methods.
+
+Which one is the default depends on the machine (:func:`default_name`). On macOS it is
+launchd, for a measured reason: a process started by cron there cannot read the login
+Keychain, so neither can ``gh`` nor any tool that keeps its token in it, while an agent
+in the user's own launchd domain can.
 
 The line is self-contained on purpose: an absolute interpreter (cron resolves
 nothing against the shell's ``PATH``), the data root pinned when it was set in the
@@ -21,17 +27,38 @@ from __future__ import annotations
 
 import hashlib
 import os
+import plistlib
 import shlex
 import shutil
 import subprocess
 import sys
+import time
+from pathlib import Path
 
 from .errors import WhenthenError
-from .store import DATA_DIR_ENV, DFLT_DATA_DIR, clock_log_path, data_dir
+from .store import (
+    DATA_DIR_ENV,
+    DFLT_DATA_DIR,
+    clock_log_path,
+    data_dir,
+    write_atomic,
+)
 
 #: The comment that marks whenthen's crontab line. Only a line carrying it is ever
 #: replaced or removed; every other line of the crontab is left exactly as it was.
 MARKER = "# whenthen:clock"
+
+#: The label of whenthen's launchd agent, and the name of its file.
+LAUNCHD_LABEL = "com.whenthen.clock"
+
+#: Where a user's own launchd agents live.
+DFLT_AGENTS_DIR = "~/Library/LaunchAgents"
+
+#: How often a clock runs the tick.
+TICK_SECONDS = 60
+
+#: How long to wait for launchd to let go of an agent before loading its new file.
+UNLOAD_WAIT_S = 5.0
 
 _NO_SUCH_TOOL = 127
 
@@ -203,6 +230,10 @@ class CronClock:
             status["note"] = (
                 "the installed line differs from the one this environment would write; `whenthen clock install` refreshes it"
             )
+        if found is not None and sys.platform == "darwin":
+            status["advice"] = (
+                "on macOS a job run by the cron clock cannot read the login Keychain (so `gh` and other tools that keep a token there fail); `whenthen clock install --clock launchd` switches clocks"
+            )
         return status
 
     def install(self) -> dict:
@@ -229,6 +260,160 @@ class CronClock:
         }
 
 
+def label_for(root: str | os.PathLike | None = None) -> str:
+    """The launchd label of one data root's agent: the plain one, or one with the root's digest.
+
+    >>> label_for('/data/wt') == label_for('/data/wt') != label_for('/data/other')
+    True
+    """
+    digest = marker_for(root)[len(MARKER) :].lstrip(":")
+    return f"{LAUNCHD_LABEL}.{digest}" if digest else LAUNCHD_LABEL
+
+
+def launchd_agent(
+    *, python: str | None = None, root: str | os.PathLike | None = None
+) -> dict:
+    """whenthen's launchd agent as the dict its file holds: the tick, every minute.
+
+    ``AbandonProcessGroup`` keeps launchd from ending the runs a tick started when the
+    tick itself exits a moment later.
+
+    >>> agent = launchd_agent(python='/usr/bin/python3', root='/data/wt')
+    >>> agent['ProgramArguments'], agent['StartInterval'], agent['EnvironmentVariables']
+    (['/usr/bin/python3', '-m', 'whenthen', 'tick'], 60, {'WHENTHEN_DATA_DIR': '/data/wt'})
+    """
+    spec = tick_spec(python=python, root=root)
+    agent = {
+        "Label": label_for(root),
+        "ProgramArguments": spec["argv"],
+        "StartInterval": TICK_SECONDS,
+        "RunAtLoad": True,
+        "AbandonProcessGroup": True,
+        "StandardOutPath": os.devnull,
+        "StandardErrorPath": spec["log"],
+    }
+    if spec["env"]:
+        agent["EnvironmentVariables"] = spec["env"]
+    return agent
+
+
+class LaunchdClock:
+    """One agent file in the user's own launchd domain, which runs the tick each minute.
+
+    The clock for macOS: its runs have what the logged-in user has (the login Keychain
+    among it), which a cron job there does not.
+    """
+
+    name = "launchd"
+
+    def __init__(
+        self,
+        *,
+        python: str | None = None,
+        root: str | os.PathLike | None = None,
+        agents_dir: str | os.PathLike | None = None,
+    ):
+        self.python = python or sys.executable
+        self.root = root
+        self.label = label_for(root)
+        self.path = (
+            Path(agents_dir or DFLT_AGENTS_DIR).expanduser() / f"{self.label}.plist"
+        )
+
+    # The method below is the whole contact with launchd; a test replaces it.
+    def launchctl(self, *args: str) -> subprocess.CompletedProcess:
+        """Run ``launchctl`` with ``args``."""
+        return _run(["launchctl", *args])
+
+    @property
+    def target(self) -> str:
+        """The agent as launchctl names it: the user's own domain, then the label."""
+        return f"{self._domain}/{self.label}"
+
+    @property
+    def _domain(self) -> str:
+        return f"gui/{os.getuid()}"
+
+    def agent(self) -> dict:
+        """The agent this clock would install."""
+        return launchd_agent(python=self.python, root=self.root)
+
+    def _on_disk(self) -> dict | None:
+        """What the agent file holds now (``None``: no file, or not a readable one)."""
+        try:
+            return plistlib.loads(self.path.read_bytes())
+        except (OSError, plistlib.InvalidFileException, ValueError):
+            return None
+
+    def _loaded(self) -> bool:
+        return self.launchctl("print", self.target).returncode == 0
+
+    def _unload(self) -> None:
+        """Ask launchd to let go of the agent, and wait until it has."""
+        self.launchctl("bootout", self.target)
+        deadline = time.monotonic() + UNLOAD_WAIT_S
+        while self._loaded() and time.monotonic() < deadline:
+            time.sleep(0.1)
+
+    def status(self) -> dict:
+        """Whether the agent file is there and launchd has loaded it."""
+        if not self.path.exists():
+            return {"clock": self.name, "installed": False, "unit": None}
+        loaded = self._loaded()
+        status = {"clock": self.name, "installed": loaded, "unit": str(self.path)}
+        if not loaded:
+            status["problem"] = (
+                "the agent file is there but launchd has not loaded it: `whenthen clock install` loads it"
+            )
+        elif self._on_disk() != self.agent():
+            status["note"] = (
+                "the installed agent differs from the one this environment would write; `whenthen clock install` refreshes it"
+            )
+        return status
+
+    def install(self) -> dict:
+        """Write the agent file and have launchd load it. Idempotent."""
+        probe = self.launchctl("print", self.target)
+        if probe.returncode == _NO_SUCH_TOOL:
+            raise ClockError(
+                "this machine has no `launchctl` command, so the launchd clock cannot be used here"
+            )
+        wanted = self.agent()
+        loaded = probe.returncode == 0
+        done = {"clock": self.name, "installed": True, "unit": str(self.path)}
+        if loaded and self._on_disk() == wanted:
+            return {**done, "action": "unchanged"}
+        if loaded:
+            self._unload()
+        try:
+            write_atomic(self.path, plistlib.dumps(wanted).decode("utf-8"), mode=0o644)
+        except OSError as e:
+            raise ClockError(f"could not write the agent file: {e}") from e
+        load = self.launchctl("bootstrap", self._domain, str(self.path))
+        if load.returncode != 0:
+            raise ClockError(
+                f"launchd did not load the agent ({load.stderr.strip() or load.returncode}); it can only be loaded from a session of the logged-in user"
+            )
+        return {**done, "action": "installed"}
+
+    def remove(self) -> dict:
+        """Have launchd let go of the agent and remove its file. Idempotent."""
+        had_file = self.path.exists()
+        loaded = had_file and self._loaded()
+        if loaded:
+            self._unload()
+        if had_file:
+            try:
+                self.path.unlink()
+            except OSError as e:
+                raise ClockError(f"could not remove the agent file: {e}") from e
+        return {
+            "clock": self.name,
+            "installed": False,
+            "action": "removed" if had_file else "unchanged",
+        }
+
+
 def _run(argv: list[str], *, stdin: str | None = None) -> subprocess.CompletedProcess:
     """Run ``argv`` capturing text; a missing tool is exit 127, not an exception."""
     if shutil.which(argv[0]) is None:
@@ -252,4 +437,22 @@ def _run(argv: list[str], *, stdin: str | None = None) -> subprocess.CompletedPr
 
 
 #: name -> clock class. Each takes ``root=`` and has ``install()``, ``remove()``, ``status()``.
-CLOCKS = {CronClock.name: CronClock}
+CLOCKS = {CronClock.name: CronClock, LaunchdClock.name: LaunchdClock}
+
+
+def default_name() -> str:
+    """The clock to install on this machine when none is named: launchd on macOS, cron elsewhere."""
+    on_mac = sys.platform == "darwin" and shutil.which("launchctl") is not None
+    return LaunchdClock.name if on_mac else CronClock.name
+
+
+def installed_names(root: str | os.PathLike | None = None) -> list[str]:
+    """The names of the clocks installed for ``root`` now (normally one, or none)."""
+    names = []
+    for name, make in CLOCKS.items():
+        try:
+            if make(root=root).status().get("installed"):
+                names.append(name)
+        except ClockError:
+            continue
+    return names

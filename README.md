@@ -11,7 +11,7 @@ whenthen add backup --command "rsync -a /home/me/notes /backup/notes" --times 03
 backup: runs `/usr/bin/rsync -a /home/me/notes /backup/notes` at 03:00 every day (Europe/Paris); next Thu 3 Dec 2026 03:00 CET (in 15h 52m), then Fri 4 Dec 2026 03:00 CET, Sat 5 Dec 2026 03:00 CET.
 ```
 
-Drop `--dry-run` and the job is stored, and one line is added to your crontab. That line, the clock, runs `whenthen tick` every minute; the tick works out what is due and runs it. Jobs are small JSON records, not cron lines, so things cron cannot do work anyway:
+Drop `--dry-run` and the job is stored, and one entry is added to your machine's own scheduler (a crontab line; on macOS a launchd agent). That entry, the clock, runs `whenthen tick` every minute; the tick works out what is due and runs it. Jobs are small JSON records, not cron lines, so things cron cannot do work anyway:
 
 ```bash
 whenthen add check-build --command "curl -fsS https://example.com/build" --in 10h   # once
@@ -77,7 +77,7 @@ whenthen run <name>         # run it now, exactly as the clock would
 whenthen runs <name>        # history
 whenthen log <name>         # the end of the latest run's log
 whenthen pause <name>       # resume <name>, rm <name>
-whenthen clock              # the crontab line: status | install | remove
+whenthen clock              # what wakes the tick: status | install | remove (--clock cron | launchd)
 ```
 
 `whenthen status` reports the things that go wrong silently: a clock that stopped ticking, a job that keeps failing, a job that is overdue, an occurrence skipped as too late or whose run never started, a job record that cannot be read.
@@ -116,7 +116,7 @@ A job is `(trigger, task, policy)`. One function, `fire(job, occurrence)`, runs 
 | Seam | Default | Could be |
 |---|---|---|
 | `triggers.KINDS`: a kind of trigger and its answer to the tick | `at`, `every`, `calendar`, `event` | a condition polled each minute, recurrence rules |
-| `clock=` (an object, or a name in `clocks.CLOCKS`) | `cron`: one line in the crontab | a launchd agent, a systemd user timer |
+| `clock=` (an object, or a name in `clocks.CLOCKS`) | `launchd` on macOS (one agent file), `cron` elsewhere (one crontab line) | a systemd user timer |
 | `fire <job> --occurrence <key>`, from any program | the tick | a webhook, a file watcher, a phone reporting a named place |
 | `root=` | the data directory: `~/.local/share/whenthen/` (or `$WHENTHEN_DATA_DIR`) | another directory |
 | `spawn=` on `tick` | a detached process on this machine | a Python program that embeds the tick |
@@ -129,8 +129,8 @@ The reasoning is in [the decision record](docs/adr/0001-home-language-seams-and-
 
 - Times are honoured to the minute, and only while the machine is awake.
 - Jobs run on the machine where they were added.
-- Two data roots on one machine each get their own crontab line.
+- Two data roots on one machine each get their own clock entry.
 - The guards (a run cannot reschedule; a job is bound to its script) protect against accidents and careless agents. They are not a security boundary: anything running as the same user can edit the records.
-- The clock is cron: macOS and Linux. On macOS, cron may need Full Disk Access to reach protected folders.
+- The clock is launchd on macOS and cron on Linux. The cron clock also works on macOS (`whenthen clock install --clock cron`), but a job it starts there cannot read the login Keychain, so `gh` and other tools that keep a token in it fail; that is why it is not the default. Installing one clock removes the other.
 - Nothing reports a failure unasked: ask `whenthen status`.
 - Requires Python 3.10 or later. One dependency: [`cw`](https://pypi.org/project/cw/), which generates the command line.

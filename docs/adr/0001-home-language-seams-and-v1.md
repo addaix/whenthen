@@ -96,12 +96,18 @@ The functions are the interface; a surface is generated from them. `tools.verbs`
 - The crontab handling follows the same in-house installer the research describes (one marked line, every other line untouched, split on newlines only, bytes that are not UTF-8 kept as they are).
 - The JSON-files store is forty lines of standard library here rather than `dol`: the records are the contract, and nothing else from a storage library is needed.
 
+### 12. On macOS the default clock is launchd (added in 0.0.4)
+
+Decision 4 stands: one entry in the machine's scheduler and a stateless tick. Which scheduler holds the entry changed on macOS, for a measured reason. A probe job run through each clock on macOS 15 found that a process started by cron reaches the user's files, protected folders included, and an SSH key on disk, but not the login Keychain: `security` cannot open it, and `gh`, which keeps its token there, has none. The same probe started by a launchd agent in the user's own domain reads both. Most commands worth scheduling on a developer's Mac use a token kept in the Keychain, so a clock that cannot reach it fails exactly the jobs people add first, and fails them at run time, hours after the dry run passed.
+
+So `clocks.default_name()` picks `launchd` on macOS and `cron` elsewhere, a machine that already has a clock keeps it until `whenthen clock install --clock <name>` says otherwise, installing one removes the other, and `whenthen clock` on macOS says what the cron clock cannot do. The agent file sets `AbandonProcessGroup`, because launchd otherwise ends what a job started when the job's own process exits, and the tick exits a moment after starting the runs.
+
 ## Seams
 
 | Seam | Where | Default (works with nothing else installed) | A replacement that already exists |
 |---|---|---|---|
 | Trigger kinds | `triggers.KINDS`: kind → `Kind(due, recurring, next_after, previous, cursor, skip_to)`; only `due` is required | `at`, `every`, `calendar`, `event` | a predicate polled by the tick (its own key, its own remembered state, no instants); RFC 5545 recurrence rules; `cronsim` for full cron syntax |
-| The clock: what wakes the tick | `clock=` on `add`, `status`, `clock`: an object with `install()`, `remove()`, `status()`, or a name in `clocks.CLOCKS`; one function chooses the default | `cron`: one marked line per data root in the user's crontab | a launchd agent or a systemd user timer running the same tick (`clocks.tick_spec`) |
+| The clock: what wakes the tick | `clock=` on `add`, `status`, `clock`: an object with `install()`, `remove()`, `status()`, or a name in `clocks.CLOCKS`; one function chooses the default | the one installed; on a machine with none, `launchd` on macOS (one agent file per data root) and `cron` elsewhere (one marked crontab line per data root) | a systemd user timer running the same tick (`clocks.tick_spec`) |
 | Occurrences from outside | `fire(job, occurrence=<any text>)`, the same function the tick ends in | the tick | a webhook receiver, a file watcher, a phone reporting a named place |
 | Where records live | `root=` on every function | the data directory `~/.local/share/whenthen/` (or `$WHENTHEN_DATA_DIR`) | another directory. Not another kind of store: locks, logs and scripts are files, and the run that the tick starts is told the directory by an environment variable |
 | How a due occurrence is started | `spawn=` on `tick`, for a Python program that embeds the tick (and for tests); the tick cron runs always uses the default | a detached `whenthen fire` process on this machine | a caller's own process supervisor |
@@ -115,7 +121,7 @@ One-command test of the whole path with every seam on a test double: `pytest tes
 | In version 1 | Later (each filed as an issue) |
 |---|---|
 | one-off jobs (`--in`, `--at`), intervals (`--every`), calendar rules (`--times` with weekdays, days of the month, months), cron expressions as input | "every other Friday", "last day of the month", "first Monday"; several triggers on one job; end conditions |
-| the cron clock | launchd and systemd clocks; rendering a job natively to an OS scheduler where exact timing or wake-from-sleep matters |
+| the cron clock, and since 0.0.4 the launchd clock | a systemd clock; rendering a job natively to an OS scheduler where exact timing or wake-from-sleep matters |
 | catch-up after sleep, a grace period, overlap skip or allow, a time limit that reaches the whole process group, pause and resume | retries with back-off, jitter, "replace the running one", a policy for exit codes that mean "do not retry" |
 | run records, logs, `status` reporting failing jobs, overdue jobs and a stopped clock | telling the person without being asked: a push, an entry in an attention list, a dead-man ping |
 | commands, stored scripts, Python functions | a first-class agent task with its own limits and result contract |

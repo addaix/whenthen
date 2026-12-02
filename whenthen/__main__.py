@@ -23,6 +23,9 @@ _EXPECTED = (WhenthenError,)
 #: Keyword arguments that are seams for Python callers, not options for a command line.
 _HIDDEN = ("root", "clock")
 
+#: The one place a seam is also a command-line option: which clock `whenthen clock` means.
+_SHOWN = {("clock", "clock")}
+
 #: Options whose Python name cannot be their flag.
 _FLAGS = {"in_": ["--in"], "from_": ["--from"]}
 
@@ -50,7 +53,11 @@ def _config(funcs) -> dict:
     for func in funcs:
         entry = {}
         for name, parameter in inspect.signature(func).parameters.items():
-            if name in _HIDDEN and parameter.kind is parameter.KEYWORD_ONLY:
+            if (
+                name in _HIDDEN
+                and parameter.kind is parameter.KEYWORD_ONLY
+                and (name, func.__name__) not in _SHOWN
+            ):
                 entry[name] = cw.HIDE
             elif name in _FLAGS:
                 entry[name] = {"flags": _FLAGS[name]}

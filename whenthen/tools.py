@@ -9,8 +9,8 @@ or exits: a function returns a dict (or raises a
 
 Two keyword arguments recur: ``root`` (the data directory; default
 ``$WHENTHEN_DATA_DIR`` or ``~/.local/share/whenthen``) and ``clock`` (what wakes the
-tick: an object, or a name in :data:`whenthen.clocks.CLOCKS`; default cron). The
-command line hides both.
+tick: an object, or a name in :data:`whenthen.clocks.CLOCKS`; default: the one installed). The
+command line hides both, except ``--clock`` on the ``clock`` verb.
 """
 
 from __future__ import annotations
@@ -27,13 +27,11 @@ from typing import Any, Iterable
 from . import core, triggers
 from . import vocabulary as _intents
 from ._bundled import claude_homes, install_bundled
-from .clocks import CLOCKS, ClockError
+from . import clocks
+from .clocks import ClockError
 from .store import check_name, scripts_dir, write_atomic
 
 DATA = Path(__file__).parent / "data"
-
-#: The clock used when none is named.
-DFLT_CLOCK = "cron"
 
 #: Arguments that only mean something to a shell, which a job's command never has.
 _SHELL_WORDS = ("|", "||", "&&", ";", ">", ">>", "<", "2>", "2>&1", "&")
@@ -46,20 +44,43 @@ OVERDUE_SECONDS = 600
 
 
 def _clock_for(clock: Any, root) -> Any:
-    """The clock to use: an object as given, one named in ``clocks.CLOCKS``, or the default.
+    """The clock to use: an object as given, or one named in ``clocks.CLOCKS``.
 
-    The one place a default clock is chosen.
-    # seam candidate: remember the installed clock's name in the heartbeat, so that
-    # `status` asks the clock that was installed rather than the default.
+    With none named, it is the clock already installed for this data root, and on a
+    machine with none, the one ``clocks.default_name`` picks. The one place a default
+    clock is chosen.
     """
     if clock is None or isinstance(clock, str):
-        name = clock or DFLT_CLOCK
-        if name not in CLOCKS:
+        name = clock or next(iter(clocks.installed_names(root)), clocks.default_name())
+        if name not in clocks.CLOCKS:
             raise core.JobError(
-                f"no clock named {name!r}; this version has: {', '.join(sorted(CLOCKS))}"
+                f"no clock named {name!r}; this version has: {', '.join(sorted(clocks.CLOCKS))}"
             )
-        return CLOCKS[name](root=root)
+        return clocks.CLOCKS[name](root=root)
     return clock
+
+
+def _install_clock(clock: Any, root) -> dict:
+    """Install the clock, and remove any other one, so the tick is woken once a minute, not twice.
+
+    Other clocks are looked for only when the clock was chosen by name or by default: an
+    object handed in by a Python caller is installed and nothing else is touched.
+    """
+    it = _clock_for(clock, root)
+    done = it.install()
+    if clock is None or isinstance(clock, str):
+        replaced = []
+        for name, make in clocks.CLOCKS.items():
+            if name == it.name:
+                continue
+            try:
+                if make(root=root).remove().get("action") == "removed":
+                    replaced.append(name)
+            except ClockError:
+                continue  # a scheduler this machine does not have holds no clock of ours
+        if replaced:
+            done["replaced"] = replaced
+    return done
 
 
 def _text_from(text: str | None, from_: str | None, *, what: str) -> str:
@@ -317,7 +338,7 @@ def add(
         if triggers.can_forecast(
             trigger
         ):  # a job that waits for an event needs no clock
-            result["clock"] = _clock_for(clock, root).install()
+            result["clock"] = _install_clock(clock, root)
     except ClockError as e:
         result["clock"] = {"installed": False, "problem": str(e)}
         result["warnings"].append(f"the job is stored but nothing will run it: {e}")
@@ -480,6 +501,12 @@ def status(*, root: str | None = None, clock: Any = None) -> dict:
         problems.append(
             f"the clock is installed but has not ticked {since}: check that the scheduler is running (`whenthen clock`)"
         )
+    if clock is None or isinstance(clock, str):
+        several = clocks.installed_names(root)
+        if len(several) > 1:
+            problems.append(
+                f"two clocks are installed ({', '.join(several)}), so the tick is woken twice a minute: `whenthen clock install --clock <one of them>` keeps that one"
+            )
     for row in unreadable:
         problems.append(
             f"{row['name']}: this job's record cannot be read or evaluated ({row['error']}); it will not run. Add it again with --replace, or remove its file"
@@ -573,15 +600,20 @@ def fire(
 def clock(
     action: str = "status", *, root: str | None = None, clock: Any = None
 ) -> dict:
-    """The clock that wakes whenthen each minute: ``status``, ``install`` or ``remove``."""
-    it = _clock_for(clock, root)
+    """The clock that wakes whenthen each minute: ``status``, ``install`` or ``remove``.
+
+    ``clock`` names which one (``cron``, ``launchd``); without it, the one installed, and
+    on a machine with none, the one that suits it. Installing one removes the other.
+    """
     if action not in ("status", "install", "remove"):
         raise core.JobError(
             f"the clock takes status, install or remove; got {action!r}"
         )
     if action != "status":
         core.refuse_inside_a_run("install or remove the clock")
-    done = getattr(it, action)()
+    if action == "install":
+        return _install_clock(clock, root)
+    done = getattr(_clock_for(clock, root), action)()
     return {**done, **core.clock_heartbeat(root=root)} if action == "status" else done
 
 

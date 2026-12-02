@@ -35,8 +35,14 @@ def test_build_takes_exactly_one_form():
 
 
 def test_one_off_in_and_at():
-    assert t.build(now=NOW, in_="10h") == {"kind": "at", "at": "2026-12-02T20:00:00+00:00"}
-    assert t.build(now=NOW, at="2026-12-03T07:00", tz="UTC")["at"] == "2026-12-03T07:00:00+00:00"
+    assert t.build(now=NOW, in_="10h") == {
+        "kind": "at",
+        "at": "2026-12-02T20:00:00+00:00",
+    }
+    assert (
+        t.build(now=NOW, at="2026-12-03T07:00", tz="UTC")["at"]
+        == "2026-12-03T07:00:00+00:00"
+    )
     # HH:MM already past today means tomorrow
     assert t.build(now=NOW, at="09:00", tz="UTC")["at"] == "2026-12-03T09:00:00+00:00"
     with pytest.raises(t.TriggerError, match="already past"):
@@ -52,17 +58,29 @@ def test_one_off_fires_once():
     assert t.due(trig, state={}, since=NOW, now=at(2026, 12, 2, 19, 59)) is None
     # two days late (the machine slept): still due, once, not coalesced
     late = t.due(trig, state={}, since=NOW, now=at(2026, 12, 4, 8, 0))
-    assert (late.scheduled_for, late.coalesced, late.key) == (at(2026, 12, 2, 20, 0), False, "20261202T200000Z")
+    assert (late.scheduled_for, late.coalesced, late.key) == (
+        at(2026, 12, 2, 20, 0),
+        False,
+        "20261202T200000Z",
+    )
     assert t.due(trig, state=late.state, since=NOW, now=at(2026, 12, 4, 8, 1)) is None
-    assert t.finished(trig, state=late.state, since=NOW) and not t.finished(trig, state={}, since=NOW)
+    assert t.finished(trig, state=late.state, since=NOW) and not t.finished(
+        trig, state={}, since=NOW
+    )
 
 
 def test_every_any_interval_and_coalescing():
     trig = t.build(now=NOW, every="90m")  # no cron expression can say this
-    assert [w.strftime("%H:%M") for w in t.upcoming(trig, after=NOW, count=3)] == ["11:30", "13:00", "14:30"]
+    assert [w.strftime("%H:%M") for w in t.upcoming(trig, after=NOW, count=3)] == [
+        "11:30",
+        "13:00",
+        "14:30",
+    ]
     found = t.due(trig, state={}, since=NOW, now=at(2026, 12, 2, 16, 10))
     assert (found.scheduled_for, found.coalesced) == (at(2026, 12, 2, 16, 0), True)
-    assert t.due(trig, state=found.state, since=NOW, now=at(2026, 12, 2, 16, 10)) is None
+    assert (
+        t.due(trig, state=found.state, since=NOW, now=at(2026, 12, 2, 16, 10)) is None
+    )
     with pytest.raises(t.TriggerError, match="shortest interval"):
         t.build(now=NOW, every="10s")
 
@@ -90,7 +108,9 @@ def test_cron_is_input_only_and_becomes_the_calendar_form():
     assert trig == t.calendar(times="06:00", weekdays="mon-sat", tz="UTC")
     assert t.parse_cron("0 9 * * 0")["weekdays"] == ["sun"]
     assert t.parse_cron("0 9 * * 7")["weekdays"] == ["sun"]
-    assert t.parse_cron("*/30 8-9 1 jan *") == t.calendar(times="08:00,08:30,09:00,09:30", days="1", months="1")
+    assert t.parse_cron("*/30 8-9 1 jan *") == t.calendar(
+        times="08:00,08:30,09:00,09:30", days="1", months="1"
+    )
     with pytest.raises(t.TriggerError, match="five fields"):
         t.parse_cron("0 6 * *")
     with pytest.raises(t.TriggerError, match="not both"):
@@ -101,9 +121,15 @@ def test_daily_job_runs_once_on_both_clock_change_days():
     # Europe/Paris 2026: clocks go forward on 29 March (02:00 -> 03:00), back on 25 October.
     trig = t.calendar(times="02:30", tz="Europe/Paris")
     spring = t.upcoming(trig, after=at(2026, 3, 28, 12, 0), count=2)
-    assert spring == [at(2026, 3, 29, 1, 30), at(2026, 3, 30, 0, 30)]  # 03:30 CEST, then 02:30 CEST
+    assert spring == [
+        at(2026, 3, 29, 1, 30),
+        at(2026, 3, 30, 0, 30),
+    ]  # 03:30 CEST, then 02:30 CEST
     autumn = t.upcoming(trig, after=at(2026, 10, 24, 12, 0), count=2)
-    assert autumn == [at(2026, 10, 25, 0, 30), at(2026, 10, 26, 1, 30)]  # first 02:30 only
+    assert autumn == [
+        at(2026, 10, 25, 0, 30),
+        at(2026, 10, 26, 1, 30),
+    ]  # first 02:30 only
 
 
 def test_next_and_prev_agree():
@@ -113,18 +139,26 @@ def test_next_and_prev_agree():
         nxt = t.next_fire(trig, cursor)
         assert nxt > cursor
         assert t.prev_fire(trig, nxt) == nxt
-        assert t.prev_fire(trig, nxt - timedelta(seconds=1)) <= cursor or t.prev_fire(trig, nxt - timedelta(seconds=1)) < nxt
+        assert (
+            t.prev_fire(trig, nxt - timedelta(seconds=1)) <= cursor
+            or t.prev_fire(trig, nxt - timedelta(seconds=1)) < nxt
+        )
         cursor = nxt
 
 
 def test_unknown_kind_is_named():
-    with pytest.raises(t.TriggerError, match="no evaluator for the trigger kind 'place'"):
+    with pytest.raises(
+        t.TriggerError, match="no evaluator for the trigger kind 'place'"
+    ):
         t.next_fire({"kind": "place", "place": "home"}, NOW)
 
 
 def test_describe_reads_as_a_sentence():
     assert t.describe(t.calendar(times="07:00")) == "at 07:00 every day"
-    assert t.describe(t.calendar(times="06:00", days="1,15")) == "at 06:00 on day 1, 15 of the month"
+    assert (
+        t.describe(t.calendar(times="06:00", days="1,15"))
+        == "at 06:00 on day 1, 15 of the month"
+    )
     assert t.describe(t.build(now=NOW, every="1d")) == "every 1d"
     assert t.key_of(at(2026, 12, 3, 6, 0)) == "20261203T060000Z"
 
@@ -135,7 +169,9 @@ def test_an_event_trigger_is_never_due_never_finished_and_not_forecast():
     assert t.due(trig, state={}, since=NOW, now=at(2030, 1, 1)) is None
     assert not t.can_forecast(trig) and not t.finished(trig, state={}, since=NOW)
     assert t.next_fire(trig, NOW) is None and t.upcoming(trig, after=NOW) == []
-    assert t.describe(trig) == "whenever the event 'build-finished' is fired from outside"
+    assert (
+        t.describe(trig) == "whenever the event 'build-finished' is fired from outside"
+    )
     with pytest.raises(t.TriggerError, match="cannot be an event name"):
         t.build(now=NOW, on_event="two words")
 
@@ -147,25 +183,48 @@ def test_a_new_kind_is_one_entry_and_the_tick_question_is_the_same(monkeypatch):
         level = trigger["level"]
         if level <= trigger["above"] or state.get("was_above"):
             return None if level > trigger["above"] else None
-        return t.Due(key=f"above-{now:%Y%m%dT%H%M}", scheduled_for=None, coalesced=False, state={"was_above": True})
+        return t.Due(
+            key=f"above-{now:%Y%m%dT%H%M}",
+            scheduled_for=None,
+            coalesced=False,
+            state={"was_above": True},
+        )
 
     monkeypatch.setitem(t.KINDS, "level", t.Kind(due=due))
     trig = {"kind": "level", "level": 9, "above": 5}
     found = t.due(trig, state={}, since=NOW, now=NOW)
     assert found.key == "above-20261202T1000" and found.scheduled_for is None
-    assert t.due(trig, state=found.state, since=NOW, now=NOW) is None  # an edge fires once
+    assert (
+        t.due(trig, state=found.state, since=NOW, now=NOW) is None
+    )  # an edge fires once
     assert not t.can_forecast(trig) and not t.finished(trig, state={}, since=NOW)
 
 
 def test_inputs_that_used_to_be_guessed_are_refused():
-    for bad in ({"weekdays": "1-5"}, {"weekdays": "monkey,thunder"}, {"months": "marmalade"}, {"days": "\u00b2"}, {"days": "\uff11"}):
+    for bad in (
+        {"weekdays": "1-5"},
+        {"weekdays": "monkey,thunder"},
+        {"months": "marmalade"},
+        {"days": "\u00b2"},
+        {"days": "\uff11"},
+    ):
         with pytest.raises(t.TriggerError):
             t.calendar(times="07:00", **bad)
-    assert t.calendar(times="07:00", weekdays="Monday,thu", months="March")["weekdays"] == ["mon", "thu"]
-    for bad in ("20261203", "20261203T0700", "2026-12-03T07:00+0100", "2026-12-03T07:00:00.5"):
+    assert t.calendar(times="07:00", weekdays="Monday,thu", months="March")[
+        "weekdays"
+    ] == ["mon", "thu"]
+    for bad in (
+        "20261203",
+        "20261203T0700",
+        "2026-12-03T07:00+0100",
+        "2026-12-03T07:00:00.5",
+    ):
         with pytest.raises(t.TriggerError):
             t.parse_instant(bad, now=NOW, tz="UTC")
-    assert t.parse_instant("2026-12-03 07:00:30+01:00", now=NOW).isoformat() == "2026-12-03T07:00:30+01:00"
+    assert (
+        t.parse_instant("2026-12-03 07:00:30+01:00", now=NOW).isoformat()
+        == "2026-12-03T07:00:30+01:00"
+    )
     for far in ("9999-12-31T23:59", "0001-01-01T00:00+00:00"):
         with pytest.raises(t.TriggerError, match="years away"):
             t.parse_instant(far, now=NOW, tz="Pacific/Kiritimati")
@@ -190,4 +249,6 @@ def test_an_every_hour_rule_has_no_hole_when_clocks_go_back():
     assert seen == [23, 0, 1, 2, 3, 4]  # UTC hours: none skipped on 25 October 2026
     daily = t.calendar(times="02:30", tz="Europe/Paris")
     first = t.next_fire(daily, at(2026, 10, 24, 22, 30))
-    assert (t.next_fire(daily, first) - first) > timedelta(hours=23)  # a daily job still runs once
+    assert (t.next_fire(daily, first) - first) > timedelta(
+        hours=23
+    )  # a daily job still runs once
