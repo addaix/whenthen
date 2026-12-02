@@ -92,7 +92,7 @@ The functions are the interface; a surface is generated from them. `tools.verbs`
 ### 11. What was reused, and what was not
 
 - `cw` for the command line (a dependency).
-- The linking of bundled skills and agents into Claude Code homes is the `skill` package's `install_bundled`, copied into `whenthen/_bundled.py` with its origin noted, because depending on `skill` would bring a large dependency tree into a package whose promise is to be light.
+- The linking of bundled skills and agents into Claude Code homes is the `skill` package's `install_bundled`, copied unchanged into `whenthen/_bundled.py` with its origin noted. That module is standard library only and was written to be copied by packages that keep their dependencies few; depending on `skill` itself would add five dependencies to a package that has one.
 - The crontab handling follows the same in-house installer the research describes (one marked line, every other line untouched, split on newlines only, bytes that are not UTF-8 kept as they are).
 - The JSON-files store is forty lines of standard library here rather than `dol`: the records are the contract, and nothing else from a storage library is needed.
 
