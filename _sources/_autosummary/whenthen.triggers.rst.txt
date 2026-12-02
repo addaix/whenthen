@@ -10,6 +10,7 @@ whenthen.triggers
    
       MIN_EVERY_SECONDS
       MAX_DURATION_SECONDS
+      MAX_YEARS_AWAY
       KINDS
    
    .. rubric:: Functions

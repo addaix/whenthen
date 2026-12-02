@@ -333,46 +333,54 @@
 
 </span><span id="line-135">
 </span><span id="line-136">    <span class="k">def</span><span class="w"> </span><span class="fm">__setitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-137">        <span class="n">write_atomic</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_path</span><span class="p">(</span><span class="n">key</span><span class="p">),</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-138">
-</span><span id="line-139">    <span class="k">def</span><span class="w"> </span><span class="fm">__delitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-140">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-141">            <span class="bp">self</span><span class="o">.</span><span class="n">_path</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="o">.</span><span class="n">unlink</span><span class="p">()</span>
-</span><span id="line-142">        <span class="k">except</span> <span class="p">(</span><span class="ne">FileNotFoundError</span><span class="p">,</span> <span class="n">BadName</span><span class="p">):</span>
-</span><span id="line-143">            <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
-</span><span id="line-144">
-</span><span id="line-145">    <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span id="line-146">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">rootdir</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
-</span><span id="line-147">            <span class="k">yield from</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">stem</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">rootdir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.json"</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"."</span><span class="p">))</span>
-</span><span id="line-148">
-</span><span id="line-149">    <span class="k">def</span><span class="w"> </span><span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="line-150">        <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="bp">self</span><span class="p">)</span></div>
+</span><span id="line-137">        <span class="n">write_atomic</span><span class="p">(</span>
+</span><span id="line-138">            <span class="bp">self</span><span class="o">.</span><span class="n">_path</span><span class="p">(</span><span class="n">key</span><span class="p">),</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span>
+</span><span id="line-139">        <span class="p">)</span>
+</span><span id="line-140">
+</span><span id="line-141">    <span class="k">def</span><span class="w"> </span><span class="fm">__delitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-142">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-143">            <span class="bp">self</span><span class="o">.</span><span class="n">_path</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="o">.</span><span class="n">unlink</span><span class="p">()</span>
+</span><span id="line-144">        <span class="k">except</span> <span class="p">(</span><span class="ne">FileNotFoundError</span><span class="p">,</span> <span class="n">BadName</span><span class="p">):</span>
+</span><span id="line-145">            <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span id="line-146">
+</span><span id="line-147">    <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-148">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">rootdir</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+</span><span id="line-149">            <span class="k">yield from</span> <span class="nb">sorted</span><span class="p">(</span>
+</span><span id="line-150">                <span class="n">p</span><span class="o">.</span><span class="n">stem</span>
+</span><span id="line-151">                <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">rootdir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.json"</span><span class="p">)</span>
+</span><span id="line-152">                <span class="k">if</span> <span class="ow">not</span> <span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
+</span><span id="line-153">            <span class="p">)</span>
+</span><span id="line-154">
+</span><span id="line-155">    <span class="k">def</span><span class="w"> </span><span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="line-156">        <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="bp">self</span><span class="p">)</span></div>
 
-</span><span id="line-151">
-</span><span id="line-152">
+</span><span id="line-157">
+</span><span id="line-158">
 <div class="viewcode-block" id="file_lock">
 <a class="viewcode-back" href="../../_autosummary/whenthen.store.html#whenthen.store.file_lock">[docs]</a>
-</span><span id="line-153"><span class="nd">@contextlib</span><span class="o">.</span><span class="n">contextmanager</span>
-</span><span id="line-154"><span class="k">def</span><span class="w"> </span><span class="nf">file_lock</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">bool</span><span class="p">]:</span>
-</span><span id="line-155"><span class="w">    </span><span class="sd">"""Hold an exclusive lock on ``path`` for the block; yields ``False`` if it is taken.</span>
-</span><span id="line-156">
-</span><span id="line-157"><span class="sd">    Never waits. The lock belongs to the process and is released when it exits, however</span>
-</span><span id="line-158"><span class="sd">    it exits, so a crashed run cannot leave a job locked.</span>
-</span><span id="line-159"><span class="sd">    """</span>
-</span><span id="line-160">    <span class="kn">import</span><span class="w"> </span><span class="nn">fcntl</span>  <span class="c1"># POSIX only, like the schedulers whenthen drives</span>
-</span><span id="line-161">
-</span><span id="line-162">    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span id="line-163">    <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="line-164">    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
-</span><span id="line-165">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-166">            <span class="n">fcntl</span><span class="o">.</span><span class="n">flock</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_EX</span> <span class="o">|</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_NB</span><span class="p">)</span>
-</span><span id="line-167">        <span class="k">except</span> <span class="ne">BlockingIOError</span><span class="p">:</span>  <span class="c1"># taken; any other error (no locks on this file system) is raised</span>
-</span><span id="line-168">            <span class="k">yield</span> <span class="kc">False</span>
-</span><span id="line-169">            <span class="k">return</span>
-</span><span id="line-170">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-171">            <span class="k">yield</span> <span class="kc">True</span>
-</span><span id="line-172">        <span class="k">finally</span><span class="p">:</span>
-</span><span id="line-173">            <span class="n">fcntl</span><span class="o">.</span><span class="n">flock</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_UN</span><span class="p">)</span></div>
+</span><span id="line-159"><span class="nd">@contextlib</span><span class="o">.</span><span class="n">contextmanager</span>
+</span><span id="line-160"><span class="k">def</span><span class="w"> </span><span class="nf">file_lock</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">bool</span><span class="p">]:</span>
+</span><span id="line-161"><span class="w">    </span><span class="sd">"""Hold an exclusive lock on ``path`` for the block; yields ``False`` if it is taken.</span>
+</span><span id="line-162">
+</span><span id="line-163"><span class="sd">    Never waits. The lock belongs to the process and is released when it exits, however</span>
+</span><span id="line-164"><span class="sd">    it exits, so a crashed run cannot leave a job locked.</span>
+</span><span id="line-165"><span class="sd">    """</span>
+</span><span id="line-166">    <span class="kn">import</span><span class="w"> </span><span class="nn">fcntl</span>  <span class="c1"># POSIX only, like the schedulers whenthen drives</span>
+</span><span id="line-167">
+</span><span id="line-168">    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span id="line-169">    <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="line-170">    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
+</span><span id="line-171">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-172">            <span class="n">fcntl</span><span class="o">.</span><span class="n">flock</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_EX</span> <span class="o">|</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_NB</span><span class="p">)</span>
+</span><span id="line-173">        <span class="k">except</span> <span class="p">(</span>
+</span><span id="line-174">            <span class="ne">BlockingIOError</span>
+</span><span id="line-175">        <span class="p">):</span>  <span class="c1"># taken; any other error (no locks on this file system) is raised</span>
+</span><span id="line-176">            <span class="k">yield</span> <span class="kc">False</span>
+</span><span id="line-177">            <span class="k">return</span>
+</span><span id="line-178">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-179">            <span class="k">yield</span> <span class="kc">True</span>
+</span><span id="line-180">        <span class="k">finally</span><span class="p">:</span>
+</span><span id="line-181">            <span class="n">fcntl</span><span class="o">.</span><span class="n">flock</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_UN</span><span class="p">)</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -387,7 +395,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=d45e8c67"></script>
+    <script src="../../_static/documentation_options.js?v=e3a6060d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

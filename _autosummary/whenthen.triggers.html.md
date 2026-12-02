@@ -30,6 +30,7 @@ can be read back to a person in plain words and checked.
 | [`MIN_EVERY_SECONDS`](#whenthen.triggers.MIN_EVERY_SECONDS)    | The smallest interval an `every` trigger may have.   |
 |-----------------------------------------------------------------------|------------------------------------------------------|
 | [`MAX_DURATION_SECONDS`](#whenthen.triggers.MAX_DURATION_SECONDS) | beyond it the arithmetic is a typo, not a plan.      |
+| [`MAX_YEARS_AWAY`](#whenthen.triggers.MAX_YEARS_AWAY)       | a typo in the year, not a plan.                      |
 | [`KINDS`](#whenthen.triggers.KINDS)                | kind -> how it is evaluated.                         |
 
 ### Functions
@@ -116,6 +117,13 @@ beyond it the arithmetic is a typo, not a plan.
 
 * **Type:**
   The longest duration accepted (ten years)
+
+### whenthen.triggers.MAX_YEARS_AWAY *= 100*
+
+a typo in the year, not a plan.
+
+* **Type:**
+  A one-off further away than this is refused
 
 ### whenthen.triggers.MIN_EVERY_SECONDS *= 60*
 

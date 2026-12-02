@@ -152,7 +152,10 @@ can be read back to a person in plain words and checked.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#whenthen.triggers.MAX_DURATION_SECONDS" title="whenthen.triggers.MAX_DURATION_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_DURATION_SECONDS</span></code></a></p></td>
 <td><p>beyond it the arithmetic is a typo, not a plan.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.triggers.KINDS" title="whenthen.triggers.KINDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KINDS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.triggers.MAX_YEARS_AWAY" title="whenthen.triggers.MAX_YEARS_AWAY"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_YEARS_AWAY</span></code></a></p></td>
+<td><p>a typo in the year, not a plan.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.triggers.KINDS" title="whenthen.triggers.KINDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KINDS</span></code></a></p></td>
 <td><p>kind -&gt; how it is evaluated.</p></td>
 </tr>
 </tbody>
@@ -296,6 +299,16 @@ an occurrence that could not run because the job was busy is not used up.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>The longest duration accepted (ten years)</p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="whenthen.triggers.MAX_YEARS_AWAY">
+<span class="sig-prename descclassname"><span class="pre">whenthen.triggers.</span></span><span class="sig-name descname"><span class="pre">MAX_YEARS_AWAY</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">100</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.triggers.MAX_YEARS_AWAY" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.triggers.MAX_YEARS_AWAY'">¶</a></dt>
+<dd><p>a typo in the year, not a plan.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A one-off further away than this is refused</p>
 </dd>
 </dl>
 </dd></dl>
@@ -606,6 +619,7 @@ it has already passed. A date with no time is refused: a task needs a time.</p>
 </ul>
 </li>
 <li><a :data-current="activeSection === '#whenthen.triggers.MAX_DURATION_SECONDS'" class="reference internal" href="#whenthen.triggers.MAX_DURATION_SECONDS"><code class="docutils literal notranslate"><span class="pre">MAX_DURATION_SECONDS</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.triggers.MAX_YEARS_AWAY'" class="reference internal" href="#whenthen.triggers.MAX_YEARS_AWAY"><code class="docutils literal notranslate"><span class="pre">MAX_YEARS_AWAY</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.triggers.MIN_EVERY_SECONDS'" class="reference internal" href="#whenthen.triggers.MIN_EVERY_SECONDS"><code class="docutils literal notranslate"><span class="pre">MIN_EVERY_SECONDS</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.triggers.TriggerError'" class="reference internal" href="#whenthen.triggers.TriggerError"><code class="docutils literal notranslate"><span class="pre">TriggerError</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.triggers.build'" class="reference internal" href="#whenthen.triggers.build"><code class="docutils literal notranslate"><span class="pre">build()</span></code></a></li>
@@ -642,7 +656,7 @@ it has already passed. A date with no time is refused: a task needs a time.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=d45e8c67"></script>
+<script src="../_static/documentation_options.js?v=e3a6060d"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
