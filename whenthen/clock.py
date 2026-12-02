@@ -13,7 +13,8 @@ JSON-ready dict. A launchd agent or a systemd user timer that runs the same
 The line is self-contained on purpose: an absolute interpreter (cron resolves
 nothing against the shell's ``PATH``), the data root pinned when it was set in the
 installing environment (so the job reads the same records the installer wrote), and
-output appended to a log (so cron sends no mail).
+nothing left on standard output or error (so cron sends no mail): a crash is appended
+to a log, the ordinary result is discarded.
 """
 
 from __future__ import annotations
@@ -42,12 +43,15 @@ def tick_command(*, python: str | None = None, root: str | os.PathLike | None = 
     """The shell command the clock runs each minute.
 
     >>> print(tick_command(python='/usr/bin/python3', root='/data/wt'))
-    WHENTHEN_DATA_DIR=/data/wt /usr/bin/python3 -m whenthen tick >> /data/wt/clock.log 2>&1
+    WHENTHEN_DATA_DIR=/data/wt /usr/bin/python3 -m whenthen tick > /dev/null 2>> /data/wt/clock.log
+
+    The tick's result is discarded (what ran is in the run records, and the tick
+    leaves a heartbeat); only what it writes to stderr, a crash, reaches the log.
     """
     pinned = root or os.environ.get(DATA_DIR_ENV)
     log = data_dir(root) / "clock.log"
     prefix = f"{DATA_DIR_ENV}={shlex.quote(str(pinned))} " if pinned else ""
-    return f"{prefix}{shlex.quote(python or sys.executable)} -m whenthen tick >> {shlex.quote(str(log))} 2>&1"
+    return f"{prefix}{shlex.quote(python or sys.executable)} -m whenthen tick > /dev/null 2>> {shlex.quote(str(log))}"
 
 
 def cron_line(*, python: str | None = None, root: str | os.PathLike | None = None) -> str:

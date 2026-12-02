@@ -11,6 +11,8 @@ Check `claude --help` on the machine before relying on a flag: these change betw
 - **The prompt goes in a script.** Store a small script with `whenthen script-put` that holds the prompt and the flags, and schedule the script. A long prompt inline in `--command` cannot be reviewed or changed.
 - **What it reads can instruct it.** A scheduled agent that reads issues, mail or web pages is reading text other people wrote. Keep its tools to what the task needs; do not give a reading job the means to send, publish or delete.
 
+**Show it before adding it.** Show the owner the stored script (the prompt, the tools, the caps, which account pays) and get a yes; a scheduled agent run is never added on your own judgment.
+
 To start a full named session rather than a headless run, the command is `crowsnest spawn …` where crowsnest is installed; to wake a session that is already running, `crowsnest tell <session> --text "…"`. Both are ordinary commands to whenthen.
 
 Not for whenthen: Claude Code's own CronCreate, `/loop` and ScheduleWakeup. Only a model inside a session can call them, they fire only while that session is idle, and they end with it.

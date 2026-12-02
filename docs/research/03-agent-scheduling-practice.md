@@ -1,6 +1,6 @@
 # How agents and agent products schedule work, and how English becomes a scheduled command
 
-Date: 2026-12-02. Scope: products and frameworks other than Claude Code; the in-house reminder research (how people phrase reminders, time-parsing libraries in Python, a reminder data model) is not repeated here. Every claim carries a reference; where a feature could not be found in primary documentation it is said so. Several pages were read through a search summary or a fetch tool rather than in full, and this is flagged where it matters.
+Date: 2026-12-02. Scope: products and frameworks other than Claude Code; the earlier reminder research ([intelligent-reminders](https://github.com/thorwhalen/equerry/blob/main/docs/research/intelligent-reminders.md): how people phrase reminders, time-parsing libraries in Python, a reminder data model) is not repeated here. Every claim carries a reference; where a feature could not be found in primary documentation it is said so. Several pages were read through a search summary or a fetch tool rather than in full, and this is flagged where it matters.
 
 ## Summary and recommendation
 

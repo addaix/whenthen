@@ -48,6 +48,8 @@ Every command prints JSON.
 
 Secrets do not go in any of these (they would be stored in the job). Name a file of `NAME=value` lines with `--env-file`; it is read when the job runs.
 
+A job runs the script it was added with and no other: the script's hash is stored with the job, and a script changed afterwards is not run until the job is added again with `--replace`. A run started by whenthen cannot add or change jobs, scripts, the vocabulary or the clock.
+
 ## When to run it
 
 | Flag | Meaning |
@@ -75,7 +77,9 @@ whenthen pause <name>       # resume <name>, rm <name>
 whenthen clock              # the crontab line: status | install | remove
 ```
 
-`whenthen status` reports the three things that go wrong silently: a clock that stopped ticking, a job that keeps failing, a job that is overdue.
+`whenthen status` reports the things that go wrong silently: a clock that stopped ticking, a job that keeps failing, a job that is overdue, a job record that cannot be read.
+
+A job record and the JSON these commands print hold the machine's name, absolute paths and the stored request. Quote the `echo` line in a bug report, not the raw output.
 
 ## The vocabulary
 

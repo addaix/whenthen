@@ -11,7 +11,7 @@ What was found before building (details in the synthesis):
 
 - No operating-system scheduler offers the same guarantees as another. cron has no one-off, no catch-up after sleep, no overlap control, no "every 90 minutes" and no record of the last run; `at` is switched off on macOS; launchd and systemd timers each add a different subset.
 - Every mature scheduler separates the same things: when (trigger), what (task), how (policy: lateness, overlap, time limit), the stored records, and whatever runs a due job.
-- Language models turn English into a cron expression correctly about four times in five, and far less often on the hard cases, so a model must not be the last thing between a sentence and a schedule.
+- On the one benchmark found (self-published, not peer-reviewed, older models) language models turned English into a correct cron expression about four times in five, and far less often on the hard cases. Indicative only, but enough that a model must not be the last thing between a sentence and a schedule.
 - A coding agent's own scheduling tools end with its session or run in a vendor's cloud without the local files. Neither replaces a scheduler on the machine.
 - In-process scheduling libraries need a resident process, which is the thing to avoid.
 
@@ -63,11 +63,14 @@ A recurring request ("update correspondences") is a small JSON record: a key, th
 
 ### 8. Guard rails in version 1
 
-- A run started by whenthen cannot add or change jobs.
+- A run started by whenthen cannot change what will run: it may not add, replace, pause, resume or remove jobs, store scripts, change the vocabulary, or install or remove the clock.
+- A job that runs a stored script is bound to that script's content (its SHA-256 is stored with the job). A changed script is not run: the run is recorded as an error until the job is added again on purpose. Replacing a stored script is itself explicit (`--replace`) and names the jobs it affects.
 - A job records who asked and in which words (`source`, `quote`).
 - Secrets are never in a job record: a job names a file of `NAME=value` lines, read when it runs.
 - Removing a job keeps its definition aside.
-- The skill, not the code, carries the rule that only the person's own words schedule anything, and the review of commands that change things beyond their own data.
+- The skill, not the code, carries the rule that only the person's own words schedule anything, and the review of commands that change things beyond their own data or that run an agent.
+
+These are guards against accident and against an agent that follows its instructions loosely. They are not a security boundary: any process running as the same user can write the records directly.
 
 ### 9. The agent surface
 
@@ -95,9 +98,9 @@ One-command test of the whole path with every seam on a test double: `pytest tes
 | catch-up after sleep, a grace period, overlap skip or allow, a time limit, pause and resume | retries with back-off, jitter, "replace the running one", a policy for exit codes that mean "do not retry" |
 | run records, logs, `status` reporting failing jobs, overdue jobs and a stopped clock | telling the person without being asked: a push, an entry in an attention list, a dead-man ping |
 | commands, stored scripts, Python functions | a first-class agent task with its own limits and result contract |
-| the vocabulary, contributed as JSON | packages shipping their entries; binding a job to a script's hash |
+| the vocabulary, contributed as JSON; a job bound to its script's hash | packages shipping their entries; typed parameters |
 | `fire <job> --occurrence <key>` callable by any outside program | conditions other than time: predicates polled by the tick, events from outside, places (as named-place events from a phone, never coordinates in the store) |
-| this machine | a machine field and fan-out to others |
+| this machine (the record stores the machine it was added on; nothing reads it yet) | honouring that field when a data root is shared; fan-out to other machines |
 | owner's-words rule and risk review in the skill | a risk floor enforced in code |
 
 ## Consequences
@@ -105,4 +108,4 @@ One-command test of the whole path with every seam on a test double: `pytest tes
 - An agent can be handed "do this every weekday at six" and return a checked job and one line to read back, without knowing cron.
 - The registry is readable JSON, so any other tool (a dashboard, a second implementation) can read it without importing whenthen.
 - Adding a condition that is not a time is an addition (an evaluator, or a caller of `fire`), not a change to jobs, policy or records.
-- Because the tick is the only thing cron runs, a broken interpreter path stops every job at once; `whenthen status` reports a clock that has stopped ticking, and nothing reports it unasked until the "telling the person" issue is done.
+- Because the tick is the only thing cron runs, a broken interpreter path stops every job at once; `whenthen status` reports a clock that has stopped ticking, and nothing reports it unasked until the "telling the person" issue is done. Until then the readers of `status` are the agents: the skill makes every scheduling request start with `whenthen status` and repeat any problem it lists.

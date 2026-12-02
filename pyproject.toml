@@ -42,10 +42,13 @@ docs = [
 skip-excluded-dirs = true
 
 [tool.hatch.build.targets.sdist]
-exclude = [
-    ".claude",
-    ".github",
-    "scrap",
+include = [
+    "whenthen",
+    "tests",
+    "docs",
+    "README.md",
+    "LICENSE",
+    "pyproject.toml",
 ]
 
 [tool.ruff]

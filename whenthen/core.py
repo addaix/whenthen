@@ -23,7 +23,9 @@ the stores under it are mappings), ``now`` (the time, for tests and replays), an
 
 from __future__ import annotations
 
+import hashlib
 import json
+import secrets
 import os
 import shutil
 import signal
@@ -51,6 +53,9 @@ BASE_ENV = ("HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "TMPDIR")
 
 #: The clock is called stale when its last tick is older than this many seconds.
 STALE_CLOCK_SECONDS = 180
+
+#: The clock's own log (what the tick wrote to stderr) is cut back when it passes this size.
+MAX_CLOCK_LOG_BYTES = 1_000_000
 
 #: Run records (and their logs) kept per job; older ones are dropped after each run.
 DFLT_KEEP_RUNS = 200
@@ -236,12 +241,26 @@ def make_job(
     }
 
 
+def refuse_inside_a_run(what: str) -> None:
+    """Raise when this process was started by whenthen: a scheduled run may not ``what``.
+
+    Every verb that changes what will run (jobs, scripts, the vocabulary, the clock)
+    calls this. It is a guard against accident and against an agent that follows its
+    instructions loosely, not a security boundary: a process running as the same
+    user can always write the files directly.
+    """
+    if os.environ.get(FIRE_ENV):
+        raise JobError(f"a scheduled run may not {what}: this process was started by whenthen itself")
+
+
+def file_sha256(path: str | os.PathLike) -> str:
+    """The SHA-256 of a file's bytes, as hex."""
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
 def put_job(job: Job, *, replace: bool = False, root: str | os.PathLike | None = None) -> Job:
     """Store ``job``. Refuses a name that exists unless ``replace``; refuses inside a run."""
-    if os.environ.get(FIRE_ENV):
-        raise JobError(
-            "a scheduled run may not add or change jobs: this process was started by whenthen itself"
-        )
+    refuse_inside_a_run("add or change jobs")
     jobs = jobs_store(root)
     if job["name"] in jobs and not replace:
         raise JobError(f"a job named {job['name']!r} exists; remove it first, or replace it on purpose")
@@ -254,6 +273,7 @@ def put_job(job: Job, *, replace: bool = False, root: str | os.PathLike | None =
 
 def remove_job(name: str, *, root: str | os.PathLike | None = None) -> Path:
     """Take a job out of the schedule. Its definition is kept under ``removed/``."""
+    refuse_inside_a_run("remove jobs")
     job = get_job(name, root=root)
     kept = data_dir(root) / "removed" / f"{name}.{triggers.key_of(_now())}.json"
     write_atomic(kept, json.dumps(job, indent=2, sort_keys=True) + "\n")
@@ -266,6 +286,7 @@ def remove_job(name: str, *, root: str | os.PathLike | None = None) -> Path:
 
 def set_paused(name: str, paused: bool, *, root: str | os.PathLike | None = None, now: datetime | None = None) -> Job:
     """Pause or resume a job. Resuming does not replay what was missed while paused."""
+    refuse_inside_a_run("pause or resume jobs")
     job = get_job(name, root=root)
     job["paused"] = paused
     jobs_store(root)[name] = job
@@ -340,6 +361,7 @@ def tick(
                     continue
                 when, coalesced = found
                 key = triggers.key_of(when)
+                before = state.get(name)
                 state[name] = {"last_occurrence": _iso(when), "claimed_at": _iso(now)}
                 late = (now - when).total_seconds()
                 grace = job["policy"].get("misfire_grace_s")
@@ -351,12 +373,34 @@ def tick(
                     }, root=root)  # fmt: skip
                     result["missed"].append({"job": name, "occurrence": key})
                     continue
-                spawn(name, key, _iso(when), coalesced, root=root)
+                try:
+                    spawn(name, key, _iso(when), coalesced, root=root)
+                except Exception:  # not started: give the occurrence back so the next tick retries it
+                    if before is None:
+                        del state[name]
+                    else:
+                        state[name] = before
+                    raise
                 result["fired"].append({"job": name, "occurrence": key, "late_s": round(late), "coalesced": coalesced})
             except Exception as e:  # one unreadable job must not stop the others
                 result["errors"].append({"job": name, "error": f"{type(e).__name__}: {e}"})
-        write_atomic(root_dir / "clock.json", json.dumps({"last_tick": _iso(now)}) + "\n")
+        stamp = {"last_tick": _iso(now), "errors": result["errors"]}
+        write_atomic(root_dir / "clock.json", json.dumps(stamp) + "\n")
+        _trim(root_dir / "clock.log")
     return result
+
+
+def _trim(path: Path, *, limit: int = MAX_CLOCK_LOG_BYTES, keep: int = MAX_CLOCK_LOG_BYTES // 10) -> None:
+    """Keep a log from growing without bound: past ``limit``, keep only its last ``keep`` bytes."""
+    try:
+        if path.stat().st_size <= limit:
+            return
+        with open(path, "rb") as f:
+            f.seek(-keep, os.SEEK_END)
+            tail = f.read()
+        write_atomic(path, tail.decode("utf-8", errors="replace"))
+    except OSError:
+        pass
 
 
 # ---------------------------------------------------------------------------- the run
@@ -429,6 +473,24 @@ def _stop(process: subprocess.Popen, *, patience_s: float = 5.0) -> None:
             continue
 
 
+def _script_changed(task: Mapping) -> str | None:
+    """Why the task's script may not run: it is not the script the job was added with."""
+    expected = task.get("script_sha256")
+    if not expected:
+        return None
+    script = task["argv"][0]
+    try:
+        actual = file_sha256(script)
+    except OSError as e:
+        return f"the job's script could not be read: {e.strerror or e}"
+    if actual != expected:
+        return (
+            "the job's script changed after the job was added, so it was not run: "
+            "check the script, then add the job again with --replace to accept it"
+        )
+    return None
+
+
 def fire(
     name: str,
     *,
@@ -449,7 +511,7 @@ def fire(
     """
     job = get_job(name, root=root)
     started = now or _now()
-    key = occurrence or f"manual-{triggers.key_of(started)}"
+    key = occurrence or f"manual-{triggers.key_of(started)}-{secrets.token_hex(3)}"
     log_path = _record_path(name, key, root).with_suffix(".log")
     record: dict[str, Any] = {
         "job": name,
@@ -477,6 +539,9 @@ def fire(
         if not free and job["policy"].get("overlap", "skip") == "skip":
             return finish("skipped_overlap", detail="the previous run is still going")
         clock = time.monotonic()
+        changed = _script_changed(job["task"])
+        if changed:
+            return finish("error", exit_code=None, detail=changed)
         try:
             env = task_environment(job["task"], name=name, occurrence=key)
         except OSError as e:
@@ -540,8 +605,14 @@ def clock_heartbeat(*, root: str | os.PathLike | None = None, now: datetime | No
     """When the tick last ran, and whether that is too long ago."""
     path = data_dir(root) / "clock.json"
     try:
-        last = triggers.instant(json.loads(path.read_text(encoding="utf-8"))["last_tick"])
-    except (OSError, ValueError, KeyError):
-        return {"last_tick": None, "stale": True}
+        stamp = json.loads(path.read_text(encoding="utf-8"))
+        last = triggers.instant(stamp["last_tick"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"last_tick": None, "stale": True, "tick_errors": []}
     age = ((now or _now()) - last).total_seconds()
-    return {"last_tick": _iso(last), "age_s": round(age), "stale": age > STALE_CLOCK_SECONDS}
+    return {
+        "last_tick": _iso(last),
+        "age_s": round(age),
+        "stale": age > STALE_CLOCK_SECONDS,
+        "tick_errors": stamp.get("errors") or [],
+    }

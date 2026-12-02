@@ -146,7 +146,7 @@ def test_cron_clock_owns_exactly_one_marked_line():
     assert first["action"] == "installed" and cron.install()["action"] == "unchanged"
     assert cron.text.startswith(others) and cron.text.count(clock_module.MARKER) == 1
     line = clock_module.find_line(cron.text)
-    assert line == "* * * * * WHENTHEN_DATA_DIR=/data/wt /opt/py/bin/python -m whenthen tick >> /data/wt/clock.log 2>&1 # whenthen:clock"
+    assert line == "* * * * * WHENTHEN_DATA_DIR=/data/wt /opt/py/bin/python -m whenthen tick > /dev/null 2>> /data/wt/clock.log # whenthen:clock"
     moved = FakeCrontab(cron.text, python="/new/python", root="/data/wt")
     assert "differs" in moved.status()["note"]
     assert moved.install()["action"] == "installed" and moved.text.count(clock_module.MARKER) == 1 and "/new/python" in moved.text
@@ -184,3 +184,63 @@ def test_bundled_skill_and_agent_install_as_links(tmp_path):
     assert (tmp_path / "skills" / "whenthen" / "SKILL.md").is_file()
     assert (tmp_path / "agents" / "whenthen-keeper.md").is_file()
     assert all(r["action"] == "ok" for r in tools.install_skills(home=str(tmp_path)))
+
+
+def test_a_job_runs_the_script_it_was_added_with_and_no_other(root, clock, tmp_path):
+    source = tmp_path / "s.sh"
+    source.write_text("#!/bin/sh\necho approved\n")
+    tools.script_put("report", from_=str(source), root=root)
+    added = tools.add("weekly", script="report", every="1h", root=root, clock=clock)
+    assert len(added["job"]["task"]["script_sha256"]) == 64
+    assert tools.run("weekly", root=root)["last_line"] == "approved"
+
+    source.write_text("#!/bin/sh\necho something else entirely\n")
+    with pytest.raises(core.JobError, match="exists; pass --replace"):
+        tools.script_put("report", from_=str(source), root=root)
+    changed = tools.script_put("report", from_=str(source), replace=True, root=root)
+    assert changed["needs_re_adding"] == ["weekly"]
+    refused = tools.run("weekly", root=root)
+    assert refused["status"] == "error" and "script changed after the job was added" in refused["detail"]
+    assert tools.status(root=root, clock=clock)["failing"][0]["name"] == "weekly"
+
+    tools.add("weekly", script="report", every="1h", replace=True, root=root, clock=clock)  # accepted on purpose
+    assert tools.run("weekly", root=root)["last_line"] == "something else entirely"
+
+
+def test_nothing_that_changes_what_runs_is_allowed_inside_a_run(root, clock, tmp_path, monkeypatch):
+    source = tmp_path / "s.sh"
+    source.write_text("#!/bin/sh\necho hi\n")
+    tools.script_put("s", from_=str(source), root=root)
+    tools.intent_add("i", command="echo hi", root=root)
+    tools.add("j", command="echo hi", every="1h", root=root, clock=clock)
+    monkeypatch.setenv(core.FIRE_ENV, "1")
+    attempts = [
+        lambda: tools.add("k", command="echo hi", every="1h", root=root, clock=clock),
+        lambda: tools.rm("j", root=root),
+        lambda: tools.pause("j", root=root),
+        lambda: tools.resume("j", root=root),
+        lambda: tools.script_put("s", from_=str(source), replace=True, root=root),
+        lambda: tools.intent_add("i", command="echo other", replace=True, root=root),
+        lambda: tools.intent_rm("i", root=root),
+        lambda: tools.clock("remove", root=root, clock=clock),
+        lambda: tools.clock("install", root=root, clock=clock),
+    ]
+    for attempt in attempts:
+        with pytest.raises(core.JobError, match="a scheduled run may not"):
+            attempt()
+    assert tools.ls(root=root)[0]["name"] == "j"  # reading is fine
+    assert tools.clock("status", root=root, clock=clock)["installed"]
+
+
+def test_a_damaged_job_record_is_reported_and_hides_nothing(root, clock):
+    from whenthen.store import data_dir
+
+    tools.add("good", command="echo hi", every="1h", root=root, clock=clock)
+    core.tick(root=root, spawn=lambda *a, **k: None)
+    (data_dir(root) / "jobs" / "junk.json").write_text("{not json")
+    core.jobs_store(root)["odd"] = {"name": "odd", "trigger": {"kind": "place"}, "created_at": "2026-12-02T10:00:00+00:00", "policy": {}, "task": {"argv": ["x"]}}
+    rows = {row["name"]: row["state"] for row in tools.ls(root=root)}
+    assert rows == {"good": "active", "junk": "unreadable", "odd": "unreadable"}
+    report = tools.status(root=root, clock=clock)
+    assert report["ok"] is False and report["jobs"]["unreadable"] == 2
+    assert sum("cannot be read or evaluated" in line for line in report["problems"]) == 2

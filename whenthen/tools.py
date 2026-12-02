@@ -72,8 +72,8 @@ def _echo(job: dict, upcoming: list[datetime], now: datetime) -> str:
     return text + "."
 
 
-def _task_argv(*, command, intent, script, call, params, root) -> tuple[list[str], str | None]:
-    """The argv for the one task form given, and the intent's working directory if any."""
+def _task_argv(*, command, intent, script, call, params, root) -> tuple[list[str], str | None, str | None]:
+    """The argv for the one task form given, the intent's working directory, a stored script's hash."""
     forms = {"--command": command, "--intent": intent, "--script": script, "--call": call}
     given = [flag for flag, value in forms.items() if value]
     if len(given) != 1:
@@ -84,19 +84,19 @@ def _task_argv(*, command, intent, script, call, params, root) -> tuple[list[str
     if params and not (intent or call):
         raise core.JobError("--param goes with --intent (its parameters) or --call (keyword arguments)")
     if command:
-        return shlex.split(command), None
+        return shlex.split(command), None, None
     if intent:
         record = _intents.get_intent(intent, root=root)
-        return _intents.expand(record, params), record.get("cwd")
+        return _intents.expand(record, params), record.get("cwd"), None
     if script:
         name, *rest = shlex.split(script)
         path = data_dir(root) / "scripts" / check_name(name, what="script name")
         if not path.is_file():
             raise core.JobError(f"no script named {name!r}; store it first with `whenthen script-put {name} --from <file>`")
-        return [str(path), *rest], None
+        return [str(path), *rest], None, core.file_sha256(path)
     _resolve(call)  # an import that fails should fail now, not at 3 a.m.
     argv = [sys.executable, "-m", "whenthen", "call", call]
-    return argv + (["--kwargs", json.dumps(params, sort_keys=True)] if params else []), None
+    return argv + (["--kwargs", json.dumps(params, sort_keys=True)] if params else []), None, None
 
 
 def add(
@@ -146,8 +146,10 @@ def add(
     """
     now = _now()
     params = _pairs(param, what="--param")
-    argv, intent_cwd = _task_argv(command=command, intent=intent, script=script, call=call, params=params, root=root)
+    argv, intent_cwd, script_hash = _task_argv(command=command, intent=intent, script=script, call=call, params=params, root=root)
     task = core.command_task(argv, cwd=cwd or intent_cwd, env=_pairs(env, what="--env"), env_file=env_file)
+    if script_hash:  # the job runs this script and no other: fire() refuses a changed one
+        task["script_sha256"] = script_hash
     trigger = triggers.build(
         now=now, at=at, in_=in_, every=every, cron=cron, times=times,
         weekdays=weekdays, days=days, months=months, tz=tz,
@@ -184,6 +186,21 @@ def add(
     return result
 
 
+def _read_jobs(root) -> tuple[list[dict], list[dict]]:
+    """Every job that can be read and evaluated, and a row for each that cannot."""
+    good, unreadable = [], []
+    store = core.jobs_store(root)
+    for name in store:
+        try:
+            job = store[name]
+            core.next_run(job, root=root)
+            shlex.join(job["task"]["argv"])
+            good.append(job)
+        except Exception as e:  # a damaged record must not hide the others
+            unreadable.append({"name": name, "state": "unreadable", "error": f"{type(e).__name__}: {e}"})
+    return good, unreadable
+
+
 def _summary(job: dict, *, root, now: datetime) -> dict:
     latest = core.runs(job["name"], limit=1, root=root)
     nxt = core.next_run(job, root=root)
@@ -201,8 +218,9 @@ def _summary(job: dict, *, root, now: datetime) -> dict:
 def ls(*, all: bool = False, root: str | None = None) -> list[dict]:
     """The jobs: name, state, when, next fire, last run, command. ``all`` includes finished one-offs."""
     now = _now()
-    rows = [_summary(job, root=root, now=now) for job in core.jobs_store(root).values()]
-    return [row for row in rows if all or row["state"] != "done"]
+    jobs, unreadable = _read_jobs(root)
+    rows = [_summary(job, root=root, now=now) for job in jobs]
+    return [row for row in rows if all or row["state"] != "done"] + unreadable
 
 
 def show(name: str, *, root: str | None = None) -> dict:
@@ -272,7 +290,7 @@ def status(*, root: str | None = None, clock: Any = None) -> dict:
     what is wrong and what to do.
     """
     now = _now()
-    jobs = list(core.jobs_store(root).values())
+    jobs, unreadable = _read_jobs(root)
     active = [j for j in jobs if not j.get("paused") and core.next_run(j, root=root) is not None]
     installed = (clock or CronClock(root=root)).status()
     beat = core.clock_heartbeat(root=root, now=now)
@@ -286,6 +304,12 @@ def status(*, root: str | None = None, clock: Any = None) -> dict:
     elif installed.get("installed") and beat["stale"]:
         since = f"since {beat['last_tick']}" if beat["last_tick"] else "yet"
         problems.append(f"the clock is installed but has not ticked {since}: check that the scheduler is running (`whenthen clock`)")
+    for row in unreadable:
+        problems.append(f"{row['name']}: this job's record cannot be read or evaluated ({row['error']}); it will not run. Add it again with --replace, or remove its file")
+    known = {row["name"] for row in unreadable}
+    for error in beat.get("tick_errors", []):
+        if error.get("job") not in known:
+            problems.append(f"{error.get('job')}: the last tick could not start this job ({error.get('error')})")
     failing, overdue = [], []
     for job in jobs:
         records = core.runs(job["name"], limit=10, root=root)
@@ -301,7 +325,7 @@ def status(*, root: str | None = None, clock: Any = None) -> dict:
         "ok": not problems,
         "problems": problems,
         "clock": {**installed, **beat},
-        "jobs": {"total": len(jobs), "active": len(active), "paused": sum(1 for j in jobs if j.get("paused"))},
+        "jobs": {"total": len(jobs) + len(unreadable), "active": len(active), "paused": sum(1 for j in jobs if j.get("paused")), "unreadable": len(unreadable)},
         "failing": failing,
         "overdue": overdue,
     }
@@ -334,6 +358,8 @@ def clock(action: str = "status", *, root: str | None = None, clock: Any = None)
     it = clock or CronClock(root=root)
     if action not in ("status", "install", "remove"):
         raise core.JobError(f"the clock takes status, install or remove; got {action!r}")
+    if action != "status":
+        core.refuse_inside_a_run("install or remove the clock")
     done = getattr(it, action)()
     return {**done, **core.clock_heartbeat(root=root)} if action == "status" else done
 
@@ -371,6 +397,7 @@ def intent_add(
     ``command`` is a template: ``{name}`` is a required parameter, an argument that is
     exactly ``{name?}`` an optional one, ``{python}`` the interpreter running whenthen.
     """
+    core.refuse_inside_a_run("change the vocabulary")
     if from_:
         text = sys.stdin.read() if from_ == "-" else Path(from_).expanduser().read_text(encoding="utf-8")
         try:
@@ -400,24 +427,38 @@ def intent_add(
 
 def intent_rm(key: str, *, root: str | None = None) -> dict:
     """Remove an intent from the vocabulary. Jobs already made from it keep their command."""
+    core.refuse_inside_a_run("change the vocabulary")
     _intents.get_intent(key, root=root)
     del _intents.intents_store(root)[key]
     return {"removed": key}
 
 
-def script_put(name: str, *, from_: str = "-", root: str | None = None) -> dict:
+def script_put(name: str, *, from_: str = "-", replace: bool = False, root: str | None = None) -> dict:
     """Store a script under the data root so a job can point at it (``from_``: a file, or ``-`` for stdin).
 
     For work that is more than one program with arguments: several steps, a pipe, a
     condition. The script must start with a ``#!`` line. It is stored executable and
     readable by its owner only.
+
+    A job runs the script it was added with and no other. Changing a stored script
+    needs ``replace``, and every job that used the old one then refuses to run until
+    it is added again (``needs_re_adding`` lists them).
     """
+    core.refuse_inside_a_run("store or change scripts")
     text = sys.stdin.read() if from_ == "-" else Path(from_).expanduser().read_text(encoding="utf-8")
     if not text.startswith("#!"):
         raise core.JobError("a script must start with a #! line (for example #!/bin/sh) so it can be run directly")
     path = data_dir(root) / "scripts" / check_name(name, what="script name")
+    if path.exists() and not replace:
+        raise core.JobError(f"a script named {name!r} exists; pass --replace to change it (jobs using it must then be added again)")
     write_atomic(path, text if text.endswith("\n") else text + "\n", mode=0o700)
-    return {"script": name, "path": str(path), "use": f"whenthen add <job> --script {name} ..."}
+    digest = core.file_sha256(path)
+    stale = sorted(
+        job["name"]
+        for job in core.jobs_store(root).values()
+        if job["task"]["argv"][0] == str(path) and job["task"].get("script_sha256") != digest
+    )
+    return {"script": name, "path": str(path), "sha256": digest, "needs_re_adding": stale, "use": f"whenthen add <job> --script {name} ..."}
 
 
 def _resolve(ref: str):

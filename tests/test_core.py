@@ -187,3 +187,28 @@ def test_pinning_a_program_never_follows_symlinks(tmp_path):
     (venv / "python").symlink_to(real)
     assert core.resolve_program(str(venv / "python")) == str(venv / "python")
     assert core.resolve_program("python", path=str(venv)) == str(venv / "python")
+
+
+def test_an_occurrence_that_could_not_be_started_is_retried_by_the_next_tick(root, spawn_inline):
+    job(root, "retry", "print('x')", now=NOW, every="1h")
+
+    def broken(*args, **kwargs):
+        raise OSError("cannot fork")
+
+    later = NOW + timedelta(hours=1, minutes=1)
+    failed = core.tick(root=root, now=later, spawn=broken)
+    assert failed["fired"] == [] and "cannot fork" in failed["errors"][0]["error"]
+    assert core.clock_heartbeat(root=root, now=later)["tick_errors"][0]["job"] == "retry"
+    again = core.tick(root=root, now=later + timedelta(minutes=1), spawn=spawn_inline)
+    assert [f["job"] for f in again["fired"]] == ["retry"]
+    assert core.clock_heartbeat(root=root, now=later + timedelta(minutes=1))["tick_errors"] == []
+
+
+def test_the_clock_log_cannot_grow_without_bound(root, spawn_inline):
+    from whenthen.store import data_dir
+
+    log = data_dir(root) / "clock.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("x" * (core.MAX_CLOCK_LOG_BYTES + 5000))
+    core.tick(root=root, now=NOW, spawn=spawn_inline)
+    assert log.stat().st_size == core.MAX_CLOCK_LOG_BYTES // 10

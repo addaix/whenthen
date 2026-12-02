@@ -1,6 +1,6 @@
 # OS-level scheduler backends and their semantics, for a thin scheduling façade
 
-Date: 2026-12-02. Method: primary man pages and vendor documentation fetched on this date; claims not confirmed in a fetched source are marked **unverified**; estimates are labelled. An existing in-house installer (launchd plus crontab, one backend per keyword argument) and an in-house reminders study already cover "launchd coalesces a missed calendar job on wake" and "the plist holds an environment snapshot"; this report does not repeat their reasoning and only adds what they do not say.
+Date: 2026-12-02. Method: primary man pages and vendor documentation fetched on this date; claims not confirmed in a fetched source are marked **unverified**; estimates are labelled. An existing installer in a sibling package ([`ir.schedule`](https://github.com/i2mint/ir/blob/master/ir/schedule.py): launchd plus crontab, one backend per keyword argument) and an earlier reminders study ([intelligent-reminders](https://github.com/thorwhalen/equerry/blob/main/docs/research/intelligent-reminders.md)) already cover "launchd coalesces a missed calendar job on wake" and "the plist holds an environment snapshot"; this report does not repeat their reasoning and only adds what they do not say.
 
 ## Summary and recommendation
 
@@ -92,7 +92,7 @@ Translatability:
 
 ## 6. What was not asked but matters
 
-- **Cron `PATH` and shell**: cron's default `PATH` is not documented in [3][13] (the cronie page says only that `-P` inherits it); pin an absolute interpreter and script path, as the in-house installers do.
+- **Cron `PATH` and shell**: cron's default `PATH` is not documented in [3][13] (the cronie page says only that `-P` inherits it); pin an absolute interpreter and script path, as `ir.schedule` does.
 - **Idempotent writes**: crontab is one shared file per user, and Apple warns not to edit it programmatically; each launchd job is its own file [7]. A façade that edits crontab must read-modify-write atomically and only touch its own marked lines.
 - **Mail on cron**: output goes to mail unless `MAILTO=""` [3]; on a box without sendmail it falls to syslog [13]. Decide logging per job up front.
 - **Security**: crontab files must not be writable by others [13]; `at` is governed by `at.allow`/`at.deny` [6].

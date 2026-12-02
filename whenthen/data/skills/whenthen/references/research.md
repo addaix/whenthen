@@ -4,7 +4,7 @@ The skill's rules come from research kept in the whenthen repository: <https://g
 
 | Rule in the skill | Finding |
 |---|---|
-| dry run, then read the echo back word for word | on a published benchmark, models turned English into a cron expression correctly about 79% of the time overall and 24% to 55% on edge cases ("every other Friday"); a deterministic check plus a plain read-back is what catches the rest |
+| dry run, then read the echo back word for word | on the one benchmark found (self-published, not peer-reviewed, older models), English became a correct cron expression about 79% of the time overall and 24% to 55% on edge cases ("every other Friday"); indicative only, and a deterministic check plus a plain read-back is what catches the rest |
 | emit typed flags, never a cron string of your own | the same; and cron's own rules surprise (day-of-month and weekday both set means *either*, `%` is a newline) |
 | the program's path is pinned; secrets come from a file | cron runs with almost no environment: no shell profile, a two-entry `PATH` |
 | route "within this session" to `/loop`, ScheduleWakeup or CronCreate | session-scoped scheduled prompts fire only while the session is idle, are restored only on resume, and recurring ones expire after 30 days |

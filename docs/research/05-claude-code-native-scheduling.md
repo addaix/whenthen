@@ -1,5 +1,7 @@
 # Claude Code native scheduling: what the current documentation states
 
+Date: 2026-12-02. Method: the vendor's documentation pages listed under References, read on this date; anything the pages do not state is said to be undocumented, not inferred.
+
 ## Summary
 
 Claude Code has four documented scheduling surfaces: session-scoped tasks (`CronCreate`, `CronList`, `CronDelete`, `/loop`, `ScheduleWakeup`) [1], cloud scheduled tasks formerly called routines [2], Desktop local scheduled tasks [3], and GitHub Actions with a `schedule` trigger [13]. Session-scoped tasks die with the session, are restored only on `--resume` or `--continue`, and expire 30 days after creation (7 days before v2.1.330) [1]. Cloud scheduled tasks run without your machine, cannot reach local files, have a one-hour minimum interval, and are a research preview on Pro, Max, Ultra, Team and Enterprise plans [2]. Desktop tasks reach local files but run only while the app is open and the computer is awake, with one catch-up run after a missed window [3]. Headless `claude -p` from cron or launchd is not given a dedicated page; the documented building blocks are the flags and the authentication precedence in [4] and [12]. No hook fires on a timer, so hooks can check or repair a schedule only when a session starts, ends, stops or compacts [5]. The Agent SDK documents no scheduling facility [9].
