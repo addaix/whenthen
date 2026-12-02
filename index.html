@@ -119,7 +119,7 @@
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">backup: runs `/usr/bin/rsync -a /home/me/notes /backup/notes` at 03:00 every day (Europe/Paris); next Thu 3 Dec 2026 03:00 CET (in 15h 52m), then Fri 4 Dec 2026 03:00 CET, Sat 5 Dec 2026 03:00 CET.
 </span></code></pre></div>
 </div>
-<p>Drop <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> and the job is stored, and one line is added to your crontab. That line, the clock, runs <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">tick</span></code> every minute; the tick works out what is due and runs it. Jobs are small JSON records, not cron lines, so things cron cannot do work anyway:</p>
+<p>Drop <code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> and the job is stored, and one entry is added to your machine’s own scheduler (a crontab line; on macOS a launchd agent). That entry, the clock, runs <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">tick</span></code> every minute; the tick works out what is due and runs it. Jobs are small JSON records, not cron lines, so things cron cannot do work anyway:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">whenthen<span class="w"> </span>add<span class="w"> </span>check-build<span class="w"> </span>--command<span class="w"> </span><span class="s2">"curl -fsS https://example.com/build"</span><span class="w"> </span>--in<span class="w"> </span>10h<span class="w">   </span><span class="c1"># once</span>
 </span><span id="line-2">whenthen<span class="w"> </span>add<span class="w"> </span>poll<span class="w"> </span>--command<span class="w"> </span><span class="s2">"curl -fsS https://example.com/health"</span><span class="w"> </span>--every<span class="w"> </span>90m<span class="w">     </span><span class="c1"># any interval</span>
 </span><span id="line-3">whenthen<span class="w"> </span>add<span class="w"> </span>report<span class="w"> </span>--script<span class="w"> </span><span class="s2">"weekly-report"</span><span class="w"> </span>--times<span class="w"> </span><span class="m">09</span>:00<span class="w"> </span>--weekdays<span class="w"> </span>mon<span class="w">          </span><span class="c1"># a stored script</span>
@@ -215,7 +215,7 @@
 </span><span id="line-4">whenthen<span class="w"> </span>runs<span class="w"> </span>&lt;name&gt;<span class="w">        </span><span class="c1"># history</span>
 </span><span id="line-5">whenthen<span class="w"> </span>log<span class="w"> </span>&lt;name&gt;<span class="w">         </span><span class="c1"># the end of the latest run's log</span>
 </span><span id="line-6">whenthen<span class="w"> </span>pause<span class="w"> </span>&lt;name&gt;<span class="w">       </span><span class="c1"># resume &lt;name&gt;, rm &lt;name&gt;</span>
-</span><span id="line-7">whenthen<span class="w"> </span>clock<span class="w">              </span><span class="c1"># the crontab line: status | install | remove</span>
+</span><span id="line-7">whenthen<span class="w"> </span>clock<span class="w">              </span><span class="c1"># what wakes the tick: status | install | remove (--clock cron | launchd)</span>
 </span></code></pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">status</span></code> reports the things that go wrong silently: a clock that stopped ticking, a job that keeps failing, a job that is overdue, an occurrence skipped as too late or whose run never started, a job record that cannot be read.</p>
@@ -259,8 +259,8 @@
 <td><p>a condition polled each minute, recurrence rules</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">clock=</span></code> (an object, or a name in <code class="docutils literal notranslate"><span class="pre">clocks.CLOCKS</span></code>)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">cron</span></code>: one line in the crontab</p></td>
-<td><p>a launchd agent, a systemd user timer</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">launchd</span></code> on macOS (one agent file), <code class="docutils literal notranslate"><span class="pre">cron</span></code> elsewhere (one crontab line)</p></td>
+<td><p>a systemd user timer</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fire</span> <span class="pre">&lt;job&gt;</span> <span class="pre">--occurrence</span> <span class="pre">&lt;key&gt;</span></code>, from any program</p></td>
 <td><p>the tick</p></td>
@@ -284,9 +284,9 @@
 <ul class="simple">
 <li><p>Times are honoured to the minute, and only while the machine is awake.</p></li>
 <li><p>Jobs run on the machine where they were added.</p></li>
-<li><p>Two data roots on one machine each get their own crontab line.</p></li>
+<li><p>Two data roots on one machine each get their own clock entry.</p></li>
 <li><p>The guards (a run cannot reschedule; a job is bound to its script) protect against accidents and careless agents. They are not a security boundary: anything running as the same user can edit the records.</p></li>
-<li><p>The clock is cron: macOS and Linux. On macOS, cron may need Full Disk Access to reach protected folders.</p></li>
+<li><p>The clock is launchd on macOS and cron on Linux. The cron clock also works on macOS (<code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">clock</span> <span class="pre">install</span> <span class="pre">--clock</span> <span class="pre">cron</span></code>), but a job it starts there cannot read the login Keychain, so <code class="docutils literal notranslate"><span class="pre">gh</span></code> and other tools that keep a token in it fail; that is why it is not the default. Installing one clock removes the other.</p></li>
 <li><p>Nothing reports a failure unasked: ask <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">status</span></code>.</p></li>
 <li><p>Requires Python 3.10 or later. One dependency: <a class="reference external" href="https://pypi.org/project/cw/" rel="nofollow noopener"><code class="docutils literal notranslate"><span class="pre">cw</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, which generates the command line.</p></li>
 </ul>
@@ -294,7 +294,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-02 10:47 UTC from <a href="https://github.com/thorwhalen/whenthen/commit/4f355449f58d50efc339ae68675d848ff6123f8e">4f35544</a> (main) · whenthen 0.0.2 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-02 14:39 UTC from <a href="https://github.com/thorwhalen/whenthen/commit/a7305403e4d689fdec524bf8519541d7072b9f72">a730540</a> (main) · whenthen 0.0.3 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -319,7 +319,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=e3a6060d"></script>
+<script src="_static/documentation_options.js?v=47de8214"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

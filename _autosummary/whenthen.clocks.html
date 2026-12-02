@@ -129,8 +129,13 @@ cron: a single marked line in the user’s crontab. Jobs are not cron lines. The
 records that the tick reads, which is why a one-off, an “every 90 minutes” and a
 catch-up after sleep all work on a scheduler (cron) that offers none of them.</p>
 <p>A clock is any object with <code class="docutils literal notranslate"><span class="pre">install()</span></code>, <code class="docutils literal notranslate"><span class="pre">remove()</span></code> and <code class="docutils literal notranslate"><span class="pre">status()</span></code> returning a
-JSON-ready dict. A launchd agent or a systemd user timer that runs the same
-<code class="docutils literal notranslate"><span class="pre">tick</span></code> command is a different clock behind the same three methods.</p>
+JSON-ready dict. Two are here: cron (one marked crontab line) and launchd (one agent
+file under <code class="docutils literal notranslate"><span class="pre">~/Library/LaunchAgents</span></code>). A systemd user timer that runs the same
+<code class="docutils literal notranslate"><span class="pre">tick</span></code> command would be a third behind the same three methods.</p>
+<p>Which one is the default depends on the machine (<a class="reference internal" href="#whenthen.clocks.default_name" title="whenthen.clocks.default_name"><code class="xref py py-func docutils literal notranslate"><span class="pre">default_name()</span></code></a>). On macOS it is
+launchd, for a measured reason: a process started by cron there cannot read the login
+Keychain, so neither can <code class="docutils literal notranslate"><span class="pre">gh</span></code> nor any tool that keeps its token in it, while an agent
+in the user’s own launchd domain can.</p>
 <p>The line is self-contained on purpose: an absolute interpreter (cron resolves
 nothing against the shell’s <code class="docutils literal notranslate"><span class="pre">PATH</span></code>), the data root pinned when it was set in the
 installing environment (so the job reads the same records the installer wrote), and
@@ -142,7 +147,22 @@ to a log, the ordinary result is discarded.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.clocks.MARKER" title="whenthen.clocks.MARKER"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MARKER</span></code></a></p></td>
 <td><p>The comment that marks whenthen's crontab line.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.clocks.CLOCKS" title="whenthen.clocks.CLOCKS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CLOCKS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.clocks.LAUNCHD_LABEL" title="whenthen.clocks.LAUNCHD_LABEL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LAUNCHD_LABEL</span></code></a></p></td>
+<td><p>The label of whenthen's launchd agent, and the name of its file.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.clocks.DFLT_AGENTS_DIR" title="whenthen.clocks.DFLT_AGENTS_DIR"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_AGENTS_DIR</span></code></a></p></td>
+<td><p>Where a user's own launchd agents live.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.clocks.TICK_SECONDS" title="whenthen.clocks.TICK_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TICK_SECONDS</span></code></a></p></td>
+<td><p>How often a clock runs the tick.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.clocks.UNLOAD_WAIT_S" title="whenthen.clocks.UNLOAD_WAIT_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UNLOAD_WAIT_S</span></code></a></p></td>
+<td><p>How long to wait for launchd to let go of an agent before loading its new file.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.clocks.RUN_TIMEOUT_S" title="whenthen.clocks.RUN_TIMEOUT_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RUN_TIMEOUT_S</span></code></a></p></td>
+<td><p>How long one call to the machine's scheduler may take before it counts as failed.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.clocks.CLOCKS" title="whenthen.clocks.CLOCKS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CLOCKS</span></code></a></p></td>
 <td><p>name -&gt; clock class.</p></td>
 </tr>
 </tbody>
@@ -153,8 +173,20 @@ to a log, the ordinary result is discarded.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.clocks.cron_line" title="whenthen.clocks.cron_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cron_line</span></code></a>(*[, python, root])</p></td>
 <td><p>whenthen's crontab line: every minute, the tick command, the marker.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.clocks.find_line" title="whenthen.clocks.find_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find_line</span></code></a>(crontab[, marker])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.clocks.default_name" title="whenthen.clocks.default_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_name</span></code></a>()</p></td>
+<td><p>The clock to install on this machine when none is named.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.clocks.find_line" title="whenthen.clocks.find_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find_line</span></code></a>(crontab[, marker])</p></td>
 <td><p>The line marked <code class="docutils literal notranslate"><span class="pre">marker</span></code> in <code class="docutils literal notranslate"><span class="pre">crontab</span></code>, if it has one.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.clocks.installed_names" title="whenthen.clocks.installed_names"><code class="xref py py-obj docutils literal notranslate"><span class="pre">installed_names</span></code></a>([root])</p></td>
+<td><p>The names of the clocks installed for <code class="docutils literal notranslate"><span class="pre">root</span></code> now (normally one, or none).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.clocks.label_for" title="whenthen.clocks.label_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">label_for</span></code></a>([root])</p></td>
+<td><p>The launchd label of one data root's agent: the plain one, or one with the root's digest.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.clocks.launchd_agent" title="whenthen.clocks.launchd_agent"><code class="xref py py-obj docutils literal notranslate"><span class="pre">launchd_agent</span></code></a>(*[, python, root])</p></td>
+<td><p>whenthen's launchd agent as the dict its file holds: the tick, every minute.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.clocks.marker_for" title="whenthen.clocks.marker_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">marker_for</span></code></a>([root])</p></td>
 <td><p>The comment that marks the crontab line of one data root.</p></td>
@@ -179,6 +211,9 @@ to a log, the ordinary result is discarded.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.clocks.CronClock" title="whenthen.clocks.CronClock"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CronClock</span></code></a>(*[, python, root])</p></td>
 <td><p>The default clock: one marked line in the invoking user's crontab.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.clocks.LaunchdClock" title="whenthen.clocks.LaunchdClock"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LaunchdClock</span></code></a>(*[, python, root, agents_dir])</p></td>
+<td><p>One agent file in the user's own launchd domain, which runs the tick each minute.</p></td>
+</tr>
 </tbody>
 </table>
 <p class="rubric">Exceptions</p>
@@ -191,7 +226,7 @@ to a log, the ordinary result is discarded.</p>
 </table>
 <dl class="py data">
 <dt class="sig sig-object py" id="whenthen.clocks.CLOCKS">
-<span class="sig-prename descclassname"><span class="pre">whenthen.clocks.</span></span><span class="sig-name descname"><span class="pre">CLOCKS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'cron':</span> <span class="pre">&lt;class</span> <span class="pre">'whenthen.clocks.CronClock'&gt;}</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.CLOCKS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.CLOCKS'">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">whenthen.clocks.</span></span><span class="sig-name descname"><span class="pre">CLOCKS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'cron':</span> <span class="pre">&lt;class</span> <span class="pre">'whenthen.clocks.CronClock'&gt;,</span> <span class="pre">'launchd':</span> <span class="pre">&lt;class</span> <span class="pre">'whenthen.clocks.LaunchdClock'&gt;}</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.CLOCKS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.CLOCKS'">¶</a></dt>
 <dd><p>name -&gt; clock class. Each takes <code class="docutils literal notranslate"><span class="pre">root=</span></code> and has <code class="docutils literal notranslate"><span class="pre">install()</span></code>, <code class="docutils literal notranslate"><span class="pre">remove()</span></code>, <code class="docutils literal notranslate"><span class="pre">status()</span></code>.</p>
 </dd></dl>
 <dl class="py exception">
@@ -269,10 +304,105 @@ to a log, the ordinary result is discarded.</p>
 </dd></dl>
 </dd></dl>
 <dl class="py data">
+<dt class="sig sig-object py" id="whenthen.clocks.DFLT_AGENTS_DIR">
+<span class="sig-prename descclassname"><span class="pre">whenthen.clocks.</span></span><span class="sig-name descname"><span class="pre">DFLT_AGENTS_DIR</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'~/Library/LaunchAgents'</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.DFLT_AGENTS_DIR" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.DFLT_AGENTS_DIR'">¶</a></dt>
+<dd><p>Where a user’s own launchd agents live.</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="whenthen.clocks.LAUNCHD_LABEL">
+<span class="sig-prename descclassname"><span class="pre">whenthen.clocks.</span></span><span class="sig-name descname"><span class="pre">LAUNCHD_LABEL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'com.whenthen.clock'</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.LAUNCHD_LABEL" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.LAUNCHD_LABEL'">¶</a></dt>
+<dd><p>The label of whenthen’s launchd agent, and the name of its file.</p>
+</dd></dl>
+<dl class="py class">
+<dt class="sig sig-object py" id="whenthen.clocks.LaunchdClock">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">whenthen.clocks.</span></span><span class="sig-name descname"><span class="pre">LaunchdClock</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">python</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">agents_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/clocks.html#LaunchdClock"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.LaunchdClock" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.LaunchdClock'">¶</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></p>
+<p>One agent file in the user’s own launchd domain, which runs the tick each minute.</p>
+<p>The clock for macOS: its runs have what the logged-in user has (the login Keychain
+among it), which a cron job there does not.</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="whenthen.clocks.LaunchdClock.agent">
+<span class="sig-name descname"><span class="pre">agent</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/clocks.html#LaunchdClock.agent"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.LaunchdClock.agent" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.LaunchdClock.agent'">¶</a></dt>
+<dd><p>The agent this clock would install.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="whenthen.clocks.LaunchdClock.install">
+<span class="sig-name descname"><span class="pre">install</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/clocks.html#LaunchdClock.install"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.LaunchdClock.install" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.LaunchdClock.install'">¶</a></dt>
+<dd><p>Write the agent file and have launchd load it. Idempotent.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="whenthen.clocks.LaunchdClock.launchctl">
+<span class="sig-name descname"><span class="pre">launchctl</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/clocks.html#LaunchdClock.launchctl"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.LaunchdClock.launchctl" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.LaunchdClock.launchctl'">¶</a></dt>
+<dd><p>Run <code class="docutils literal notranslate"><span class="pre">launchctl</span></code> with <code class="docutils literal notranslate"><span class="pre">args</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/subprocess.html#subprocess.CompletedProcess" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">CompletedProcess</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="whenthen.clocks.LaunchdClock.remove">
+<span class="sig-name descname"><span class="pre">remove</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/clocks.html#LaunchdClock.remove"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.LaunchdClock.remove" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.LaunchdClock.remove'">¶</a></dt>
+<dd><p>Have launchd let go of the agent and remove its file. Idempotent.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="whenthen.clocks.LaunchdClock.status">
+<span class="sig-name descname"><span class="pre">status</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/clocks.html#LaunchdClock.status"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.LaunchdClock.status" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.LaunchdClock.status'">¶</a></dt>
+<dd><p>Whether launchd has the agent loaded, and whether its file is there.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="whenthen.clocks.LaunchdClock.target">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">target</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><span class="pre">str</span><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.LaunchdClock.target" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.LaunchdClock.target'">¶</a></dt>
+<dd><p>the user’s own domain, then the label.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The agent as launchctl names it</p>
+</dd>
+</dl>
+</dd></dl>
+</dd></dl>
+<dl class="py data">
 <dt class="sig sig-object py" id="whenthen.clocks.MARKER">
 <span class="sig-prename descclassname"><span class="pre">whenthen.clocks.</span></span><span class="sig-name descname"><span class="pre">MARKER</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'#</span> <span class="pre">whenthen:clock'</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.MARKER" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.MARKER'">¶</a></dt>
 <dd><p>The comment that marks whenthen’s crontab line. Only a line carrying it is ever
 replaced or removed; every other line of the crontab is left exactly as it was.</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="whenthen.clocks.RUN_TIMEOUT_S">
+<span class="sig-prename descclassname"><span class="pre">whenthen.clocks.</span></span><span class="sig-name descname"><span class="pre">RUN_TIMEOUT_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">20</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.RUN_TIMEOUT_S" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.RUN_TIMEOUT_S'">¶</a></dt>
+<dd><p>How long one call to the machine’s scheduler may take before it counts as failed.</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="whenthen.clocks.TICK_SECONDS">
+<span class="sig-prename descclassname"><span class="pre">whenthen.clocks.</span></span><span class="sig-name descname"><span class="pre">TICK_SECONDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">60</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.TICK_SECONDS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.TICK_SECONDS'">¶</a></dt>
+<dd><p>How often a clock runs the tick.</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="whenthen.clocks.UNLOAD_WAIT_S">
+<span class="sig-prename descclassname"><span class="pre">whenthen.clocks.</span></span><span class="sig-name descname"><span class="pre">UNLOAD_WAIT_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">5.0</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.UNLOAD_WAIT_S" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.UNLOAD_WAIT_S'">¶</a></dt>
+<dd><p>How long to wait for launchd to let go of an agent before loading its new file.</p>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="whenthen.clocks.cron_line">
@@ -286,12 +416,65 @@ replaced or removed; every other line of the crontab is left exactly as it was.<
 </dl>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="whenthen.clocks.default_name">
+<span class="sig-prename descclassname"><span class="pre">whenthen.clocks.</span></span><span class="sig-name descname"><span class="pre">default_name</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/clocks.html#default_name"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.default_name" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.default_name'">¶</a></dt>
+<dd><p>The clock to install on this machine when none is named.</p>
+<p>launchd on a Mac whose user is logged in at the screen (an agent loads only into
+that session), cron everywhere else: Linux, and a Mac reached only over ssh.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="whenthen.clocks.find_line">
 <span class="sig-prename descclassname"><span class="pre">whenthen.clocks.</span></span><span class="sig-name descname"><span class="pre">find_line</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">crontab</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">marker</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'#</span> <span class="pre">whenthen:clock'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/clocks.html#find_line"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.find_line" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.find_line'">¶</a></dt>
 <dd><p>The line marked <code class="docutils literal notranslate"><span class="pre">marker</span></code> in <code class="docutils literal notranslate"><span class="pre">crontab</span></code>, if it has one.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.clocks.installed_names">
+<span class="sig-prename descclassname"><span class="pre">whenthen.clocks.</span></span><span class="sig-name descname"><span class="pre">installed_names</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/clocks.html#installed_names"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.installed_names" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.installed_names'">¶</a></dt>
+<dd><p>The names of the clocks installed for <code class="docutils literal notranslate"><span class="pre">root</span></code> now (normally one, or none).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.clocks.label_for">
+<span class="sig-prename descclassname"><span class="pre">whenthen.clocks.</span></span><span class="sig-name descname"><span class="pre">label_for</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/clocks.html#label_for"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.label_for" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.label_for'">¶</a></dt>
+<dd><p>The launchd label of one data root’s agent: the plain one, or one with the root’s digest.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">label_for</span><span class="p">(</span><span class="s1">'/data/wt'</span><span class="p">)</span> <span class="o">==</span> <span class="n">label_for</span><span class="p">(</span><span class="s1">'/data/wt'</span><span class="p">)</span> <span class="o">!=</span> <span class="n">label_for</span><span class="p">(</span><span class="s1">'/data/other'</span><span class="p">)</span>
+</span><span id="line-2"><span class="go">True</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.clocks.launchd_agent">
+<span class="sig-prename descclassname"><span class="pre">whenthen.clocks.</span></span><span class="sig-name descname"><span class="pre">launchd_agent</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">python</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/clocks.html#launchd_agent"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.clocks.launchd_agent" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.clocks.launchd_agent'">¶</a></dt>
+<dd><p>whenthen’s launchd agent as the dict its file holds: the tick, every minute.</p>
+<p><code class="docutils literal notranslate"><span class="pre">AbandonProcessGroup</span></code> keeps launchd from ending the runs a tick started when the
+tick itself exits a moment later.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">agent</span> <span class="o">=</span> <span class="n">launchd_agent</span><span class="p">(</span><span class="n">python</span><span class="o">=</span><span class="s1">'/usr/bin/python3'</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="s1">'/data/wt'</span><span class="p">)</span>
+</span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="n">agent</span><span class="p">[</span><span class="s1">'ProgramArguments'</span><span class="p">],</span> <span class="n">agent</span><span class="p">[</span><span class="s1">'StartInterval'</span><span class="p">],</span> <span class="n">agent</span><span class="p">[</span><span class="s1">'EnvironmentVariables'</span><span class="p">]</span>
+</span><span id="line-3"><span class="go">(['/usr/bin/python3', '-m', 'whenthen', 'tick'], 60, {'WHENTHEN_DATA_DIR': '/data/wt'})</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -381,9 +564,27 @@ error, a crash, belongs in the log.</p>
 <li><a :data-current="activeSection === '#whenthen.clocks.CronClock.write'" class="reference internal" href="#whenthen.clocks.CronClock.write"><code class="docutils literal notranslate"><span class="pre">CronClock.write()</span></code></a></li>
 </ul>
 </li>
+<li><a :data-current="activeSection === '#whenthen.clocks.DFLT_AGENTS_DIR'" class="reference internal" href="#whenthen.clocks.DFLT_AGENTS_DIR"><code class="docutils literal notranslate"><span class="pre">DFLT_AGENTS_DIR</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.clocks.LAUNCHD_LABEL'" class="reference internal" href="#whenthen.clocks.LAUNCHD_LABEL"><code class="docutils literal notranslate"><span class="pre">LAUNCHD_LABEL</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.clocks.LaunchdClock'" class="reference internal" href="#whenthen.clocks.LaunchdClock"><code class="docutils literal notranslate"><span class="pre">LaunchdClock</span></code></a><ul>
+<li><a :data-current="activeSection === '#whenthen.clocks.LaunchdClock.agent'" class="reference internal" href="#whenthen.clocks.LaunchdClock.agent"><code class="docutils literal notranslate"><span class="pre">LaunchdClock.agent()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.clocks.LaunchdClock.install'" class="reference internal" href="#whenthen.clocks.LaunchdClock.install"><code class="docutils literal notranslate"><span class="pre">LaunchdClock.install()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.clocks.LaunchdClock.launchctl'" class="reference internal" href="#whenthen.clocks.LaunchdClock.launchctl"><code class="docutils literal notranslate"><span class="pre">LaunchdClock.launchctl()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.clocks.LaunchdClock.remove'" class="reference internal" href="#whenthen.clocks.LaunchdClock.remove"><code class="docutils literal notranslate"><span class="pre">LaunchdClock.remove()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.clocks.LaunchdClock.status'" class="reference internal" href="#whenthen.clocks.LaunchdClock.status"><code class="docutils literal notranslate"><span class="pre">LaunchdClock.status()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.clocks.LaunchdClock.target'" class="reference internal" href="#whenthen.clocks.LaunchdClock.target"><code class="docutils literal notranslate"><span class="pre">LaunchdClock.target</span></code></a></li>
+</ul>
+</li>
 <li><a :data-current="activeSection === '#whenthen.clocks.MARKER'" class="reference internal" href="#whenthen.clocks.MARKER"><code class="docutils literal notranslate"><span class="pre">MARKER</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.clocks.RUN_TIMEOUT_S'" class="reference internal" href="#whenthen.clocks.RUN_TIMEOUT_S"><code class="docutils literal notranslate"><span class="pre">RUN_TIMEOUT_S</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.clocks.TICK_SECONDS'" class="reference internal" href="#whenthen.clocks.TICK_SECONDS"><code class="docutils literal notranslate"><span class="pre">TICK_SECONDS</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.clocks.UNLOAD_WAIT_S'" class="reference internal" href="#whenthen.clocks.UNLOAD_WAIT_S"><code class="docutils literal notranslate"><span class="pre">UNLOAD_WAIT_S</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.clocks.cron_line'" class="reference internal" href="#whenthen.clocks.cron_line"><code class="docutils literal notranslate"><span class="pre">cron_line()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.clocks.default_name'" class="reference internal" href="#whenthen.clocks.default_name"><code class="docutils literal notranslate"><span class="pre">default_name()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.clocks.find_line'" class="reference internal" href="#whenthen.clocks.find_line"><code class="docutils literal notranslate"><span class="pre">find_line()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.clocks.installed_names'" class="reference internal" href="#whenthen.clocks.installed_names"><code class="docutils literal notranslate"><span class="pre">installed_names()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.clocks.label_for'" class="reference internal" href="#whenthen.clocks.label_for"><code class="docutils literal notranslate"><span class="pre">label_for()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.clocks.launchd_agent'" class="reference internal" href="#whenthen.clocks.launchd_agent"><code class="docutils literal notranslate"><span class="pre">launchd_agent()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.clocks.marker_for'" class="reference internal" href="#whenthen.clocks.marker_for"><code class="docutils literal notranslate"><span class="pre">marker_for()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.clocks.tick_command'" class="reference internal" href="#whenthen.clocks.tick_command"><code class="docutils literal notranslate"><span class="pre">tick_command()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.clocks.tick_spec'" class="reference internal" href="#whenthen.clocks.tick_spec"><code class="docutils literal notranslate"><span class="pre">tick_spec()</span></code></a></li>
@@ -402,7 +603,7 @@ error, a crash, belongs in the log.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=e3a6060d"></script>
+<script src="../_static/documentation_options.js?v=47de8214"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -9,6 +9,11 @@ whenthen.clocks
    .. autosummary::
    
       MARKER
+      LAUNCHD_LABEL
+      DFLT_AGENTS_DIR
+      TICK_SECONDS
+      UNLOAD_WAIT_S
+      RUN_TIMEOUT_S
       CLOCKS
    
    .. rubric:: Functions
@@ -16,7 +21,11 @@ whenthen.clocks
    .. autosummary::
    
       cron_line
+      default_name
       find_line
+      installed_names
+      label_for
+      launchd_agent
       marker_for
       tick_command
       tick_spec
@@ -28,6 +37,7 @@ whenthen.clocks
    .. autosummary::
    
       CronClock
+      LaunchdClock
    
    .. rubric:: Exceptions
 

@@ -8,7 +8,6 @@ whenthen.tools
 
    .. autosummary::
    
-      DFLT_CLOCK
       CALL_CHECK_TIMEOUT_S
       OVERDUE_SECONDS
       verbs

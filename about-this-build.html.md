@@ -2,16 +2,18 @@
 
 # About this build
 
-This documentation was built on **2026-12-02 10:47 UTC** from commit <a href="https://github.com/thorwhalen/whenthen/commit/4f355449f58d50efc339ae68675d848ff6123f8e"><code>4f35544</code></a> on branch <code>main</code>, for **whenthen 0.0.2** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-02 14:39 UTC** from commit <a href="https://github.com/thorwhalen/whenthen/commit/a7305403e4d689fdec524bf8519541d7072b9f72"><code>a730540</code></a> on branch <code>main</code>, for **whenthen 0.0.3** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.3) is behind the latest release on PyPI (0.0.4): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                            |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/whenthen/commit/4f355449f58d50efc339ae68675d848ff6123f8e"><code>4f355449f58d50efc339ae68675d848ff6123f8e</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/whenthen/commit/a7305403e4d689fdec524bf8519541d7072b9f72"><code>a7305403e4d689fdec524bf8519541d7072b9f72</code></a> |
 | Branch              | <code>main</code>                                                                                                                                          |
 | Tags at this commit | none                                                                                                                                                       |
 | Working tree        | clean                                                                                                                                                      |
@@ -22,9 +24,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/whenthen</code>                                                           |
-| Run          | <a href="https://github.com/thorwhalen/whenthen/actions/runs/46864406957">46864406957</a>  |
+| Run          | <a href="https://github.com/thorwhalen/whenthen/actions/runs/46904767140">46904767140</a>  |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>4f355449f58d50efc339ae68675d848ff6123f8e</code> (in the history of the built commit) |
+| Event commit | <code>a7305403e4d689fdec524bf8519541d7072b9f72</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +51,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.2/">0.0.2</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.4/">0.0.4</a>, newer than the documented version (0.0.3).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/whenthen && cd whenthen
-git checkout 4f355449f58d50efc339ae68675d848ff6123f8e
+git checkout a7305403e4d689fdec524bf8519541d7072b9f72
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

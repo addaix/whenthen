@@ -11,17 +11,16 @@ or exits: a function returns a dict (or raises a
 
 Two keyword arguments recur: `root` (the data directory; default
 `$WHENTHEN_DATA_DIR` or `~/.local/share/whenthen`) and `clock` (what wakes the
-tick: an object, or a name in [`whenthen.clocks.CLOCKS`](whenthen.clocks.html.md#whenthen.clocks.CLOCKS); default cron). The
-command line hides both.
+tick: an object, or a name in [`whenthen.clocks.CLOCKS`](whenthen.clocks.html.md#whenthen.clocks.CLOCKS); default: the one installed). The
+command line hides both, except `--clock` on the `clock` verb.
 
 ### Module Attributes
 
-| [`DFLT_CLOCK`](#whenthen.tools.DFLT_CLOCK)           | The clock used when none is named.                                                                                                                 |
-|-----------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`CALL_CHECK_TIMEOUT_S`](#whenthen.tools.CALL_CHECK_TIMEOUT_S) | How long the add-time check of a `--call` target may take.                                                                                         |
-| [`OVERDUE_SECONDS`](#whenthen.tools.OVERDUE_SECONDS)      | A job whose next occurrence is this many seconds in the past is called overdue.                                                                    |
-| [`verbs`](#whenthen.tools.verbs)                | What whenthen does, as functions any surface may expose (a command line, an MCP server, an HTTP service): the single list they are generated from. |
-| [`machine_verbs`](#whenthen.tools.machine_verbs)        | these install or remove an OS entry, run arbitrary importable code, or write into a Claude home.                                                   |
+| [`CALL_CHECK_TIMEOUT_S`](#whenthen.tools.CALL_CHECK_TIMEOUT_S)   | How long the add-time check of a `--call` target may take.                                                                                         |
+|-------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`OVERDUE_SECONDS`](#whenthen.tools.OVERDUE_SECONDS)        | A job whose next occurrence is this many seconds in the past is called overdue.                                                                    |
+| [`verbs`](#whenthen.tools.verbs)                  | What whenthen does, as functions any surface may expose (a command line, an MCP server, an HTTP service): the single list they are generated from. |
+| [`machine_verbs`](#whenthen.tools.machine_verbs)          | these install or remove an OS entry, run arbitrary importable code, or write into a Claude home.                                                   |
 
 ### Functions
 
@@ -49,10 +48,6 @@ command line hides both.
 ### whenthen.tools.CALL_CHECK_TIMEOUT_S *= 30*
 
 How long the add-time check of a `--call` target may take.
-
-### whenthen.tools.DFLT_CLOCK *= 'cron'*
-
-The clock used when none is named.
 
 ### whenthen.tools.OVERDUE_SECONDS *= 600*
 
@@ -93,6 +88,10 @@ What a job made with `--call` runs. An exception is the run’s failure.
 ### whenthen.tools.clock(action='status', , root=None, clock=None)
 
 The clock that wakes whenthen each minute: `status`, `install` or `remove`.
+
+`clock` names which one (`cron`, `launchd`); without it, the one installed, and
+on a machine with none, the one that suits it. Installing one removes the other;
+`remove` with none named removes whichever is installed.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

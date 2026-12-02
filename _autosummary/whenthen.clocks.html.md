@@ -9,8 +9,14 @@ records that the tick reads, which is why a one-off, an “every 90 minutes” a
 catch-up after sleep all work on a scheduler (cron) that offers none of them.
 
 A clock is any object with `install()`, `remove()` and `status()` returning a
-JSON-ready dict. A launchd agent or a systemd user timer that runs the same
-`tick` command is a different clock behind the same three methods.
+JSON-ready dict. Two are here: cron (one marked crontab line) and launchd (one agent
+file under `~/Library/LaunchAgents`). A systemd user timer that runs the same
+`tick` command would be a third behind the same three methods.
+
+Which one is the default depends on the machine ([`default_name()`](#whenthen.clocks.default_name)). On macOS it is
+launchd, for a measured reason: a process started by cron there cannot read the login
+Keychain, so neither can `gh` nor any tool that keeps its token in it, while an agent
+in the user’s own launchd domain can.
 
 The line is self-contained on purpose: an absolute interpreter (cron resolves
 nothing against the shell’s `PATH`), the data root pinned when it was set in the
@@ -20,32 +26,42 @@ to a log, the ordinary result is discarded.
 
 ### Module Attributes
 
-| [`MARKER`](#whenthen.clocks.MARKER)   | The comment that marks whenthen's crontab line.   |
-|-----------------------------------------------------------|---------------------------------------------------|
-| [`CLOCKS`](#whenthen.clocks.CLOCKS)   | name -> clock class.                              |
+| [`MARKER`](#whenthen.clocks.MARKER)          | The comment that marks whenthen's crontab line.                                   |
+|------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`LAUNCHD_LABEL`](#whenthen.clocks.LAUNCHD_LABEL)   | The label of whenthen's launchd agent, and the name of its file.                  |
+| [`DFLT_AGENTS_DIR`](#whenthen.clocks.DFLT_AGENTS_DIR) | Where a user's own launchd agents live.                                           |
+| [`TICK_SECONDS`](#whenthen.clocks.TICK_SECONDS)    | How often a clock runs the tick.                                                  |
+| [`UNLOAD_WAIT_S`](#whenthen.clocks.UNLOAD_WAIT_S)   | How long to wait for launchd to let go of an agent before loading its new file.   |
+| [`RUN_TIMEOUT_S`](#whenthen.clocks.RUN_TIMEOUT_S)   | How long one call to the machine's scheduler may take before it counts as failed. |
+| [`CLOCKS`](#whenthen.clocks.CLOCKS)          | name -> clock class.                                                              |
 
 ### Functions
 
-| [`cron_line`](#whenthen.clocks.cron_line)(\*[, python, root])      | whenthen's crontab line: every minute, the tick command, the marker.           |
-|-------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
-| [`find_line`](#whenthen.clocks.find_line)(crontab[, marker])       | The line marked `marker` in `crontab`, if it has one.                          |
-| [`marker_for`](#whenthen.clocks.marker_for)([root])                 | The comment that marks the crontab line of one data root.                      |
-| [`tick_command`](#whenthen.clocks.tick_command)(\*[, python, root])   | The shell command the cron clock runs each minute.                             |
-| [`tick_spec`](#whenthen.clocks.tick_spec)(\*[, python, root])      | What a clock must run each minute, in parts: `argv`, `env` and the `log` path. |
-| [`with_line`](#whenthen.clocks.with_line)(crontab, line[, marker]) | `crontab` with the line marked `marker` replaced by (or appended as) `line`.   |
-| [`without_line`](#whenthen.clocks.without_line)(crontab[, marker])    | `crontab` with the line marked `marker` removed; every other line untouched.   |
+| [`cron_line`](#whenthen.clocks.cron_line)(\*[, python, root])      | whenthen's crontab line: every minute, the tick command, the marker.                      |
+|-------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`default_name`](#whenthen.clocks.default_name)()                     | The clock to install on this machine when none is named.                                  |
+| [`find_line`](#whenthen.clocks.find_line)(crontab[, marker])       | The line marked `marker` in `crontab`, if it has one.                                     |
+| [`installed_names`](#whenthen.clocks.installed_names)([root])            | The names of the clocks installed for `root` now (normally one, or none).                 |
+| [`label_for`](#whenthen.clocks.label_for)([root])                  | The launchd label of one data root's agent: the plain one, or one with the root's digest. |
+| [`launchd_agent`](#whenthen.clocks.launchd_agent)(\*[, python, root])  | whenthen's launchd agent as the dict its file holds: the tick, every minute.              |
+| [`marker_for`](#whenthen.clocks.marker_for)([root])                 | The comment that marks the crontab line of one data root.                                 |
+| [`tick_command`](#whenthen.clocks.tick_command)(\*[, python, root])   | The shell command the cron clock runs each minute.                                        |
+| [`tick_spec`](#whenthen.clocks.tick_spec)(\*[, python, root])      | What a clock must run each minute, in parts: `argv`, `env` and the `log` path.            |
+| [`with_line`](#whenthen.clocks.with_line)(crontab, line[, marker]) | `crontab` with the line marked `marker` replaced by (or appended as) `line`.              |
+| [`without_line`](#whenthen.clocks.without_line)(crontab[, marker])    | `crontab` with the line marked `marker` removed; every other line untouched.              |
 
 ### Classes
 
-| [`CronClock`](#whenthen.clocks.CronClock)(\*[, python, root])   | The default clock: one marked line in the invoking user's crontab.   |
-|----------------------------------------------------------------------------------|----------------------------------------------------------------------|
+| [`CronClock`](#whenthen.clocks.CronClock)(\*[, python, root])                | The default clock: one marked line in the invoking user's crontab.                |
+|-----------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`LaunchdClock`](#whenthen.clocks.LaunchdClock)(\*[, python, root, agents_dir]) | One agent file in the user's own launchd domain, which runs the tick each minute. |
 
 ### Exceptions
 
 | [`ClockError`](#whenthen.clocks.ClockError)   | The clock could not be read or written on this machine.   |
 |---------------------------------------------------------------|-----------------------------------------------------------|
 
-### whenthen.clocks.CLOCKS *= {'cron': <class 'whenthen.clocks.CronClock'>}*
+### whenthen.clocks.CLOCKS *= {'cron': <class 'whenthen.clocks.CronClock'>, 'launchd': <class 'whenthen.clocks.LaunchdClock'>}*
 
 name -> clock class. Each takes `root=` and has `install()`, `remove()`, `status()`.
 
@@ -103,10 +119,81 @@ Replace the user’s crontab with `text` (remove it when `text` is empty).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+### whenthen.clocks.DFLT_AGENTS_DIR *= '~/Library/LaunchAgents'*
+
+Where a user’s own launchd agents live.
+
+### whenthen.clocks.LAUNCHD_LABEL *= 'com.whenthen.clock'*
+
+The label of whenthen’s launchd agent, and the name of its file.
+
+### *class* whenthen.clocks.LaunchdClock(, python=None, root=None, agents_dir=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One agent file in the user’s own launchd domain, which runs the tick each minute.
+
+The clock for macOS: its runs have what the logged-in user has (the login Keychain
+among it), which a cron job there does not.
+
+#### agent()
+
+The agent this clock would install.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+#### install()
+
+Write the agent file and have launchd load it. Idempotent.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+#### launchctl(\*args)
+
+Run `launchctl` with `args`.
+
+* **Return type:**
+  [`CompletedProcess`](https://docs.python.org/3/library/subprocess.html#subprocess.CompletedProcess)
+
+#### remove()
+
+Have launchd let go of the agent and remove its file. Idempotent.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+#### status()
+
+Whether launchd has the agent loaded, and whether its file is there.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+#### *property* target *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+the user’s own domain, then the label.
+
+* **Type:**
+  The agent as launchctl names it
+
 ### whenthen.clocks.MARKER *= '# whenthen:clock'*
 
 The comment that marks whenthen’s crontab line. Only a line carrying it is ever
 replaced or removed; every other line of the crontab is left exactly as it was.
+
+### whenthen.clocks.RUN_TIMEOUT_S *= 20*
+
+How long one call to the machine’s scheduler may take before it counts as failed.
+
+### whenthen.clocks.TICK_SECONDS *= 60*
+
+How often a clock runs the tick.
+
+### whenthen.clocks.UNLOAD_WAIT_S *= 5.0*
+
+How long to wait for launchd to let go of an agent before loading its new file.
 
 ### whenthen.clocks.cron_line(, python=None, root=None)
 
@@ -117,12 +204,57 @@ cron turns an unescaped `%` into a newline, so each one is escaped.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### whenthen.clocks.default_name()
+
+The clock to install on this machine when none is named.
+
+launchd on a Mac whose user is logged in at the screen (an agent loads only into
+that session), cron everywhere else: Linux, and a Mac reached only over ssh.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### whenthen.clocks.find_line(crontab, marker='# whenthen:clock')
 
 The line marked `marker` in `crontab`, if it has one.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.clocks.installed_names(root=None)
+
+The names of the clocks installed for `root` now (normally one, or none).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.clocks.label_for(root=None)
+
+The launchd label of one data root’s agent: the plain one, or one with the root’s digest.
+
+```pycon
+>>> label_for('/data/wt') == label_for('/data/wt') != label_for('/data/other')
+True
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### whenthen.clocks.launchd_agent(, python=None, root=None)
+
+whenthen’s launchd agent as the dict its file holds: the tick, every minute.
+
+`AbandonProcessGroup` keeps launchd from ending the runs a tick started when the
+tick itself exits a moment later.
+
+```pycon
+>>> agent = launchd_agent(python='/usr/bin/python3', root='/data/wt')
+>>> agent['ProgramArguments'], agent['StartInterval'], agent['EnvironmentVariables']
+(['/usr/bin/python3', '-m', 'whenthen', 'tick'], 60, {'WHENTHEN_DATA_DIR': '/data/wt'})
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### whenthen.clocks.marker_for(root=None)
 

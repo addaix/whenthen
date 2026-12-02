@@ -1,4 +1,4 @@
-> built 2026-12-02 10:47 UTC from 4f35544 (main) · whenthen 0.0.2. Details: build_info.json
+> built 2026-12-02 14:39 UTC from a730540 (main) · whenthen 0.0.3. Details: build_info.json
 
 # index.html.md
 
@@ -17,7 +17,7 @@ whenthen add backup --command "rsync -a /home/me/notes /backup/notes" --times 03
 backup: runs `/usr/bin/rsync -a /home/me/notes /backup/notes` at 03:00 every day (Europe/Paris); next Thu 3 Dec 2026 03:00 CET (in 15h 52m), then Fri 4 Dec 2026 03:00 CET, Sat 5 Dec 2026 03:00 CET.
 ```
 
-Drop `--dry-run` and the job is stored, and one line is added to your crontab. That line, the clock, runs `whenthen tick` every minute; the tick works out what is due and runs it. Jobs are small JSON records, not cron lines, so things cron cannot do work anyway:
+Drop `--dry-run` and the job is stored, and one entry is added to your machine’s own scheduler (a crontab line; on macOS a launchd agent). That entry, the clock, runs `whenthen tick` every minute; the tick works out what is due and runs it. Jobs are small JSON records, not cron lines, so things cron cannot do work anyway:
 
 ```bash
 whenthen add check-build --command "curl -fsS https://example.com/build" --in 10h   # once
@@ -83,7 +83,7 @@ whenthen run <name>         # run it now, exactly as the clock would
 whenthen runs <name>        # history
 whenthen log <name>         # the end of the latest run's log
 whenthen pause <name>       # resume <name>, rm <name>
-whenthen clock              # the crontab line: status | install | remove
+whenthen clock              # what wakes the tick: status | install | remove (--clock cron | launchd)
 ```
 
 `whenthen status` reports the things that go wrong silently: a clock that stopped ticking, a job that keeps failing, a job that is overdue, an occurrence skipped as too late or whose run never started, a job record that cannot be read.
@@ -122,7 +122,7 @@ A job is `(trigger, task, policy)`. One function, `fire(job, occurrence)`, runs 
 | Seam                                                           | Default                                                                  | Could be                                                   |
 |----------------------------------------------------------------|--------------------------------------------------------------------------|------------------------------------------------------------|
 | `triggers.KINDS`: a kind of trigger and its answer to the tick | `at`, `every`, `calendar`, `event`                                       | a condition polled each minute, recurrence rules           |
-| `clock=` (an object, or a name in `clocks.CLOCKS`)             | `cron`: one line in the crontab                                          | a launchd agent, a systemd user timer                      |
+| `clock=` (an object, or a name in `clocks.CLOCKS`)             | `launchd` on macOS (one agent file), `cron` elsewhere (one crontab line) | a systemd user timer                                       |
 | `fire <job> --occurrence <key>`, from any program              | the tick                                                                 | a webhook, a file watcher, a phone reporting a named place |
 | `root=`                                                        | the data directory: `~/.local/share/whenthen/` (or `$WHENTHEN_DATA_DIR`) | another directory                                          |
 | `spawn=` on `tick`                                             | a detached process on this machine                                       | a Python program that embeds the tick                      |
@@ -135,9 +135,9 @@ The reasoning is in [the decision record](); the evidence in [the research]().
 
 - Times are honoured to the minute, and only while the machine is awake.
 - Jobs run on the machine where they were added.
-- Two data roots on one machine each get their own crontab line.
+- Two data roots on one machine each get their own clock entry.
 - The guards (a run cannot reschedule; a job is bound to its script) protect against accidents and careless agents. They are not a security boundary: anything running as the same user can edit the records.
-- The clock is cron: macOS and Linux. On macOS, cron may need Full Disk Access to reach protected folders.
+- The clock is launchd on macOS and cron on Linux. The cron clock also works on macOS (`whenthen clock install --clock cron`), but a job it starts there cannot read the login Keychain, so `gh` and other tools that keep a token in it fail; that is why it is not the default. Installing one clock removes the other.
 - Nothing reports a failure unasked: ask `whenthen status`.
 - Requires Python 3.10 or later. One dependency: [`cw`](https://pypi.org/project/cw/), which generates the command line.
 
@@ -157,8 +157,14 @@ records that the tick reads, which is why a one-off, an “every 90 minutes” a
 catch-up after sleep all work on a scheduler (cron) that offers none of them.
 
 A clock is any object with `install()`, `remove()` and `status()` returning a
-JSON-ready dict. A launchd agent or a systemd user timer that runs the same
-`tick` command is a different clock behind the same three methods.
+JSON-ready dict. Two are here: cron (one marked crontab line) and launchd (one agent
+file under `~/Library/LaunchAgents`). A systemd user timer that runs the same
+`tick` command would be a third behind the same three methods.
+
+Which one is the default depends on the machine ([`default_name()`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.default_name)). On macOS it is
+launchd, for a measured reason: a process started by cron there cannot read the login
+Keychain, so neither can `gh` nor any tool that keeps its token in it, while an agent
+in the user’s own launchd domain can.
 
 The line is self-contained on purpose: an absolute interpreter (cron resolves
 nothing against the shell’s `PATH`), the data root pinned when it was set in the
@@ -168,32 +174,42 @@ to a log, the ordinary result is discarded.
 
 ### Module Attributes
 
-| [`MARKER`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.MARKER)   | The comment that marks whenthen's crontab line.   |
-|-----------------------------------------------------------|---------------------------------------------------|
-| [`CLOCKS`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.CLOCKS)   | name -> clock class.                              |
+| [`MARKER`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.MARKER)          | The comment that marks whenthen's crontab line.                                   |
+|------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`LAUNCHD_LABEL`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.LAUNCHD_LABEL)   | The label of whenthen's launchd agent, and the name of its file.                  |
+| [`DFLT_AGENTS_DIR`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.DFLT_AGENTS_DIR) | Where a user's own launchd agents live.                                           |
+| [`TICK_SECONDS`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.TICK_SECONDS)    | How often a clock runs the tick.                                                  |
+| [`UNLOAD_WAIT_S`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.UNLOAD_WAIT_S)   | How long to wait for launchd to let go of an agent before loading its new file.   |
+| [`RUN_TIMEOUT_S`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.RUN_TIMEOUT_S)   | How long one call to the machine's scheduler may take before it counts as failed. |
+| [`CLOCKS`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.CLOCKS)          | name -> clock class.                                                              |
 
 ### Functions
 
-| [`cron_line`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.cron_line)(\*[, python, root])      | whenthen's crontab line: every minute, the tick command, the marker.           |
-|-------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
-| [`find_line`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.find_line)(crontab[, marker])       | The line marked `marker` in `crontab`, if it has one.                          |
-| [`marker_for`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.marker_for)([root])                 | The comment that marks the crontab line of one data root.                      |
-| [`tick_command`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.tick_command)(\*[, python, root])   | The shell command the cron clock runs each minute.                             |
-| [`tick_spec`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.tick_spec)(\*[, python, root])      | What a clock must run each minute, in parts: `argv`, `env` and the `log` path. |
-| [`with_line`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.with_line)(crontab, line[, marker]) | `crontab` with the line marked `marker` replaced by (or appended as) `line`.   |
-| [`without_line`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.without_line)(crontab[, marker])    | `crontab` with the line marked `marker` removed; every other line untouched.   |
+| [`cron_line`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.cron_line)(\*[, python, root])      | whenthen's crontab line: every minute, the tick command, the marker.                      |
+|-------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`default_name`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.default_name)()                     | The clock to install on this machine when none is named.                                  |
+| [`find_line`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.find_line)(crontab[, marker])       | The line marked `marker` in `crontab`, if it has one.                                     |
+| [`installed_names`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.installed_names)([root])            | The names of the clocks installed for `root` now (normally one, or none).                 |
+| [`label_for`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.label_for)([root])                  | The launchd label of one data root's agent: the plain one, or one with the root's digest. |
+| [`launchd_agent`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.launchd_agent)(\*[, python, root])  | whenthen's launchd agent as the dict its file holds: the tick, every minute.              |
+| [`marker_for`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.marker_for)([root])                 | The comment that marks the crontab line of one data root.                                 |
+| [`tick_command`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.tick_command)(\*[, python, root])   | The shell command the cron clock runs each minute.                                        |
+| [`tick_spec`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.tick_spec)(\*[, python, root])      | What a clock must run each minute, in parts: `argv`, `env` and the `log` path.            |
+| [`with_line`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.with_line)(crontab, line[, marker]) | `crontab` with the line marked `marker` replaced by (or appended as) `line`.              |
+| [`without_line`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.without_line)(crontab[, marker])    | `crontab` with the line marked `marker` removed; every other line untouched.              |
 
 ### Classes
 
-| [`CronClock`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.CronClock)(\*[, python, root])   | The default clock: one marked line in the invoking user's crontab.   |
-|----------------------------------------------------------------------------------|----------------------------------------------------------------------|
+| [`CronClock`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.CronClock)(\*[, python, root])                | The default clock: one marked line in the invoking user's crontab.                |
+|-----------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`LaunchdClock`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.LaunchdClock)(\*[, python, root, agents_dir]) | One agent file in the user's own launchd domain, which runs the tick each minute. |
 
 ### Exceptions
 
 | [`ClockError`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.ClockError)   | The clock could not be read or written on this machine.   |
 |---------------------------------------------------------------|-----------------------------------------------------------|
 
-### whenthen.clocks.CLOCKS *= {'cron': <class 'whenthen.clocks.CronClock'>}*
+### whenthen.clocks.CLOCKS *= {'cron': <class 'whenthen.clocks.CronClock'>, 'launchd': <class 'whenthen.clocks.LaunchdClock'>}*
 
 name -> clock class. Each takes `root=` and has `install()`, `remove()`, `status()`.
 
@@ -251,10 +267,81 @@ Replace the user’s crontab with `text` (remove it when `text` is empty).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+### whenthen.clocks.DFLT_AGENTS_DIR *= '~/Library/LaunchAgents'*
+
+Where a user’s own launchd agents live.
+
+### whenthen.clocks.LAUNCHD_LABEL *= 'com.whenthen.clock'*
+
+The label of whenthen’s launchd agent, and the name of its file.
+
+### *class* whenthen.clocks.LaunchdClock(, python=None, root=None, agents_dir=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One agent file in the user’s own launchd domain, which runs the tick each minute.
+
+The clock for macOS: its runs have what the logged-in user has (the login Keychain
+among it), which a cron job there does not.
+
+#### agent()
+
+The agent this clock would install.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+#### install()
+
+Write the agent file and have launchd load it. Idempotent.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+#### launchctl(\*args)
+
+Run `launchctl` with `args`.
+
+* **Return type:**
+  [`CompletedProcess`](https://docs.python.org/3/library/subprocess.html#subprocess.CompletedProcess)
+
+#### remove()
+
+Have launchd let go of the agent and remove its file. Idempotent.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+#### status()
+
+Whether launchd has the agent loaded, and whether its file is there.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+#### *property* target *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+the user’s own domain, then the label.
+
+* **Type:**
+  The agent as launchctl names it
+
 ### whenthen.clocks.MARKER *= '# whenthen:clock'*
 
 The comment that marks whenthen’s crontab line. Only a line carrying it is ever
 replaced or removed; every other line of the crontab is left exactly as it was.
+
+### whenthen.clocks.RUN_TIMEOUT_S *= 20*
+
+How long one call to the machine’s scheduler may take before it counts as failed.
+
+### whenthen.clocks.TICK_SECONDS *= 60*
+
+How often a clock runs the tick.
+
+### whenthen.clocks.UNLOAD_WAIT_S *= 5.0*
+
+How long to wait for launchd to let go of an agent before loading its new file.
 
 ### whenthen.clocks.cron_line(, python=None, root=None)
 
@@ -265,12 +352,57 @@ cron turns an unescaped `%` into a newline, so each one is escaped.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### whenthen.clocks.default_name()
+
+The clock to install on this machine when none is named.
+
+launchd on a Mac whose user is logged in at the screen (an agent loads only into
+that session), cron everywhere else: Linux, and a Mac reached only over ssh.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### whenthen.clocks.find_line(crontab, marker='# whenthen:clock')
 
 The line marked `marker` in `crontab`, if it has one.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.clocks.installed_names(root=None)
+
+The names of the clocks installed for `root` now (normally one, or none).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.clocks.label_for(root=None)
+
+The launchd label of one data root’s agent: the plain one, or one with the root’s digest.
+
+```pycon
+>>> label_for('/data/wt') == label_for('/data/wt') != label_for('/data/other')
+True
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### whenthen.clocks.launchd_agent(, python=None, root=None)
+
+whenthen’s launchd agent as the dict its file holds: the tick, every minute.
+
+`AbandonProcessGroup` keeps launchd from ending the runs a tick started when the
+tick itself exits a moment later.
+
+```pycon
+>>> agent = launchd_agent(python='/usr/bin/python3', root='/data/wt')
+>>> agent['ProgramArguments'], agent['StartInterval'], agent['EnvironmentVariables']
+(['/usr/bin/python3', '-m', 'whenthen', 'tick'], 60, {'WHENTHEN_DATA_DIR': '/data/wt'})
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### whenthen.clocks.marker_for(root=None)
 
@@ -1072,17 +1204,16 @@ or exits: a function returns a dict (or raises a
 
 Two keyword arguments recur: `root` (the data directory; default
 `$WHENTHEN_DATA_DIR` or `~/.local/share/whenthen`) and `clock` (what wakes the
-tick: an object, or a name in [`whenthen.clocks.CLOCKS`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.CLOCKS); default cron). The
-command line hides both.
+tick: an object, or a name in [`whenthen.clocks.CLOCKS`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.CLOCKS); default: the one installed). The
+command line hides both, except `--clock` on the `clock` verb.
 
 ### Module Attributes
 
-| [`DFLT_CLOCK`](_autosummary/whenthen.tools.html.md#whenthen.tools.DFLT_CLOCK)           | The clock used when none is named.                                                                                                                 |
-|-----------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`CALL_CHECK_TIMEOUT_S`](_autosummary/whenthen.tools.html.md#whenthen.tools.CALL_CHECK_TIMEOUT_S) | How long the add-time check of a `--call` target may take.                                                                                         |
-| [`OVERDUE_SECONDS`](_autosummary/whenthen.tools.html.md#whenthen.tools.OVERDUE_SECONDS)      | A job whose next occurrence is this many seconds in the past is called overdue.                                                                    |
-| [`verbs`](_autosummary/whenthen.tools.html.md#whenthen.tools.verbs)                | What whenthen does, as functions any surface may expose (a command line, an MCP server, an HTTP service): the single list they are generated from. |
-| [`machine_verbs`](_autosummary/whenthen.tools.html.md#whenthen.tools.machine_verbs)        | these install or remove an OS entry, run arbitrary importable code, or write into a Claude home.                                                   |
+| [`CALL_CHECK_TIMEOUT_S`](_autosummary/whenthen.tools.html.md#whenthen.tools.CALL_CHECK_TIMEOUT_S)   | How long the add-time check of a `--call` target may take.                                                                                         |
+|-------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`OVERDUE_SECONDS`](_autosummary/whenthen.tools.html.md#whenthen.tools.OVERDUE_SECONDS)        | A job whose next occurrence is this many seconds in the past is called overdue.                                                                    |
+| [`verbs`](_autosummary/whenthen.tools.html.md#whenthen.tools.verbs)                  | What whenthen does, as functions any surface may expose (a command line, an MCP server, an HTTP service): the single list they are generated from. |
+| [`machine_verbs`](_autosummary/whenthen.tools.html.md#whenthen.tools.machine_verbs)          | these install or remove an OS entry, run arbitrary importable code, or write into a Claude home.                                                   |
 
 ### Functions
 
@@ -1110,10 +1241,6 @@ command line hides both.
 ### whenthen.tools.CALL_CHECK_TIMEOUT_S *= 30*
 
 How long the add-time check of a `--call` target may take.
-
-### whenthen.tools.DFLT_CLOCK *= 'cron'*
-
-The clock used when none is named.
 
 ### whenthen.tools.OVERDUE_SECONDS *= 600*
 
@@ -1154,6 +1281,10 @@ What a job made with `--call` runs. An exception is the run’s failure.
 ### whenthen.tools.clock(action='status', , root=None, clock=None)
 
 The clock that wakes whenthen each minute: `status`, `install` or `remove`.
+
+`clock` names which one (`cron`, `launchd`); without it, the one installed, and
+on a machine with none, the one that suits it. Installing one removes the other;
+`remove` with none named removes whichever is installed.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -1798,16 +1929,18 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-02 10:47 UTC** from commit <a href="https://github.com/thorwhalen/whenthen/commit/4f355449f58d50efc339ae68675d848ff6123f8e"><code>4f35544</code></a> on branch <code>main</code>, for **whenthen 0.0.2** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-02 14:39 UTC** from commit <a href="https://github.com/thorwhalen/whenthen/commit/a7305403e4d689fdec524bf8519541d7072b9f72"><code>a730540</code></a> on branch <code>main</code>, for **whenthen 0.0.3** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.3) is behind the latest release on PyPI (0.0.4): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                            |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/whenthen/commit/4f355449f58d50efc339ae68675d848ff6123f8e"><code>4f355449f58d50efc339ae68675d848ff6123f8e</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/whenthen/commit/a7305403e4d689fdec524bf8519541d7072b9f72"><code>a7305403e4d689fdec524bf8519541d7072b9f72</code></a> |
 | Branch              | <code>main</code>                                                                                                                                          |
 | Tags at this commit | none                                                                                                                                                       |
 | Working tree        | clean                                                                                                                                                      |
@@ -1818,9 +1951,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/whenthen</code>                                                           |
-| Run          | <a href="https://github.com/thorwhalen/whenthen/actions/runs/46864406957">46864406957</a>  |
+| Run          | <a href="https://github.com/thorwhalen/whenthen/actions/runs/46904767140">46904767140</a>  |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>4f355449f58d50efc339ae68675d848ff6123f8e</code> (in the history of the built commit) |
+| Event commit | <code>a7305403e4d689fdec524bf8519541d7072b9f72</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -1845,13 +1978,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.2/">0.0.2</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.4/">0.0.4</a>, newer than the documented version (0.0.3).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/whenthen && cd whenthen
-git checkout 4f355449f58d50efc339ae68675d848ff6123f8e
+git checkout a7305403e4d689fdec524bf8519541d7072b9f72
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

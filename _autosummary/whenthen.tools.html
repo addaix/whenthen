@@ -131,24 +131,21 @@ or exits: a function returns a dict (or raises a
 <a class="reference internal" href="whenthen.errors.html#whenthen.errors.WhenthenError" title="whenthen.errors.WhenthenError"><code class="xref py py-class docutils literal notranslate"><span class="pre">WhenthenError</span></code></a>), and the surface decides how to show it.</p>
 <p>Two keyword arguments recur: <code class="docutils literal notranslate"><span class="pre">root</span></code> (the data directory; default
 <code class="docutils literal notranslate"><span class="pre">$WHENTHEN_DATA_DIR</span></code> or <code class="docutils literal notranslate"><span class="pre">~/.local/share/whenthen</span></code>) and <code class="docutils literal notranslate"><span class="pre">clock</span></code> (what wakes the
-tick: an object, or a name in <a class="reference internal" href="whenthen.clocks.html#whenthen.clocks.CLOCKS" title="whenthen.clocks.CLOCKS"><code class="xref py py-data docutils literal notranslate"><span class="pre">whenthen.clocks.CLOCKS</span></code></a>; default cron). The
-command line hides both.</p>
+tick: an object, or a name in <a class="reference internal" href="whenthen.clocks.html#whenthen.clocks.CLOCKS" title="whenthen.clocks.CLOCKS"><code class="xref py py-data docutils literal notranslate"><span class="pre">whenthen.clocks.CLOCKS</span></code></a>; default: the one installed). The
+command line hides both, except <code class="docutils literal notranslate"><span class="pre">--clock</span></code> on the <code class="docutils literal notranslate"><span class="pre">clock</span></code> verb.</p>
 <p class="rubric">Module Attributes</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.tools.DFLT_CLOCK" title="whenthen.tools.DFLT_CLOCK"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_CLOCK</span></code></a></p></td>
-<td><p>The clock used when none is named.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.tools.CALL_CHECK_TIMEOUT_S" title="whenthen.tools.CALL_CHECK_TIMEOUT_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CALL_CHECK_TIMEOUT_S</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.tools.CALL_CHECK_TIMEOUT_S" title="whenthen.tools.CALL_CHECK_TIMEOUT_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CALL_CHECK_TIMEOUT_S</span></code></a></p></td>
 <td><p>How long the add-time check of a <code class="docutils literal notranslate"><span class="pre">--call</span></code> target may take.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.tools.OVERDUE_SECONDS" title="whenthen.tools.OVERDUE_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OVERDUE_SECONDS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.tools.OVERDUE_SECONDS" title="whenthen.tools.OVERDUE_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OVERDUE_SECONDS</span></code></a></p></td>
 <td><p>A job whose next occurrence is this many seconds in the past is called overdue.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.tools.verbs" title="whenthen.tools.verbs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">verbs</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.tools.verbs" title="whenthen.tools.verbs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">verbs</span></code></a></p></td>
 <td><p>What whenthen does, as functions any surface may expose (a command line, an MCP server, an HTTP service): the single list they are generated from.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.tools.machine_verbs" title="whenthen.tools.machine_verbs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">machine_verbs</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.tools.machine_verbs" title="whenthen.tools.machine_verbs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">machine_verbs</span></code></a></p></td>
 <td><p>these install or remove an OS entry, run arbitrary importable code, or write into a Claude home.</p></td>
 </tr>
 </tbody>
@@ -221,11 +218,6 @@ command line hides both.</p>
 <dd><p>How long the add-time check of a <code class="docutils literal notranslate"><span class="pre">--call</span></code> target may take.</p>
 </dd></dl>
 <dl class="py data">
-<dt class="sig sig-object py" id="whenthen.tools.DFLT_CLOCK">
-<span class="sig-prename descclassname"><span class="pre">whenthen.tools.</span></span><span class="sig-name descname"><span class="pre">DFLT_CLOCK</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'cron'</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.tools.DFLT_CLOCK" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.tools.DFLT_CLOCK'">¶</a></dt>
-<dd><p>The clock used when none is named.</p>
-</dd></dl>
-<dl class="py data">
 <dt class="sig sig-object py" id="whenthen.tools.OVERDUE_SECONDS">
 <span class="sig-prename descclassname"><span class="pre">whenthen.tools.</span></span><span class="sig-name descname"><span class="pre">OVERDUE_SECONDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">600</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.tools.OVERDUE_SECONDS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.tools.OVERDUE_SECONDS'">¶</a></dt>
 <dd><p>A job whose next occurrence is this many seconds in the past is called overdue.</p>
@@ -268,6 +260,9 @@ durations. <code class="docutils literal notranslate"><span class="pre">source</
 <dt class="sig sig-object py" id="whenthen.tools.clock">
 <span class="sig-prename descclassname"><span class="pre">whenthen.tools.</span></span><span class="sig-name descname"><span class="pre">clock</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">action</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'status'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">clock</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/tools.html#clock"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.tools.clock" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.tools.clock'">¶</a></dt>
 <dd><p>The clock that wakes whenthen each minute: <code class="docutils literal notranslate"><span class="pre">status</span></code>, <code class="docutils literal notranslate"><span class="pre">install</span></code> or <code class="docutils literal notranslate"><span class="pre">remove</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">clock</span></code> names which one (<code class="docutils literal notranslate"><span class="pre">cron</span></code>, <code class="docutils literal notranslate"><span class="pre">launchd</span></code>); without it, the one installed, and
+on a machine with none, the one that suits it. Installing one removes the other;
+<code class="docutils literal notranslate"><span class="pre">remove</span></code> with none named removes whichever is installed.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
@@ -478,7 +473,6 @@ server, an HTTP service): the single list they are generated from.</p>
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
 <li><a :data-current="activeSection === '#whenthen.tools.CALL_CHECK_TIMEOUT_S'" class="reference internal" href="#whenthen.tools.CALL_CHECK_TIMEOUT_S"><code class="docutils literal notranslate"><span class="pre">CALL_CHECK_TIMEOUT_S</span></code></a></li>
-<li><a :data-current="activeSection === '#whenthen.tools.DFLT_CLOCK'" class="reference internal" href="#whenthen.tools.DFLT_CLOCK"><code class="docutils literal notranslate"><span class="pre">DFLT_CLOCK</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.tools.OVERDUE_SECONDS'" class="reference internal" href="#whenthen.tools.OVERDUE_SECONDS"><code class="docutils literal notranslate"><span class="pre">OVERDUE_SECONDS</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.tools.add'" class="reference internal" href="#whenthen.tools.add"><code class="docutils literal notranslate"><span class="pre">add()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.tools.call'" class="reference internal" href="#whenthen.tools.call"><code class="docutils literal notranslate"><span class="pre">call()</span></code></a></li>
@@ -514,7 +508,7 @@ server, an HTTP service): the single list they are generated from.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=e3a6060d"></script>
+<script src="../_static/documentation_options.js?v=47de8214"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

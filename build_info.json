@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-02T10:47:06Z",
+  "built_at": "2026-12-02T14:39:02Z",
   "package": {
     "name": "whenthen",
-    "version": "0.0.2",
+    "version": "0.0.3",
     "display_name": "whenthen",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "4f355449f58d50efc339ae68675d848ff6123f8e",
-    "short_commit": "4f35544",
+    "commit": "a7305403e4d689fdec524bf8519541d7072b9f72",
+    "short_commit": "a730540",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/thorwhalen/whenthen",
-    "commit_url": "https://github.com/thorwhalen/whenthen/commit/4f355449f58d50efc339ae68675d848ff6123f8e",
+    "commit_url": "https://github.com/thorwhalen/whenthen/commit/a7305403e4d689fdec524bf8519541d7072b9f72",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "thorwhalen/whenthen",
-    "sha": "4f355449f58d50efc339ae68675d848ff6123f8e",
+    "sha": "a7305403e4d689fdec524bf8519541d7072b9f72",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "46864406957",
-    "run_url": "https://github.com/thorwhalen/whenthen/actions/runs/46864406957",
+    "run_id": "46904767140",
+    "run_url": "https://github.com/thorwhalen/whenthen/actions/runs/46904767140",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,18 +56,20 @@
   },
   "site": {
     "modules_documented": 8,
-    "objects_documented": 138
+    "objects_documented": 153
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.2",
-    "relation": "same",
+    "latest": "0.0.4",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/thorwhalen/whenthen && cd whenthen\ngit checkout 4f355449f58d50efc339ae68675d848ff6123f8e\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/thorwhalen/whenthen && cd whenthen\ngit checkout a7305403e4d689fdec524bf8519541d7072b9f72\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.0.3) is behind the latest release on PyPI (0.0.4): `pip install whenthen` gives newer code than these docs describe."
+    ]
   }
 }
