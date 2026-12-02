@@ -201,8 +201,12 @@ def parse_instant(text: str, *, now: datetime, tz: str | None = None) -> datetim
         when = datetime.fromisoformat(text.replace("Z", "+00:00").replace(" ", "T"))
     except ValueError as e:
         raise problem from e
-    if abs(when.year - now.year) > MAX_YEARS_AWAY:  # also keeps zone arithmetic inside the calendar
-        raise TriggerError(f"{text!r} is more than {MAX_YEARS_AWAY} years away: check the year")
+    if (
+        abs(when.year - now.year) > MAX_YEARS_AWAY
+    ):  # also keeps zone arithmetic inside the calendar
+        raise TriggerError(
+            f"{text!r} is more than {MAX_YEARS_AWAY} years away: check the year"
+        )
     return when if when.tzinfo is not None else _aware(when, zone)
 
 
