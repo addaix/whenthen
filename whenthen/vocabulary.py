@@ -71,12 +71,23 @@ def make_intent(
 ) -> dict:
     """A checked intent record."""
     check_name(key, what="intent key")
-    if not isinstance(argv, (list, tuple)) or not argv or not all(isinstance(a, str) and a for a in argv):
-        raise IntentError("an intent needs a non-empty argv: a list of non-empty strings")
-    if phrases is not None and (not isinstance(phrases, (list, tuple)) or not all(isinstance(p, str) for p in phrases)):
+    if (
+        not isinstance(argv, (list, tuple))
+        or not argv
+        or not all(isinstance(a, str) and a for a in argv)
+    ):
+        raise IntentError(
+            "an intent needs a non-empty argv: a list of non-empty strings"
+        )
+    if phrases is not None and (
+        not isinstance(phrases, (list, tuple))
+        or not all(isinstance(p, str) for p in phrases)
+    ):
         raise IntentError("an intent's phrases are a list of strings")
     if [name for name, _ in _FIELD.findall(argv[0]) if name != "python"]:
-        raise IntentError(f"the program of an intent cannot be a parameter (got {argv[0]!r}): a parameter value must not choose what runs")
+        raise IntentError(
+            f"the program of an intent cannot be a parameter (got {argv[0]!r}): a parameter value must not choose what runs"
+        )
     for element in argv:
         for name, optional in _FIELD.findall(element):
             if optional and element != f"{{{name}?}}":
@@ -93,7 +104,9 @@ def make_intent(
     }
 
 
-def expand(intent: Mapping[str, Any], params: Mapping[str, str] | None = None) -> list[str]:
+def expand(
+    intent: Mapping[str, Any], params: Mapping[str, str] | None = None
+) -> list[str]:
     """The exact argv for ``intent`` with ``params`` filled in.
 
     >>> it = make_intent('sync', argv=['{python}', '-m', 'correspond', 'sync', '{source?}'])
@@ -107,8 +120,12 @@ def expand(intent: Mapping[str, Any], params: Mapping[str, str] | None = None) -
     unknown = sorted(set(given) - set(known))
     if unknown:
         takes = ", ".join(sorted(known)) or "no parameters"
-        raise IntentError(f"the intent {intent['key']!r} takes {takes}; it does not take {', '.join(unknown)}")
-    missing = sorted(name for name, required in known.items() if required and name not in given)
+        raise IntentError(
+            f"the intent {intent['key']!r} takes {takes}; it does not take {', '.join(unknown)}"
+        )
+    missing = sorted(
+        name for name, required in known.items() if required and name not in given
+    )
     if missing:
         raise IntentError(f"the intent {intent['key']!r} needs: {', '.join(missing)}")
     values = {**given, "python": sys.executable}
@@ -128,4 +145,6 @@ def get_intent(key: str, *, root: str | os.PathLike | None = None) -> dict:
         return store[key]
     except KeyError:
         known = ", ".join(store) or "none yet"
-        raise IntentError(f"no intent with the key {key!r} (intents: {known})") from None
+        raise IntentError(
+            f"no intent with the key {key!r} (intents: {known})"
+        ) from None

@@ -134,7 +134,9 @@ class JsonFiles(MutableMapping):
             return default
 
     def __setitem__(self, key: str, value: Any) -> None:
-        write_atomic(self._path(key), json.dumps(value, indent=2, sort_keys=True) + "\n")
+        write_atomic(
+            self._path(key), json.dumps(value, indent=2, sort_keys=True) + "\n"
+        )
 
     def __delitem__(self, key: str) -> None:
         try:
@@ -144,7 +146,11 @@ class JsonFiles(MutableMapping):
 
     def __iter__(self) -> Iterator[str]:
         if self.rootdir.is_dir():
-            yield from sorted(p.stem for p in self.rootdir.glob("*.json") if not p.name.startswith("."))
+            yield from sorted(
+                p.stem
+                for p in self.rootdir.glob("*.json")
+                if not p.name.startswith(".")
+            )
 
     def __len__(self) -> int:
         return sum(1 for _ in self)
@@ -164,7 +170,9 @@ def file_lock(path: str | os.PathLike) -> Iterator[bool]:
     with open(path, "a") as handle:
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:  # taken; any other error (no locks on this file system) is raised
+        except (
+            BlockingIOError
+        ):  # taken; any other error (no locks on this file system) is raised
             yield False
             return
         try:

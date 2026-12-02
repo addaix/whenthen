@@ -40,7 +40,9 @@ class ClockError(WhenthenError, RuntimeError):
     """The clock could not be read or written on this machine."""
 
 
-def tick_spec(*, python: str | None = None, root: str | os.PathLike | None = None) -> dict:
+def tick_spec(
+    *, python: str | None = None, root: str | os.PathLike | None = None
+) -> dict:
     """What a clock must run each minute, in parts: ``argv``, ``env`` and the ``log`` path.
 
     A crontab line joins them into one shell command; a launchd agent or a systemd
@@ -56,19 +58,27 @@ def tick_spec(*, python: str | None = None, root: str | os.PathLike | None = Non
     }
     for text in (*spec["argv"], *spec["env"].values(), spec["log"]):
         if "\n" in text or "\r" in text:
-            raise ClockError("a path with a line break in it cannot be put in a scheduler entry")
+            raise ClockError(
+                "a path with a line break in it cannot be put in a scheduler entry"
+            )
     return spec
 
 
-def tick_command(*, python: str | None = None, root: str | os.PathLike | None = None) -> str:
+def tick_command(
+    *, python: str | None = None, root: str | os.PathLike | None = None
+) -> str:
     """The shell command the cron clock runs each minute.
 
     >>> print(tick_command(python='/usr/bin/python3', root='/data/wt'))
     WHENTHEN_DATA_DIR=/data/wt /usr/bin/python3 -m whenthen tick > /dev/null 2>> /data/wt/clock.log
     """
     spec = tick_spec(python=python, root=root)
-    prefix = "".join(f"{name}={shlex.quote(value)} " for name, value in spec["env"].items())
-    return f"{prefix}{shlex.join(spec['argv'])} > /dev/null 2>> {shlex.quote(spec['log'])}"
+    prefix = "".join(
+        f"{name}={shlex.quote(value)} " for name, value in spec["env"].items()
+    )
+    return (
+        f"{prefix}{shlex.join(spec['argv'])} > /dev/null 2>> {shlex.quote(spec['log'])}"
+    )
 
 
 def marker_for(root: str | os.PathLike | None = None) -> str:
@@ -88,7 +98,9 @@ def marker_for(root: str | os.PathLike | None = None) -> str:
     return f"{MARKER}:{digest}"
 
 
-def cron_line(*, python: str | None = None, root: str | os.PathLike | None = None) -> str:
+def cron_line(
+    *, python: str | None = None, root: str | os.PathLike | None = None
+) -> str:
     """whenthen's crontab line: every minute, the tick command, the marker.
 
     cron turns an unescaped ``%`` into a newline, so each one is escaped.
@@ -143,7 +155,9 @@ class CronClock:
 
     name = "cron"
 
-    def __init__(self, *, python: str | None = None, root: str | os.PathLike | None = None):
+    def __init__(
+        self, *, python: str | None = None, root: str | os.PathLike | None = None
+    ):
         self.python = python or sys.executable
         self.root = root
         self.marker = marker_for(root)
@@ -164,8 +178,14 @@ class CronClock:
 
     def write(self, text: str) -> None:
         """Replace the user's crontab with ``text`` (remove it when ``text`` is empty)."""
-        done = _run(["crontab", "-"], stdin=text) if text.strip() else _run(["crontab", "-r"])
-        if done.returncode != 0 and not (not text.strip() and "no crontab" in done.stderr.lower()):
+        done = (
+            _run(["crontab", "-"], stdin=text)
+            if text.strip()
+            else _run(["crontab", "-r"])
+        )
+        if done.returncode != 0 and not (
+            not text.strip() and "no crontab" in done.stderr.lower()
+        ):
             raise ClockError(f"could not write the crontab: {done.stderr.strip()}")
 
     def line(self) -> str:
@@ -180,14 +200,18 @@ class CronClock:
             return {"clock": self.name, "installed": False, "problem": str(e)}
         status = {"clock": self.name, "installed": found is not None, "line": found}
         if found is not None and found != self.line():
-            status["note"] = "the installed line differs from the one this environment would write; `whenthen clock install` refreshes it"
+            status["note"] = (
+                "the installed line differs from the one this environment would write; `whenthen clock install` refreshes it"
+            )
         return status
 
     def install(self) -> dict:
         """Add or refresh the line. Idempotent; every other crontab line is kept."""
         current = self.read()
         wanted = self.line()
-        action = "unchanged" if find_line(current, self.marker) == wanted else "installed"
+        action = (
+            "unchanged" if find_line(current, self.marker) == wanted else "installed"
+        )
         if action == "installed":
             self.write(with_line(current, wanted, self.marker))
         return {"clock": self.name, "installed": True, "line": wanted, "action": action}
@@ -198,20 +222,32 @@ class CronClock:
         had = find_line(current, self.marker) is not None
         if had:
             self.write(without_line(current, self.marker))
-        return {"clock": self.name, "installed": False, "action": "removed" if had else "unchanged"}
+        return {
+            "clock": self.name,
+            "installed": False,
+            "action": "removed" if had else "unchanged",
+        }
 
 
 def _run(argv: list[str], *, stdin: str | None = None) -> subprocess.CompletedProcess:
     """Run ``argv`` capturing text; a missing tool is exit 127, not an exception."""
     if shutil.which(argv[0]) is None:
-        return subprocess.CompletedProcess(argv, _NO_SUCH_TOOL, "", f"{argv[0]}: not found")
+        return subprocess.CompletedProcess(
+            argv, _NO_SUCH_TOOL, "", f"{argv[0]}: not found"
+        )
     # surrogateescape: a crontab holding a byte that is not UTF-8 is read without an
     # error and written back byte for byte.
     done = subprocess.run(
-        argv, input=None if stdin is None else stdin.encode("utf-8", "surrogateescape"), capture_output=True, check=False
+        argv,
+        input=None if stdin is None else stdin.encode("utf-8", "surrogateescape"),
+        capture_output=True,
+        check=False,
     )
     return subprocess.CompletedProcess(
-        argv, done.returncode, done.stdout.decode("utf-8", "surrogateescape"), done.stderr.decode("utf-8", "replace")
+        argv,
+        done.returncode,
+        done.stdout.decode("utf-8", "surrogateescape"),
+        done.stderr.decode("utf-8", "replace"),
     )
 
 

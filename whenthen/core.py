@@ -133,7 +133,9 @@ def get_job(name: str, *, root: str | os.PathLike | None = None) -> Job:
 # --------------------------------------------------------------------------- the task
 
 
-def resolve_program(program: str, *, path: str | None = None, cwd: str | None = None) -> str:
+def resolve_program(
+    program: str, *, path: str | None = None, cwd: str | None = None
+) -> str:
     """The absolute path of ``program``, looked up on ``path`` as the scheduler would.
 
     A job stores an absolute program path because the process that fires it has a
@@ -142,7 +144,11 @@ def resolve_program(program: str, *, path: str | None = None, cwd: str | None = 
     """
     expanded = os.path.expanduser(program)
     if os.sep in expanded:
-        candidate = Path(expanded) if os.path.isabs(expanded) else Path(cwd or os.getcwd()) / expanded
+        candidate = (
+            Path(expanded)
+            if os.path.isabs(expanded)
+            else Path(cwd or os.getcwd()) / expanded
+        )
         if candidate.is_file() and os.access(candidate, os.X_OK):
             # abspath, never resolve(): following the symlink of a virtual environment's
             # python lands on the base interpreter, which has none of its packages.
@@ -248,11 +254,17 @@ def make_job(
     now = now or _now()
     check_name(name, what="job name")
     if overlap not in OVERLAP_POLICIES:
-        raise JobError(f"overlap must be one of {', '.join(OVERLAP_POLICIES)}; got {overlap!r}")
+        raise JobError(
+            f"overlap must be one of {', '.join(OVERLAP_POLICIES)}; got {overlap!r}"
+        )
     if task.get("kind") != "command" or not task.get("argv"):
-        raise JobError("this version runs one kind of task: a command (a program and its arguments)")
+        raise JobError(
+            "this version runs one kind of task: a command (a program and its arguments)"
+        )
     if triggers.finished(trigger, state={}, since=now):
-        raise JobError(f"this trigger never fires after now: {triggers.describe(trigger)}")
+        raise JobError(
+            f"this trigger never fires after now: {triggers.describe(trigger)}"
+        )
     for label, value in (("timeout", timeout_s), ("grace", misfire_grace_s)):
         if value is not None and value <= 0:
             raise JobError(f"the {label} must be a positive number of seconds")
@@ -260,7 +272,11 @@ def make_job(
         "name": name,
         "trigger": dict(trigger),
         "task": dict(task),
-        "policy": {"overlap": overlap, "timeout_s": timeout_s, "misfire_grace_s": misfire_grace_s},
+        "policy": {
+            "overlap": overlap,
+            "timeout_s": timeout_s,
+            "misfire_grace_s": misfire_grace_s,
+        },
         "paused": False,
         "created_at": _iso(now),
         "machine": socket.gethostname(),
@@ -279,7 +295,9 @@ def refuse_inside_a_run(what: str) -> None:
     user can always write the files directly.
     """
     if os.environ.get(FIRE_ENV):
-        raise JobError(f"a scheduled run may not {what}: this process was started by whenthen itself")
+        raise JobError(
+            f"a scheduled run may not {what}: this process was started by whenthen itself"
+        )
 
 
 def file_sha256(path: str | os.PathLike) -> str:
@@ -287,12 +305,16 @@ def file_sha256(path: str | os.PathLike) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def put_job(job: Job, *, replace: bool = False, root: str | os.PathLike | None = None) -> Job:
+def put_job(
+    job: Job, *, replace: bool = False, root: str | os.PathLike | None = None
+) -> Job:
     """Store ``job``. Refuses a name that exists unless ``replace``; refuses inside a run."""
     refuse_inside_a_run("add or change jobs")
     jobs = jobs_store(root)
     if job["name"] in jobs and not replace:
-        raise JobError(f"a job named {job['name']!r} exists; remove it first, or replace it on purpose")
+        raise JobError(
+            f"a job named {job['name']!r} exists; remove it first, or replace it on purpose"
+        )
     jobs[job["name"]] = job
     _forget_state(job["name"], root)  # a replaced job starts its schedule afresh
     return job
@@ -315,7 +337,13 @@ def remove_job(name: str, *, root: str | os.PathLike | None = None) -> Path:
     return kept
 
 
-def set_paused(name: str, paused: bool, *, root: str | os.PathLike | None = None, now: datetime | None = None) -> Job:
+def set_paused(
+    name: str,
+    paused: bool,
+    *,
+    root: str | os.PathLike | None = None,
+    now: datetime | None = None,
+) -> Job:
     """Pause or resume a job. Resuming does not replay what was missed while paused."""
     refuse_inside_a_run("pause or resume jobs")
     job = get_job(name, root=root)
@@ -323,7 +351,10 @@ def set_paused(name: str, paused: bool, *, root: str | os.PathLike | None = None
     jobs_store(root)[name] = job
     if not paused:
         state = state_store(root)
-        state[name] = {**triggers.skip_to(job["trigger"], state.get(name) or {}, now or _now()), "note": "resumed"}
+        state[name] = {
+            **triggers.skip_to(job["trigger"], state.get(name) or {}, now or _now()),
+            "note": "resumed",
+        }
     return job
 
 
@@ -331,7 +362,9 @@ def _since(job: Mapping) -> datetime:
     return triggers.instant(job["created_at"])
 
 
-def next_run(job: Mapping, *, root: str | os.PathLike | None = None, now: datetime | None = None) -> datetime | None:
+def next_run(
+    job: Mapping, *, root: str | os.PathLike | None = None, now: datetime | None = None
+) -> datetime | None:
     """The first occurrence not yet handled (``None`` if paused, finished, or not forecastable).
 
     It can be in the past: an occurrence that came due while the machine slept is
@@ -341,20 +374,30 @@ def next_run(job: Mapping, *, root: str | os.PathLike | None = None, now: dateti
     if job.get("paused"):
         return None
     state = state_store(root).get(job["name"]) or {}
-    return triggers.first_unhandled(job["trigger"], state=state, since=_since(job), now=now)
+    return triggers.first_unhandled(
+        job["trigger"], state=state, since=_since(job), now=now
+    )
 
 
-def job_state(job: Mapping, *, root: str | os.PathLike | None = None, now: datetime | None = None) -> str:
+def job_state(
+    job: Mapping, *, root: str | os.PathLike | None = None, now: datetime | None = None
+) -> str:
     """``paused``, ``done`` (it will never fire again), ``waiting`` (for an event) or ``active``."""
     if job.get("paused"):
         return "paused"
     if not triggers.can_forecast(job["trigger"]):
         return "waiting"
     state = state_store(root).get(job["name"]) or {}
-    return "done" if triggers.finished(job["trigger"], state=state, since=_since(job), now=now) else "active"
+    return (
+        "done"
+        if triggers.finished(job["trigger"], state=state, since=_since(job), now=now)
+        else "active"
+    )
 
 
-def unstarted(job: Mapping, *, root: str | os.PathLike | None = None, now: datetime | None = None) -> dict | None:
+def unstarted(
+    job: Mapping, *, root: str | os.PathLike | None = None, now: datetime | None = None
+) -> dict | None:
     """The occurrence the tick claimed for ``job`` that never got a run record, if any.
 
     The tick claims an occurrence, then starts its run in another process. If that
@@ -365,7 +408,11 @@ def unstarted(job: Mapping, *, root: str | os.PathLike | None = None, now: datet
     if not key or not claimed or _record_path(job["name"], key, root).exists():
         return None
     age = ((now or _now()) - triggers.instant(claimed)).total_seconds()
-    return {"job": job["name"], "occurrence": key, "claimed_at": claimed} if age > UNSTARTED_SECONDS else None
+    return (
+        {"job": job["name"], "occurrence": key, "claimed_at": claimed}
+        if age > UNSTARTED_SECONDS
+        else None
+    )
 
 
 def _alive(pid: Any) -> bool:
@@ -383,13 +430,21 @@ def _alive(pid: Any) -> bool:
 
 def _in_flight(record: Mapping) -> bool:
     """Whether a run record marked ``started`` is a run still going on this machine."""
-    return record.get("status") == "started" and record.get("machine") == socket.gethostname() and _alive(record.get("pid"))
+    return (
+        record.get("status") == "started"
+        and record.get("machine") == socket.gethostname()
+        and _alive(record.get("pid"))
+    )
 
 
 def running(name: str, *, root: str | os.PathLike | None = None) -> dict | None:
     """The record of a run of ``name`` that is going on right now, if there is one."""
     folder = runs_dir(name, root)
-    paths = sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True) if folder.is_dir() else []
+    paths = (
+        sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+        if folder.is_dir()
+        else []
+    )
     for path in paths[:20]:
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
@@ -448,7 +503,12 @@ def tick(
     """
     now = now or _now()
     spawn = spawn or _spawn_fire
-    result: dict[str, Any] = {"ticked_at": _iso(now), "fired": [], "missed": [], "errors": []}
+    result: dict[str, Any] = {
+        "ticked_at": _iso(now),
+        "fired": [],
+        "missed": [],
+        "errors": [],
+    }
     with file_lock(lock_path(root, "tick")) as mine:
         if not mine:
             return {**result, "skipped": "another tick is running"}
@@ -463,16 +523,37 @@ def tick(
                 if lost and (before or {}).get("respawns", 0) < MAX_RESPAWNS:
                     # Claimed, and its run never came up (or found the job busy): start it again.
                     # `fire` refuses a key that has a record, so this cannot run it twice.
-                    state[name] = {**before, "claimed_at": _iso(now), "respawns": before.get("respawns", 0) + 1}
-                    again = {"job": name, "key": lost["occurrence"], "scheduled_for": before.get("last_occurrence"), "coalesced": False}
+                    state[name] = {
+                        **before,
+                        "claimed_at": _iso(now),
+                        "respawns": before.get("respawns", 0) + 1,
+                    }
+                    again = {
+                        "job": name,
+                        "key": lost["occurrence"],
+                        "scheduled_for": before.get("last_occurrence"),
+                        "coalesced": False,
+                    }
                     spawn(again, root=root)
-                    result["fired"].append({"job": name, "occurrence": lost["occurrence"], "respawned": True})
+                    result["fired"].append(
+                        {
+                            "job": name,
+                            "occurrence": lost["occurrence"],
+                            "respawned": True,
+                        }
+                    )
                     continue
-                found = triggers.due(job["trigger"], state=before or {}, since=_since(job), now=now)
+                found = triggers.due(
+                    job["trigger"], state=before or {}, since=_since(job), now=now
+                )
                 if found is None:
                     continue
                 recurring = triggers.kind_of(job["trigger"]).recurring
-                if not recurring and job["policy"].get("overlap", "skip") == "skip" and running(name, root=root):
+                if (
+                    not recurring
+                    and job["policy"].get("overlap", "skip") == "skip"
+                    and running(name, root=root)
+                ):
                     continue  # a one-off is the whole job: it waits for the run in progress, it is not skipped
                 key, when = found.key, found.scheduled_for
                 state[name] = {**found.state, "last_key": key, "claimed_at": _iso(now)}
@@ -487,25 +568,46 @@ def tick(
                     _prune(name, keep=DFLT_KEEP_RUNS, root=root)
                     result["missed"].append({"job": name, "occurrence": key})
                     continue
-                occurrence = {"job": name, "key": key, "scheduled_for": _iso(when) if when else None, "coalesced": found.coalesced}
+                occurrence = {
+                    "job": name,
+                    "key": key,
+                    "scheduled_for": _iso(when) if when else None,
+                    "coalesced": found.coalesced,
+                }
                 try:
                     spawn(occurrence, root=root)
-                except Exception:  # not started: give the occurrence back so the next tick retries it
+                except (
+                    Exception
+                ):  # not started: give the occurrence back so the next tick retries it
                     if before is None:
                         _forget_state(name, root)
                     else:
                         state[name] = before
                     raise
-                result["fired"].append({"job": name, "occurrence": key, "late_s": round(late), "coalesced": found.coalesced})
+                result["fired"].append(
+                    {
+                        "job": name,
+                        "occurrence": key,
+                        "late_s": round(late),
+                        "coalesced": found.coalesced,
+                    }
+                )
             except Exception as e:  # one unreadable job must not stop the others
-                result["errors"].append({"job": name, "error": f"{type(e).__name__}: {e}"})
+                result["errors"].append(
+                    {"job": name, "error": f"{type(e).__name__}: {e}"}
+                )
         stamp = {"last_tick": _iso(now), "errors": result["errors"]}
         write_atomic(heartbeat_path(root), json.dumps(stamp) + "\n")
         _trim(clock_log_path(root))
     return result
 
 
-def _trim(path: Path, *, limit: int = MAX_CLOCK_LOG_BYTES, keep: int = MAX_CLOCK_LOG_BYTES // 10) -> None:
+def _trim(
+    path: Path,
+    *,
+    limit: int = MAX_CLOCK_LOG_BYTES,
+    keep: int = MAX_CLOCK_LOG_BYTES // 10,
+) -> None:
     """Keep a log from growing without bound: past ``limit``, keep only its last ``keep`` bytes."""
     try:
         if path.stat().st_size <= limit:
@@ -553,7 +655,10 @@ def _record_path(name: str, occurrence: str, root) -> Path:
 
 
 def _write_record(name: str, occurrence: str, record: Mapping, *, root) -> None:
-    write_atomic(_record_path(name, occurrence, root), json.dumps(record, indent=2, sort_keys=True) + "\n")
+    write_atomic(
+        _record_path(name, occurrence, root),
+        json.dumps(record, indent=2, sort_keys=True) + "\n",
+    )
 
 
 def _claim(name: str, occurrence: str, record: Mapping, *, root) -> bool:
@@ -605,7 +710,9 @@ def _stoppable():
         signal.signal(signal.SIGTERM, previous)
 
 
-def _run_command(task: Mapping, env: Mapping[str, str], log_path: Path, timeout_s: float | None) -> tuple[str, int | None, str]:
+def _run_command(
+    task: Mapping, env: Mapping[str, str], log_path: Path, timeout_s: float | None
+) -> tuple[str, int | None, str]:
     """Run the task; return ``(status, exit_code, detail)``. Output goes to the log."""
     cwd = task.get("cwd") or env.get("HOME")
     if cwd and not os.path.isdir(cwd):
@@ -624,17 +731,28 @@ def _run_command(task: Mapping, env: Mapping[str, str], log_path: Path, timeout_
             code = process.wait(timeout=timeout_s)
         except subprocess.TimeoutExpired:
             _stop(process)
-            return "timeout", None, f"stopped after {triggers.format_duration(timeout_s)}"
+            return (
+                "timeout",
+                None,
+                f"stopped after {triggers.format_duration(timeout_s)}",
+            )
         except (KeyboardInterrupt, _Stopped):
             _stop(process)
-            return "interrupted", None, "whenthen was told to stop while the task ran, and stopped the task"
+            return (
+                "interrupted",
+                None,
+                "whenthen was told to stop while the task ran, and stopped the task",
+            )
     return ("ok" if code == 0 else "failed"), code, ""
 
 
 def _group_gone(pgid: int) -> bool:
     try:
         os.killpg(pgid, 0)
-    except (ProcessLookupError, PermissionError):  # nobody left (or only what is not ours)
+    except (
+        ProcessLookupError,
+        PermissionError,
+    ):  # nobody left (or only what is not ours)
         return True
     return False
 
@@ -703,7 +821,13 @@ def fire(
     key = occurrence or f"manual-{triggers.key_of(started)}-{secrets.token_hex(3)}"
     if job.get("paused") and source != "manual":
         # Not recorded: the key is not used up, so the same event can be sent again after a resume.
-        return {"job": name, "occurrence": key, "status": "paused", "recorded": False, "detail": "the job is paused: nothing was run"}
+        return {
+            "job": name,
+            "occurrence": key,
+            "status": "paused",
+            "recorded": False,
+            "detail": "the job is paused: nothing was run",
+        }
     record_path = _record_path(name, key, root)
     log_path = record_path.with_suffix(".log")
     record: dict[str, Any] = {
@@ -721,9 +845,16 @@ def fire(
         "log": str(log_path),
     }
     if scheduled_for:
-        record["late_s"] = round((started - triggers.instant(scheduled_for)).total_seconds())
+        record["late_s"] = round(
+            (started - triggers.instant(scheduled_for)).total_seconds()
+        )
     if not _claim(name, key, record, root=root):
-        return {"job": name, "occurrence": key, "status": "duplicate", "detail": "this occurrence already has a run record"}
+        return {
+            "job": name,
+            "occurrence": key,
+            "status": "duplicate",
+            "detail": "this occurrence already has a run record",
+        }
 
     def finish(status: str, **more: Any) -> dict:
         record.update(status=status, **more)
@@ -737,8 +868,16 @@ def fire(
                     # A one-off or an event is not skipped because the job was busy: give the
                     # key back, so the tick (or the event's sender) can fire it again.
                     record_path.unlink(missing_ok=True)
-                    return {"job": name, "occurrence": key, "status": "busy", "recorded": False, "detail": "the previous run is still going: fire this occurrence again later"}
-                return finish("skipped_overlap", detail="the previous run is still going")
+                    return {
+                        "job": name,
+                        "occurrence": key,
+                        "status": "busy",
+                        "recorded": False,
+                        "detail": "the previous run is still going: fire this occurrence again later",
+                    }
+                return finish(
+                    "skipped_overlap", detail="the previous run is still going"
+                )
             clock = time.monotonic()
             changed = _script_changed(job["task"])
             if changed:
@@ -746,8 +885,14 @@ def fire(
             try:
                 env = task_environment(job["task"], name=name, occurrence=key)
             except (OSError, ValueError) as e:
-                return finish("error", exit_code=None, detail=f"could not read the environment file: {getattr(e, 'strerror', None) or e}")
-            status, code, detail = _run_command(job["task"], env, log_path, job["policy"].get("timeout_s"))
+                return finish(
+                    "error",
+                    exit_code=None,
+                    detail=f"could not read the environment file: {getattr(e, 'strerror', None) or e}",
+                )
+            status, code, detail = _run_command(
+                job["task"], env, log_path, job["policy"].get("timeout_s")
+            )
             return finish(
                 status,
                 exit_code=code,
@@ -757,16 +902,26 @@ def fire(
                 last_line=_tail(log_path),
             )
     except _Stopped:
-        return finish("interrupted", detail="whenthen was told to stop before the task ended")
-    except Exception as e:  # whatever went wrong, the record must say so rather than stay "started"
-        return finish("error", exit_code=None, detail=f"whenthen could not run the task: {type(e).__name__}: {e}")
+        return finish(
+            "interrupted", detail="whenthen was told to stop before the task ended"
+        )
+    except (
+        Exception
+    ) as e:  # whatever went wrong, the record must say so rather than stay "started"
+        return finish(
+            "error",
+            exit_code=None,
+            detail=f"whenthen could not run the task: {type(e).__name__}: {e}",
+        )
     finally:
         _prune(name, keep=keep_runs, root=root)
 
 
 def _prune(name: str, *, keep: int, root) -> None:
     """Drop the oldest run records (and logs) beyond ``keep``."""
-    records = sorted(runs_dir(name, root).glob("*.json"), key=lambda p: p.stat().st_mtime)
+    records = sorted(
+        runs_dir(name, root).glob("*.json"), key=lambda p: p.stat().st_mtime
+    )
     for old in records[: max(0, len(records) - keep)]:
         for path in (old, old.with_suffix(".log")):
             try:
@@ -778,10 +933,16 @@ def _prune(name: str, *, keep: int, root) -> None:
 # ------------------------------------------------------------------------ the reading
 
 
-def runs(name: str, *, limit: int = 10, root: str | os.PathLike | None = None) -> list[dict]:
+def runs(
+    name: str, *, limit: int = 10, root: str | os.PathLike | None = None
+) -> list[dict]:
     """A job's latest run records, newest first."""
     folder = runs_dir(name, root)
-    paths = sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True) if folder.is_dir() else []
+    paths = (
+        sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+        if folder.is_dir()
+        else []
+    )
     found = []
     for path in paths[:limit]:
         try:
@@ -790,7 +951,9 @@ def runs(name: str, *, limit: int = 10, root: str | os.PathLike | None = None) -
             continue
         if record.get("status") == "started" and not _in_flight(record):
             record["status"] = "interrupted"
-            record["detail"] = "the run started and left no result: it was killed, or the machine went down"
+            record["detail"] = (
+                "the run started and left no result: it was killed, or the machine went down"
+            )
         found.append(record)
     return found
 
@@ -804,7 +967,11 @@ def failures_in_a_row(records: list[Mapping], *, since: str | None = None) -> in
     floor = triggers.instant(since) if since else None
     count = 0
     for record in records:
-        if floor and record.get("started_at") and triggers.instant(record["started_at"]) < floor:
+        if (
+            floor
+            and record.get("started_at")
+            and triggers.instant(record["started_at"]) < floor
+        ):
             break
         if record.get("status") in FAILED_STATUSES:
             count += 1
@@ -813,7 +980,9 @@ def failures_in_a_row(records: list[Mapping], *, since: str | None = None) -> in
     return count
 
 
-def clock_heartbeat(*, root: str | os.PathLike | None = None, now: datetime | None = None) -> dict:
+def clock_heartbeat(
+    *, root: str | os.PathLike | None = None, now: datetime | None = None
+) -> dict:
     """When the tick last ran, and whether that is too long ago."""
     path = heartbeat_path(root)
     try:

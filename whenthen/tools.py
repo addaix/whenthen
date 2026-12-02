@@ -55,7 +55,9 @@ def _clock_for(clock: Any, root) -> Any:
     if clock is None or isinstance(clock, str):
         name = clock or DFLT_CLOCK
         if name not in CLOCKS:
-            raise core.JobError(f"no clock named {name!r}; this version has: {', '.join(sorted(CLOCKS))}")
+            raise core.JobError(
+                f"no clock named {name!r}; this version has: {', '.join(sorted(CLOCKS))}"
+            )
         return CLOCKS[name](root=root)
     return clock
 
@@ -95,7 +97,11 @@ def _when_text(when: datetime | None, now: datetime) -> str | None:
     if when is None:
         return None
     gap = (when - now).total_seconds()
-    relative = f"in {triggers.format_duration(gap)}" if gap >= 0 else f"{triggers.format_duration(gap)} ago"
+    relative = (
+        f"in {triggers.format_duration(gap)}"
+        if gap >= 0
+        else f"{triggers.format_duration(gap)} ago"
+    )
     return f"{triggers.format_instant(when)} ({relative})"
 
 
@@ -103,7 +109,11 @@ def _echo(job: dict, upcoming: list[datetime], now: datetime) -> str:
     """The one line a person checks before trusting a job."""
     text = f"{job['name']}: runs `{core.describe_task(job['task'])}` "
     if not triggers.can_forecast(job["trigger"]):
-        return text + triggers.describe(job["trigger"]) + f": `whenthen fire {job['name']} --occurrence <unique id>`."
+        return (
+            text
+            + triggers.describe(job["trigger"])
+            + f": `whenthen fire {job['name']} --occurrence <unique id>`."
+        )
     if not upcoming:
         return text + triggers.describe(job["trigger"]) + "; it will not fire again."
     if job["trigger"].get("kind") == "at":
@@ -115,9 +125,16 @@ def _echo(job: dict, upcoming: list[datetime], now: datetime) -> str:
     return text + "."
 
 
-def _task_argv(*, command, intent, script, call, params, root) -> tuple[list[str], str | None, str | None]:
+def _task_argv(
+    *, command, intent, script, call, params, root
+) -> tuple[list[str], str | None, str | None]:
     """The argv for the one task form given, the intent's working directory, a stored script's hash."""
-    forms = {"--command": command, "--intent": intent, "--script": script, "--call": call}
+    forms = {
+        "--command": command,
+        "--intent": intent,
+        "--script": script,
+        "--call": call,
+    }
     given = [flag for flag, value in forms.items() if value]
     if len(given) != 1:
         raise core.JobError(
@@ -125,7 +142,9 @@ def _task_argv(*, command, intent, script, call, params, root) -> tuple[list[str
             + (f" (got {', '.join(given)})" if given else " (got none)")
         )
     if params and not (intent or call):
-        raise core.JobError("--param goes with --intent (its parameters) or --call (keyword arguments)")
+        raise core.JobError(
+            "--param goes with --intent (its parameters) or --call (keyword arguments)"
+        )
     if command:
         return shlex.split(command), None, None
     if intent:
@@ -135,16 +154,28 @@ def _task_argv(*, command, intent, script, call, params, root) -> tuple[list[str
         name, *rest = shlex.split(script)
         path = scripts_dir(root) / check_name(name, what="script name")
         if not path.is_file():
-            raise core.JobError(f"no script named {name!r}; store it first with `whenthen script-put {name} --from <file>`")
+            raise core.JobError(
+                f"no script named {name!r}; store it first with `whenthen script-put {name} --from <file>`"
+            )
         return [str(path), *rest], None, core.file_sha256(path)
-    _resolve(call)  # a misspelt name fails here; add() then checks it where the job will run
+    _resolve(
+        call
+    )  # a misspelt name fails here; add() then checks it where the job will run
     argv = [sys.executable, "-m", "whenthen", "call", call]
-    return argv + (["--kwargs", json.dumps(params, sort_keys=True)] if params else []), None, None
+    return (
+        argv + (["--kwargs", json.dumps(params, sort_keys=True)] if params else []),
+        None,
+        None,
+    )
 
 
 def _shell_warnings(argv: list[str]) -> list[str]:
     """Say so when a command looks written for a shell: it is not run by one."""
-    odd = [a for a in argv[1:] if a in _SHELL_WORDS or a.startswith(("$", "~")) or "$(" in a or "`" in a]
+    odd = [
+        a
+        for a in argv[1:]
+        if a in _SHELL_WORDS or a.startswith(("$", "~")) or "$(" in a or "`" in a
+    ]
     if not odd:
         return []
     return [
@@ -163,7 +194,9 @@ def _check_call_where_it_runs(ref: str, task: dict) -> None:
     try:
         env = core.task_environment(task, name="check", occurrence="check")
     except (OSError, ValueError):
-        env = core.task_environment({**task, "env_file": None}, name="check", occurrence="check")
+        env = core.task_environment(
+            {**task, "env_file": None}, name="check", occurrence="check"
+        )
     cwd = task.get("cwd") or env.get("HOME")
     try:
         done = subprocess.run(
@@ -172,7 +205,9 @@ def _check_call_where_it_runs(ref: str, task: dict) -> None:
             timeout=CALL_CHECK_TIMEOUT_S, check=False,
         )  # fmt: skip
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise core.JobError(f"could not check {ref!r} where the job will run: {e}") from e
+        raise core.JobError(
+            f"could not check {ref!r} where the job will run: {e}"
+        ) from e
     if done.returncode != 0:
         why = (done.stderr.strip().splitlines() or ["no reason given"])[-1]
         raise core.JobError(
@@ -231,9 +266,20 @@ def add(
     """
     now = _now()
     params = _pairs(param, what="--param")
-    argv, intent_cwd, script_hash = _task_argv(command=command, intent=intent, script=script, call=call, params=params, root=root)
-    task = core.command_task(argv, cwd=cwd or intent_cwd, env=_pairs(env, what="--env"), env_file=env_file)
-    if script_hash:  # the job runs this script and no other: fire() refuses a changed one
+    argv, intent_cwd, script_hash = _task_argv(
+        command=command,
+        intent=intent,
+        script=script,
+        call=call,
+        params=params,
+        root=root,
+    )
+    task = core.command_task(
+        argv, cwd=cwd or intent_cwd, env=_pairs(env, what="--env"), env_file=env_file
+    )
+    if (
+        script_hash
+    ):  # the job runs this script and no other: fire() refuses a changed one
         task["script_sha256"] = script_hash
     if call:
         _check_call_where_it_runs(call, task)
@@ -247,7 +293,9 @@ def add(
         task=task,
         overlap=overlap,
         timeout_s=triggers.parse_duration(timeout).total_seconds() if timeout else None,
-        misfire_grace_s=triggers.parse_duration(grace).total_seconds() if grace else None,
+        misfire_grace_s=triggers.parse_duration(grace).total_seconds()
+        if grace
+        else None,
         source=source,
         quote=quote,
         intent=intent,
@@ -266,7 +314,9 @@ def add(
     core.put_job(job, replace=replace, root=root)
     result["registered"] = True
     try:
-        if triggers.can_forecast(trigger):  # a job that waits for an event needs no clock
+        if triggers.can_forecast(
+            trigger
+        ):  # a job that waits for an event needs no clock
             result["clock"] = _clock_for(clock, root).install()
     except ClockError as e:
         result["clock"] = {"installed": False, "problem": str(e)}
@@ -285,7 +335,13 @@ def _read_jobs(root) -> tuple[list[dict], list[dict]]:
             core.describe_task(job["task"])
             good.append(job)
         except Exception as e:  # a damaged record must not hide the others
-            unreadable.append({"name": name, "state": "unreadable", "error": f"{type(e).__name__}: {e}"})
+            unreadable.append(
+                {
+                    "name": name,
+                    "state": "unreadable",
+                    "error": f"{type(e).__name__}: {e}",
+                }
+            )
     return good, unreadable
 
 
@@ -298,7 +354,9 @@ def _summary(job: dict, *, root, now: datetime) -> dict:
         "state": state,
         "when": triggers.describe(job["trigger"]),
         "next": _when_text(nxt, now),
-        "last": f"{latest[0]['status']} at {latest[0].get('started_at') or latest[0].get('scheduled_for')}" if latest else None,
+        "last": f"{latest[0]['status']} at {latest[0].get('started_at') or latest[0].get('scheduled_for')}"
+        if latest
+        else None,
         "command": core.describe_task(job["task"]),
     }
 
@@ -316,7 +374,11 @@ def show(name: str, *, root: str | None = None) -> dict:
     now = _now()
     job = core.get_job(name, root=root)
     nxt = core.next_run(job, root=root, now=now)
-    upcoming = [nxt, *triggers.upcoming(job["trigger"], after=max(nxt, now), count=2)] if nxt else []
+    upcoming = (
+        [nxt, *triggers.upcoming(job["trigger"], after=max(nxt, now), count=2)]
+        if nxt
+        else []
+    )
     return {
         **_summary(job, root=root, now=now),
         "echo": _echo(job, upcoming, now),
@@ -358,19 +420,41 @@ def runs(name: str, *, limit: int = 10, root: str | None = None) -> list[dict]:
     return core.runs(name, limit=limit, root=root)
 
 
-def log(name: str, *, occurrence: str | None = None, lines: int = 40, root: str | None = None) -> dict:
+def log(
+    name: str,
+    *,
+    occurrence: str | None = None,
+    lines: int = 40,
+    root: str | None = None,
+) -> dict:
     """The end of a run's log (the latest run, or the one with ``occurrence``)."""
     records = core.runs(name, limit=200, root=root)
     wanted = [r for r in records if occurrence in (None, r["occurrence"])]
-    chosen = next((r for r in wanted if r.get("log") and Path(r["log"]).is_file()), None)
+    chosen = next(
+        (r for r in wanted if r.get("log") and Path(r["log"]).is_file()), None
+    )
     if chosen is None:
-        why = f"; the latest is {wanted[0]['status']!r}, which ran nothing" if wanted else ""
+        why = (
+            f"; the latest is {wanted[0]['status']!r}, which ran nothing"
+            if wanted
+            else ""
+        )
         raise core.JobError(f"no run with a log found for {name!r}{why}")
     try:
-        text = Path(chosen["log"]).read_text(encoding="utf-8", errors="replace").splitlines()[-lines:]
+        text = (
+            Path(chosen["log"])
+            .read_text(encoding="utf-8", errors="replace")
+            .splitlines()[-lines:]
+        )
     except OSError:
         text = []
-    return {"job": name, "occurrence": chosen["occurrence"], "status": chosen["status"], "log": chosen["log"], "lines": text}
+    return {
+        "job": name,
+        "occurrence": chosen["occurrence"],
+        "status": chosen["status"],
+        "log": chosen["log"],
+        "lines": text,
+    }
 
 
 def status(*, root: str | None = None, clock: Any = None) -> dict:
@@ -393,34 +477,65 @@ def status(*, root: str | None = None, clock: Any = None) -> dict:
         )
     elif installed.get("installed") and beat["stale"]:
         since = f"since {beat['last_tick']}" if beat["last_tick"] else "yet"
-        problems.append(f"the clock is installed but has not ticked {since}: check that the scheduler is running (`whenthen clock`)")
+        problems.append(
+            f"the clock is installed but has not ticked {since}: check that the scheduler is running (`whenthen clock`)"
+        )
     for row in unreadable:
-        problems.append(f"{row['name']}: this job's record cannot be read or evaluated ({row['error']}); it will not run. Add it again with --replace, or remove its file")
+        problems.append(
+            f"{row['name']}: this job's record cannot be read or evaluated ({row['error']}); it will not run. Add it again with --replace, or remove its file"
+        )
     known = {row["name"] for row in unreadable}
     for error in beat.get("tick_errors", []):
         if error.get("job") not in known:
-            problems.append(f"{error.get('job')}: the last tick could not start this job ({error.get('error')})")
+            problems.append(
+                f"{error.get('job')}: the last tick could not start this job ({error.get('error')})"
+            )
     failing, overdue = [], []
     for job in jobs:
         records = core.runs(job["name"], limit=10, root=root)
         streak = core.failures_in_a_row(records, since=job.get("created_at"))
         if streak:
-            failing.append({"name": job["name"], "failures_in_a_row": streak, "last": records[0]["status"], "last_line": records[0].get("last_line", "")})
-            problems.append(f"{job['name']}: the last {streak} run(s) failed ({records[0]['status']}): `whenthen log {job['name']}`")
+            failing.append(
+                {
+                    "name": job["name"],
+                    "failures_in_a_row": streak,
+                    "last": records[0]["status"],
+                    "last_line": records[0].get("last_line", ""),
+                }
+            )
+            problems.append(
+                f"{job['name']}: the last {streak} run(s) failed ({records[0]['status']}): `whenthen log {job['name']}`"
+            )
         if records and records[0]["status"] == "missed":
-            problems.append(f"{job['name']}: the latest occurrence was not run ({records[0].get('detail', 'missed')}): `whenthen run {job['name']}` to run it now")
+            problems.append(
+                f"{job['name']}: the latest occurrence was not run ({records[0].get('detail', 'missed')}): `whenthen run {job['name']}` to run it now"
+            )
         lost = core.unstarted(job, root=root, now=now)
         if lost:
-            problems.append(f"{job['name']}: the occurrence {lost['occurrence']} was claimed at {lost['claimed_at']} and its run never started: read the end of the clock log, then `whenthen run {job['name']}`")
+            problems.append(
+                f"{job['name']}: the occurrence {lost['occurrence']} was claimed at {lost['claimed_at']} and its run never started: read the end of the clock log, then `whenthen run {job['name']}`"
+            )
         nxt = None if job.get("paused") else core.next_run(job, root=root, now=now)
         if nxt is not None and (now - nxt).total_seconds() > OVERDUE_SECONDS:
-            overdue.append({"name": job["name"], "due": nxt.isoformat(timespec="seconds")})
-            problems.append(f"{job['name']}: due {triggers.format_duration((now - nxt).total_seconds())} ago and not run")
+            overdue.append(
+                {"name": job["name"], "due": nxt.isoformat(timespec="seconds")}
+            )
+            problems.append(
+                f"{job['name']}: due {triggers.format_duration((now - nxt).total_seconds())} ago and not run"
+            )
     return {
         "ok": not problems,
         "problems": problems,
         "clock": {**installed, **beat},
-        "jobs": {"total": len(jobs) + len(unreadable), "active": len(active), "paused": sum(1 for j in jobs if j.get("paused")), "waiting_for_an_event": sum(1 for j in jobs if core.job_state(j, root=root) == "waiting"), "unreadable": len(unreadable)},
+        "jobs": {
+            "total": len(jobs) + len(unreadable),
+            "active": len(active),
+            "paused": sum(1 for j in jobs if j.get("paused")),
+            "waiting_for_an_event": sum(
+                1 for j in jobs if core.job_state(j, root=root) == "waiting"
+            ),
+            "unreadable": len(unreadable),
+        },
         "failing": failing,
         "overdue": overdue,
     }
@@ -445,14 +560,25 @@ def fire(
     ``occurrence`` is a key that makes the run happen at most once: fire the same key
     twice and the second call does nothing.
     """
-    return core.fire(name, occurrence=occurrence, scheduled_for=scheduled_for, source=source, coalesced=coalesced, root=root)
+    return core.fire(
+        name,
+        occurrence=occurrence,
+        scheduled_for=scheduled_for,
+        source=source,
+        coalesced=coalesced,
+        root=root,
+    )
 
 
-def clock(action: str = "status", *, root: str | None = None, clock: Any = None) -> dict:
+def clock(
+    action: str = "status", *, root: str | None = None, clock: Any = None
+) -> dict:
     """The clock that wakes whenthen each minute: ``status``, ``install`` or ``remove``."""
     it = _clock_for(clock, root)
     if action not in ("status", "install", "remove"):
-        raise core.JobError(f"the clock takes status, install or remove; got {action!r}")
+        raise core.JobError(
+            f"the clock takes status, install or remove; got {action!r}"
+        )
     if action != "status":
         core.refuse_inside_a_run("install or remove the clock")
     done = getattr(it, action)()
@@ -513,13 +639,22 @@ def intent_add(
         )
     else:
         if not key or not command:
-            raise _intents.IntentError("an intent needs a key and a --command (or --from a JSON document)")
+            raise _intents.IntentError(
+                "an intent needs a key and a --command (or --from a JSON document)"
+            )
         record = _intents.make_intent(
-            key, argv=shlex.split(command), phrases=list(phrase or ()), description=description, cwd=cwd, contributed_by=contributed_by
+            key,
+            argv=shlex.split(command),
+            phrases=list(phrase or ()),
+            description=description,
+            cwd=cwd,
+            contributed_by=contributed_by,
         )
     store = _intents.intents_store(root)
     if record["key"] in store and not replace:
-        raise _intents.IntentError(f"an intent with the key {record['key']!r} exists; pass --replace to change it")
+        raise _intents.IntentError(
+            f"an intent with the key {record['key']!r} exists; pass --replace to change it"
+        )
     store[record["key"]] = record
     return record
 
@@ -533,7 +668,12 @@ def intent_rm(key: str, *, root: str | None = None) -> dict:
 
 
 def script_put(
-    name: str, *, text: str | None = None, from_: str | None = None, replace: bool = False, root: str | None = None
+    name: str,
+    *,
+    text: str | None = None,
+    from_: str | None = None,
+    replace: bool = False,
+    root: str | None = None,
 ) -> dict:
     """Store a script under the data root so a job can point at it.
 
@@ -551,23 +691,40 @@ def script_put(
     core.refuse_inside_a_run("store or change scripts")
     text = _text_from(text, from_, what="the script")
     if not text.startswith("#!"):
-        raise core.JobError("a script must start with a #! line (for example #!/bin/sh) so it can be run directly")
+        raise core.JobError(
+            "a script must start with a #! line (for example #!/bin/sh) so it can be run directly"
+        )
     path = scripts_dir(root) / check_name(name, what="script name")
     if path.exists() and not replace:
-        raise core.JobError(f"a script named {name!r} exists; pass --replace to change it (jobs using it must then be added again)")
-    jobs, _ = _read_jobs(root)  # read before writing: a damaged record must not stop half-way
+        raise core.JobError(
+            f"a script named {name!r} exists; pass --replace to change it (jobs using it must then be added again)"
+        )
+    jobs, _ = _read_jobs(
+        root
+    )  # read before writing: a damaged record must not stop half-way
     write_atomic(path, text if text.endswith("\n") else text + "\n", mode=0o700)
     digest = core.file_sha256(path)
     stale = sorted(
-        job["name"] for job in jobs if job["task"]["argv"][0] == str(path) and job["task"].get("script_sha256") != digest
+        job["name"]
+        for job in jobs
+        if job["task"]["argv"][0] == str(path)
+        and job["task"].get("script_sha256") != digest
     )
-    return {"script": name, "path": str(path), "sha256": digest, "needs_re_adding": stale, "use": f"whenthen add <job> --script {name} ..."}
+    return {
+        "script": name,
+        "path": str(path),
+        "sha256": digest,
+        "needs_re_adding": stale,
+        "use": f"whenthen add <job> --script {name} ...",
+    }
 
 
 def _resolve(ref: str):
     module_name, _, attr = ref.partition(":")
     if not module_name or not attr:
-        raise core.JobError(f"a function is written package.module:function; got {ref!r}")
+        raise core.JobError(
+            f"a function is written package.module:function; got {ref!r}"
+        )
     try:
         target: Any = importlib.import_module(module_name)
         for part in attr.split("."):
@@ -602,7 +759,9 @@ def call(ref: str, *, kwargs: str | None = None, check: bool = False) -> Any:
     return result
 
 
-def install_skills(*, home: list[str] | None = None, force: bool = False, dry_run: bool = False) -> list[dict]:
+def install_skills(
+    *, home: list[str] | None = None, force: bool = False, dry_run: bool = False
+) -> list[dict]:
     """Link the bundled skill and agent into Claude Code homes. Idempotent.
 
     ``home`` names one or more homes; by default every home on this machine
@@ -611,7 +770,9 @@ def install_skills(*, home: list[str] | None = None, force: bool = False, dry_ru
     unless ``force``.
     """
     homes = [home] if isinstance(home, str) else list(home or ())
-    return install_bundled(DATA, homes=homes or claude_homes(), force=force, dry_run=dry_run)
+    return install_bundled(
+        DATA, homes=homes or claude_homes(), force=force, dry_run=dry_run
+    )
 
 
 #: What whenthen does, as functions any surface may expose (a command line, an MCP

@@ -56,12 +56,22 @@ MIN_EVERY_SECONDS = 60
 #: The longest duration accepted (ten years): beyond it the arithmetic is a typo, not a plan.
 MAX_DURATION_SECONDS = 10 * 366 * 86400
 
-_FULL_WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+_FULL_WEEKDAYS = (
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+    "sunday",
+)
 _FULL_MONTHS = (
     "january", "february", "march", "april", "may", "june",
     "july", "august", "september", "october", "november", "december",
 )  # fmt: skip
-_INSTANT_SHAPE = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})?")
+_INSTANT_SHAPE = re.compile(
+    r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})?"
+)
 
 _EVENT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}")
 
@@ -93,7 +103,9 @@ def parse_duration(text: str | int | float | timedelta) -> timedelta:
         )
     seconds = sum(float(n) * _UNIT_SECONDS[u] for n, u in parts)
     if not 0 < seconds <= MAX_DURATION_SECONDS:
-        raise TriggerError(f"the duration {text!r} is out of range: more than nothing, at most ten years")
+        raise TriggerError(
+            f"the duration {text!r} is out of range: more than nothing, at most ten years"
+        )
     return timedelta(seconds=seconds)
 
 
@@ -162,10 +174,14 @@ def parse_instant(text: str, *, now: datetime, tz: str | None = None) -> datetim
     if re.fullmatch(r"\d{1,2}:\d{2}", text):
         hour, minute = _clock_time(text)
         here = _local(now, zone)
-        candidate = _aware(datetime(here.year, here.month, here.day, hour, minute), zone)
+        candidate = _aware(
+            datetime(here.year, here.month, here.day, hour, minute), zone
+        )
         if candidate <= now:
             nxt = here.date() + timedelta(days=1)
-            candidate = _aware(datetime(nxt.year, nxt.month, nxt.day, hour, minute), zone)
+            candidate = _aware(
+                datetime(nxt.year, nxt.month, nxt.day, hour, minute), zone
+            )
         return candidate
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
         raise TriggerError(
@@ -188,7 +204,9 @@ def parse_instant(text: str, *, now: datetime, tz: str | None = None) -> datetim
 def _clock_time(text: str) -> tuple[int, int]:
     match = re.fullmatch(r"(\d{1,2}):(\d{2})", text.strip())
     if not match or not (0 <= int(match[1]) <= 23 and 0 <= int(match[2]) <= 59):
-        raise TriggerError(f"cannot read the clock time {text!r}: write it as HH:MM, 00:00 to 23:59")
+        raise TriggerError(
+            f"cannot read the clock time {text!r}: write it as HH:MM, 00:00 to 23:59"
+        )
     return int(match[1]), int(match[2])
 
 
@@ -255,7 +273,9 @@ def _expand(
         if not (low <= start <= high and low <= end <= high):
             raise TriggerError(f"{part!r} is out of range for {what} ({low} to {high})")
         if start > end:
-            raise TriggerError(f"{part!r} runs backwards ({what}); write it as two ranges")
+            raise TriggerError(
+                f"{part!r} runs backwards ({what}); write it as two ranges"
+            )
         found.update(range(start, end + 1, step or 1))
     return sorted(found)
 
@@ -276,9 +296,19 @@ def calendar(
     clock_times = sorted({"%02d:%02d" % _clock_time(t) for t in _as_list(times)})
     if not clock_times:
         raise TriggerError("a calendar trigger needs at least one time (HH:MM)")
-    weekday_numbers = _expand(weekdays, low=0, high=6, names=WEEKDAYS, full_names=_FULL_WEEKDAYS, numbers=False, what="a weekday")
+    weekday_numbers = _expand(
+        weekdays,
+        low=0,
+        high=6,
+        names=WEEKDAYS,
+        full_names=_FULL_WEEKDAYS,
+        numbers=False,
+        what="a weekday",
+    )
     day_numbers = _expand(days, low=1, high=31, what="a day of the month")
-    month_numbers = _expand(months, low=1, high=12, names=MONTHS, full_names=_FULL_MONTHS, what="a month")
+    month_numbers = _expand(
+        months, low=1, high=12, names=MONTHS, full_names=_FULL_MONTHS, what="a month"
+    )
     if weekday_numbers and day_numbers:
         raise TriggerError(
             "give weekdays or days of the month, not both: schedulers disagree on "
@@ -315,8 +345,14 @@ def parse_cron(expression: str, *, tz: str | None = None) -> Trigger:
     minutes = _expand(minute, low=0, high=59, what="a minute") or list(range(60))
     hours = _expand(hour, low=0, high=23, what="an hour") or list(range(24))
     # cron counts Sunday as 0 (or 7); the calendar form names the days instead.
-    cron_days = _expand(weekday, low=0, high=7, names=("sun",) + WEEKDAYS[:6], what="a weekday")
-    names = sorted({WEEKDAYS[(d - 1) % 7] for d in cron_days}, key=WEEKDAYS.index) if cron_days else None
+    cron_days = _expand(
+        weekday, low=0, high=7, names=("sun",) + WEEKDAYS[:6], what="a weekday"
+    )
+    names = (
+        sorted({WEEKDAYS[(d - 1) % 7] for d in cron_days}, key=WEEKDAYS.index)
+        if cron_days
+        else None
+    )
     return calendar(
         times=[f"{h:02d}:{m:02d}" for h in hours for m in minutes],
         weekdays=names,
@@ -368,7 +404,9 @@ def _every_prev(trigger: Mapping, now: datetime) -> datetime | None:
     anchor, step = instant(trigger["anchor"]), float(trigger["seconds"])
     if now < anchor:
         return None
-    return anchor + timedelta(seconds=int((now - anchor).total_seconds() // step) * step)
+    return anchor + timedelta(
+        seconds=int((now - anchor).total_seconds() // step) * step
+    )
 
 
 def _day_matches(trigger: Mapping, day: date) -> bool:
@@ -485,31 +523,48 @@ def _stamp(when: datetime) -> str:
 def _timed(next_after: Callable, previous: Callable, *, recurring: bool = True) -> Kind:
     """A kind that fires at computable instants; missed ones coalesce into the latest."""
 
-    def cursor(state: Mapping, since: datetime, now: datetime | None = None) -> datetime:
+    def cursor(
+        state: Mapping, since: datetime, now: datetime | None = None
+    ) -> datetime:
         """The instant up to which occurrences are handled.
 
         A remembered instant later than ``now`` was written while the machine's clock
         was wrong: it is not believed, and the search starts over from ``since``
         (what really ran is still refused by its run record).
         """
-        last = instant(state["last_occurrence"]) if state.get("last_occurrence") else since
+        last = (
+            instant(state["last_occurrence"]) if state.get("last_occurrence") else since
+        )
         return since if now is not None and last > now else last
 
-    def due(trigger: Mapping, *, state: Mapping, since: datetime, now: datetime) -> Due | None:
+    def due(
+        trigger: Mapping, *, state: Mapping, since: datetime, now: datetime
+    ) -> Due | None:
         first = next_after(trigger, cursor(state, since, now))
         if first is None or first > now:
             return None
         latest = previous(trigger, now) or first
-        return Due(key_of(latest), latest, latest > first, {"last_occurrence": _stamp(latest)})
+        return Due(
+            key_of(latest), latest, latest > first, {"last_occurrence": _stamp(latest)}
+        )
 
     def skip_to(trigger: Mapping, state: Mapping, now: datetime) -> dict:
         # A one-off that has not run is not skipped: it is the whole job.
         return {"last_occurrence": _stamp(now)} if recurring else dict(state)
 
-    return Kind(due=due, recurring=recurring, next_after=next_after, previous=previous, cursor=cursor, skip_to=skip_to)
+    return Kind(
+        due=due,
+        recurring=recurring,
+        next_after=next_after,
+        previous=previous,
+        cursor=cursor,
+        skip_to=skip_to,
+    )
 
 
-def _never_due(trigger: Mapping, *, state: Mapping, since: datetime, now: datetime) -> None:
+def _never_due(
+    trigger: Mapping, *, state: Mapping, since: datetime, now: datetime
+) -> None:
     return None
 
 
@@ -560,7 +615,9 @@ def prev_fire(trigger: Mapping, now: datetime) -> datetime | None:
     return kind.previous(trigger, now) if kind.previous else None
 
 
-def due(trigger: Mapping, *, state: Mapping, since: datetime, now: datetime) -> Due | None:
+def due(
+    trigger: Mapping, *, state: Mapping, since: datetime, now: datetime
+) -> Due | None:
     """The occurrence to fire now, or ``None``. What the tick calls, whatever the kind.
 
     For a kind on a timeline, occurrences missed since the last one handled (the
@@ -581,7 +638,9 @@ def due(trigger: Mapping, *, state: Mapping, since: datetime, now: datetime) -> 
     return kind_of(trigger).due(trigger, state=state, since=since, now=now)
 
 
-def first_unhandled(trigger: Mapping, *, state: Mapping, since: datetime, now: datetime | None = None) -> datetime | None:
+def first_unhandled(
+    trigger: Mapping, *, state: Mapping, since: datetime, now: datetime | None = None
+) -> datetime | None:
     """The first occurrence not yet handled; ``None`` if finished or not forecastable.
 
     It can be in the past: an occurrence that came due while the machine slept.
@@ -593,9 +652,14 @@ def first_unhandled(trigger: Mapping, *, state: Mapping, since: datetime, now: d
     return kind.next_after(trigger, kind.cursor(state, since, now))
 
 
-def finished(trigger: Mapping, *, state: Mapping, since: datetime, now: datetime | None = None) -> bool:
+def finished(
+    trigger: Mapping, *, state: Mapping, since: datetime, now: datetime | None = None
+) -> bool:
     """Whether the trigger will never fire again. A trigger that cannot be forecast never finishes."""
-    return can_forecast(trigger) and first_unhandled(trigger, state=state, since=since, now=now) is None
+    return (
+        can_forecast(trigger)
+        and first_unhandled(trigger, state=state, since=since, now=now) is None
+    )
 
 
 def skip_to(trigger: Mapping, state: Mapping, now: datetime) -> dict:
@@ -654,12 +718,20 @@ def describe(trigger: Mapping) -> str:
         return "every " + format_duration(trigger["seconds"])
     if kind == "calendar":
         times = trigger["times"]
-        shown = ", ".join(times) if len(times) <= 6 else f"{len(times)} times a day ({times[0]} to {times[-1]})"
+        shown = (
+            ", ".join(times)
+            if len(times) <= 6
+            else f"{len(times)} times a day ({times[0]} to {times[-1]})"
+        )
         text = "at " + shown
         if trigger.get("weekdays"):
             text += " on " + ", ".join(trigger["weekdays"])
         elif trigger.get("days"):
-            text += " on day " + ", ".join(str(d) for d in trigger["days"]) + " of the month"
+            text += (
+                " on day "
+                + ", ".join(str(d) for d in trigger["days"])
+                + " of the month"
+            )
         else:
             text += " every day"
         if trigger.get("months"):
@@ -696,18 +768,31 @@ def build(
     >>> build(now=now, every='30m')
     {'kind': 'every', 'seconds': 1800, 'anchor': '2026-12-02T10:30:00+00:00'}
     """
-    forms = {"at": at, "in": in_, "every": every, "cron": cron, "times": times, "on-event": on_event}
+    forms = {
+        "at": at,
+        "in": in_,
+        "every": every,
+        "cron": cron,
+        "times": times,
+        "on-event": on_event,
+    }
     given = [name for name, value in forms.items() if value]
     if len(given) != 1:
         raise TriggerError(
             "say when with exactly one of: --at, --in, --every, --cron, --times, --on-event"
-            + (f" (got {', '.join('--' + g for g in given)})" if given else " (got none)")
+            + (
+                f" (got {', '.join('--' + g for g in given)})"
+                if given
+                else " (got none)"
+            )
         )
     if (weekdays or days or months) and not times:
         raise TriggerError("--weekdays, --days and --months go with --times")
     if on_event:
         if not _EVENT_NAME.fullmatch(on_event):
-            raise TriggerError(f"{on_event!r} cannot be an event name: use letters, digits, '.', '_', '-' and ':' (up to 80)")
+            raise TriggerError(
+                f"{on_event!r} cannot be an event name: use letters, digits, '.', '_', '-' and ':' (up to 80)"
+            )
         return {"kind": "event", "event": on_event}
     if at:
         when = parse_instant(at, now=now, tz=tz)
@@ -715,18 +800,33 @@ def build(
             raise TriggerError(f"{format_instant(when, tz)} is already past")
         return {"kind": "at", "at": when.isoformat(timespec="seconds")}
     if in_:
-        return {"kind": "at", "at": (now + parse_duration(in_)).isoformat(timespec="seconds")}
+        return {
+            "kind": "at",
+            "at": (now + parse_duration(in_)).isoformat(timespec="seconds"),
+        }
     if every:
         seconds = parse_duration(every).total_seconds()
         if seconds < MIN_EVERY_SECONDS:
-            raise TriggerError(f"the shortest interval is {MIN_EVERY_SECONDS}s: the clock ticks once a minute")
+            raise TriggerError(
+                f"the shortest interval is {MIN_EVERY_SECONDS}s: the clock ticks once a minute"
+            )
         if seconds != int(seconds):
             raise TriggerError("an interval is a whole number of seconds")
         seconds = int(seconds)
         first = now + timedelta(seconds=seconds)
-        return {"kind": "every", "seconds": seconds, "anchor": first.isoformat(timespec="seconds")}
-    tz = tz or local_zone_name()  # pinned now: the tick may run with another environment
-    trigger = parse_cron(cron, tz=tz) if cron else calendar(times=times, weekdays=weekdays, days=days, months=months, tz=tz)
+        return {
+            "kind": "every",
+            "seconds": seconds,
+            "anchor": first.isoformat(timespec="seconds"),
+        }
+    tz = (
+        tz or local_zone_name()
+    )  # pinned now: the tick may run with another environment
+    trigger = (
+        parse_cron(cron, tz=tz)
+        if cron
+        else calendar(times=times, weekdays=weekdays, days=days, months=months, tz=tz)
+    )
     if next_fire(trigger, now) is None:
         raise TriggerError(f"this rule never fires: {describe(trigger)}")
     return trigger
