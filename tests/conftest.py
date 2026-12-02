@@ -2,7 +2,7 @@
 
 import pytest
 
-from whenthen import core
+from whenthen import clocks, core
 
 
 class FakeClock:
@@ -23,6 +23,19 @@ class FakeClock:
     def remove(self):
         self.installed = False
         return {"clock": self.name, "installed": False, "action": "removed"}
+
+
+@pytest.fixture(autouse=True)
+def no_real_scheduler(tmp_path, monkeypatch):
+    """No test may read or change this machine's crontab or launchd agents."""
+
+    def refuse(argv, **kwargs):
+        raise AssertionError(f"a test ran {argv[0]} on the real machine")
+
+    monkeypatch.setattr(clocks, "_run", refuse)
+    monkeypatch.setattr(clocks, "DFLT_AGENTS_DIR", str(tmp_path / "LaunchAgents"))
+    monkeypatch.setattr(clocks, "default_name", lambda: "cron")
+    monkeypatch.setattr(clocks, "UNLOAD_WAIT_S", 0.0)
 
 
 @pytest.fixture

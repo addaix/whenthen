@@ -1,6 +1,8 @@
 """The verbs and the command line: the whole path, from words on a command line to a run record."""
 
 import json
+import plistlib
+import subprocess
 import sys
 
 import pytest
@@ -12,12 +14,25 @@ from whenthen.__main__ import main
 
 def test_smoke_add_tick_run_status(root, clock, spawn_inline):
     """The one-command path with every seam on a test double: add, tick, read back."""
-    added = tools.add("hello", command=f"{sys.executable} -c \"print('made it')\"", every="1m", source="test", quote="say hello every minute", root=root, clock=clock)
+    added = tools.add(
+        "hello",
+        command=f"{sys.executable} -c \"print('made it')\"",
+        every="1m",
+        source="test",
+        quote="say hello every minute",
+        root=root,
+        clock=clock,
+    )
     assert added["registered"] and clock.installed
-    assert added["echo"].startswith("hello: runs `") and "every 1m; next " in added["echo"]
+    assert (
+        added["echo"].startswith("hello: runs `") and "every 1m; next " in added["echo"]
+    )
     assert len(added["next"]) == 3
     job = added["job"]
-    assert job["task"]["argv"][0] == sys.executable and (job["source"], job["quote"]) == ("test", "say hello every minute")
+    assert job["task"]["argv"][0] == sys.executable and (
+        job["source"],
+        job["quote"],
+    ) == ("test", "say hello every minute")
 
     from datetime import timedelta
     from whenthen import triggers
@@ -34,20 +49,30 @@ def test_smoke_add_tick_run_status(root, clock, spawn_inline):
 
 
 def test_dry_run_stores_nothing_and_touches_no_clock(root, clock):
-    result = tools.add("later", command="echo hi", in_="10h", dry_run=True, root=root, clock=clock)
-    assert result["registered"] is False and "once, " in result["echo"] and "(in 10h)" in result["echo"].replace("9h 59m", "10h")
+    result = tools.add(
+        "later", command="echo hi", in_="10h", dry_run=True, root=root, clock=clock
+    )
+    assert (
+        result["registered"] is False
+        and "once, " in result["echo"]
+        and "(in 10h)" in result["echo"].replace("9h 59m", "10h")
+    )
     assert tools.ls(all=True, root=root) == [] and clock.installed is False
 
 
 def test_what_and_when_must_each_be_said_once(root, clock):
-    with pytest.raises(core.JobError, match="exactly one of: --command, --intent, --script, --call"):
+    with pytest.raises(
+        core.JobError, match="exactly one of: --command, --intent, --script, --call"
+    ):
         tools.add("x", in_="1h", root=root, clock=clock)
     with pytest.raises(core.JobError, match="exactly one"):
         tools.add("x", command="echo a", script="b", in_="1h", root=root, clock=clock)
     with pytest.raises(ValueError, match="exactly one of: --at, --in"):
         tools.add("x", command="echo a", root=root, clock=clock)
     with pytest.raises(core.JobError, match="--param goes with"):
-        tools.add("x", command="echo a", param=["a=1"], in_="1h", root=root, clock=clock)
+        tools.add(
+            "x", command="echo a", param=["a=1"], in_="1h", root=root, clock=clock
+        )
 
 
 def test_a_clock_that_cannot_be_installed_is_a_loud_warning(root):
@@ -61,11 +86,16 @@ def test_a_clock_that_cannot_be_installed_is_a_loud_warning(root):
 
 
 def test_status_names_what_is_wrong_and_what_to_do(root, clock):
-    assert tools.status(root=root, clock=clock)["ok"] is True  # nothing scheduled, nothing wrong
+    assert (
+        tools.status(root=root, clock=clock)["ok"] is True
+    )  # nothing scheduled, nothing wrong
     tools.add("x", command="echo a", in_="1h", root=root, clock=clock)
     clock.installed = False
     report = tools.status(root=root, clock=clock)
-    assert report["ok"] is False and "run `whenthen clock install`" in report["problems"][0]
+    assert (
+        report["ok"] is False
+        and "run `whenthen clock install`" in report["problems"][0]
+    )
     clock.installed = True
     stale = tools.status(root=root, clock=clock)  # installed, never ticked
     assert "has not ticked" in stale["problems"][0]
@@ -76,35 +106,81 @@ def test_status_names_what_is_wrong_and_what_to_do(root, clock):
 
 
 def test_vocabulary_round_trip_and_expansion(root, clock, tmp_path):
-    tools.intent_add("update-correspondences", command="{python} -m correspond sync {source?}",
-                     phrase=["update correspondences", "update my channels"],
-                     description="Update the local copies of the subscribed sources.", contributed_by="correspond", root=root)
+    tools.intent_add(
+        "update-correspondences",
+        command="{python} -m correspond sync {source?}",
+        phrase=["update correspondences", "update my channels"],
+        description="Update the local copies of the subscribed sources.",
+        contributed_by="correspond",
+        root=root,
+    )
     (row,) = tools.intents(root=root)
-    assert row["params"] == {"source": "optional"} and "update correspondences" in row["phrases"]
+    assert (
+        row["params"] == {"source": "optional"}
+        and "update correspondences" in row["phrases"]
+    )
     with pytest.raises(ValueError, match="exists"):
         tools.intent_add("update-correspondences", command="echo x", root=root)
 
-    every = tools.add("nightly", intent="update-correspondences", times="03:30", dry_run=True, root=root, clock=clock)
-    assert every["job"]["task"]["argv"] == [sys.executable, "-m", "correspond", "sync"] and every["job"]["intent"] == "update-correspondences"
-    one = tools.add("one", intent="update-correspondences", param=["source=github:o/r"], in_="1h", dry_run=True, root=root, clock=clock)
+    every = tools.add(
+        "nightly",
+        intent="update-correspondences",
+        times="03:30",
+        dry_run=True,
+        root=root,
+        clock=clock,
+    )
+    assert (
+        every["job"]["task"]["argv"] == [sys.executable, "-m", "correspond", "sync"]
+        and every["job"]["intent"] == "update-correspondences"
+    )
+    one = tools.add(
+        "one",
+        intent="update-correspondences",
+        param=["source=github:o/r"],
+        in_="1h",
+        dry_run=True,
+        root=root,
+        clock=clock,
+    )
     assert one["job"]["task"]["argv"][-1] == "github:o/r"
     with pytest.raises(ValueError, match="does not take nope"):
-        tools.add("bad", intent="update-correspondences", param=["nope=1"], in_="1h", dry_run=True, root=root, clock=clock)
+        tools.add(
+            "bad",
+            intent="update-correspondences",
+            param=["nope=1"],
+            in_="1h",
+            dry_run=True,
+            root=root,
+            clock=clock,
+        )
     with pytest.raises(ValueError, match="no intent with the key 'missing'"):
-        tools.add("bad", intent="missing", in_="1h", dry_run=True, root=root, clock=clock)
+        tools.add(
+            "bad", intent="missing", in_="1h", dry_run=True, root=root, clock=clock
+        )
 
     # a package contributes its own entry as a JSON document, with no import either way
     doc = tmp_path / "intent.json"
-    doc.write_text(json.dumps({"key": "weekly-report", "argv": ["{python}", "-m", "reports", "{week}"], "phrases": ["the weekly report"]}))
+    doc.write_text(
+        json.dumps(
+            {
+                "key": "weekly-report",
+                "argv": ["{python}", "-m", "reports", "{week}"],
+                "phrases": ["the weekly report"],
+            }
+        )
+    )
     assert tools.intent_add(from_=str(doc), root=root)["key"] == "weekly-report"
     with pytest.raises(ValueError, match="needs: week"):
-        tools.add("r", intent="weekly-report", in_="1h", dry_run=True, root=root, clock=clock)
+        tools.add(
+            "r", intent="weekly-report", in_="1h", dry_run=True, root=root, clock=clock
+        )
     assert tools.intent_rm("weekly-report", root=root) == {"removed": "weekly-report"}
 
 
 def test_a_script_is_stored_and_run(root, clock, tmp_path):
     source = tmp_path / "steps.sh"
-    source.write_text("#!/bin/sh\necho step one && echo \"arg: $1\"\n")
+    source.write_text('#!/bin/sh\necho step one && echo "arg: $1"\n')
     put = tools.script_put("two-steps", from_=str(source), root=root)
     assert put["path"].endswith("/scripts/two-steps")
     tools.add("stepper", script="two-steps hello", every="1h", root=root, clock=clock)
@@ -117,11 +193,29 @@ def test_a_script_is_stored_and_run(root, clock, tmp_path):
 
 
 def test_a_python_function_is_a_task(root, clock):
-    added = tools.add("named", call="os.path:basename", param=["p=/a/b"], in_="1h", dry_run=True, root=root, clock=clock)
-    assert added["job"]["task"]["argv"] == [sys.executable, "-m", "whenthen", "call", "os.path:basename", "--kwargs", '{"p": "/a/b"}']
+    added = tools.add(
+        "named",
+        call="os.path:basename",
+        param=["p=/a/b"],
+        in_="1h",
+        dry_run=True,
+        root=root,
+        clock=clock,
+    )
+    assert added["job"]["task"]["argv"] == [
+        sys.executable,
+        "-m",
+        "whenthen",
+        "call",
+        "os.path:basename",
+        "--kwargs",
+        '{"p": "/a/b"}',
+    ]
     assert tools.call("os.path:basename", kwargs='{"p": "/a/b"}') == "b"
     with pytest.raises(core.JobError, match="cannot find 'os.path:nope'"):
-        tools.add("x", call="os.path:nope", in_="1h", dry_run=True, root=root, clock=clock)
+        tools.add(
+            "x", call="os.path:nope", in_="1h", dry_run=True, root=root, clock=clock
+        )
     tools.add("pid", call="os:getpid", every="1h", root=root, clock=clock)
     assert tools.run("pid", root=root)["status"] == "ok"
 
@@ -141,20 +235,314 @@ class FakeCrontab(clock_module.CronClock):
 
 
 def test_cron_clock_owns_exactly_one_marked_line():
-    others = "MAILTO=\"\"\n0 1 * * * /usr/local/bin/backup --pct 50\\%\n"
+    others = 'MAILTO=""\n0 1 * * * /usr/local/bin/backup --pct 50\\%\n'
     cron = FakeCrontab(others, python="/opt/py/bin/python", root="/data/wt")
     assert cron.status()["installed"] is False
     first = cron.install()
     assert first["action"] == "installed" and cron.install()["action"] == "unchanged"
     assert cron.text.startswith(others) and cron.text.count(clock_module.MARKER) == 1
-    assert cron.marker.startswith(clock_module.MARKER + ":")  # a pinned root has a marker of its own
+    assert cron.marker.startswith(
+        clock_module.MARKER + ":"
+    )  # a pinned root has a marker of its own
     line = clock_module.find_line(cron.text, cron.marker)
-    assert line == f"* * * * * WHENTHEN_DATA_DIR=/data/wt /opt/py/bin/python -m whenthen tick > /dev/null 2>> /data/wt/clock.log {cron.marker}"
+    assert (
+        line
+        == f"* * * * * WHENTHEN_DATA_DIR=/data/wt /opt/py/bin/python -m whenthen tick > /dev/null 2>> /data/wt/clock.log {cron.marker}"
+    )
     moved = FakeCrontab(cron.text, python="/new/python", root="/data/wt")
     assert "differs" in moved.status()["note"]
-    assert moved.install()["action"] == "installed" and moved.text.count(clock_module.MARKER) == 1 and "/new/python" in moved.text
+    assert (
+        moved.install()["action"] == "installed"
+        and moved.text.count(clock_module.MARKER) == 1
+        and "/new/python" in moved.text
+    )
     assert moved.remove()["action"] == "removed" and moved.text == others
     assert moved.remove()["action"] == "unchanged"
+
+
+class FakeLaunchd(clock_module.LaunchdClock):
+    """The launchd clock with launchctl replaced by a small model of launchd."""
+
+    def __init__(
+        self, *, loaded=False, missing=False, refuses=False, stuck=False, **kwargs
+    ):
+        super().__init__(**kwargs)
+        self.loaded, self.missing, self.refuses, self.stuck, self.calls = (
+            loaded,
+            missing,
+            refuses,
+            stuck,
+            [],
+        )
+
+    def launchctl(self, *args):
+        self.calls.append(args[0])
+        code = 0
+        if self.missing:
+            code = 127
+        elif args[0] == "print":
+            code = 0 if self.loaded else 113
+        elif args[0] == "bootstrap":
+            code = (
+                5 if self.refuses or self.loaded else 0
+            )  # launchd refuses an agent it already has
+            self.loaded = self.loaded or not self.refuses
+        elif args[0] == "bootout" and not self.stuck:
+            self.loaded = False
+        return subprocess.CompletedProcess(
+            args, code, "", "Bootstrap failed: 5" if code == 5 else ""
+        )
+
+
+def test_launchd_clock_writes_one_agent_and_loads_it(tmp_path):
+    agents, data = tmp_path / "agents", str(tmp_path / "wt")
+    clock = FakeLaunchd(python="/py", root=data, agents_dir=agents)
+    assert clock.status() == {"clock": "launchd", "installed": False, "unit": None}
+    assert clock.install()["action"] == "installed" and clock.loaded
+    agent = plistlib.loads(clock.path.read_bytes())
+    assert (
+        agent["ProgramArguments"] == ["/py", "-m", "whenthen", "tick"]
+        and agent["StartInterval"] == 60
+    )
+    assert agent["EnvironmentVariables"] == {
+        "WHENTHEN_DATA_DIR": data
+    }  # the job reads the records the installer wrote
+    assert (
+        agent["AbandonProcessGroup"] is True
+    )  # launchd must not end the runs when the tick exits
+    assert (
+        agent["StandardErrorPath"] == f"{data}/clock.log"
+        and agent["StandardOutPath"] == "/dev/null"
+    )
+    assert (
+        tmp_path / "wt"
+    ).is_dir()  # launchd does not create the log's folder, and fails the tick without it
+    assert agent["Label"] == clock.label and clock.label.startswith(
+        clock_module.LAUNCHD_LABEL + "."
+    )  # a pinned root has an agent of its own
+    assert clock.status()["installed"] is True and "note" not in clock.status()
+    clock.calls.clear()
+    assert clock.install()["action"] == "unchanged" and "bootstrap" not in clock.calls
+    # Another interpreter: the old agent is let go before the new file is loaded.
+    moved = FakeLaunchd(python="/new/python", root=data, agents_dir=agents, loaded=True)
+    assert "replaces it" in moved.status()["note"]
+    assert moved.install()["action"] == "installed" and [
+        c for c in moved.calls if c != "print"
+    ] == ["bootout", "bootstrap"]
+    assert (
+        plistlib.loads(moved.path.read_bytes())["ProgramArguments"][0] == "/new/python"
+    )
+    assert (
+        moved.remove()["action"] == "removed"
+        and not moved.path.exists()
+        and not moved.loaded
+    )
+    assert moved.remove()["action"] == "unchanged"
+    assert (
+        clock_module.LaunchdClock(agents_dir=agents).label == clock_module.LAUNCHD_LABEL
+    )
+
+
+def test_launchd_clock_says_what_is_wrong(tmp_path):
+    agents, data = tmp_path / "agents", str(tmp_path / "wt")
+    FakeLaunchd(python="/py", root=data, agents_dir=agents).install()
+    unloaded = FakeLaunchd(
+        python="/py", root=data, agents_dir=agents
+    )  # the file is there, launchd does not have it
+    assert (
+        unloaded.status()["installed"] is False
+        and "not loaded" in unloaded.status()["problem"]
+    )
+    assert (
+        unloaded.install()["action"] == "installed" and unloaded.status()["installed"]
+    )
+    with pytest.raises(clock_module.ClockError, match="no `launchctl` command"):
+        FakeLaunchd(root=data, agents_dir=tmp_path / "none", missing=True).install()
+    # launchd refuses (no session at the screen): said, with the way out, and no file left to load at the next login
+    refused = FakeLaunchd(root=data, agents_dir=tmp_path / "other", refuses=True)
+    with pytest.raises(clock_module.ClockError, match="--clock cron"):
+        refused.install()
+    assert not refused.path.exists()
+
+
+def test_launchd_clock_survives_hand_edits_and_a_stubborn_launchd(tmp_path):
+    agents, data = tmp_path / "agents", str(tmp_path / "wt")
+    clock = FakeLaunchd(python="/py", root=data, agents_dir=agents)
+    clock.install()
+    clock.path.write_text(
+        "<plist><dict><key>Label</key><string>a & b</string></dict></plist>"
+    )  # not XML any more
+    assert "replaces it" in clock.status()["note"]  # no traceback from the XML parser
+    assert (
+        clock.install()["action"] == "installed"
+        and plistlib.loads(clock.path.read_bytes())["Label"] == clock.label
+    )
+    # The file deleted by hand while launchd still runs the agent: seen, and really removed.
+    clock.path.unlink()
+    assert (
+        clock.status()["installed"] is True
+        and "its file is gone" in clock.status()["note"]
+    )
+    assert clock.remove()["action"] == "removed" and not clock.loaded
+    # launchd keeps the old agent: nothing is overwritten, and the failure is said.
+    clock.install()
+    stubborn = FakeLaunchd(
+        python="/other", root=data, agents_dir=agents, loaded=True, stuck=True
+    )
+    before = stubborn.path.read_bytes()
+    with pytest.raises(clock_module.ClockError, match="did not let go"):
+        stubborn.install()
+    assert stubborn.path.read_bytes() == before
+    with pytest.raises(clock_module.ClockError, match="still running"):
+        stubborn.remove()
+    # Two installs at once: the one launchd refuses finds the agent already as wanted, and that is success.
+    racing = FakeLaunchd(python="/py", root=data, agents_dir=tmp_path / "race")
+    racing.launchctl_real, racing.loaded = racing.launchctl, False
+
+    def lost_the_race(*args):
+        if args[0] == "bootstrap":
+            racing.loaded = True  # the other install loaded it a moment ago
+        return racing.launchctl_real(*args)
+
+    racing.launchctl = lost_the_race
+    assert racing.install()["action"] == "unchanged" and racing.path.exists()
+
+
+class _Named:
+    """A clock double with a name, which can be told to fail its removal."""
+
+    def __init__(self, name, *, installed=False, fails=False):
+        self.name, self.installed, self.fails = name, installed, fails
+
+    def status(self):
+        return {"clock": self.name, "installed": self.installed}
+
+    def install(self):
+        self.installed = True
+        return {"clock": self.name, "installed": True, "action": "installed"}
+
+    def remove(self):
+        if self.fails:
+            raise clock_module.ClockError("Operation not permitted")
+        had, self.installed = self.installed, False
+        return {
+            "clock": self.name,
+            "installed": False,
+            "action": "removed" if had else "unchanged",
+        }
+
+
+def _two_clocks(monkeypatch, **cron_options):
+    cron, launchd = _Named("cron", **cron_options), _Named("launchd")
+    monkeypatch.setattr(
+        clock_module,
+        "CLOCKS",
+        {"cron": lambda **kwargs: cron, "launchd": lambda **kwargs: launchd},
+    )
+    return cron, launchd
+
+
+def test_installing_one_clock_removes_the_other(root, monkeypatch):
+    cron, launchd = _two_clocks(monkeypatch)
+    assert (
+        tools.clock("install", root=root)["clock"] == "cron"
+    )  # none installed: the machine's default (pinned to cron in this suite)
+    assert tools.clock("status", root=root)["clock"] == "cron"
+    switched = tools.clock("install", clock="launchd", root=root)
+    assert switched["replaced"] == ["cron"] and launchd.installed and not cron.installed
+    assert (
+        tools.clock("status", root=root)["clock"] == "launchd"
+    )  # with none named: the one installed
+    added = tools.add("x", command="echo a", in_="1h", root=root)
+    assert (
+        added["clock"]["clock"] == "launchd" and not cron.installed
+    )  # a new job keeps the installed clock
+    # An object handed in is installed and nothing else is looked at.
+    mine = _Named("mine")
+    tools.clock("install", clock=mine, root=root)
+    assert mine.installed and launchd.installed
+    with pytest.raises(core.JobError, match="no clock named 'sundial'"):
+        tools.clock("status", clock="sundial", root=root)
+    assert tools.clock("remove", root=root) == {
+        "installed": False,
+        "action": "removed",
+        "removed": ["launchd"],
+    }
+    assert tools.clock("remove", root=root)["action"] == "unchanged"
+
+
+def test_two_clocks_at_once_are_said_and_resolved_towards_the_default(
+    root, monkeypatch
+):
+    cron, launchd = _two_clocks(monkeypatch, installed=True)
+    launchd.installed = True
+    monkeypatch.setattr(clock_module, "default_name", lambda: "launchd")
+    assert any("two clocks" in line for line in tools.status(root=root)["problems"])
+    kept = tools.clock(
+        "install", root=root
+    )  # none named: the machine's default wins, not the first in the table
+    assert (
+        kept["clock"] == "launchd"
+        and kept["replaced"] == ["cron"]
+        and not cron.installed
+    )
+
+
+def test_a_clock_that_cannot_be_removed_is_a_warning_not_a_silence(root, monkeypatch):
+    cron, launchd = _two_clocks(monkeypatch, installed=True, fails=True)
+    monkeypatch.setattr(clock_module, "default_name", lambda: "launchd")  # as on a Mac
+    switched = tools.clock("install", clock="launchd", root=root)
+    assert launchd.installed and "replaced" not in switched
+    assert (
+        "cron clock is still installed" in switched["warnings"][0]
+        and "Operation not permitted" in switched["warnings"][0]
+    )
+    added = tools.add("x", command="echo a", in_="1h", root=root)
+    assert any(
+        "still installed" in line for line in added["warnings"]
+    )  # the agent adding a job sees it too
+    assert (
+        tools.clock("remove", root=root)["installed"] is True
+    )  # and a removal that left one says so
+    # A clock that cannot even be asked (its scheduler is not on this machine) is neither installed nor a warning.
+    cron.installed = False
+    assert "warnings" not in tools.clock("install", clock="launchd", root=root)
+
+
+_REAL_DEFAULT_NAME = clock_module.default_name
+
+
+def test_the_default_clock_suits_the_machine(monkeypatch):
+    monkeypatch.setattr(
+        clock_module, "default_name", _REAL_DEFAULT_NAME
+    )  # the suite pins it to cron
+    session = {"code": 0}
+    monkeypatch.setattr(
+        clock_module,
+        "_run",
+        lambda argv, **kwargs: subprocess.CompletedProcess(
+            argv, session["code"], "", ""
+        ),
+    )
+    monkeypatch.setattr(clock_module.sys, "platform", "darwin")
+    assert clock_module.default_name() == "launchd"
+    session["code"] = (
+        113  # a Mac reached over ssh, nobody logged in at the screen: an agent cannot load
+    )
+    assert clock_module.default_name() == "cron"
+    monkeypatch.setattr(clock_module.sys, "platform", "linux")
+    assert clock_module.default_name() == "cron"
+
+
+def test_a_scheduler_that_hangs_is_an_error_not_a_hang(monkeypatch):
+    def hang(argv, **kwargs):
+        raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+
+    monkeypatch.undo()  # this test is about the real _run; it reaches nothing, because subprocess.run is replaced
+    monkeypatch.setattr(clock_module.subprocess, "run", hang)
+    monkeypatch.setattr(clock_module.shutil, "which", lambda name: f"/bin/{name}")
+    with pytest.raises(clock_module.ClockError, match="did not answer"):
+        clock_module.CronClock().read()
 
 
 def test_cron_line_quotes_paths_and_escapes_percent():
@@ -164,8 +552,22 @@ def test_cron_line_quotes_paths_and_escapes_percent():
 
 def test_command_line_end_to_end(root, clock, capsys, monkeypatch):
     monkeypatch.setenv("WHENTHEN_DATA_DIR", root)
-    monkeypatch.setitem(clock_module.CLOCKS, "cron", lambda **kwargs: clock)
-    assert main(["add", "cli-job", "--command", "echo from the cli", "--in", "10h", "--source", "me"]) == 0
+    monkeypatch.setattr(clock_module, "CLOCKS", {"cron": lambda **kwargs: clock})
+    assert (
+        main(
+            [
+                "add",
+                "cli-job",
+                "--command",
+                "echo from the cli",
+                "--in",
+                "10h",
+                "--source",
+                "me",
+            ]
+        )
+        == 0
+    )
     added = json.loads(capsys.readouterr().out)
     assert added["registered"] and added["clock"]["installed"]
     assert main(["run", "cli-job"]) == 0
@@ -203,14 +605,21 @@ def test_a_job_runs_the_script_it_was_added_with_and_no_other(root, clock, tmp_p
     changed = tools.script_put("report", from_=str(source), replace=True, root=root)
     assert changed["needs_re_adding"] == ["weekly"]
     refused = tools.run("weekly", root=root)
-    assert refused["status"] == "error" and "script changed after the job was added" in refused["detail"]
+    assert (
+        refused["status"] == "error"
+        and "script changed after the job was added" in refused["detail"]
+    )
     assert tools.status(root=root, clock=clock)["failing"][0]["name"] == "weekly"
 
-    tools.add("weekly", script="report", every="1h", replace=True, root=root, clock=clock)  # accepted on purpose
+    tools.add(
+        "weekly", script="report", every="1h", replace=True, root=root, clock=clock
+    )  # accepted on purpose
     assert tools.run("weekly", root=root)["last_line"] == "something else entirely"
 
 
-def test_nothing_that_changes_what_runs_is_allowed_inside_a_run(root, clock, tmp_path, monkeypatch):
+def test_nothing_that_changes_what_runs_is_allowed_inside_a_run(
+    root, clock, tmp_path, monkeypatch
+):
     source = tmp_path / "s.sh"
     source.write_text("#!/bin/sh\necho hi\n")
     tools.script_put("s", from_=str(source), root=root)
@@ -241,24 +650,50 @@ def test_a_damaged_job_record_is_reported_and_hides_nothing(root, clock):
     tools.add("good", command="echo hi", every="1h", root=root, clock=clock)
     core.tick(root=root, spawn=lambda *a, **k: None)
     (data_dir(root) / "jobs" / "junk.json").write_text("{not json")
-    core.jobs_store(root)["odd"] = {"name": "odd", "trigger": {"kind": "place"}, "created_at": "2026-12-02T10:00:00+00:00", "policy": {}, "task": {"argv": ["x"]}}
+    core.jobs_store(root)["odd"] = {
+        "name": "odd",
+        "trigger": {"kind": "place"},
+        "created_at": "2026-12-02T10:00:00+00:00",
+        "policy": {},
+        "task": {"argv": ["x"]},
+    }
     rows = {row["name"]: row["state"] for row in tools.ls(root=root)}
     assert rows == {"good": "active", "junk": "unreadable", "odd": "unreadable"}
     report = tools.status(root=root, clock=clock)
     assert report["ok"] is False and report["jobs"]["unreadable"] == 2
-    assert sum("cannot be read or evaluated" in line for line in report["problems"]) == 2
+    assert (
+        sum("cannot be read or evaluated" in line for line in report["problems"]) == 2
+    )
 
 
 def test_an_event_job_from_the_verbs(root, clock):
-    added = tools.add("on-build", command="echo built", on_event="build-finished", root=root, clock=clock)
-    assert added["registered"] and "clock" not in added and clock.installed is False  # nothing for a clock to do
-    echo = __import__("shutil").which("echo")  # /bin/echo on macOS, /usr/bin/echo on Linux
-    assert added["echo"] == f"on-build: runs `{echo} built` whenever the event 'build-finished' is fired from outside: `whenthen fire on-build --occurrence <unique id>`."
+    added = tools.add(
+        "on-build",
+        command="echo built",
+        on_event="build-finished",
+        root=root,
+        clock=clock,
+    )
+    assert (
+        added["registered"] and "clock" not in added and clock.installed is False
+    )  # nothing for a clock to do
+    echo = __import__("shutil").which(
+        "echo"
+    )  # /bin/echo on macOS, /usr/bin/echo on Linux
+    assert (
+        added["echo"]
+        == f"on-build: runs `{echo} built` whenever the event 'build-finished' is fired from outside: `whenthen fire on-build --occurrence <unique id>`."
+    )
     (row,) = tools.ls(root=root)
     assert (row["state"], row["next"]) == ("waiting", None)
     report = tools.status(root=root, clock=clock)
     assert report["ok"] is True and report["jobs"]["waiting_for_an_event"] == 1
-    assert tools.fire("on-build", occurrence="Build #881", source="ci", root=root)["last_line"] == "built"
+    assert (
+        tools.fire("on-build", occurrence="Build #881", source="ci", root=root)[
+            "last_line"
+        ]
+        == "built"
+    )
     assert tools.show("on-build", root=root)["runs"][0]["occurrence"] == "Build #881"
 
 
@@ -267,15 +702,27 @@ def test_status_reports_a_run_that_never_started(root, clock, monkeypatch):
     from datetime import datetime, timedelta, timezone
 
     past = datetime.now(timezone.utc) - timedelta(minutes=10)
-    core.state_store(root)["lost"] = {"last_occurrence": past.isoformat(timespec="seconds"), "last_key": "20200101T000000Z", "claimed_at": past.isoformat(timespec="seconds")}
+    core.state_store(root)["lost"] = {
+        "last_occurrence": past.isoformat(timespec="seconds"),
+        "last_key": "20200101T000000Z",
+        "claimed_at": past.isoformat(timespec="seconds"),
+    }
     core.tick(root=root, now=past, spawn=lambda *a, **k: None)
     problems = tools.status(root=root, clock=clock)["problems"]
     assert any("its run never started" in line for line in problems), problems
 
 
 def test_text_can_be_given_directly_to_script_put_and_intent_add(root):
-    assert tools.script_put("inline", text="#!/bin/sh\necho inline\n", root=root)["script"] == "inline"
-    assert tools.intent_add(text='{"key": "k", "argv": ["echo", "{what}"]}', root=root)["key"] == "k"
+    assert (
+        tools.script_put("inline", text="#!/bin/sh\necho inline\n", root=root)["script"]
+        == "inline"
+    )
+    assert (
+        tools.intent_add(text='{"key": "k", "argv": ["echo", "{what}"]}', root=root)[
+            "key"
+        ]
+        == "k"
+    )
     with pytest.raises(core.JobError, match="not both"):
         tools.script_put("both", text="#!/bin/sh\n", from_="x", root=root)
     with pytest.raises(ValueError, match="must be a JSON object"):
@@ -285,7 +732,9 @@ def test_text_can_be_given_directly_to_script_put_and_intent_add(root):
 def test_every_verb_is_importable_from_the_package_and_no_plumbing_is():
     import whenthen
 
-    assert {f.__name__ for f in tools.verbs} == set(whenthen.__all__) - {"WhenthenError"}
+    assert {f.__name__ for f in tools.verbs} == set(whenthen.__all__) - {
+        "WhenthenError"
+    }
     assert all(getattr(whenthen, f.__name__) is f for f in tools.verbs)
     assert not {f.__name__ for f in tools.machine_verbs} & set(whenthen.__all__)
 
@@ -293,7 +742,13 @@ def test_every_verb_is_importable_from_the_package_and_no_plumbing_is():
 def test_every_expected_error_shares_one_base():
     from whenthen import WhenthenError, store, triggers, vocabulary
 
-    for error in (core.JobError, triggers.TriggerError, vocabulary.IntentError, store.BadName, clock_module.ClockError):
+    for error in (
+        core.JobError,
+        triggers.TriggerError,
+        vocabulary.IntentError,
+        store.BadName,
+        clock_module.ClockError,
+    ):
         assert issubclass(error, WhenthenError)
 
 
@@ -317,35 +772,92 @@ def test_two_data_roots_each_keep_their_clock_line(monkeypatch):
     third = FakeCrontab(other.text, python="/py", root="/data/C")
     third.install()
     assert third.text.count("\n") == 3
-    for clock_ in (FakeCrontab(third.text, python="/py"), FakeCrontab(third.text, python="/py", root="/data/B")):
+    for clock_ in (
+        FakeCrontab(third.text, python="/py"),
+        FakeCrontab(third.text, python="/py", root="/data/B"),
+    ):
         assert clock_.status()["installed"] is True
     other.text = third.text
     other.remove()
-    assert FakeCrontab(other.text, python="/py").status()["installed"] and "/data/C" in other.text and "/data/B" not in other.text
+    assert (
+        FakeCrontab(other.text, python="/py").status()["installed"]
+        and "/data/C" in other.text
+        and "/data/B" not in other.text
+    )
 
 
 def test_a_line_break_in_a_path_never_reaches_the_crontab():
     with pytest.raises(clock_module.ClockError, match="line break"):
-        clock_module.cron_line(python="/py", root="/tmp/x\n* * * * * touch /tmp/pwned #")
+        clock_module.cron_line(
+            python="/py", root="/tmp/x\n* * * * * touch /tmp/pwned #"
+        )
 
 
 def test_a_repeated_flag_adds_to_the_list(root, capsys, monkeypatch):
     from whenthen.__main__ import main
 
     monkeypatch.setenv("WHENTHEN_DATA_DIR", str(root))
-    main(["add", "a", "--command", "echo hi", "--env", "A=1", "--env", "B=x=y", "--times", "06:00", "--tz", "UTC", "--dry-run"])
+    main(
+        [
+            "add",
+            "a",
+            "--command",
+            "echo hi",
+            "--env",
+            "A=1",
+            "--env",
+            "B=x=y",
+            "--times",
+            "06:00",
+            "--tz",
+            "UTC",
+            "--dry-run",
+        ]
+    )
     env = json.loads(capsys.readouterr().out)["job"]["task"]["env"]
     assert (env["A"], env["B"]) == ("1", "x=y")
-    main(["intent-add", "k", "--command", "echo {a} {b}", "--phrase", "one two", "--phrase", "three"])
+    main(
+        [
+            "intent-add",
+            "k",
+            "--command",
+            "echo {a} {b}",
+            "--phrase",
+            "one two",
+            "--phrase",
+            "three",
+        ]
+    )
     assert json.loads(capsys.readouterr().out)["phrases"] == ["one two", "three"]
-    main(["add", "b", "--intent", "k", "--param", "a=1", "--param", "b=2", "--every", "1h", "--dry-run"])
+    main(
+        [
+            "add",
+            "b",
+            "--intent",
+            "k",
+            "--param",
+            "a=1",
+            "--param",
+            "b=2",
+            "--every",
+            "1h",
+            "--dry-run",
+        ]
+    )
     assert json.loads(capsys.readouterr().out)["job"]["task"]["argv"][-2:] == ["1", "2"]
 
 
 def test_shell_syntax_in_a_command_is_pointed_out(root):
-    added = tools.add("piped", command="echo hi | wc -l", every="1h", dry_run=True, root=root)
+    added = tools.add(
+        "piped", command="echo hi | wc -l", every="1h", dry_run=True, root=root
+    )
     assert "without a shell" in added["warnings"][0] and "'|'" in added["warnings"][0]
-    assert tools.add("plain", command="echo hi", every="1h", dry_run=True, root=root)["warnings"] == []
+    assert (
+        tools.add("plain", command="echo hi", every="1h", dry_run=True, root=root)[
+            "warnings"
+        ]
+        == []
+    )
 
 
 def test_a_function_is_checked_where_the_job_will_run(root, tmp_path, monkeypatch):
@@ -354,7 +866,9 @@ def test_a_function_is_checked_where_the_job_will_run(root, tmp_path, monkeypatc
     monkeypatch.syspath_prepend(str(tmp_path))
     with pytest.raises(core.JobError, match="not where the job will run"):
         tools.add("c", call="only_here:f", every="1h", dry_run=True, root=root)
-    assert tools.add("c", call="only_here:f", every="1h", cwd=str(tmp_path), dry_run=True, root=root)["job"]
+    assert tools.add(
+        "c", call="only_here:f", every="1h", cwd=str(tmp_path), dry_run=True, root=root
+    )["job"]
 
 
 def test_expected_failures_are_one_line_not_a_traceback(root, capsys, monkeypatch):
@@ -365,7 +879,16 @@ def test_expected_failures_are_one_line_not_a_traceback(root, capsys, monkeypatc
         ["add", "a", "--command", "echo hi", "--in", "99999999d"],
         ["add", "a", "--command", "echo hi", "--every", "600.5s"],
         ["add", "a", "--command", "echo hi", "--times", "07:00", "--weekdays", "1-5"],
-        ["add", "a", "--command", "echo hi", "--times", "07:00", "--weekdays", "monkey"],
+        [
+            "add",
+            "a",
+            "--command",
+            "echo hi",
+            "--times",
+            "07:00",
+            "--weekdays",
+            "monkey",
+        ],
         ["add", "a", "--command", "echo hi", "--at", "20261203"],
         ["script-put", "s", "--from", "/nonexistent/file"],
         ["intent-add", "--from", "/nonexistent.json"],
@@ -383,6 +906,19 @@ def test_expected_failures_are_one_line_not_a_traceback(root, capsys, monkeypatc
 def test_log_shows_the_newest_run_that_has_a_log(root, clock):
     tools.add("g", command="echo logged", every="1h", root=root, clock=clock)
     tools.run("g", root=root)
-    core._write_record("g", "20300101T000000Z", {"job": "g", "occurrence": "20300101T000000Z", "status": "missed", "detail": "due 2h ago"}, root=root)
+    core._write_record(
+        "g",
+        "20300101T000000Z",
+        {
+            "job": "g",
+            "occurrence": "20300101T000000Z",
+            "status": "missed",
+            "detail": "due 2h ago",
+        },
+        root=root,
+    )
     assert tools.log("g", root=root)["lines"] == ["logged"]
-    assert any("was not run" in line for line in tools.status(root=root, clock=clock)["problems"])
+    assert any(
+        "was not run" in line
+        for line in tools.status(root=root, clock=clock)["problems"]
+    )
