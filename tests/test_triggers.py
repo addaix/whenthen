@@ -166,6 +166,9 @@ def test_inputs_that_used_to_be_guessed_are_refused():
         with pytest.raises(t.TriggerError):
             t.parse_instant(bad, now=NOW, tz="UTC")
     assert t.parse_instant("2026-12-03 07:00:30+01:00", now=NOW).isoformat() == "2026-12-03T07:00:30+01:00"
+    for far in ("9999-12-31T23:59", "0001-01-01T00:00+00:00"):
+        with pytest.raises(t.TriggerError, match="years away"):
+            t.parse_instant(far, now=NOW, tz="Pacific/Kiritimati")
     with pytest.raises(t.TriggerError, match="whole number of seconds"):
         t.build(now=NOW, every="600.5s")
     with pytest.raises(t.TriggerError, match="out of range"):
