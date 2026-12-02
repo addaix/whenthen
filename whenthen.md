@@ -1,4 +1,4 @@
-> built 2026-12-02 14:39 UTC from a730540 (main) · whenthen 0.0.3. Details: build_info.json
+> built 2026-12-02 14:50 UTC from 937f13d (main) · whenthen 0.0.4. Details: build_info.json
 
 # index.html.md
 
@@ -72,7 +72,7 @@ A rule whenthen cannot honour exactly is refused with the reason, not approximat
 
 A job added with `--on-event` waits for a program that already knows the moment: a build script, a git hook, a shortcut on a phone. That program calls `whenthen fire <job> --occurrence <id>`, with an id unique to the event; the same id never runs twice.
 
-Policy: `--timeout 30m` stops a long run and everything it started; `--grace 1h` skips an occurrence that would start later than that (default: run it once, however late); `--overlap allow` lets a run start while the previous one is going (default: skip and record it).
+Policy: `--timeout 30m` stops a long run and everything it started; `--grace 1h` skips an occurrence that would start later than that (default: run it once, however late); `--overlap allow` lets a run start while the previous one is going (default: skip and record it); `--delay 20s` makes each run wait that long before it starts, so that several jobs due in the same minute do not all start in the same second.
 
 ## Looking after jobs
 
@@ -505,6 +505,7 @@ that embeds the tick; default a detached process).
 | [`UNSTARTED_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.UNSTARTED_SECONDS)   | An occurrence the tick claimed is reported if it has no run record after this long.       |
 | [`MAX_CLOCK_LOG_BYTES`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_CLOCK_LOG_BYTES) | The clock's own log (what the tick wrote to stderr) is cut back when it passes this size. |
 | [`DFLT_KEEP_RUNS`](_autosummary/whenthen.core.html.md#whenthen.core.DFLT_KEEP_RUNS)      | Run records (and their logs) kept per job; older ones are dropped after each run.         |
+| [`MAX_DELAY_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_DELAY_SECONDS)   | The longest a job's start may be delayed after the tick finds it due.                     |
 | [`FAILED_STATUSES`](_autosummary/whenthen.core.html.md#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                      |
 | [`MAX_RESPAWNS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_RESPAWNS)        | A claimed occurrence whose run never started is started again at most this many times.    |
 
@@ -568,6 +569,10 @@ A job could not be made, found or run as asked.
 ### whenthen.core.MAX_CLOCK_LOG_BYTES *= 1000000*
 
 The clock’s own log (what the tick wrote to stderr) is cut back when it passes this size.
+
+### whenthen.core.MAX_DELAY_SECONDS *= 600*
+
+The longest a job’s start may be delayed after the tick finds it due.
 
 ### whenthen.core.MAX_RESPAWNS *= 3*
 
@@ -660,14 +665,16 @@ Job definitions by name.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
-### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, source=None, quote=None, intent=None, now=None)
+### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, source=None, quote=None, intent=None, now=None)
 
 A checked job record, not yet stored.
 
 `overlap` says what to do when the previous run is still going (`skip` or
 `allow`); `timeout_s` stops a run that outlives it; `misfire_grace_s` is how
-late an occurrence may start (`None`: however late, once). `source` and
-`quote` record who asked and in which words.
+late an occurrence may start (`None`: however late, once); `delay_s` is how
+long a run the tick starts waits before its task begins, so that jobs falling due
+on the same tick do not all start in the same second. `source` and `quote`
+record who asked and in which words.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -890,7 +897,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 What was asked cannot be done; the message says why and what to do.
 
-### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, overlap='skip', source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
+### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -906,8 +913,10 @@ from now: 10h, 1h30m), `every` (an interval: 30m, 1d), `cron` (five fields), or
 Or `on_event` (a name): no time at all, the job runs only when something
 outside calls `whenthen fire <job> --occurrence <unique id>`.
 
-`dry_run` checks everything and stores nothing. `timeout` and `grace` are
-durations. `source` and `quote` record who asked, and in which words.
+`dry_run` checks everything and stores nothing. `timeout`, `grace` and
+`delay` are durations; `delay` (20s, 2m) makes each run the clock starts wait
+that long first, which keeps jobs that fall due together from starting together.
+`source` and `quote` record who asked, and in which words.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -1246,7 +1255,7 @@ How long the add-time check of a `--call` target may take.
 
 A job whose next occurrence is this many seconds in the past is called overdue.
 
-### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, overlap='skip', source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
+### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -1262,8 +1271,10 @@ from now: 10h, 1h30m), `every` (an interval: 30m, 1d), `cron` (five fields), or
 Or `on_event` (a name): no time at all, the job runs only when something
 outside calls `whenthen fire <job> --occurrence <unique id>`.
 
-`dry_run` checks everything and stores nothing. `timeout` and `grace` are
-durations. `source` and `quote` record who asked, and in which words.
+`dry_run` checks everything and stores nothing. `timeout`, `grace` and
+`delay` are durations; `delay` (20s, 2m) makes each run the clock starts wait
+that long first, which keeps jobs that fall due together from starting together.
+`source` and `quote` record who asked, and in which words.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -1929,18 +1940,18 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-02 14:39 UTC** from commit <a href="https://github.com/thorwhalen/whenthen/commit/a7305403e4d689fdec524bf8519541d7072b9f72"><code>a730540</code></a> on branch <code>main</code>, for **whenthen 0.0.3** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-02 14:50 UTC** from commit <a href="https://github.com/thorwhalen/whenthen/commit/937f13dc59c85d20075f49610ebf57d2775181ce"><code>937f13d</code></a> on branch <code>main</code>, for **whenthen 0.0.4** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.3) is behind the latest release on PyPI (0.0.4): `pip install whenthen` gives newer code than these docs describe.
+- The documented version (0.0.4) is behind the latest release on PyPI (0.0.5): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                            |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/whenthen/commit/a7305403e4d689fdec524bf8519541d7072b9f72"><code>a7305403e4d689fdec524bf8519541d7072b9f72</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/whenthen/commit/937f13dc59c85d20075f49610ebf57d2775181ce"><code>937f13dc59c85d20075f49610ebf57d2775181ce</code></a> |
 | Branch              | <code>main</code>                                                                                                                                          |
 | Tags at this commit | none                                                                                                                                                       |
 | Working tree        | clean                                                                                                                                                      |
@@ -1951,9 +1962,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/whenthen</code>                                                           |
-| Run          | <a href="https://github.com/thorwhalen/whenthen/actions/runs/46904767140">46904767140</a>  |
+| Run          | <a href="https://github.com/thorwhalen/whenthen/actions/runs/46907016400">46907016400</a>  |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>a7305403e4d689fdec524bf8519541d7072b9f72</code> (in the history of the built commit) |
+| Event commit | <code>937f13dc59c85d20075f49610ebf57d2775181ce</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -1978,13 +1989,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.4/">0.0.4</a>, newer than the documented version (0.0.3).
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.5/">0.0.5</a>, newer than the documented version (0.0.4).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/whenthen && cd whenthen
-git checkout a7305403e4d689fdec524bf8519541d7072b9f72
+git checkout 937f13dc59c85d20075f49610ebf57d2775181ce
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

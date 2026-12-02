@@ -53,7 +53,7 @@ How long the add-time check of a `--call` target may take.
 
 A job whose next occurrence is this many seconds in the past is called overdue.
 
-### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, overlap='skip', source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
+### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -69,8 +69,10 @@ from now: 10h, 1h30m), `every` (an interval: 30m, 1d), `cron` (five fields), or
 Or `on_event` (a name): no time at all, the job runs only when something
 outside calls `whenthen fire <job> --occurrence <unique id>`.
 
-`dry_run` checks everything and stores nothing. `timeout` and `grace` are
-durations. `source` and `quote` record who asked, and in which words.
+`dry_run` checks everything and stores nothing. `timeout`, `grace` and
+`delay` are durations; `delay` (20s, 2m) makes each run the clock starts wait
+that long first, which keeps jobs that fall due together from starting together.
+`source` and `quote` record who asked, and in which words.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

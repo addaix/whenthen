@@ -35,6 +35,7 @@ that embeds the tick; default a detached process).
 | [`UNSTARTED_SECONDS`](#whenthen.core.UNSTARTED_SECONDS)   | An occurrence the tick claimed is reported if it has no run record after this long.       |
 | [`MAX_CLOCK_LOG_BYTES`](#whenthen.core.MAX_CLOCK_LOG_BYTES) | The clock's own log (what the tick wrote to stderr) is cut back when it passes this size. |
 | [`DFLT_KEEP_RUNS`](#whenthen.core.DFLT_KEEP_RUNS)      | Run records (and their logs) kept per job; older ones are dropped after each run.         |
+| [`MAX_DELAY_SECONDS`](#whenthen.core.MAX_DELAY_SECONDS)   | The longest a job's start may be delayed after the tick finds it due.                     |
 | [`FAILED_STATUSES`](#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                      |
 | [`MAX_RESPAWNS`](#whenthen.core.MAX_RESPAWNS)        | A claimed occurrence whose run never started is started again at most this many times.    |
 
@@ -98,6 +99,10 @@ A job could not be made, found or run as asked.
 ### whenthen.core.MAX_CLOCK_LOG_BYTES *= 1000000*
 
 The clock’s own log (what the tick wrote to stderr) is cut back when it passes this size.
+
+### whenthen.core.MAX_DELAY_SECONDS *= 600*
+
+The longest a job’s start may be delayed after the tick finds it due.
 
 ### whenthen.core.MAX_RESPAWNS *= 3*
 
@@ -190,14 +195,16 @@ Job definitions by name.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
-### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, source=None, quote=None, intent=None, now=None)
+### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, source=None, quote=None, intent=None, now=None)
 
 A checked job record, not yet stored.
 
 `overlap` says what to do when the previous run is still going (`skip` or
 `allow`); `timeout_s` stops a run that outlives it; `misfire_grace_s` is how
-late an occurrence may start (`None`: however late, once). `source` and
-`quote` record who asked and in which words.
+late an occurrence may start (`None`: however late, once); `delay_s` is how
+long a run the tick starts waits before its task begins, so that jobs falling due
+on the same tick do not all start in the same second. `source` and `quote`
+record who asked and in which words.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

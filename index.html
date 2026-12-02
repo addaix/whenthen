@@ -205,7 +205,7 @@
 </table>
 <p>A rule whenthen cannot honour exactly is refused with the reason, not approximated. On the days clocks change, a daily job runs once and an hourly one runs every hour.</p>
 <p>A job added with <code class="docutils literal notranslate"><span class="pre">--on-event</span></code> waits for a program that already knows the moment: a build script, a git hook, a shortcut on a phone. That program calls <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">fire</span> <span class="pre">&lt;job&gt;</span> <span class="pre">--occurrence</span> <span class="pre">&lt;id&gt;</span></code>, with an id unique to the event; the same id never runs twice.</p>
-<p>Policy: <code class="docutils literal notranslate"><span class="pre">--timeout</span> <span class="pre">30m</span></code> stops a long run and everything it started; <code class="docutils literal notranslate"><span class="pre">--grace</span> <span class="pre">1h</span></code> skips an occurrence that would start later than that (default: run it once, however late); <code class="docutils literal notranslate"><span class="pre">--overlap</span> <span class="pre">allow</span></code> lets a run start while the previous one is going (default: skip and record it).</p>
+<p>Policy: <code class="docutils literal notranslate"><span class="pre">--timeout</span> <span class="pre">30m</span></code> stops a long run and everything it started; <code class="docutils literal notranslate"><span class="pre">--grace</span> <span class="pre">1h</span></code> skips an occurrence that would start later than that (default: run it once, however late); <code class="docutils literal notranslate"><span class="pre">--overlap</span> <span class="pre">allow</span></code> lets a run start while the previous one is going (default: skip and record it); <code class="docutils literal notranslate"><span class="pre">--delay</span> <span class="pre">20s</span></code> makes each run wait that long before it starts, so that several jobs due in the same minute do not all start in the same second.</p>
 </section>
 <section id="looking-after-jobs">
 <h2>Looking after jobs<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#looking-after-jobs" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#looking-after-jobs'">¶</a></h2>
@@ -294,7 +294,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-02 14:39 UTC from <a href="https://github.com/thorwhalen/whenthen/commit/a7305403e4d689fdec524bf8519541d7072b9f72">a730540</a> (main) · whenthen 0.0.3 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-02 14:50 UTC from <a href="https://github.com/thorwhalen/whenthen/commit/937f13dc59c85d20075f49610ebf57d2775181ce">937f13d</a> (main) · whenthen 0.0.4 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -319,7 +319,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=47de8214"></script>
+<script src="_static/documentation_options.js?v=8c5712d9"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>
