@@ -8,7 +8,7 @@ whenthen add backup --command "rsync -a /home/me/notes /backup/notes" --times 03
 ```
 
 ```text
-backup: runs `/usr/bin/rsync -a /home/me/notes /backup/notes` at 03:00 every day; next Thu 3 Dec 2026 03:00 CET (in 15h 52m), then Fri 4 Dec 2026 03:00 CET, Sat 5 Dec 2026 03:00 CET.
+backup: runs `/usr/bin/rsync -a /home/me/notes /backup/notes` at 03:00 every day (Europe/Paris); next Thu 3 Dec 2026 03:00 CET (in 15h 52m), then Fri 4 Dec 2026 03:00 CET, Sat 5 Dec 2026 03:00 CET.
 ```
 
 Drop `--dry-run` and the job is stored, and one line is added to your crontab. That line, the clock, runs `whenthen tick` every minute; the tick works out what is due and runs it. Jobs are small JSON records, not cron lines, so things cron cannot do work anyway:
