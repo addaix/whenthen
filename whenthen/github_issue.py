@@ -2,7 +2,7 @@
 
 Set it as the installation's ``on-failure`` command::
 
-    whenthen on-failure --command "python -m whenthen.github_issue"
+    whenthen on-failure --command "{python} -m whenthen.github_issue"
 
 It reads what happened from the environment :mod:`whenthen.alerts` gives it and talks
 to GitHub through the ``gh`` command, which must be signed in for the user the clock
@@ -12,18 +12,22 @@ runs as.
   else ``--repo`` here), or adds a comment when the job's issue is already open.
 - ``recovered``, ``removed``: comments on that issue and closes it.
 
-The issue is found again by a hidden marker in its body, made of the job's name and a
-hash that tells this installation from another, so running the command twice for the
-same event changes nothing the second time.
+The issue is found again by a hidden marker in its body, made of the job's name and
+the installation's random id, so running the command twice for the same event changes
+nothing the second time, and two machines with a job of the same name keep two issues.
 
 **What is written.** The job's name, its schedule, the status and the number of failed
 runs. Never the command line, a path or the machine's name. The last line of the
-job's log is included only when the repository is not public (``--last-line``), and
+job's log is included only when the repository is private (``--last-line``), and
 ``--if-public owner/name`` sends the report for a public repository to another one
 instead, with the declared repository named in the title.
 
+A trial (``WHENTHEN_TRIAL=1``, from ``whenthen report <job> --event ...``) reads and
+writes nothing on GitHub beyond looking up the repository and the job's issue: it
+prints what it would do.
+
 Exit status: 0 when done or when there was nothing to do, 1 when ``gh`` failed (the
-tick tries again later).
+tick tries again later), 2 when it was not started by whenthen.
 
 >>> marker('nightly', installation='ab12cd34ef')
 '<!-- whenthen: job=nightly installation=ab12cd34ef -->'
@@ -32,18 +36,14 @@ tick tries again later).
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
-import socket
 import subprocess
 import sys
 from collections.abc import Callable, Mapping
 
-from .store import data_dir
-
 #: Seconds one ``gh`` call may take.
-GH_TIMEOUT_S = 40
+GH_TIMEOUT_S = 25
 
 #: Open issues by the signed-in user read to find a job's issue.
 MAX_ISSUES_READ = 300
@@ -55,12 +55,6 @@ Gh = Callable[..., "tuple[int, str]"]
 
 class GhError(RuntimeError):
     """``gh`` could not do what was asked."""
-
-
-def installation_id(root: str | os.PathLike | None = None) -> str:
-    """A short hash of this machine's name and data directory: tells installations apart, names neither."""
-    seed = f"{socket.gethostname()}\0{data_dir(root)}"
-    return hashlib.sha256(seed.encode()).hexdigest()[:10]
 
 
 def marker(job: str, *, installation: str) -> str:
@@ -94,10 +88,11 @@ def _ask(gh: Gh, *args: str, input: str | None = None) -> str:
     return out
 
 
-def is_public(repo: str, *, gh: Gh) -> bool:
-    """Whether ``repo`` is public. Unknown counts as public: the careful answer."""
+def visibility(repo: str, *, gh: Gh) -> str | None:
+    """``PUBLIC``, ``PRIVATE`` or ``INTERNAL``; ``None`` when GitHub did not say."""
     code, out = gh("repo", "view", repo, "--json", "visibility", "-q", ".visibility")
-    return code != 0 or out.strip().upper() == "PUBLIC"
+    answer = out.strip().upper() if code == 0 else ""
+    return answer if answer in ("PUBLIC", "PRIVATE", "INTERNAL") else None
 
 
 def find_issue(repo: str, mark: str, *, gh: Gh) -> dict | None:
@@ -161,23 +156,31 @@ def report(
     if_public: str | None = None,
     last_line: str = "private",
     gh: Gh = run_gh,
-    installation: str | None = None,
 ) -> str:
     """Bring GitHub in line with ``event``; return one line saying what was done.
 
     ``event`` has ``event``, ``job``, ``status``, ``streak``, ``since``, ``last_line``,
-    ``when`` and ``owner_repo`` (see :func:`event_from_environment`).
+    ``when``, ``owner_repo``, ``installation`` and ``trial`` (see
+    :func:`event_from_environment`). With ``trial`` set, nothing is written: the line
+    says what would be.
     """
     job, declared = event["job"], event["owner_repo"] or repo
+    trial = bool(event.get("trial"))
+    would = "trial, nothing written: would have " if trial else ""
     if not declared:
         return f"{job}: the job declares no repository and no --repo was given: nothing written"
-    public = is_public(declared, gh=gh)
+    seen = visibility(declared, gh=gh)
     target, prefix = declared, ""
-    if public and if_public:
-        target, prefix = if_public, f"[{declared}] "
-        public = is_public(target, gh=gh)
-    shown = last_line == "always" or (last_line == "private" and not public)
-    mark = marker(job, installation=installation or installation_id())
+    if if_public:
+        if seen is None:
+            # where to write depends on the answer: a guess could put it in the wrong place
+            raise GhError(f"could not learn whether {declared} is public")
+        if seen == "PUBLIC":
+            target, prefix = if_public, f"[{declared}] "
+            seen = visibility(target, gh=gh)
+    # log text only where GitHub said the repository is private: anything else may be read widely
+    shown = last_line == "always" or (last_line == "private" and seen == "PRIVATE")
+    mark = marker(job, installation=event.get("installation") or "unknown")
     issue = find_issue(target, mark, gh=gh)
     look = (
         f"On the machine that runs it: `whenthen log {job}` and `whenthen runs {job}`."
@@ -185,20 +188,24 @@ def report(
     if event["event"] == "failing":
         streak = streak_marker(event["since"] or "unknown")
         facts = _facts(event, with_last_line=shown)
+        title = f"{prefix}Scheduled job {job} keeps failing"
         if issue is None:
+            if trial:
+                return f"{job}: {would}opened an issue in {target} titled {title!r}"
             body = (
                 f"The scheduled job `{job}` keeps failing.\n\n{facts}\n\n{look}\n\n"
                 "whenthen opened this issue, and closes it when the job next succeeds.\n\n"
                 f"{mark}\n{streak}\n"
             )
             url = _ask(
-                gh, "issue", "create", "-R", target, "--title",
-                f"{prefix}Scheduled job {job} keeps failing", "--body-file", "-",
-                input=body,
+                gh, "issue", "create", "-R", target, "--title", title,
+                "--body-file", "-", input=body,
             )  # fmt: skip
             return f"{job}: opened {url.strip()}"
         if streak in issue["text"]:
             return f"{job}: issue #{issue['number']} in {target} already says so"
+        if trial:
+            return f"{job}: {would}commented on #{issue['number']} in {target}"
         _ask(
             gh, "issue", "comment", str(issue["number"]), "-R", target, "--body-file", "-",
             input=f"The job is failing again.\n\n{facts}\n\n{streak}\n",
@@ -206,6 +213,8 @@ def report(
         return f"{job}: commented on #{issue['number']} in {target}"
     if issue is None:
         return f"{job}: no open issue in {target}: nothing to close"
+    if trial:
+        return f"{job}: {would}closed #{issue['number']} in {target}"
     said = (
         "The job was removed from the schedule."
         if event["event"] == "removed"
@@ -221,15 +230,9 @@ def report(
 def event_from_environment(env: Mapping[str, str]) -> dict[str, str]:
     """The event the report command was started for, read from ``WHENTHEN_*``."""
     names = (
-        "event",
-        "job",
-        "status",
-        "streak",
-        "since",
-        "last_line",
-        "when",
-        "owner_repo",
-    )
+        "event", "job", "status", "streak", "since", "last_line", "when", "owner_repo",
+        "installation", "trial",
+    )  # fmt: skip
     return {name: env.get(f"WHENTHEN_{name.upper()}", "") for name in names}
 
 
@@ -253,7 +256,7 @@ def main(
     )  # fmt: skip
     parser.add_argument(
         "--last-line", choices=LAST_LINE_MODES, default="private",
-        help="when to include the last line of the job's log (default: only in a repository that is not public)",
+        help="when to include the last line of the job's log (default: only in a private repository)",
     )  # fmt: skip
     args = parser.parse_args(argv)
     event = event_from_environment(os.environ if env is None else env)

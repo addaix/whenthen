@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -41,7 +42,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Mapping, MutableMapping
+from collections.abc import Iterator, Mapping, MutableMapping
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -80,6 +81,11 @@ MAX_CLOCK_LOG_BYTES = 1_000_000
 
 #: Run records (and their logs) kept per job; older ones are dropped after each run.
 DFLT_KEEP_RUNS = 200
+
+#: Beyond those, this many older failed runs of a streak that is still going are kept
+#: too, so that a job whose runs are mostly skipped still shows its failures. It is
+#: also the longest failure streak a job can be asked to reach.
+KEEP_TRIED_RUNS = 20
 
 #: The longest a job's start may be delayed after the tick finds it due.
 MAX_DELAY_SECONDS = 600
@@ -291,9 +297,9 @@ def make_job(
         raise JobError(
             f"a delay spreads out jobs that fall due together; it can be at most {triggers.format_duration(MAX_DELAY_SECONDS)} (for a later start, give a later time)"
         )
-    if on_failure_streak is not None and on_failure_streak < 0:
+    if on_failure_streak is not None and not 0 <= on_failure_streak <= KEEP_TRIED_RUNS:
         raise JobError(
-            "the failure streak is a number of failed runs in a row (0: never report this job)"
+            f"the failure streak is a number of failed runs in a row, at most {KEEP_TRIED_RUNS} (0: never report this job)"
         )
     if owner_repo is not None and not _OWNER_REPO.fullmatch(owner_repo):
         raise JobError(f"a repository is written owner/name; got {owner_repo!r}")
@@ -959,12 +965,36 @@ def fire(
         _prune(name, keep=keep_runs, root=root)
 
 
+def _status_of(path: Path) -> str | None:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get("status")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
 def _prune(name: str, *, keep: int, root) -> None:
-    """Drop the oldest run records (and logs) beyond ``keep``."""
+    """Drop the oldest run records (and logs) beyond ``keep``.
+
+    Except the failures of a streak that is still going: a job that runs every minute
+    and hangs for an hour writes one failure and fifty-nine skipped runs an hour, and
+    the skips must not push out the failures that say how long it has been failing.
+    Of the records beyond ``keep``, the failed ones newer than the latest ok run stay,
+    up to :data:`KEEP_TRIED_RUNS`.
+    """
     records = sorted(
         runs_dir(name, root).glob("*.json"), key=lambda p: p.stat().st_mtime
     )
-    for old in records[: max(0, len(records) - keep)]:
+    beyond = records[: max(0, len(records) - keep)]
+    spared: list[Path] = []
+    for old in reversed(beyond):
+        status = _status_of(old)
+        if status == "ok" or len(spared) == KEEP_TRIED_RUNS:
+            break
+        if status == "started" or status in FAILED_STATUSES:
+            spared.append(old)  # "started" this far back is a run that was killed
+    for old in beyond:
+        if old in spared:
+            continue
         for path in (old, old.with_suffix(".log")):
             try:
                 path.unlink()
@@ -979,25 +1009,30 @@ def runs(
     name: str, *, limit: int = 10, root: str | os.PathLike | None = None
 ) -> list[dict]:
     """A job's latest run records, newest first."""
+    return list(itertools.islice(iter_runs(name, root=root), limit))
+
+
+def iter_runs(name: str, *, root: str | os.PathLike | None = None) -> Iterator[dict]:
+    """A job's run records, newest first, each read only when asked for."""
     folder = runs_dir(name, root)
     paths = (
         sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
         if folder.is_dir()
         else []
     )
-    found = []
-    for path in paths[:limit]:
+    for path in paths:
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict):
             continue
         if record.get("status") == "started" and not _in_flight(record):
             record["status"] = "interrupted"
             record["detail"] = (
                 "the run started and left no result: it was killed, or the machine went down"
             )
-        found.append(record)
-    return found
+        yield record
 
 
 def failures_in_a_row(records: list[Mapping], *, since: str | None = None) -> int:

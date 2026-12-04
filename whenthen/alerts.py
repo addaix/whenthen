@@ -21,6 +21,9 @@ process of its own, so a slow report never holds up the schedule), and tries aga
 later when the command itself failed. Nothing is watched, and no alert is written,
 while no command is set.
 
+The alert record is the one piece of state: whether the job's failure was said. The
+streak itself is always counted afresh from the run records.
+
 >>> health([{'status': 'failed', 'started_at': '2026-12-04T10:02:00+00:00'},
 ...         {'status': 'skipped_overlap'},
 ...         {'status': 'timeout', 'started_at': '2026-12-04T10:00:00+00:00'},
@@ -32,9 +35,9 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
+import secrets
 import sys
-from collections.abc import Callable, Mapping, MutableMapping
+from collections.abc import Callable, Iterable, Mapping, MutableMapping
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -54,8 +57,11 @@ MAX_REPORT_TRIES = 5
 #: Seconds between two tries of the same report.
 REPORT_RETRY_SECONDS = 600
 
-#: Run records read to decide whether a job is failing (skipped runs sit between the ones that count).
-RECENT_RUNS = 50
+#: A report is tried again no sooner than this many seconds after its command's timeout.
+RETRY_MARGIN_SECONDS = 60
+
+#: Seconds a watch or a delivery waits for a job's alert lock before giving up.
+LOCK_WAIT_S = 10.0
 
 EVENTS = ("failing", "recovered", "removed")
 
@@ -69,6 +75,8 @@ REPORT_ENV = {
     "WHENTHEN_LAST_LINE": "the last line the latest failed run wrote; treat it as private",
     "WHENTHEN_WHEN": "the job's schedule, in words",
     "WHENTHEN_OWNER_REPO": "the repository the job declares (owner/name), or empty",
+    "WHENTHEN_INSTALLATION": "a random id of this installation, made once: tells two machines apart, names neither",
+    "WHENTHEN_TRIAL": "1 when the report was asked for by hand as a trial: say what would be done, change nothing",
 }
 
 # --------------------------------------------------------------------------- settings
@@ -88,10 +96,33 @@ def read_settings(root: str | os.PathLike | None = None) -> dict:
     return found if isinstance(found, dict) else {}
 
 
+def _write_settings(settings: Mapping, root) -> None:
+    write_atomic(
+        settings_path(root), json.dumps(settings, indent=2, sort_keys=True) + "\n"
+    )
+
+
 def on_failure_setting(root: str | os.PathLike | None = None) -> dict | None:
     """The ``on_failure`` section: ``{"task", "streak", "timeout_s"}``, or ``None`` when unset."""
     section = read_settings(root).get("on_failure")
-    return section if isinstance(section, dict) and section.get("task") else None
+    if not isinstance(section, dict) or not isinstance(section.get("task"), dict):
+        return None
+    return section
+
+
+def installation_id(root: str | os.PathLike | None = None) -> str:
+    """A random id for this installation, made the first time it is asked for.
+
+    A report command uses it to tell this installation's issue for a job from another
+    machine's. It is random, not derived from the machine's name or any path, so it
+    can be written where others read it.
+    """
+    with file_lock(lock_path(root, "settings"), wait=LOCK_WAIT_S):
+        settings = read_settings(root)
+        if not settings.get("installation"):
+            settings["installation"] = secrets.token_hex(6)
+            _write_settings(settings, root)
+        return settings["installation"]
 
 
 def set_on_failure(
@@ -104,23 +135,25 @@ def set_on_failure(
 ) -> dict | None:
     """Store the report command (a command task), or remove it with ``task=None``."""
     core.refuse_inside_a_run("change what is run when a job fails")
-    if streak < 1:
-        raise core.JobError("the streak is a number of failed runs: 1 or more")
+    if not 1 <= streak <= core.KEEP_TRIED_RUNS:
+        raise core.JobError(
+            f"the streak is a number of failed runs in a row: from 1 to {core.KEEP_TRIED_RUNS}"
+        )
     if timeout_s <= 0:
         raise core.JobError("the timeout must be a positive number of seconds")
-    settings = read_settings(root)
-    if task is None:
-        settings.pop("on_failure", None)
-    else:
-        settings["on_failure"] = {
-            "task": dict(task),
-            "streak": streak,
-            "timeout_s": timeout_s,
-            "set_at": core.iso(now or core.utcnow()),
-        }
-    write_atomic(
-        settings_path(root), json.dumps(settings, indent=2, sort_keys=True) + "\n"
-    )
+    installation_id(root)
+    with file_lock(lock_path(root, "settings"), wait=LOCK_WAIT_S):
+        settings = read_settings(root)
+        if task is None:
+            settings.pop("on_failure", None)
+        else:
+            settings["on_failure"] = {
+                "task": dict(task),
+                "streak": streak,
+                "timeout_s": timeout_s,
+                "set_at": core.iso(now or core.utcnow()),
+            }
+        _write_settings(settings, root)
     return settings.get("on_failure")
 
 
@@ -132,18 +165,28 @@ def alerts_store(root: str | os.PathLike | None = None) -> MutableMapping:
     return JsonFiles(data_dir(root) / "alerts")
 
 
+def _read(alerts: MutableMapping, name: str) -> dict | None:
+    """The alert of ``name`` when it is a readable record, else ``None``."""
+    alert = alerts.get(name)
+    return alert if isinstance(alert, dict) and alert.get("event") in EVENTS else None
+
+
 def report_log_path(name: str, root: str | os.PathLike | None = None) -> Path:
-    """Where the report command's output for one job is kept."""
+    """Where the output of the latest report command for one job is kept."""
     return data_dir(root) / "alerts" / f"{name}.log"
 
 
-def health(records: list[Mapping], *, since: str | None = None) -> dict:
-    """What a job's latest runs (newest first) say: ``streak``, ``since``, ``recovered``.
+def health(
+    records: Iterable[Mapping], *, since: str | None = None, enough: int | None = None
+) -> dict:
+    """What a job's runs (newest first) say: ``streak``, ``since``, ``recovered``.
 
     Only runs that tried the task count: a run skipped because the previous one was
     still going, or an occurrence that was missed, says nothing either way. ``since``
     (an ISO instant: when the job was added or last replaced) leaves out the runs of
-    an earlier definition of the job.
+    an earlier definition of the job. ``enough`` stops the count there, so a job that
+    has failed for a month is not read to its first failure every time; ``records``
+    may be a lazy iterable, read only as far as needed.
 
     >>> health([{'status': 'ok'}, {'status': 'failed'}])
     {'streak': 0, 'since': None, 'recovered': True, 'status': 'ok', 'last_line': ''}
@@ -159,6 +202,8 @@ def health(records: list[Mapping], *, since: str | None = None) -> dict:
             latest = latest or record
             streak += 1
             first = started or first
+            if enough and streak >= enough:
+                break
         elif status == "ok":
             latest = latest or record
             recovered = streak == 0
@@ -173,9 +218,23 @@ def health(records: list[Mapping], *, since: str | None = None) -> dict:
 
 
 def threshold(job: Mapping, setting: Mapping) -> int:
-    """Failed runs in a row before ``job`` is reported; ``0`` means never."""
+    """Failed runs in a row before ``job`` is reported; ``0`` means never.
+
+    The job's own number, else the installation's; except that a job which runs once
+    (``--at``, ``--in``) is reported at its first failure, its only run being its only
+    chance.
+    """
     own = (job.get("policy") or {}).get("on_failure_streak")
-    return int(setting.get("streak", DFLT_STREAK) if own is None else own)
+    if own is not None:
+        return int(own)
+    trigger = job.get("trigger") or {}
+    try:
+        once = (
+            triggers.can_forecast(trigger) and not triggers.kind_of(trigger).recurring
+        )
+    except Exception:
+        once = False
+    return 1 if once else int(setting.get("streak", DFLT_STREAK))
 
 
 def make_alert(event: str, job: Mapping, found: Mapping, now: datetime) -> dict:
@@ -194,6 +253,14 @@ def make_alert(event: str, job: Mapping, found: Mapping, now: datetime) -> dict:
     }
 
 
+def _was_told(alert: Mapping) -> bool:
+    """Whether the ``failing`` report of ``alert`` reached its command, or may be reaching it now."""
+    report = alert.get("report") or {}
+    return report.get("status") == "ok" or (
+        report.get("status") == "pending" and report.get("tries", 0) > 0
+    )
+
+
 def watch(
     name: str,
     *,
@@ -203,37 +270,48 @@ def watch(
 ) -> dict | None:
     """Raise or clear the alert of job ``name`` if its latest runs call for it.
 
-    Returns the alert written, or ``None`` when nothing changed. Does nothing while no
-    report command is set. Never raises for a job it cannot read: a watch must not
-    break the run it follows.
+    Returns the alert written, or ``None`` when nothing is to be reported. Does nothing
+    while no report command is set. A paused job is not newly reported. When a job
+    recovers before anyone was told it was failing, its alert is dropped and nothing
+    is sent. Never raises: a watch must not break the run it follows.
     """
-    setting = on_failure_setting(root) if setting is None else setting
-    if not setting:
-        return None
     try:
-        with file_lock(lock_path(root, f"alert.{name}")) as mine:
+        setting = on_failure_setting(root) if setting is None else setting
+        if not setting:
+            return None
+        with file_lock(lock_path(root, f"alert.{name}"), wait=LOCK_WAIT_S) as mine:
             if not mine:
-                return (
-                    None  # another run of the job is deciding; the next run looks again
-                )
+                return None  # held for longer than a watch may wait; the next run looks again
             job = core.jobs_store(root).get(name)
-            if not job:
+            if not isinstance(job, dict):
+                return None
+            alerts = alerts_store(root)
+            current = _read(alerts, name)
+            open_ = bool(current) and current["event"] == "failing"
+            limit = threshold(job, setting)
+            if not open_ and (not limit or job.get("paused")):
                 return None
             found = health(
-                core.runs(name, limit=RECENT_RUNS, root=root),
+                core.iter_runs(name, root=root),
                 since=job.get("created_at"),
+                enough=max(limit, 1),
             )
-            alerts = alerts_store(root)
-            open_ = (alerts.get(name) or {}).get("event") == "failing"
-            limit = threshold(job, setting)
-            if limit and found["streak"] >= limit and not open_:
-                event = "failing"
-            elif open_ and found["recovered"]:
-                event = "recovered"
-            else:
-                return None
-            alerts[name] = alert = make_alert(event, job, found, now or core.utcnow())
-            return alert
+            now = now or core.utcnow()
+            if not open_ and found["streak"] >= limit:
+                alerts[name] = alert = make_alert("failing", job, found, now)
+                return alert
+            if open_ and found["recovered"]:
+                if not _was_told(current):
+                    del alerts[
+                        name
+                    ]  # nobody heard it was failing: nothing to take back
+                    return None
+                # the report goes where the failure was reported, whatever the job says now
+                alert = make_alert("recovered", job, found, now)
+                alert["owner_repo"] = current.get("owner_repo")
+                alerts[name] = alert
+                return alert
+            return None
     except (
         Exception
     ):  # an unreadable record: `whenthen status` is where that is reported
@@ -257,19 +335,38 @@ def watch_all(
 def mark_removed(
     *, root: str | os.PathLike | None = None, now: datetime | None = None
 ) -> list[str]:
-    """Turn the open alert of a job that no longer exists into a ``removed`` report."""
+    """Turn the open alert of a job that no longer exists into a ``removed`` report.
+
+    An alert whose failure was never said is dropped instead.
+    """
     jobs, alerts, marked = core.jobs_store(root), alerts_store(root), []
     for name in list(alerts):
-        alert = alerts.get(name)
-        if alert and alert.get("event") == "failing" and name not in jobs:
-            alerts[name] = {
-                **alert,
-                "event": "removed",
-                "at": core.iso(now or core.utcnow()),
-                "report": {"status": "pending", "tries": 0, "last_try": None},
-            }
-            marked.append(name)
+        try:
+            if name in jobs:
+                continue
+            with file_lock(lock_path(root, f"alert.{name}")) as mine:
+                alert = _read(alerts, name) if mine else None
+                if not alert or alert["event"] != "failing":
+                    continue
+                if not _was_told(alert):
+                    del alerts[name]
+                    continue
+                alerts[name] = {
+                    **alert,
+                    "event": "removed",
+                    "at": core.iso(now or core.utcnow()),
+                    "report": {"status": "pending", "tries": 0, "last_try": None},
+                }
+                marked.append(name)
+        except Exception:  # one unreadable alert must not stop the others, or the tick
+            continue
     return marked
+
+
+def retry_seconds(setting: Mapping) -> float:
+    """Seconds between two tries of a report: never sooner than its command can still be running."""
+    timeout = float(setting.get("timeout_s") or DFLT_REPORT_TIMEOUT_S)
+    return max(REPORT_RETRY_SECONDS, timeout + RETRY_MARGIN_SECONDS)
 
 
 def claim_due(
@@ -278,32 +375,37 @@ def claim_due(
     """The jobs whose report should be sent now; each is claimed, so two ticks send it once.
 
     A report is due when it was never tried, or when its last try failed (or never
-    came back) at least :data:`REPORT_RETRY_SECONDS` ago, up to
-    :data:`MAX_REPORT_TRIES` tries.
+    came back) at least :func:`retry_seconds` ago, up to :data:`MAX_REPORT_TRIES`
+    tries. Never raises.
     """
-    if not on_failure_setting(root):
+    setting = on_failure_setting(root)
+    if not setting:
         return []
     now = now or core.utcnow()
     mark_removed(root=root, now=now)
-    alerts, due = alerts_store(root), []
+    alerts, due, spacing = alerts_store(root), [], retry_seconds(setting)
     for name in list(alerts):
-        with file_lock(lock_path(root, f"alert.{name}")) as mine:
-            alert = alerts.get(name) if mine else None
-            report = (alert or {}).get("report") or {}
-            if not alert or report.get("status") == "ok":
-                continue
-            tries, last = report.get("tries", 0), report.get("last_try")
-            if tries >= MAX_REPORT_TRIES:
-                continue
-            if (
-                last
-                and (now - triggers.instant(last)).total_seconds()
-                < REPORT_RETRY_SECONDS
-            ):
-                continue
-            alert["report"] = {**report, "tries": tries + 1, "last_try": core.iso(now)}
-            alerts[name] = alert
-            due.append(name)
+        try:
+            with file_lock(lock_path(root, f"alert.{name}")) as mine:
+                alert = _read(alerts, name) if mine else None
+                report = (alert or {}).get("report") or {}
+                if not alert or report.get("status") == "ok":
+                    continue
+                tries, last = report.get("tries", 0), report.get("last_try")
+                if tries >= MAX_REPORT_TRIES:
+                    continue
+                if last and (now - triggers.instant(last)).total_seconds() < spacing:
+                    continue
+                alert["report"] = {
+                    **report,
+                    "status": "pending",
+                    "tries": tries + 1,
+                    "last_try": core.iso(now),
+                }
+                alerts[name] = alert
+                due.append(name)
+        except Exception:  # one unreadable alert must not stop the others, or the tick
+            continue
     return due
 
 
@@ -323,8 +425,11 @@ def report_environment(
             "WHENTHEN_LAST_LINE": alert.get("last_line") or "",
             "WHENTHEN_WHEN": alert.get("when") or "",
             "WHENTHEN_OWNER_REPO": alert.get("owner_repo") or "",
+            "WHENTHEN_INSTALLATION": installation_id(root),
         }
     )
+    if alert.get("trial"):
+        env["WHENTHEN_TRIAL"] = "1"
     return env
 
 
@@ -337,11 +442,12 @@ def deliver(
 ) -> dict:
     """Run the report command for job ``name``'s alert and record how it went.
 
-    ``alert`` sends that alert instead of the stored one and records nothing (a test
-    of the command by hand). ``run(task, env, log_path, timeout_s)`` runs the command
-    (:func:`whenthen.core.run_command` by default). After a ``recovered`` or
-    ``removed`` report is delivered, the alert is dropped: there is nothing left to
-    watch.
+    ``alert`` sends that alert instead of the stored one and records nothing (a trial
+    by hand). ``run(task, env, log_path, timeout_s)`` runs the command
+    (:func:`whenthen.core.run_command` by default). Whatever goes wrong while the
+    command is prepared or run is recorded as a failed try, so it is tried again and
+    shows in ``status``. After a ``recovered`` or ``removed`` report is delivered,
+    the alert is dropped: there is nothing left to watch.
     """
     setting = on_failure_setting(root)
     if not setting:
@@ -350,30 +456,36 @@ def deliver(
         )
     alerts = alerts_store(root)
     stored = alert is None
-    alert = alerts.get(name) if stored else alert
+    alert = _read(alerts, name) if stored else alert
     if not alert:
         raise core.JobError(f"no report is waiting for the job {name!r}")
     log_path = report_log_path(name, root)
-    log_path.parent.mkdir(parents=True, exist_ok=True)
-    status, code, detail = (run or core.run_command)(
-        setting["task"],
-        report_environment(alert, setting["task"], root=root),
-        log_path,
-        setting.get("timeout_s", DFLT_REPORT_TIMEOUT_S),
-    )
+    try:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        log_path.write_bytes(b"")  # the log is of this try only
+        status, code, detail = (run or core.run_command)(
+            setting["task"],
+            report_environment(alert, setting["task"], root=root),
+            log_path,
+            setting.get("timeout_s", DFLT_REPORT_TIMEOUT_S),
+        )
+    except Exception as e:
+        status, code = "error", None
+        detail = f"the report could not be run: {getattr(e, 'strerror', None) or e}"
+    last_line = core.tail(log_path)
     outcome = {
         "job": name,
         "event": alert["event"],
         "status": status,
         "exit_code": code,
         "detail": detail,
-        "last_line": core.tail(log_path),
+        "last_line": last_line,
         "log": str(log_path),
     }
     if not stored:
         return outcome
-    with file_lock(lock_path(root, f"alert.{name}")):
-        current = alerts.get(name)
+    with file_lock(lock_path(root, f"alert.{name}"), wait=LOCK_WAIT_S) as mine:
+        current = _read(alerts, name) if mine else None
         if not current or (current["event"], current["at"]) != (
             alert["event"],
             alert["at"],
@@ -382,10 +494,11 @@ def deliver(
         if status == "ok" and current["event"] in ("recovered", "removed"):
             del alerts[name]
             return outcome
+        why = detail or last_line or (f"exit {code}" if code is not None else status)
         current["report"] = {
             **(current.get("report") or {}),
             "status": "ok" if status == "ok" else "failed",
-            "detail": "" if status == "ok" else (detail or outcome["last_line"]),
+            "detail": "" if status == "ok" else why,
             "at": core.iso(core.utcnow()),
         }
         alerts[name] = current
@@ -408,27 +521,42 @@ def deliver_due(
     for name in claim_due(root=root, now=now):
         try:
             (spawn or spawn_report)(name, root=root)
-        except (OSError, subprocess.SubprocessError):
+        except Exception:
             continue  # claimed and not started: tried again after the retry interval
         started.append(name)
     return started
 
 
 def undelivered(root: str | os.PathLike | None = None) -> list[dict[str, Any]]:
-    """Alerts whose report command failed: what ``status`` shows as a problem."""
+    """Alerts whose report did not get through: what ``status`` shows as a problem.
+
+    That is a report whose command failed, and one whose tries are used up without
+    the command ever saying how it went.
+    """
     alerts = alerts_store(root)
     found = []
     for name in list(alerts):
-        alert = alerts.get(name) or {}
+        alert = _read(alerts, name)
+        if alert is None:
+            if name in alerts:
+                found.append(
+                    {"name": name, "event": "unknown", "tries": 0, "gave_up": True,
+                     "detail": "its record under alerts/ cannot be read; remove the file"}
+                )  # fmt: skip
+            continue
         report = alert.get("report") or {}
-        if report.get("status") == "failed":
+        tries = report.get("tries", 0)
+        gave_up = tries >= MAX_REPORT_TRIES
+        silent = report.get("status") == "pending" and gave_up
+        if report.get("status") == "failed" or silent:
             found.append(
                 {
                     "name": name,
-                    "event": alert.get("event"),
-                    "tries": report.get("tries", 0),
-                    "detail": report.get("detail", ""),
-                    "gave_up": report.get("tries", 0) >= MAX_REPORT_TRIES,
+                    "event": alert["event"],
+                    "tries": tries,
+                    "detail": report.get("detail", "")
+                    or ("the report never said how it went" if silent else ""),
+                    "gave_up": gave_up,
                 }
             )
     return found

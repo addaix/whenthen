@@ -627,7 +627,11 @@ def tick(*, root: str | None = None) -> dict:
     """Fire whatever is due. The clock calls this once a minute; calling it by hand is harmless."""
     result = core.tick(root=root)
     if "skipped" not in result:
-        result["reports"] = alerts.deliver_due(root=root)
+        try:  # the schedule comes first: nothing about reports may break a tick
+            result["reports"] = alerts.deliver_due(root=root)
+        except Exception as e:
+            result["reports"] = []
+            result["report_error"] = f"{type(e).__name__}: {e}"
     return result
 
 
@@ -704,8 +708,10 @@ def on_failure(
     """Set, show or remove the command run when a job keeps failing, and when it works again.
 
     With no option: what is set, and the reports that are open. ``command`` is one
-    program with its arguments (no shell syntax), run once when a job has failed
-    ``streak`` runs in a row (default 3; a job's own ``--on-failure-streak`` wins),
+    program with its arguments (no shell syntax; ``{python}`` stands for the
+    interpreter whenthen runs in), run once when a job has failed
+    ``streak`` runs in a row (default 3; a job's own ``--on-failure-streak`` wins,
+    and a job that runs once is reported at its first failure),
     once when that job next succeeds, and once if it is removed while failing. It
     reads what happened from its environment (``WHENTHEN_EVENT``, ``WHENTHEN_JOB``,
     ``WHENTHEN_STATUS``, ``WHENTHEN_STREAK``, ``WHENTHEN_SINCE``,
@@ -723,7 +729,8 @@ def on_failure(
             raise core.JobError("--off removes the command; give nothing else with it")
         alerts.set_on_failure(None, root=root)
     elif command is not None:
-        argv = shlex.split(command)
+        # `{python}` is the interpreter whenthen itself runs in, as in a vocabulary entry
+        argv = [sys.executable if a == "{python}" else a for a in shlex.split(command)]
         task = core.command_task(
             argv, cwd=cwd, env=_pairs(env, what="--env"), env_file=env_file
         )
@@ -762,9 +769,11 @@ def report(
 ) -> dict:
     """Send the report that is waiting for a job now. The tick does this by itself.
 
-    ``event`` (failing, recovered, removed) sends a report made up from the job's
-    latest runs instead, and records nothing: the way to try the ``on-failure``
-    command by hand.
+    ``event`` (failing, recovered, removed) runs the ``on-failure`` command for a
+    report made up from the job's latest runs, and records nothing: a trial by hand.
+    The command is told it is a trial (``WHENTHEN_TRIAL=1``); the shipped GitHub
+    command then only says what it would do. A command of your own that ignores the
+    variable acts for real.
     """
     if event is None:
         return alerts.deliver(name, root=root)
@@ -774,10 +783,11 @@ def report(
         )
     job = core.get_job(name, root=root)
     found = alerts.health(
-        core.runs(name, limit=alerts.RECENT_RUNS, root=root),
+        core.iter_runs(name, root=root),
         since=job.get("created_at"),
+        enough=core.KEEP_TRIED_RUNS,
     )
-    made = alerts.make_alert(event, job, found, _now())
+    made = {**alerts.make_alert(event, job, found, _now()), "trial": True}
     return alerts.deliver(name, root=root, alert=made)
 
 

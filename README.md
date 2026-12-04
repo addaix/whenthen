@@ -90,14 +90,16 @@ Set one command for the installation, and whenthen runs it once when a job has f
 
 ```bash
 whenthen on-failure --command "notify-send 'a scheduled job is failing'"   # any program
-whenthen on-failure --command "python -m whenthen.github_issue"            # one issue per failing job
+whenthen on-failure --command "{python} -m whenthen.github_issue"          # one issue per failing job
 whenthen on-failure                 # what is set, and the reports that are open
 whenthen on-failure --off
 ```
 
-The command reads what happened from its environment: `WHENTHEN_EVENT` (`failing`, `recovered`, `removed`), `WHENTHEN_JOB`, `WHENTHEN_STATUS`, `WHENTHEN_STREAK`, `WHENTHEN_SINCE`, `WHENTHEN_LAST_LINE`, `WHENTHEN_WHEN`, `WHENTHEN_OWNER_REPO`. `--streak 5` changes the number for every job; `--on-failure-streak N` on `whenthen add` changes it for one (0: never report this job). A report whose command fails is tried again every ten minutes, five times in all, and `whenthen status` then says it could not be delivered. `whenthen report <job> --event failing` sends a trial report by hand.
+The command reads what happened from its environment: `WHENTHEN_EVENT` (`failing`, `recovered`, `removed`), `WHENTHEN_JOB`, `WHENTHEN_STATUS`, `WHENTHEN_STREAK`, `WHENTHEN_SINCE`, `WHENTHEN_LAST_LINE`, `WHENTHEN_WHEN`, `WHENTHEN_OWNER_REPO`. `{python}` in the command stands for the interpreter whenthen runs in. `--streak 5` changes the number for every job; `--on-failure-streak N` on `whenthen add` changes it for one (0: never report this job; 20 at most). A job that runs once (`--at`, `--in`) is reported at its first failure. A paused job is not newly reported. A job that works again before anyone was told it was failing is not reported at all.
 
-`whenthen.github_issue` ships with the package. It opens one issue per failing job in the repository the job names (`whenthen add ... --owner-repo owner/name`, else its own `--repo owner/name`), adds a comment when the job fails again while the issue is open, and closes the issue when the job succeeds or is removed. It needs `gh`, signed in. It writes the job's name, schedule, status and number of failed runs; never the command line, a path or the machine's name. The last line of the job's log is added only when the repository is not public, and `--if-public owner/name` sends the report for a public repository to another one instead.
+A report whose command fails is tried again every ten minutes, five times in all, and `whenthen status` says it could not be delivered. `whenthen report <job> --event failing` runs the command by hand as a trial: the command gets `WHENTHEN_TRIAL=1`, and a command of your own that ignores it acts for real.
+
+`whenthen.github_issue` ships with the package. It opens one issue per failing job in the repository the job names (`whenthen add ... --owner-repo owner/name`, else its own `--repo owner/name`), adds a comment when the job fails again while the issue is open, and closes the issue when the job succeeds or is removed. It needs `gh`, signed in. It writes the job's name, schedule, status and number of failed runs, and a random id of the installation in a hidden marker; never the command line, a path or the machine's name. The last line of the job's log is added only when GitHub says the repository is private, and `--if-public owner/name` sends the report for a public repository to another one instead. On a trial it writes nothing and prints what it would do.
 
 A job record and the JSON these commands print hold the machine's name, absolute paths and the stored request. Quote the `echo` line in a bug report, not the raw output.
 
