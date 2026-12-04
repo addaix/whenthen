@@ -1,0 +1,44 @@
+whenthen.alerts
+===============
+
+.. automodule:: whenthen.alerts
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_STREAK
+      DFLT_REPORT_TIMEOUT_S
+      MAX_REPORT_TRIES
+      REPORT_RETRY_SECONDS
+      RETRY_MARGIN_SECONDS
+      LOCK_WAIT_S
+      REPORT_ENV
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      alerts_store
+      claim_due
+      deliver
+      deliver_due
+      health
+      installation_id
+      installation_path
+      make_alert
+      mark_removed
+      on_failure_setting
+      read_settings
+      report_environment
+      report_log_path
+      retry_seconds
+      set_on_failure
+      settings_path
+      spawn_report
+      threshold
+      undelivered
+      watch
+      watch_all
+   

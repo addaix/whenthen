@@ -36,7 +36,7 @@
 <link href="../search.html" rel="search" title="Search"/>
 <link href="../genindex.html" rel="index" title="Index"/>
 <link href="whenthen.tools.html" rel="next" title="whenthen.tools"/>
-<link href="whenthen.errors.html" rel="prev" title="whenthen.errors"/>
+<link href="whenthen.github_issue.html" rel="prev" title="whenthen.github_issue"/>
 </head>
 <body :class="{ 'overflow-hidden': showSidebar }" class="min-h-screen font-sans antialiased bg-background text-foreground" x-data="{ showSidebar: false, showScrollTop: false }">
 <div @click.self="showSidebar = false" class="fixed inset-0 z-50 overflow-hidden bg-background/80 backdrop-blur-sm md:hidden" x-cloak="" x-show="showSidebar"></div><div class="relative flex flex-col min-h-screen" id="page"><a class="absolute top-0 left-0 z-[100] block bg-background p-4 text-xl transition -translate-x-full opacity-0 focus:translate-x-0 focus:opacity-100" href="#content">
@@ -84,9 +84,11 @@
 <ul class="current">
 <li class="toctree-l1 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="../api.html">API reference<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
 <li class="toctree-l2 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="whenthen.html">whenthen<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
+<li class="toctree-l3"><a class="reference internal" href="whenthen.alerts.html">whenthen.alerts</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.clocks.html">whenthen.clocks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.core.html">whenthen.core</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.errors.html">whenthen.errors</a></li>
+<li class="toctree-l3"><a class="reference internal" href="whenthen.github_issue.html">whenthen.github_issue</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">whenthen.store</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.tools.html">whenthen.tools</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.triggers.html">whenthen.triggers</a></li>
@@ -155,7 +157,7 @@ test, a <code class="docutils literal notranslate"><span class="pre">dol</span><
 <tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.store.data_dir" title="whenthen.store.data_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">data_dir</span></code></a>([root])</p></td>
 <td><p>The data root: <code class="docutils literal notranslate"><span class="pre">root</span></code>, else <code class="docutils literal notranslate"><span class="pre">$WHENTHEN_DATA_DIR</span></code>, else <code class="docutils literal notranslate"><span class="pre">~/.local/share/whenthen</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.store.file_lock" title="whenthen.store.file_lock"><code class="xref py py-obj docutils literal notranslate"><span class="pre">file_lock</span></code></a>(path)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.store.file_lock" title="whenthen.store.file_lock"><code class="xref py py-obj docutils literal notranslate"><span class="pre">file_lock</span></code></a>(path, *[, wait])</p></td>
 <td><p>Hold an exclusive lock on <code class="docutils literal notranslate"><span class="pre">path</span></code> for the block; yields <code class="docutils literal notranslate"><span class="pre">False</span></code> if it is taken.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.store.heartbeat_path" title="whenthen.store.heartbeat_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">heartbeat_path</span></code></a>([root])</p></td>
@@ -260,10 +262,11 @@ test, a <code class="docutils literal notranslate"><span class="pre">dol</span><
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="whenthen.store.file_lock">
-<span class="sig-prename descclassname"><span class="pre">whenthen.store.</span></span><span class="sig-name descname"><span class="pre">file_lock</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/store.html#file_lock"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.store.file_lock" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.store.file_lock'">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">whenthen.store.</span></span><span class="sig-name descname"><span class="pre">file_lock</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">wait</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/store.html#file_lock"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.store.file_lock" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.store.file_lock'">¶</a></dt>
 <dd><p>Hold an exclusive lock on <code class="docutils literal notranslate"><span class="pre">path</span></code> for the block; yields <code class="docutils literal notranslate"><span class="pre">False</span></code> if it is taken.</p>
-<p>Never waits. The lock belongs to the process and is released when it exits, however
-it exits, so a crashed run cannot leave a job locked.</p>
+<p>Waits at most <code class="docutils literal notranslate"><span class="pre">wait</span></code> seconds for a lock that is taken (by default, not at all).
+The lock belongs to the process and is released when it exits, however it exits,
+so a crashed run cannot leave a job locked.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterator" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
@@ -341,7 +344,7 @@ it exits, so a crashed run cannot leave a job locked.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=282f96c0"></script>
+<script src="../_static/documentation_options.js?v=1fd71caa"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

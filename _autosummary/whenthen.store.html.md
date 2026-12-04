@@ -26,7 +26,7 @@ test, a `dol` store over S3) can stand in for it: that is the `store` seam.
 |---------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
 | [`clock_log_path`](#whenthen.store.clock_log_path)([root])               | Where a crash of the tick, or of a run it started, is appended.                   |
 | [`data_dir`](#whenthen.store.data_dir)([root])                     | The data root: `root`, else `$WHENTHEN_DATA_DIR`, else `~/.local/share/whenthen`. |
-| [`file_lock`](#whenthen.store.file_lock)(path)                      | Hold an exclusive lock on `path` for the block; yields `False` if it is taken.    |
+| [`file_lock`](#whenthen.store.file_lock)(path, \*[, wait])          | Hold an exclusive lock on `path` for the block; yields `False` if it is taken.    |
 | [`heartbeat_path`](#whenthen.store.heartbeat_path)([root])               | Where the tick writes the time of its last run.                                   |
 | [`lock_path`](#whenthen.store.lock_path)(root, name)                | The lock file called `name` (`tick`, or `job.<job name>`).                        |
 | [`scripts_dir`](#whenthen.store.scripts_dir)([root])                  | Where stored scripts live.                                                        |
@@ -99,12 +99,13 @@ The data root: `root`, else `$WHENTHEN_DATA_DIR`, else `~/.local/share/whenthen`
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### whenthen.store.file_lock(path)
+### whenthen.store.file_lock(path, , wait=0.0)
 
 Hold an exclusive lock on `path` for the block; yields `False` if it is taken.
 
-Never waits. The lock belongs to the process and is released when it exits, however
-it exits, so a crashed run cannot leave a job locked.
+Waits at most `wait` seconds for a lock that is taken (by default, not at all).
+The lock belongs to the process and is released when it exits, however it exits,
+so a crashed run cannot leave a job locked.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]

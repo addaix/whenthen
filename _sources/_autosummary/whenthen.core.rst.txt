@@ -14,6 +14,7 @@ whenthen.core
       UNSTARTED_SECONDS
       MAX_CLOCK_LOG_BYTES
       DFLT_KEEP_RUNS
+      KEEP_TRIED_RUNS
       MAX_DELAY_SECONDS
       FAILED_STATUSES
       MAX_RESPAWNS
@@ -29,6 +30,8 @@ whenthen.core
       file_sha256
       fire
       get_job
+      iso
+      iter_runs
       job_state
       jobs_store
       make_job
@@ -38,14 +41,18 @@ whenthen.core
       refuse_inside_a_run
       remove_job
       resolve_program
+      run_command
       running
       runs
       runs_dir
       set_paused
+      spawn_detached
       state_store
+      tail
       task_environment
       tick
       unstarted
+      utcnow
    
    .. rubric:: Exceptions
 

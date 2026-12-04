@@ -35,15 +35,22 @@ command line hides both, except `--clock` on the `clock` verb.
 | [`intents`](#whenthen.tools.intents)(\*[, root])                                | The vocabulary: each intent's key, the phrases people use for it, its command and parameters. |
 | [`log`](#whenthen.tools.log)(name, \*[, occurrence, lines, root])           | The end of a run's log (the latest run, or the one with `occurrence`).                        |
 | [`ls`](#whenthen.tools.ls)(\*[, all, root])                                | The jobs: name, state, when, next fire, last run, command.                                    |
+| [`on_failure`](#whenthen.tools.on_failure)(\*[, command, streak, timeout, ...])    | Set, show or remove the command run when a job keeps failing, and when it works again.        |
 | [`pause`](#whenthen.tools.pause)(name, \*[, root])                            | Stop a job from firing until it is resumed.                                                   |
+| [`report`](#whenthen.tools.report)(name, \*[, event, root])                    | Send the report that is waiting for a job now.                                                |
 | [`resume`](#whenthen.tools.resume)(name, \*[, root])                           | Let a paused job fire again.                                                                  |
 | [`rm`](#whenthen.tools.rm)(name, \*[, root])                               | Remove a job from the schedule.                                                               |
 | [`run`](#whenthen.tools.run)(name, \*[, root])                              | Run a job now, once, exactly as the clock would, and return the run record.                   |
 | [`runs`](#whenthen.tools.runs)(name, \*[, limit, root])                      | A job's latest runs, newest first: status, exit code, times, the log's last line.             |
 | [`script_put`](#whenthen.tools.script_put)(name, \*[, text, from_, replace, root]) | Store a script under the data root so a job can point at it.                                  |
 | [`show`](#whenthen.tools.show)(name, \*[, root])                             | One job in full: its record, its echo line, its next fire times and its latest runs.          |
-| [`status`](#whenthen.tools.status)(\*[, root, clock])                          | Is everything running? The clock's heartbeat, and each job that is failing or overdue.        |
+| [`status`](#whenthen.tools.status)(\*[, exit_code, root, clock])               | Is everything running? The clock's heartbeat, and each job that is failing or overdue.        |
 | [`tick`](#whenthen.tools.tick)(\*[, root])                                   | Fire whatever is due.                                                                         |
+
+### Classes
+
+| [`Result`](#whenthen.tools.Result)   | A verb's result that also says how a command line should exit (`exit_status`).   |
+|-----------------------------------------------------------|----------------------------------------------------------------------------------|
 
 ### whenthen.tools.CALL_CHECK_TIMEOUT_S *= 30*
 
@@ -53,7 +60,13 @@ How long the add-time check of a `--call` target may take.
 
 A job whose next occurrence is this many seconds in the past is called overdue.
 
-### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
+### *class* whenthen.tools.Result
+
+Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+A verb’s result that also says how a command line should exit (`exit_status`).
+
+### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -72,7 +85,11 @@ outside calls `whenthen fire <job> --occurrence <unique id>`.
 `dry_run` checks everything and stores nothing. `timeout`, `grace` and
 `delay` are durations; `delay` (20s, 2m) makes each run the clock starts wait
 that long first, which keeps jobs that fall due together from starting together.
-`source` and `quote` record who asked, and in which words.
+`on_failure_streak` is how many failed runs in a row get this job reported by
+the `on-failure` command (default: that command’s own number; 0: never), and
+`owner_repo` (`owner/name`) the repository the job belongs to, which a report
+that opens an issue uses. `source` and `quote` record who asked, and in which
+words.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -160,7 +177,7 @@ The jobs: name, state, when, next fire, last run, command. `all` includes finish
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### whenthen.tools.machine_verbs *= [<function clock>, <function tick>, <function call>, <function install_skills>]*
+### whenthen.tools.machine_verbs *= [<function clock>, <function tick>, <function call>, <function install_skills>, <function on_failure>, <function report>]*
 
 these install or
 remove an OS entry, run arbitrary importable code, or write into a Claude home.
@@ -168,9 +185,45 @@ remove an OS entry, run arbitrary importable code, or write into a Claude home.
 * **Type:**
   Plumbing for the machine whenthen runs on. Command line only
 
+### whenthen.tools.on_failure(, command=None, streak=None, timeout=None, cwd=None, env=None, env_file=None, off=False, root=None)
+
+Set, show or remove the command run when a job keeps failing, and when it works again.
+
+With no option: what is set, and the reports that are open. `command` is one
+program with its arguments (no shell syntax; `{python}` stands for the
+interpreter whenthen runs in), run once when a job has failed
+`streak` runs in a row (default 3; a job’s own `--on-failure-streak` wins,
+and a job that runs once is reported at its first failure),
+once when that job next succeeds, and once if it is removed while failing. It
+reads what happened from its environment (`WHENTHEN_EVENT`, `WHENTHEN_JOB`,
+`WHENTHEN_STATUS`, `WHENTHEN_STREAK`, `WHENTHEN_SINCE`,
+`WHENTHEN_LAST_LINE`, `WHENTHEN_WHEN`, `WHENTHEN_OWNER_REPO`). `timeout`
+(default 2m) stops a report that hangs. `env` and `env_file` are as for
+`add`: secrets go in the file. `off` removes the command; jobs then fail
+without a report, as before.
+
+Setting the command looks at every job at once, so one already failing is
+reported within a minute.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### whenthen.tools.pause(name, , root=None)
 
 Stop a job from firing until it is resumed.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.tools.report(name, , event=None, root=None)
+
+Send the report that is waiting for a job now. The tick does this by itself.
+
+`event` (failing, recovered, removed) runs the `on-failure` command for a
+report made up from the job’s latest runs, and records nothing: a trial by hand.
+The command is told it is a trial (`WHENTHEN_TRIAL=1`); the shipped GitHub
+command then only says what it would do. A command of your own that ignores the
+variable acts for real.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -231,12 +284,13 @@ One job in full: its record, its echo line, its next fire times and its latest r
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### whenthen.tools.status(, root=None, clock=None)
+### whenthen.tools.status(, exit_code=False, root=None, clock=None)
 
 Is everything running? The clock’s heartbeat, and each job that is failing or overdue.
 
 `ok` is true when there is nothing to look at. Read `problems`: each line says
-what is wrong and what to do.
+what is wrong and what to do. With `exit_code`, the command exits with status 1
+when `ok` is false, so another program can check health with one call.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

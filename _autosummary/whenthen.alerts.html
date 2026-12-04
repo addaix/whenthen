@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+
+<html :class="{ 'dark' : darkMode === true }" data-content_root="../" lang="en" x-data="{ darkMode: $persist(window.matchMedia('(prefers-color-scheme: dark)').matches), activeSection: ''}">
+<head>
+<script>
+    (function () {
+      // Set initial color scheme
+      if ((localStorage.getItem("_x_darkMode") === "true") || (window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+        document.documentElement.classList.add("dark");
+      }
+
+      // Watch for media preference changes
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (event) => {
+        localStorage.setItem("_x_darkMode", event.matches);
+        document.documentElement.classList.toggle("dark", event.matches);
+      });
+    })();
+  </script>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta charset="utf-8"/>
+<meta content="#ffffff" media="(prefers-color-scheme: light)" name="theme-color"/>
+<meta content="#030711" media="(prefers-color-scheme: dark)" name="theme-color"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<link href="whenthen.alerts.html.md" rel="alternate" type="text/markdown"/>
+<link href="../llms.txt" rel="describedby" type="text/markdown"/>
+<link href="whenthen.alerts.html.md" rel="alternate" type="text/markdown"/>
+<link href="llms.txt" rel="describedby"/>
+<title>whenthen.alerts | whenthen</title>
+<meta content="whenthen.alerts | whenthen" property="og:title"/>
+<meta content="whenthen.alerts | whenthen" name="twitter:title"/>
+<link href="../_static/pygments.css?v=d75fae25" rel="stylesheet" type="text/css"/>
+<link href="../_static/theme.css?v=009055c6" rel="stylesheet" type="text/css"/>
+<link href="../_static/sphinx_autodoc_typehints.css?v=057ac668" rel="stylesheet" type="text/css"/>
+<link href="../_static/copybutton.css?v=76b2166b" rel="stylesheet" type="text/css"/>
+<link href="../_static/epythet.css?v=920416d0" rel="stylesheet" type="text/css"/>
+<link href="../search.html" rel="search" title="Search"/>
+<link href="../genindex.html" rel="index" title="Index"/>
+<link href="whenthen.clocks.html" rel="next" title="whenthen.clocks"/>
+<link href="whenthen.html" rel="prev" title="whenthen"/>
+</head>
+<body :class="{ 'overflow-hidden': showSidebar }" class="min-h-screen font-sans antialiased bg-background text-foreground" x-data="{ showSidebar: false, showScrollTop: false }">
+<div @click.self="showSidebar = false" class="fixed inset-0 z-50 overflow-hidden bg-background/80 backdrop-blur-sm md:hidden" x-cloak="" x-show="showSidebar"></div><div class="relative flex flex-col min-h-screen" id="page"><a class="absolute top-0 left-0 z-[100] block bg-background p-4 text-xl transition -translate-x-full opacity-0 focus:translate-x-0 focus:opacity-100" href="#content">
+      Skip to content
+    </a><header class="sticky top-0 z-40 w-full border-b shadow-xs border-border bg-background/90 backdrop-blur"><div class="container flex items-center h-14">
+<div class="hidden mr-4 md:flex">
+<a class="flex items-center mr-6" href="../index.html"><span class="hidden font-bold sm:inline-block text-clip whitespace-nowrap">whenthen</span>
+</a><nav class="flex items-center gap-6 text-sm font-medium">
+<a class="transition-colors hover:text-foreground/80 text-foreground/60" href="https://github.com/thorwhalen/whenthen" rel="noopener nofollow">GitHub</a>
+</nav></div><button @click="showSidebar = true" class="inline-flex items-center justify-center h-10 px-0 py-2 mr-2 text-base font-medium transition-colors rounded-md hover:text-accent-foreground hover:bg-transparent md:hidden" type="button">
+<svg aria-hidden="true" fill="currentColor" height="24" viewbox="0 96 960 960" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M152.587 825.087q-19.152 0-32.326-13.174t-13.174-32.326q0-19.152 13.174-32.326t32.326-13.174h440q19.152 0 32.326 13.174t13.174 32.326q0 19.152-13.174 32.326t-32.326 13.174h-440Zm0-203.587q-19.152 0-32.326-13.174T107.087 576q0-19.152 13.174-32.326t32.326-13.174h320q19.152 0 32.326 13.174T518.087 576q0 19.152-13.174 32.326T472.587 621.5h-320Zm0-203.587q-19.152 0-32.326-13.174t-13.174-32.326q0-19.152 13.174-32.326t32.326-13.174h440q19.152 0 32.326 13.174t13.174 32.326q0 19.152-13.174 32.326t-32.326 13.174h-440ZM708.913 576l112.174 112.174q12.674 12.674 12.674 31.826t-12.674 31.826Q808.413 764.5 789.261 764.5t-31.826-12.674l-144-144Q600 594.391 600 576t13.435-31.826l144-144q12.674-12.674 31.826-12.674t31.826 12.674q12.674 12.674 12.674 31.826t-12.674 31.826L708.913 576Z"></path>
+</svg>
+<span class="sr-only">Toggle navigation menu</span>
+</button>
+<div class="flex items-center justify-between flex-1 gap-2 sm:gap-4 md:justify-end">
+<div class="flex-1 w-full md:w-auto md:flex-none"><form @keydown.k.window.meta="$refs.search.focus()" action="../search.html" class="relative flex items-center group" id="searchbox" method="get">
+<input aria-label="Search the docs" class="inline-flex items-center font-medium transition-colors bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background border border-input hover:bg-accent focus:bg-accent hover:text-accent-foreground focus:text-accent-foreground hover:placeholder-accent-foreground py-2 px-4 relative h-9 w-full justify-start rounded-[0.5rem] text-sm text-muted-foreground sm:pr-12 md:w-40 lg:w-64" id="search-input" name="q" placeholder="Search ..." type="search" x-ref="search"/>
+<kbd class="pointer-events-none absolute right-1.5 top-2 hidden h-5 select-none text-muted-foreground items-center gap-1 rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium opacity-100 sm:flex group-hover:bg-accent group-hover:text-accent-foreground">
+<span class="text-xs">⌘</span>
+    K
+  </kbd>
+</form>
+</div>
+<nav class="flex items-center gap-1">
+<button @click="darkMode = !darkMode" class="relative inline-flex items-center justify-center px-0 text-sm font-medium transition-colors rounded-md hover:bg-accent hover:text-accent-foreground h-9 w-9" title="Toggle color scheme" type="button">
+<svg class="absolute transition-all scale-100 rotate-0 dark:-rotate-90 dark:scale-0" fill="currentColor" height="16" viewbox="0 96 960 960" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M480 685q45.456 0 77.228-31.772Q589 621.456 589 576q0-45.456-31.772-77.228Q525.456 467 480 467q-45.456 0-77.228 31.772Q371 530.544 371 576q0 45.456 31.772 77.228Q434.544 685 480 685Zm0 91q-83 0-141.5-58.5T280 576q0-83 58.5-141.5T480 376q83 0 141.5 58.5T680 576q0 83-58.5 141.5T480 776ZM80 621.5q-19.152 0-32.326-13.174T34.5 576q0-19.152 13.174-32.326T80 530.5h80q19.152 0 32.326 13.174T205.5 576q0 19.152-13.174 32.326T160 621.5H80Zm720 0q-19.152 0-32.326-13.174T754.5 576q0-19.152 13.174-32.326T800 530.5h80q19.152 0 32.326 13.174T925.5 576q0 19.152-13.174 32.326T880 621.5h-80Zm-320-320q-19.152 0-32.326-13.174T434.5 256v-80q0-19.152 13.174-32.326T480 130.5q19.152 0 32.326 13.174T525.5 176v80q0 19.152-13.174 32.326T480 301.5Zm0 720q-19.152 0-32.326-13.17Q434.5 995.152 434.5 976v-80q0-19.152 13.174-32.326T480 850.5q19.152 0 32.326 13.174T525.5 896v80q0 19.152-13.174 32.33-13.174 13.17-32.326 13.17ZM222.174 382.065l-43-42Q165.5 327.391 166 308.239t13.174-33.065q13.435-13.674 32.587-13.674t32.065 13.674l42.239 43q12.674 13.435 12.555 31.706-.12 18.272-12.555 31.946-12.674 13.674-31.445 13.413-18.772-.261-32.446-13.174Zm494 494.761-42.239-43q-12.674-13.435-12.674-32.087t12.674-31.565Q686.609 756.5 705.38 757q18.772.5 32.446 13.174l43 41.761Q794.5 824.609 794 843.761t-13.174 33.065Q767.391 890.5 748.239 890.5t-32.065-13.674Zm-42-494.761Q660.5 369.391 661 350.62q.5-18.772 13.174-32.446l41.761-43Q728.609 261.5 747.761 262t33.065 13.174q13.674 13.435 13.674 32.587t-13.674 32.065l-43 42.239q-13.435 12.674-31.706 12.555-18.272-.12-31.946-12.555Zm-495 494.761Q165.5 863.391 165.5 844.239t13.674-32.065l43-42.239q13.435-12.674 32.087-12.674t31.565 12.674Q299.5 782.609 299 801.38q-.5 18.772-13.174 32.446l-41.761 43Q231.391 890.5 212.239 890t-33.065-13.174ZM480 576Z"></path>
+</svg>
+<svg class="absolute transition-all scale-0 rotate-90 dark:rotate-0 dark:scale-100" fill="currentColor" height="16" viewbox="0 96 960 960" width="16" xmlns="http://www.w3.org/2000/svg">
+<path d="M480 936q-151 0-255.5-104.5T120 576q0-138 90-239.5T440 218q25-3 39 18t-1 44q-17 26-25.5 55t-8.5 61q0 90 63 153t153 63q31 0 61.5-9t54.5-25q21-14 43-1.5t19 39.5q-14 138-117.5 229T480 936Zm0-80q88 0 158-48.5T740 681q-20 5-40 8t-40 3q-123 0-209.5-86.5T364 396q0-20 3-40t8-40q-78 32-126.5 102T200 576q0 116 82 198t198 82Zm-10-270Z"></path>
+</svg>
+</button>
+</nav>
+</div>
+</div>
+</header>
+<div class="flex-1"><div class="container md:grid md:grid-cols-[220px_minmax(0,1fr)] md:gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-10"><aside :aria-hidden="!showSidebar" :class="{ 'translate-x-0': showSidebar }" class="fixed inset-y-0 left-0 md:top-14 z-50 md:z-30 bg-background md:bg-transparent transition-all duration-100 -translate-x-full md:translate-x-0 ml-0 p-6 md:p-0 md:-ml-2 md:h-[calc(100vh-3.5rem)] w-5/6 md:w-full overflow-y-auto border-r border-border md:sticky" id="left-sidebar">
+<a class="justify-start text-sm md:!hidden bg-background" href="../index.html"><span class="font-bold text-clip whitespace-nowrap">whenthen</span>
+</a>
+<div class="relative overflow-hidden md:overflow-auto my-4 md:my-0">
+<div class="overflow-y-auto h-full w-full relative pr-6"><nav class="flex md:hidden flex-col font-medium mt-4">
+<a href="https://github.com/thorwhalen/whenthen" rel="nofollow noopener">GitHub</a>
+</nav><nav class="table w-full min-w-full my-6 lg:my-8">
+<ul class="current">
+<li class="toctree-l1 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="../api.html">API reference<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
+<li class="toctree-l2 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="whenthen.html">whenthen<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
+<li class="toctree-l3 current"><a class="current reference internal" href="#">whenthen.alerts</a></li>
+<li class="toctree-l3"><a class="reference internal" href="whenthen.clocks.html">whenthen.clocks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="whenthen.core.html">whenthen.core</a></li>
+<li class="toctree-l3"><a class="reference internal" href="whenthen.errors.html">whenthen.errors</a></li>
+<li class="toctree-l3"><a class="reference internal" href="whenthen.github_issue.html">whenthen.github_issue</a></li>
+<li class="toctree-l3"><a class="reference internal" href="whenthen.store.html">whenthen.store</a></li>
+<li class="toctree-l3"><a class="reference internal" href="whenthen.tools.html">whenthen.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="whenthen.triggers.html">whenthen.triggers</a></li>
+<li class="toctree-l3"><a class="reference internal" href="whenthen.vocabulary.html">whenthen.vocabulary</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+</nav>
+</div>
+</div>
+<button @click="showSidebar = false" class="absolute md:hidden right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100" type="button">
+<svg class="h-4 w-4" fill="currentColor" height="24" stroke="none" viewbox="0 96 960 960" width="24" xmlns="http://www.w3.org/2000/svg">
+<path d="M480 632 284 828q-11 11-28 11t-28-11q-11-11-11-28t11-28l196-196-196-196q-11-11-11-28t11-28q11-11 28-11t28 11l196 196 196-196q11-11 28-11t28 11q11 11 11 28t-11 28L536 576l196 196q11 11 11 28t-11 28q-11 11-28 11t-28-11L480 632Z"></path>
+</svg>
+</button>
+</aside>
+<main class="relative py-6 lg:gap-10 lg:py-8 xl:grid xl:grid-cols-[1fr_300px]">
+<div class="w-full min-w-0 mx-auto">
+<nav aria-label="breadcrumbs" class="flex items-center mb-4 space-x-1 text-sm text-muted-foreground">
+<a class="overflow-hidden text-ellipsis whitespace-nowrap hover:text-foreground" href="../index.html">
+<span class="hidden md:inline">whenthen</span>
+<svg aria-label="Home" class="md:hidden" fill="currentColor" height="18" stroke="none" viewbox="0 96 960 960" width="18" xmlns="http://www.w3.org/2000/svg">
+<path d="M240 856h120V616h240v240h120V496L480 316 240 496v360Zm-80 80V456l320-240 320 240v480H520V696h-80v240H160Zm320-350Z"></path>
+</svg>
+</a>
+<div class="mr-1">/</div><a class="hover:text-foreground overflow-hidden text-ellipsis whitespace-nowrap" href="../api.html">API reference</a>
+<div class="mr-1">/</div><a class="hover:text-foreground overflow-hidden text-ellipsis whitespace-nowrap" href="whenthen.html">whenthen</a>
+<div class="mr-1">/</div><span aria-current="page" class="font-medium text-foreground overflow-hidden text-ellipsis whitespace-nowrap">whenthen.alerts</span>
+</nav>
+<div id="content" role="main">
+<section id="module-whenthen.alerts">
+<span id="whenthen-alerts"></span><h1>whenthen.alerts<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#module-whenthen.alerts">¶</a></h1>
+<p>Telling someone when a job keeps failing, and when it works again.</p>
+<p><code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">status</span></code> says what is failing, to whoever asks. This module is for when
+nobody asks: one command, set once for the installation (<code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">on-failure</span></code>),
+is run</p>
+<ul class="simple">
+<li><p>once when a job has failed <code class="docutils literal notranslate"><span class="pre">streak</span></code> runs in a row (event <code class="docutils literal notranslate"><span class="pre">failing</span></code>),</p></li>
+<li><p>once when a job reported as failing has a run that ends ok (<code class="docutils literal notranslate"><span class="pre">recovered</span></code>),</p></li>
+<li><p>once when a job reported as failing is removed (<code class="docutils literal notranslate"><span class="pre">removed</span></code>).</p></li>
+</ul>
+<p>whenthen knows nothing about where the report goes. The command is any program: a
+push tool, a mail command, a script; <a class="reference internal" href="whenthen.github_issue.html#module-whenthen.github_issue" title="whenthen.github_issue"><code class="xref py py-mod docutils literal notranslate"><span class="pre">whenthen.github_issue</span></code></a> is one that ships
+with the package. It is told what happened through its environment
+(<a class="reference internal" href="#whenthen.alerts.REPORT_ENV" title="whenthen.alerts.REPORT_ENV"><code class="xref py py-data docutils literal notranslate"><span class="pre">REPORT_ENV</span></code></a>).</p>
+<p>How it works. After each run (and before the next one, which catches a run that was
+killed), <a class="reference internal" href="#whenthen.alerts.watch" title="whenthen.alerts.watch"><code class="xref py py-func docutils literal notranslate"><span class="pre">watch()</span></code></a> reads the job’s latest run records and, when the job has
+crossed into failing or out of it, writes an <strong>alert</strong> record under <code class="docutils literal notranslate"><span class="pre">alerts/</span></code>. The
+tick delivers what is pending (<a class="reference internal" href="#whenthen.alerts.claim_due" title="whenthen.alerts.claim_due"><code class="xref py py-func docutils literal notranslate"><span class="pre">claim_due()</span></code></a>, then <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">report</span> <span class="pre">&lt;job&gt;</span></code> in a
+process of its own, so a slow report never holds up the schedule), and tries again
+later when the command itself failed. Nothing is watched, and no alert is written,
+while no command is set.</p>
+<p>The alert record is the one piece of state: whether the job’s failure was said. The
+streak itself is always counted afresh from the run records.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">health</span><span class="p">([{</span><span class="s1">'status'</span><span class="p">:</span> <span class="s1">'failed'</span><span class="p">,</span> <span class="s1">'started_at'</span><span class="p">:</span> <span class="s1">'2026-12-04T10:02:00+00:00'</span><span class="p">},</span>
+</span><span id="line-2"><span class="gp">... </span>        <span class="p">{</span><span class="s1">'status'</span><span class="p">:</span> <span class="s1">'skipped_overlap'</span><span class="p">},</span>
+</span><span id="line-3"><span class="gp">... </span>        <span class="p">{</span><span class="s1">'status'</span><span class="p">:</span> <span class="s1">'timeout'</span><span class="p">,</span> <span class="s1">'started_at'</span><span class="p">:</span> <span class="s1">'2026-12-04T10:00:00+00:00'</span><span class="p">},</span>
+</span><span id="line-4"><span class="gp">... </span>        <span class="p">{</span><span class="s1">'status'</span><span class="p">:</span> <span class="s1">'ok'</span><span class="p">}])[</span><span class="s1">'streak'</span><span class="p">]</span>
+</span><span id="line-5"><span class="go">2</span>
+</span></code></pre></div>
+</div>
+<p class="rubric">Module Attributes</p>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.DFLT_STREAK" title="whenthen.alerts.DFLT_STREAK"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_STREAK</span></code></a></p></td>
+<td><p>Failed runs in a row before a job is reported, unless the job or the setting says otherwise.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.DFLT_REPORT_TIMEOUT_S" title="whenthen.alerts.DFLT_REPORT_TIMEOUT_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_REPORT_TIMEOUT_S</span></code></a></p></td>
+<td><p>The report command is stopped after this many seconds unless the setting gives a timeout.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.MAX_REPORT_TRIES" title="whenthen.alerts.MAX_REPORT_TRIES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_REPORT_TRIES</span></code></a></p></td>
+<td><p>A report whose command failed is tried again at most this many times in all.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.REPORT_RETRY_SECONDS" title="whenthen.alerts.REPORT_RETRY_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">REPORT_RETRY_SECONDS</span></code></a></p></td>
+<td><p>Seconds between two tries of the same report.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.RETRY_MARGIN_SECONDS" title="whenthen.alerts.RETRY_MARGIN_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RETRY_MARGIN_SECONDS</span></code></a></p></td>
+<td><p>A report is tried again no sooner than this many seconds after its command's timeout.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.LOCK_WAIT_S" title="whenthen.alerts.LOCK_WAIT_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LOCK_WAIT_S</span></code></a></p></td>
+<td><p>Seconds a watch or a delivery waits for a job's alert lock before giving up.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.REPORT_ENV" title="whenthen.alerts.REPORT_ENV"><code class="xref py py-obj docutils literal notranslate"><span class="pre">REPORT_ENV</span></code></a></p></td>
+<td><p>What the report command finds in its environment, besides the setting's own.</p></td>
+</tr>
+</tbody>
+</table>
+<p class="rubric">Functions</p>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.alerts_store" title="whenthen.alerts.alerts_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">alerts_store</span></code></a>([root])</p></td>
+<td><p>Per job, the report that is pending or the failure that is still open.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.claim_due" title="whenthen.alerts.claim_due"><code class="xref py py-obj docutils literal notranslate"><span class="pre">claim_due</span></code></a>(*[, root, now])</p></td>
+<td><p>The jobs whose report should be sent now; each is claimed, so two ticks send it once.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.deliver" title="whenthen.alerts.deliver"><code class="xref py py-obj docutils literal notranslate"><span class="pre">deliver</span></code></a>(name, *[, root, alert, run])</p></td>
+<td><p>Run the report command for job <code class="docutils literal notranslate"><span class="pre">name</span></code>'s alert and record how it went.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.deliver_due" title="whenthen.alerts.deliver_due"><code class="xref py py-obj docutils literal notranslate"><span class="pre">deliver_due</span></code></a>(*[, root, now, spawn])</p></td>
+<td><p>Start the reports that are due; return the jobs they are for.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.health" title="whenthen.alerts.health"><code class="xref py py-obj docutils literal notranslate"><span class="pre">health</span></code></a>(records, *[, since, enough])</p></td>
+<td><p>What a job's runs (newest first) say: <code class="docutils literal notranslate"><span class="pre">streak</span></code>, <code class="docutils literal notranslate"><span class="pre">since</span></code>, <code class="docutils literal notranslate"><span class="pre">recovered</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.installation_id" title="whenthen.alerts.installation_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">installation_id</span></code></a>([root])</p></td>
+<td><p>A random id for this installation, made the first time it is asked for.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.installation_path" title="whenthen.alerts.installation_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">installation_path</span></code></a>([root])</p></td>
+<td><p>The file that holds this installation's random id.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.make_alert" title="whenthen.alerts.make_alert"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_alert</span></code></a>(event, job, found, now)</p></td>
+<td><p>The record of one thing to report about <code class="docutils literal notranslate"><span class="pre">job</span></code>: what happened, and what the report needs.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.mark_removed" title="whenthen.alerts.mark_removed"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mark_removed</span></code></a>(*[, root, now])</p></td>
+<td><p>Turn the open alert of a job that no longer exists into a <code class="docutils literal notranslate"><span class="pre">removed</span></code> report.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.on_failure_setting" title="whenthen.alerts.on_failure_setting"><code class="xref py py-obj docutils literal notranslate"><span class="pre">on_failure_setting</span></code></a>([root])</p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">on_failure</span></code> section: <code class="docutils literal notranslate"><span class="pre">{"task",</span> <span class="pre">"streak",</span> <span class="pre">"timeout_s"}</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when unset.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.read_settings" title="whenthen.alerts.read_settings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_settings</span></code></a>([root])</p></td>
+<td><p>The installation's settings (<code class="docutils literal notranslate"><span class="pre">{}</span></code> when there are none, or the file cannot be read).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.report_environment" title="whenthen.alerts.report_environment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">report_environment</span></code></a>(alert, task, *[, root])</p></td>
+<td><p>The environment the report command runs with, for one alert.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.report_log_path" title="whenthen.alerts.report_log_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">report_log_path</span></code></a>(name[, root])</p></td>
+<td><p>Where the output of the latest report command for one job is kept.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.retry_seconds" title="whenthen.alerts.retry_seconds"><code class="xref py py-obj docutils literal notranslate"><span class="pre">retry_seconds</span></code></a>(setting)</p></td>
+<td><p>Seconds between two tries of a report: never sooner than its command can still be running.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.set_on_failure" title="whenthen.alerts.set_on_failure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_on_failure</span></code></a>(task, *[, streak, timeout_s, ...])</p></td>
+<td><p>Store the report command (a command task), or remove it with <code class="docutils literal notranslate"><span class="pre">task=None</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.settings_path" title="whenthen.alerts.settings_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settings_path</span></code></a>([root])</p></td>
+<td><p>The installation's settings file.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.spawn_report" title="whenthen.alerts.spawn_report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spawn_report</span></code></a>(name, *[, root])</p></td>
+<td><p>Start <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">report</span> <span class="pre">&lt;name&gt;</span></code> detached, so the tick does not wait for it.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.threshold" title="whenthen.alerts.threshold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">threshold</span></code></a>(job, setting)</p></td>
+<td><p>Failed runs in a row before <code class="docutils literal notranslate"><span class="pre">job</span></code> is reported; <code class="docutils literal notranslate"><span class="pre">0</span></code> means never.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.undelivered" title="whenthen.alerts.undelivered"><code class="xref py py-obj docutils literal notranslate"><span class="pre">undelivered</span></code></a>([root])</p></td>
+<td><p>Alerts whose report did not get through: what <code class="docutils literal notranslate"><span class="pre">status</span></code> shows as a problem.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.watch" title="whenthen.alerts.watch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watch</span></code></a>(name, *[, root, now, setting])</p></td>
+<td><p>Raise or clear the alert of job <code class="docutils literal notranslate"><span class="pre">name</span></code> if its latest runs call for it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.watch_all" title="whenthen.alerts.watch_all"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watch_all</span></code></a>(*[, root, now])</p></td>
+<td><p><a class="reference internal" href="#whenthen.alerts.watch" title="whenthen.alerts.watch"><code class="xref py py-func docutils literal notranslate"><span class="pre">watch()</span></code></a> every job: for when the report command is first set.</p></td>
+</tr>
+</tbody>
+</table>
+<dl class="py data">
+<dt class="sig sig-object py" id="whenthen.alerts.DFLT_REPORT_TIMEOUT_S">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">DFLT_REPORT_TIMEOUT_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">120.0</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.DFLT_REPORT_TIMEOUT_S" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.DFLT_REPORT_TIMEOUT_S'">¶</a></dt>
+<dd><p>The report command is stopped after this many seconds unless the setting gives a timeout.</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="whenthen.alerts.DFLT_STREAK">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">DFLT_STREAK</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.DFLT_STREAK" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.DFLT_STREAK'">¶</a></dt>
+<dd><p>Failed runs in a row before a job is reported, unless the job or the setting says otherwise.</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="whenthen.alerts.LOCK_WAIT_S">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">LOCK_WAIT_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">10.0</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.LOCK_WAIT_S" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.LOCK_WAIT_S'">¶</a></dt>
+<dd><p>Seconds a watch or a delivery waits for a job’s alert lock before giving up.</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="whenthen.alerts.MAX_REPORT_TRIES">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">MAX_REPORT_TRIES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">5</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.MAX_REPORT_TRIES" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.MAX_REPORT_TRIES'">¶</a></dt>
+<dd><p>A report whose command failed is tried again at most this many times in all.</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="whenthen.alerts.REPORT_ENV">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">REPORT_ENV</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'WHENTHEN_EVENT':</span> <span class="pre">'failing,</span> <span class="pre">recovered</span> <span class="pre">or</span> <span class="pre">removed',</span> <span class="pre">'WHENTHEN_INSTALLATION':</span> <span class="pre">'a</span> <span class="pre">random</span> <span class="pre">id</span> <span class="pre">of</span> <span class="pre">this</span> <span class="pre">installation,</span> <span class="pre">made</span> <span class="pre">once:</span> <span class="pre">tells</span> <span class="pre">two</span> <span class="pre">machines</span> <span class="pre">apart,</span> <span class="pre">names</span> <span class="pre">neither',</span> <span class="pre">'WHENTHEN_JOB':</span> <span class="pre">"the</span> <span class="pre">job's</span> <span class="pre">name",</span> <span class="pre">'WHENTHEN_LAST_LINE':</span> <span class="pre">'the</span> <span class="pre">last</span> <span class="pre">line</span> <span class="pre">the</span> <span class="pre">latest</span> <span class="pre">failed</span> <span class="pre">run</span> <span class="pre">wrote;</span> <span class="pre">treat</span> <span class="pre">it</span> <span class="pre">as</span> <span class="pre">private',</span> <span class="pre">'WHENTHEN_OWNER_REPO':</span> <span class="pre">'the</span> <span class="pre">repository</span> <span class="pre">the</span> <span class="pre">job</span> <span class="pre">declares</span> <span class="pre">(owner/name),</span> <span class="pre">or</span> <span class="pre">empty',</span> <span class="pre">'WHENTHEN_SINCE':</span> <span class="pre">'when</span> <span class="pre">the</span> <span class="pre">first</span> <span class="pre">failed</span> <span class="pre">run</span> <span class="pre">of</span> <span class="pre">the</span> <span class="pre">streak</span> <span class="pre">started</span> <span class="pre">(ISO,</span> <span class="pre">UTC)',</span> <span class="pre">'WHENTHEN_STATUS':</span> <span class="pre">"the</span> <span class="pre">latest</span> <span class="pre">run's</span> <span class="pre">status</span> <span class="pre">(failed,</span> <span class="pre">timeout,</span> <span class="pre">error,</span> <span class="pre">interrupted,</span> <span class="pre">ok)",</span> <span class="pre">'WHENTHEN_STREAK':</span> <span class="pre">'failed</span> <span class="pre">runs</span> <span class="pre">in</span> <span class="pre">a</span> <span class="pre">row</span> <span class="pre">when</span> <span class="pre">the</span> <span class="pre">report</span> <span class="pre">was</span> <span class="pre">raised',</span> <span class="pre">'WHENTHEN_TRIAL':</span> <span class="pre">'1</span> <span class="pre">when</span> <span class="pre">the</span> <span class="pre">report</span> <span class="pre">was</span> <span class="pre">asked</span> <span class="pre">for</span> <span class="pre">by</span> <span class="pre">hand</span> <span class="pre">as</span> <span class="pre">a</span> <span class="pre">trial:</span> <span class="pre">say</span> <span class="pre">what</span> <span class="pre">would</span> <span class="pre">be</span> <span class="pre">done,</span> <span class="pre">change</span> <span class="pre">nothing',</span> <span class="pre">'WHENTHEN_WHEN':</span> <span class="pre">"the</span> <span class="pre">job's</span> <span class="pre">schedule,</span> <span class="pre">in</span> <span class="pre">words"}</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.REPORT_ENV" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.REPORT_ENV'">¶</a></dt>
+<dd><p>What the report command finds in its environment, besides the setting’s own.</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="whenthen.alerts.REPORT_RETRY_SECONDS">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">REPORT_RETRY_SECONDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">600</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.REPORT_RETRY_SECONDS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.REPORT_RETRY_SECONDS'">¶</a></dt>
+<dd><p>Seconds between two tries of the same report.</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="whenthen.alerts.RETRY_MARGIN_SECONDS">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">RETRY_MARGIN_SECONDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">60</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.RETRY_MARGIN_SECONDS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.RETRY_MARGIN_SECONDS'">¶</a></dt>
+<dd><p>A report is tried again no sooner than this many seconds after its command’s timeout.</p>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.alerts_store">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">alerts_store</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#alerts_store"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.alerts_store" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.alerts_store'">¶</a></dt>
+<dd><p>Per job, the report that is pending or the failure that is still open.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">MutableMapping</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.claim_due">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">claim_due</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#claim_due"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.claim_due" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.claim_due'">¶</a></dt>
+<dd><p>The jobs whose report should be sent now; each is claimed, so two ticks send it once.</p>
+<p>A report is due when it was never tried, or when its last try failed (or never
+came back) at least <a class="reference internal" href="#whenthen.alerts.retry_seconds" title="whenthen.alerts.retry_seconds"><code class="xref py py-func docutils literal notranslate"><span class="pre">retry_seconds()</span></code></a> ago, up to <a class="reference internal" href="#whenthen.alerts.MAX_REPORT_TRIES" title="whenthen.alerts.MAX_REPORT_TRIES"><code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_REPORT_TRIES</span></code></a>
+tries. Never raises.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.deliver">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">deliver</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alert</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#deliver"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.deliver" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.deliver'">¶</a></dt>
+<dd><p>Run the report command for job <code class="docutils literal notranslate"><span class="pre">name</span></code>’s alert and record how it went.</p>
+<p><code class="docutils literal notranslate"><span class="pre">alert</span></code> sends that alert instead of the stored one and records nothing (a trial
+by hand). <code class="docutils literal notranslate"><span class="pre">run(task,</span> <span class="pre">env,</span> <span class="pre">log_path,</span> <span class="pre">timeout_s)</span></code> runs the command
+(<a class="reference internal" href="whenthen.core.html#whenthen.core.run_command" title="whenthen.core.run_command"><code class="xref py py-func docutils literal notranslate"><span class="pre">whenthen.core.run_command()</span></code></a> by default). Whatever goes wrong while the
+command is prepared or run is recorded as a failed try, so it is tried again and
+shows in <code class="docutils literal notranslate"><span class="pre">status</span></code>. After a <code class="docutils literal notranslate"><span class="pre">recovered</span></code> or <code class="docutils literal notranslate"><span class="pre">removed</span></code> report is delivered,
+the alert is dropped: there is nothing left to watch.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.deliver_due">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">deliver_due</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">spawn</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#deliver_due"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.deliver_due" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.deliver_due'">¶</a></dt>
+<dd><p>Start the reports that are due; return the jobs they are for. The tick calls this.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.health">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">health</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">enough</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#health"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.health" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.health'">¶</a></dt>
+<dd><p>What a job’s runs (newest first) say: <code class="docutils literal notranslate"><span class="pre">streak</span></code>, <code class="docutils literal notranslate"><span class="pre">since</span></code>, <code class="docutils literal notranslate"><span class="pre">recovered</span></code>.</p>
+<p>Only runs that tried the task count: a run skipped because the previous one was
+still going, or an occurrence that was missed, says nothing either way. <code class="docutils literal notranslate"><span class="pre">since</span></code>
+(an ISO instant: when the job was added or last replaced) leaves out the runs of
+an earlier definition of the job. <code class="docutils literal notranslate"><span class="pre">enough</span></code> stops the count there, so a job that
+has failed for a month is not read to its first failure every time; <code class="docutils literal notranslate"><span class="pre">records</span></code>
+may be a lazy iterable, read only as far as needed.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">health</span><span class="p">([{</span><span class="s1">'status'</span><span class="p">:</span> <span class="s1">'ok'</span><span class="p">},</span> <span class="p">{</span><span class="s1">'status'</span><span class="p">:</span> <span class="s1">'failed'</span><span class="p">}])</span>
+</span><span id="line-2"><span class="go">{'streak': 0, 'since': None, 'recovered': True, 'status': 'ok', 'last_line': ''}</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.installation_id">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">installation_id</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#installation_id"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.installation_id" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.installation_id'">¶</a></dt>
+<dd><p>A random id for this installation, made the first time it is asked for.</p>
+<p>A report command uses it to tell this installation’s issue for a job from another
+machine’s. It is random, not derived from the machine’s name or any path, so it
+can be written where others read it. It has a file of its own and is written
+once, whole (a link to a finished file), so nothing that rewrites the settings can
+change it and two processes asking at once get the same answer.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.installation_path">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">installation_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#installation_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.installation_path" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.installation_path'">¶</a></dt>
+<dd><p>The file that holds this installation’s random id.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.make_alert">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">make_alert</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">job</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">found</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#make_alert"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.make_alert" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.make_alert'">¶</a></dt>
+<dd><p>The record of one thing to report about <code class="docutils literal notranslate"><span class="pre">job</span></code>: what happened, and what the report needs.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.mark_removed">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">mark_removed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#mark_removed"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.mark_removed" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.mark_removed'">¶</a></dt>
+<dd><p>Turn the open alert of a job that no longer exists into a <code class="docutils literal notranslate"><span class="pre">removed</span></code> report.</p>
+<p>An alert whose failure was never said is dropped instead.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.on_failure_setting">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">on_failure_setting</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#on_failure_setting"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.on_failure_setting" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.on_failure_setting'">¶</a></dt>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">on_failure</span></code> section: <code class="docutils literal notranslate"><span class="pre">{"task",</span> <span class="pre">"streak",</span> <span class="pre">"timeout_s"}</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when unset.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.read_settings">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">read_settings</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#read_settings"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.read_settings" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.read_settings'">¶</a></dt>
+<dd><p>The installation’s settings (<code class="docutils literal notranslate"><span class="pre">{}</span></code> when there are none, or the file cannot be read).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.report_environment">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">report_environment</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">alert</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">task</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#report_environment"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.report_environment" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.report_environment'">¶</a></dt>
+<dd><p>The environment the report command runs with, for one alert.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.report_log_path">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">report_log_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#report_log_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.report_log_path" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.report_log_path'">¶</a></dt>
+<dd><p>Where the output of the latest report command for one job is kept.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.retry_seconds">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">retry_seconds</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">setting</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#retry_seconds"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.retry_seconds" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.retry_seconds'">¶</a></dt>
+<dd><p>Seconds between two tries of a report: never sooner than its command can still be running.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.set_on_failure">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">set_on_failure</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">task</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">streak</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout_s</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">120.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#set_on_failure"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.set_on_failure" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.set_on_failure'">¶</a></dt>
+<dd><p>Store the report command (a command task), or remove it with <code class="docutils literal notranslate"><span class="pre">task=None</span></code>.</p>
+<p>Refuses to write over a settings file it cannot read.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.settings_path">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">settings_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#settings_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.settings_path" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.settings_path'">¶</a></dt>
+<dd><p>The installation’s settings file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.spawn_report">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">spawn_report</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#spawn_report"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.spawn_report" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.spawn_report'">¶</a></dt>
+<dd><p>Start <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">report</span> <span class="pre">&lt;name&gt;</span></code> detached, so the tick does not wait for it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.threshold">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">threshold</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">job</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">setting</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#threshold"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.threshold" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.threshold'">¶</a></dt>
+<dd><p>Failed runs in a row before <code class="docutils literal notranslate"><span class="pre">job</span></code> is reported; <code class="docutils literal notranslate"><span class="pre">0</span></code> means never.</p>
+<p>The job’s own number, else the installation’s; except that a job which runs once
+(<code class="docutils literal notranslate"><span class="pre">--at</span></code>, <code class="docutils literal notranslate"><span class="pre">--in</span></code>) is reported at its first failure, its only run being its only
+chance.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.undelivered">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">undelivered</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#undelivered"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.undelivered" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.undelivered'">¶</a></dt>
+<dd><p>Alerts whose report did not get through: what <code class="docutils literal notranslate"><span class="pre">status</span></code> shows as a problem.</p>
+<p>That is a report whose command failed, and one whose tries are used up without
+the command ever saying how it went.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.watch">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">watch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">setting</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#watch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.watch" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.watch'">¶</a></dt>
+<dd><p>Raise or clear the alert of job <code class="docutils literal notranslate"><span class="pre">name</span></code> if its latest runs call for it.</p>
+<p>Returns the alert written, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when nothing is to be reported. Does nothing
+while no report command is set. A paused job is not newly reported. When a job
+recovers before anyone was told it was failing, its alert is dropped and nothing
+is sent. Never raises: a watch must not break the run it follows.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.watch_all">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">watch_all</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#watch_all"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.watch_all" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.watch_all'">¶</a></dt>
+<dd><p><a class="reference internal" href="#whenthen.alerts.watch" title="whenthen.alerts.watch"><code class="xref py py-func docutils literal notranslate"><span class="pre">watch()</span></code></a> every job: for when the report command is first set.</p>
+<p>A job that will never run again (a one-off that has run) is left out: its old
+failure could be reported, but nothing would ever close the report.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+</section>
+</div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
+<div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
+<ul>
+<li><a :data-current="activeSection === '#whenthen.alerts.DFLT_REPORT_TIMEOUT_S'" class="reference internal" href="#whenthen.alerts.DFLT_REPORT_TIMEOUT_S"><code class="docutils literal notranslate"><span class="pre">DFLT_REPORT_TIMEOUT_S</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.DFLT_STREAK'" class="reference internal" href="#whenthen.alerts.DFLT_STREAK"><code class="docutils literal notranslate"><span class="pre">DFLT_STREAK</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.LOCK_WAIT_S'" class="reference internal" href="#whenthen.alerts.LOCK_WAIT_S"><code class="docutils literal notranslate"><span class="pre">LOCK_WAIT_S</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.MAX_REPORT_TRIES'" class="reference internal" href="#whenthen.alerts.MAX_REPORT_TRIES"><code class="docutils literal notranslate"><span class="pre">MAX_REPORT_TRIES</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.REPORT_ENV'" class="reference internal" href="#whenthen.alerts.REPORT_ENV"><code class="docutils literal notranslate"><span class="pre">REPORT_ENV</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.REPORT_RETRY_SECONDS'" class="reference internal" href="#whenthen.alerts.REPORT_RETRY_SECONDS"><code class="docutils literal notranslate"><span class="pre">REPORT_RETRY_SECONDS</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.RETRY_MARGIN_SECONDS'" class="reference internal" href="#whenthen.alerts.RETRY_MARGIN_SECONDS"><code class="docutils literal notranslate"><span class="pre">RETRY_MARGIN_SECONDS</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.alerts_store'" class="reference internal" href="#whenthen.alerts.alerts_store"><code class="docutils literal notranslate"><span class="pre">alerts_store()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.claim_due'" class="reference internal" href="#whenthen.alerts.claim_due"><code class="docutils literal notranslate"><span class="pre">claim_due()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.deliver'" class="reference internal" href="#whenthen.alerts.deliver"><code class="docutils literal notranslate"><span class="pre">deliver()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.deliver_due'" class="reference internal" href="#whenthen.alerts.deliver_due"><code class="docutils literal notranslate"><span class="pre">deliver_due()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.health'" class="reference internal" href="#whenthen.alerts.health"><code class="docutils literal notranslate"><span class="pre">health()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.installation_id'" class="reference internal" href="#whenthen.alerts.installation_id"><code class="docutils literal notranslate"><span class="pre">installation_id()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.installation_path'" class="reference internal" href="#whenthen.alerts.installation_path"><code class="docutils literal notranslate"><span class="pre">installation_path()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.make_alert'" class="reference internal" href="#whenthen.alerts.make_alert"><code class="docutils literal notranslate"><span class="pre">make_alert()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.mark_removed'" class="reference internal" href="#whenthen.alerts.mark_removed"><code class="docutils literal notranslate"><span class="pre">mark_removed()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.on_failure_setting'" class="reference internal" href="#whenthen.alerts.on_failure_setting"><code class="docutils literal notranslate"><span class="pre">on_failure_setting()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.read_settings'" class="reference internal" href="#whenthen.alerts.read_settings"><code class="docutils literal notranslate"><span class="pre">read_settings()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.report_environment'" class="reference internal" href="#whenthen.alerts.report_environment"><code class="docutils literal notranslate"><span class="pre">report_environment()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.report_log_path'" class="reference internal" href="#whenthen.alerts.report_log_path"><code class="docutils literal notranslate"><span class="pre">report_log_path()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.retry_seconds'" class="reference internal" href="#whenthen.alerts.retry_seconds"><code class="docutils literal notranslate"><span class="pre">retry_seconds()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.set_on_failure'" class="reference internal" href="#whenthen.alerts.set_on_failure"><code class="docutils literal notranslate"><span class="pre">set_on_failure()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.settings_path'" class="reference internal" href="#whenthen.alerts.settings_path"><code class="docutils literal notranslate"><span class="pre">settings_path()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.spawn_report'" class="reference internal" href="#whenthen.alerts.spawn_report"><code class="docutils literal notranslate"><span class="pre">spawn_report()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.threshold'" class="reference internal" href="#whenthen.alerts.threshold"><code class="docutils literal notranslate"><span class="pre">threshold()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.undelivered'" class="reference internal" href="#whenthen.alerts.undelivered"><code class="docutils literal notranslate"><span class="pre">undelivered()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.watch'" class="reference internal" href="#whenthen.alerts.watch"><code class="docutils literal notranslate"><span class="pre">watch()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.watch_all'" class="reference internal" href="#whenthen.alerts.watch_all"><code class="docutils literal notranslate"><span class="pre">watch_all()</span></code></a></li>
+</ul>
+</div>
+</aside>
+</main>
+</div>
+</div><footer class="py-6 border-t border-border md:py-0">
+<div class="container flex flex-col items-center justify-between gap-4 md:h-24 md:flex-row">
+<div class="flex flex-col items-center gap-4 px-8 md:flex-row md:gap-2 md:px-0">
+<p class="text-sm leading-loose text-center text-muted-foreground md:text-left"></p>
+</div>
+</div>
+</footer>
+</div>
+<script src="../_static/documentation_options.js?v=1fd71caa"></script>
+<script src="../_static/doctools.js?v=fd6eb6e6"></script>
+<script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+<script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+<script src="../_static/copybutton.js?v=fd10adb8"></script>
+<script defer="defer" src="../_static/theme.js?v=49cc6205"></script>
+</body>
+</html>

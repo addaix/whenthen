@@ -36,9 +36,11 @@
    :toctree:
    :recursive:
 
+   alerts
    clocks
    core
    errors
+   github_issue
    store
    tools
    triggers

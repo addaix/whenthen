@@ -1,0 +1,32 @@
+whenthen.github\_issue
+======================
+
+.. automodule:: whenthen.github_issue
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      GH_TIMEOUT_S
+      MAX_ISSUES_READ
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      event_from_environment
+      find_issue
+      main
+      marker
+      report
+      run_gh
+      streak_marker
+      visibility
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      GhError
+   

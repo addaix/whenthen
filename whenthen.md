@@ -1,4 +1,4 @@
-> built 2026-12-02 17:34 UTC from 93a6ed5 (main) · whenthen 0.0.5. Details: build_info.json
+> built 2026-12-04 14:20 UTC from 7495838 (main) · whenthen 0.0.6. Details: build_info.json
 
 # index.html.md
 
@@ -88,6 +88,25 @@ whenthen clock              # what wakes the tick: status | install | remove (--
 
 `whenthen status` reports the things that go wrong silently: a clock that stopped ticking, a job that keeps failing, a job that is overdue, an occurrence skipped as too late or whose run never started, a job record that cannot be read.
 
+`whenthen status --exit-code` exits with status 1 when something is wrong, so another program can check with one call.
+
+### Being told when a job keeps failing
+
+Set one command for the installation, and whenthen runs it once when a job has failed three runs in a row, once when that job next succeeds, and once if the job is removed while failing:
+
+```bash
+whenthen on-failure --command "notify-send 'a scheduled job is failing'"   # any program
+whenthen on-failure --command "{python} -m whenthen.github_issue"          # one issue per failing job
+whenthen on-failure                 # what is set, and the reports that are open
+whenthen on-failure --off
+```
+
+The command reads what happened from its environment: `WHENTHEN_EVENT` (`failing`, `recovered`, `removed`), `WHENTHEN_JOB`, `WHENTHEN_STATUS`, `WHENTHEN_STREAK`, `WHENTHEN_SINCE`, `WHENTHEN_LAST_LINE`, `WHENTHEN_WHEN`, `WHENTHEN_OWNER_REPO`. `{python}` in the command stands for the interpreter whenthen runs in. `--streak 5` changes the number for every job; `--on-failure-streak N` on `whenthen add` changes it for one (0: never report this job; 20 at most). A job that runs once (`--at`, `--in`) is reported at its first failure. A paused job is not newly reported. An open report stays open while its job is paused. A job that works again before any report about it was started is not reported at all. When the command is first set, jobs already failing are reported, except a one-off that has already run.
+
+A report whose command fails is tried again ten minutes later (longer when the report’s own `--timeout` is longer), five times in all, and `whenthen status` says it could not be delivered. `whenthen report <job> --event failing` runs the command by hand as a trial: the command gets `WHENTHEN_TRIAL=1`, and a command of your own that ignores it acts for real.
+
+`whenthen.github_issue` ships with the package. It opens one issue per failing job in the repository the job names (`whenthen add ... --owner-repo owner/name`, else its own `--repo owner/name`), adds a comment when the job fails again while the issue is open, and closes the issue when the job succeeds or is removed. It needs `gh`, signed in. It writes the job’s name, schedule, status and number of failed runs, and a random id of the installation in a hidden marker; never the command line, a path or the machine’s name. The last line of the job’s log is added only when GitHub says the repository is private, and `--if-public owner/name` sends the report for a public repository to another one instead. On a trial it writes nothing and prints what it would do.
+
 A job record and the JSON these commands print hold the machine’s name, absolute paths and the stored request. Quote the `echo` line in a bug report, not the raw output.
 
 ## The vocabulary
@@ -140,10 +159,308 @@ A package that installs its own launchd agent, systemd timer or crontab line can
 - Two data roots on one machine each get their own clock entry.
 - The guards (a run cannot reschedule; a job is bound to its script) protect against accidents and careless agents. They are not a security boundary: anything running as the same user can edit the records.
 - The clock is launchd on macOS and cron on Linux. The cron clock also works on macOS (`whenthen clock install --clock cron`), but a job it starts there cannot read the login Keychain, so `gh` and other tools that keep a token in it fail; that is why it is not the default. Installing one clock removes the other.
-- Nothing reports a failure unasked: ask `whenthen status`.
+- A failure is reported unasked only once an `on-failure` command is set, and only while the clock ticks: a clock that stopped can report nothing, so something outside has to notice that (`whenthen status --exit-code` from another machine’s check is one way).
 - Requires Python 3.10 or later. One dependency: [`cw`](https://pypi.org/project/cw/), which generates the command line.
 
 <p class="epythet-aggregates">This documentation as a single file: <a href="whenthen.md">whenthen.md</a> (Markdown, for agents).</p>
+
+
+# _autosummary/whenthen.alerts.html.md
+
+# whenthen.alerts
+
+Telling someone when a job keeps failing, and when it works again.
+
+`whenthen status` says what is failing, to whoever asks. This module is for when
+nobody asks: one command, set once for the installation (`whenthen on-failure`),
+is run
+
+- once when a job has failed `streak` runs in a row (event `failing`),
+- once when a job reported as failing has a run that ends ok (`recovered`),
+- once when a job reported as failing is removed (`removed`).
+
+whenthen knows nothing about where the report goes. The command is any program: a
+push tool, a mail command, a script; [`whenthen.github_issue`](_autosummary/whenthen.github_issue.html.md#module-whenthen.github_issue) is one that ships
+with the package. It is told what happened through its environment
+([`REPORT_ENV`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.REPORT_ENV)).
+
+How it works. After each run (and before the next one, which catches a run that was
+killed), [`watch()`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.watch) reads the job’s latest run records and, when the job has
+crossed into failing or out of it, writes an **alert** record under `alerts/`. The
+tick delivers what is pending ([`claim_due()`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.claim_due), then `whenthen report <job>` in a
+process of its own, so a slow report never holds up the schedule), and tries again
+later when the command itself failed. Nothing is watched, and no alert is written,
+while no command is set.
+
+The alert record is the one piece of state: whether the job’s failure was said. The
+streak itself is always counted afresh from the run records.
+
+```pycon
+>>> health([{'status': 'failed', 'started_at': '2026-12-04T10:02:00+00:00'},
+...         {'status': 'skipped_overlap'},
+...         {'status': 'timeout', 'started_at': '2026-12-04T10:00:00+00:00'},
+...         {'status': 'ok'}])['streak']
+2
+```
+
+### Module Attributes
+
+| [`DFLT_STREAK`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.DFLT_STREAK)           | Failed runs in a row before a job is reported, unless the job or the setting says otherwise.   |
+|------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
+| [`DFLT_REPORT_TIMEOUT_S`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.DFLT_REPORT_TIMEOUT_S) | The report command is stopped after this many seconds unless the setting gives a timeout.      |
+| [`MAX_REPORT_TRIES`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.MAX_REPORT_TRIES)      | A report whose command failed is tried again at most this many times in all.                   |
+| [`REPORT_RETRY_SECONDS`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.REPORT_RETRY_SECONDS)  | Seconds between two tries of the same report.                                                  |
+| [`RETRY_MARGIN_SECONDS`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.RETRY_MARGIN_SECONDS)  | A report is tried again no sooner than this many seconds after its command's timeout.          |
+| [`LOCK_WAIT_S`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.LOCK_WAIT_S)           | Seconds a watch or a delivery waits for a job's alert lock before giving up.                   |
+| [`REPORT_ENV`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.REPORT_ENV)            | What the report command finds in its environment, besides the setting's own.                   |
+
+### Functions
+
+| [`alerts_store`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.alerts_store)([root])                               | Per job, the report that is pending or the failure that is still open.                                        |
+|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
+| [`claim_due`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.claim_due)(\*[, root, now])                         | The jobs whose report should be sent now; each is claimed, so two ticks send it once.                         |
+| [`deliver`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.deliver)(name, \*[, root, alert, run])              | Run the report command for job `name`'s alert and record how it went.                                         |
+| [`deliver_due`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.deliver_due)(\*[, root, now, spawn])                | Start the reports that are due; return the jobs they are for.                                                 |
+| [`health`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.health)(records, \*[, since, enough])               | What a job's runs (newest first) say: `streak`, `since`, `recovered`.                                         |
+| [`installation_id`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.installation_id)([root])                            | A random id for this installation, made the first time it is asked for.                                       |
+| [`installation_path`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.installation_path)([root])                          | The file that holds this installation's random id.                                                            |
+| [`make_alert`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.make_alert)(event, job, found, now)                 | The record of one thing to report about `job`: what happened, and what the report needs.                      |
+| [`mark_removed`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.mark_removed)(\*[, root, now])                      | Turn the open alert of a job that no longer exists into a `removed` report.                                   |
+| [`on_failure_setting`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.on_failure_setting)([root])                         | The `on_failure` section: `{"task", "streak", "timeout_s"}`, or `None` when unset.                            |
+| [`read_settings`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.read_settings)([root])                              | The installation's settings (`{}` when there are none, or the file cannot be read).                           |
+| [`report_environment`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.report_environment)(alert, task, \*[, root])        | The environment the report command runs with, for one alert.                                                  |
+| [`report_log_path`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.report_log_path)(name[, root])                      | Where the output of the latest report command for one job is kept.                                            |
+| [`retry_seconds`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.retry_seconds)(setting)                             | Seconds between two tries of a report: never sooner than its command can still be running.                    |
+| [`set_on_failure`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.set_on_failure)(task, \*[, streak, timeout_s, ...]) | Store the report command (a command task), or remove it with `task=None`.                                     |
+| [`settings_path`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.settings_path)([root])                              | The installation's settings file.                                                                             |
+| [`spawn_report`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.spawn_report)(name, \*[, root])                     | Start `whenthen report <name>` detached, so the tick does not wait for it.                                    |
+| [`threshold`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.threshold)(job, setting)                            | Failed runs in a row before `job` is reported; `0` means never.                                               |
+| [`undelivered`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.undelivered)([root])                                | Alerts whose report did not get through: what `status` shows as a problem.                                    |
+| [`watch`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.watch)(name, \*[, root, now, setting])              | Raise or clear the alert of job `name` if its latest runs call for it.                                        |
+| [`watch_all`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.watch_all)(\*[, root, now])                         | [`watch()`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.watch) every job: for when the report command is first set. |
+
+### whenthen.alerts.DFLT_REPORT_TIMEOUT_S *= 120.0*
+
+The report command is stopped after this many seconds unless the setting gives a timeout.
+
+### whenthen.alerts.DFLT_STREAK *= 3*
+
+Failed runs in a row before a job is reported, unless the job or the setting says otherwise.
+
+### whenthen.alerts.LOCK_WAIT_S *= 10.0*
+
+Seconds a watch or a delivery waits for a job’s alert lock before giving up.
+
+### whenthen.alerts.MAX_REPORT_TRIES *= 5*
+
+A report whose command failed is tried again at most this many times in all.
+
+### whenthen.alerts.REPORT_ENV *= {'WHENTHEN_EVENT': 'failing, recovered or removed', 'WHENTHEN_INSTALLATION': 'a random id of this installation, made once: tells two machines apart, names neither', 'WHENTHEN_JOB': "the job's name", 'WHENTHEN_LAST_LINE': 'the last line the latest failed run wrote; treat it as private', 'WHENTHEN_OWNER_REPO': 'the repository the job declares (owner/name), or empty', 'WHENTHEN_SINCE': 'when the first failed run of the streak started (ISO, UTC)', 'WHENTHEN_STATUS': "the latest run's status (failed, timeout, error, interrupted, ok)", 'WHENTHEN_STREAK': 'failed runs in a row when the report was raised', 'WHENTHEN_TRIAL': '1 when the report was asked for by hand as a trial: say what would be done, change nothing', 'WHENTHEN_WHEN': "the job's schedule, in words"}*
+
+What the report command finds in its environment, besides the setting’s own.
+
+### whenthen.alerts.REPORT_RETRY_SECONDS *= 600*
+
+Seconds between two tries of the same report.
+
+### whenthen.alerts.RETRY_MARGIN_SECONDS *= 60*
+
+A report is tried again no sooner than this many seconds after its command’s timeout.
+
+### whenthen.alerts.alerts_store(root=None)
+
+Per job, the report that is pending or the failure that is still open.
+
+* **Return type:**
+  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
+
+### whenthen.alerts.claim_due(, root=None, now=None)
+
+The jobs whose report should be sent now; each is claimed, so two ticks send it once.
+
+A report is due when it was never tried, or when its last try failed (or never
+came back) at least [`retry_seconds()`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.retry_seconds) ago, up to [`MAX_REPORT_TRIES`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.MAX_REPORT_TRIES)
+tries. Never raises.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.alerts.deliver(name, , root=None, alert=None, run=None)
+
+Run the report command for job `name`’s alert and record how it went.
+
+`alert` sends that alert instead of the stored one and records nothing (a trial
+by hand). `run(task, env, log_path, timeout_s)` runs the command
+([`whenthen.core.run_command()`](_autosummary/whenthen.core.html.md#whenthen.core.run_command) by default). Whatever goes wrong while the
+command is prepared or run is recorded as a failed try, so it is tried again and
+shows in `status`. After a `recovered` or `removed` report is delivered,
+the alert is dropped: there is nothing left to watch.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.alerts.deliver_due(, root=None, now=None, spawn=None)
+
+Start the reports that are due; return the jobs they are for. The tick calls this.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.alerts.health(records, , since=None, enough=None)
+
+What a job’s runs (newest first) say: `streak`, `since`, `recovered`.
+
+Only runs that tried the task count: a run skipped because the previous one was
+still going, or an occurrence that was missed, says nothing either way. `since`
+(an ISO instant: when the job was added or last replaced) leaves out the runs of
+an earlier definition of the job. `enough` stops the count there, so a job that
+has failed for a month is not read to its first failure every time; `records`
+may be a lazy iterable, read only as far as needed.
+
+```pycon
+>>> health([{'status': 'ok'}, {'status': 'failed'}])
+{'streak': 0, 'since': None, 'recovered': True, 'status': 'ok', 'last_line': ''}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.alerts.installation_id(root=None)
+
+A random id for this installation, made the first time it is asked for.
+
+A report command uses it to tell this installation’s issue for a job from another
+machine’s. It is random, not derived from the machine’s name or any path, so it
+can be written where others read it. It has a file of its own and is written
+once, whole (a link to a finished file), so nothing that rewrites the settings can
+change it and two processes asking at once get the same answer.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### whenthen.alerts.installation_path(root=None)
+
+The file that holds this installation’s random id.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### whenthen.alerts.make_alert(event, job, found, now)
+
+The record of one thing to report about `job`: what happened, and what the report needs.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.alerts.mark_removed(, root=None, now=None)
+
+Turn the open alert of a job that no longer exists into a `removed` report.
+
+An alert whose failure was never said is dropped instead.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.alerts.on_failure_setting(root=None)
+
+The `on_failure` section: `{"task", "streak", "timeout_s"}`, or `None` when unset.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.alerts.read_settings(root=None)
+
+The installation’s settings (`{}` when there are none, or the file cannot be read).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.alerts.report_environment(alert, task, , root=None)
+
+The environment the report command runs with, for one alert.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.alerts.report_log_path(name, root=None)
+
+Where the output of the latest report command for one job is kept.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### whenthen.alerts.retry_seconds(setting)
+
+Seconds between two tries of a report: never sooner than its command can still be running.
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+### whenthen.alerts.set_on_failure(task, , streak=3, timeout_s=120.0, root=None, now=None)
+
+Store the report command (a command task), or remove it with `task=None`.
+
+Refuses to write over a settings file it cannot read.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.alerts.settings_path(root=None)
+
+The installation’s settings file.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### whenthen.alerts.spawn_report(name, , root=None)
+
+Start `whenthen report <name>` detached, so the tick does not wait for it.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.alerts.threshold(job, setting)
+
+Failed runs in a row before `job` is reported; `0` means never.
+
+The job’s own number, else the installation’s; except that a job which runs once
+(`--at`, `--in`) is reported at its first failure, its only run being its only
+chance.
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### whenthen.alerts.undelivered(root=None)
+
+Alerts whose report did not get through: what `status` shows as a problem.
+
+That is a report whose command failed, and one whose tries are used up without
+the command ever saying how it went.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### whenthen.alerts.watch(name, , root=None, now=None, setting=None)
+
+Raise or clear the alert of job `name` if its latest runs call for it.
+
+Returns the alert written, or `None` when nothing is to be reported. Does nothing
+while no report command is set. A paused job is not newly reported. When a job
+recovers before anyone was told it was failing, its alert is dropped and nothing
+is sent. Never raises: a watch must not break the run it follows.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.alerts.watch_all(, root=None, now=None)
+
+[`watch()`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.watch) every job: for when the report command is first set.
+
+A job that will never run again (a one-off that has run) is left out: its old
+failure could be reported, but nothing would ever close the report.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 
 # _autosummary/whenthen.clocks.html.md
@@ -505,44 +822,51 @@ that embeds the tick; default a detached process).
 
 ### Module Attributes
 
-| [`FIRE_ENV`](_autosummary/whenthen.core.html.md#whenthen.core.FIRE_ENV)            | Set in the environment of every task whenthen runs.                                       |
-|----------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| [`BASE_ENV`](_autosummary/whenthen.core.html.md#whenthen.core.BASE_ENV)            | Variables copied from the firing process into a task's environment.                       |
-| [`STALE_CLOCK_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.STALE_CLOCK_SECONDS) | The clock is called stale when its last tick is older than this many seconds.             |
-| [`UNSTARTED_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.UNSTARTED_SECONDS)   | An occurrence the tick claimed is reported if it has no run record after this long.       |
-| [`MAX_CLOCK_LOG_BYTES`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_CLOCK_LOG_BYTES) | The clock's own log (what the tick wrote to stderr) is cut back when it passes this size. |
-| [`DFLT_KEEP_RUNS`](_autosummary/whenthen.core.html.md#whenthen.core.DFLT_KEEP_RUNS)      | Run records (and their logs) kept per job; older ones are dropped after each run.         |
-| [`MAX_DELAY_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_DELAY_SECONDS)   | The longest a job's start may be delayed after the tick finds it due.                     |
-| [`FAILED_STATUSES`](_autosummary/whenthen.core.html.md#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                      |
-| [`MAX_RESPAWNS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_RESPAWNS)        | A claimed occurrence whose run never started is started again at most this many times.    |
+| [`FIRE_ENV`](_autosummary/whenthen.core.html.md#whenthen.core.FIRE_ENV)            | Set in the environment of every task whenthen runs.                                                                                                           |
+|----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`BASE_ENV`](_autosummary/whenthen.core.html.md#whenthen.core.BASE_ENV)            | Variables copied from the firing process into a task's environment.                                                                                           |
+| [`STALE_CLOCK_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.STALE_CLOCK_SECONDS) | The clock is called stale when its last tick is older than this many seconds.                                                                                 |
+| [`UNSTARTED_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.UNSTARTED_SECONDS)   | An occurrence the tick claimed is reported if it has no run record after this long.                                                                           |
+| [`MAX_CLOCK_LOG_BYTES`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_CLOCK_LOG_BYTES) | The clock's own log (what the tick wrote to stderr) is cut back when it passes this size.                                                                     |
+| [`DFLT_KEEP_RUNS`](_autosummary/whenthen.core.html.md#whenthen.core.DFLT_KEEP_RUNS)      | Run records (and their logs) kept per job; older ones are dropped after each run.                                                                             |
+| [`KEEP_TRIED_RUNS`](_autosummary/whenthen.core.html.md#whenthen.core.KEEP_TRIED_RUNS)     | Beyond those, this many older failed runs of a streak that is still going are kept too, so that a job whose runs are mostly skipped still shows its failures. |
+| [`MAX_DELAY_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_DELAY_SECONDS)   | The longest a job's start may be delayed after the tick finds it due.                                                                                         |
+| [`FAILED_STATUSES`](_autosummary/whenthen.core.html.md#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                                                                                          |
+| [`MAX_RESPAWNS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_RESPAWNS)        | A claimed occurrence whose run never started is started again at most this many times.                                                                        |
 
 ### Functions
 
-| [`clock_heartbeat`](_autosummary/whenthen.core.html.md#whenthen.core.clock_heartbeat)(\*[, root, now])                  | When the tick last ran, and whether that is too long ago.                               |
-|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| [`command_task`](_autosummary/whenthen.core.html.md#whenthen.core.command_task)(argv, \*[, cwd, env, env_file])      | A command task: one program and its arguments, run without a shell.                     |
-| [`describe_task`](_autosummary/whenthen.core.html.md#whenthen.core.describe_task)(task)                               | A task as one line a person can read (and, for a command, paste into a shell).          |
-| [`failures_in_a_row`](_autosummary/whenthen.core.html.md#whenthen.core.failures_in_a_row)(records, \*[, since])           | How many of the latest runs failed, counting back from the newest.                      |
-| [`file_sha256`](_autosummary/whenthen.core.html.md#whenthen.core.file_sha256)(path)                                 | The SHA-256 of a file's bytes, as hex.                                                  |
-| [`fire`](_autosummary/whenthen.core.html.md#whenthen.core.fire)(name, \*[, occurrence, scheduled_for, ...])  | Run job `name` once, for one occurrence, and return the run record.                     |
-| [`get_job`](_autosummary/whenthen.core.html.md#whenthen.core.get_job)(name, \*[, root])                         | The job called `name`; an error naming the jobs that exist when there is none.          |
-| [`job_state`](_autosummary/whenthen.core.html.md#whenthen.core.job_state)(job, \*[, root, now])                   | `paused`, `done` (it will never fire again), `waiting` (for an event) or `active`.      |
-| [`jobs_store`](_autosummary/whenthen.core.html.md#whenthen.core.jobs_store)([root])                                | Job definitions by name.                                                                |
-| [`make_job`](_autosummary/whenthen.core.html.md#whenthen.core.make_job)(name, \*, trigger, task[, overlap, ...]) | A checked job record, not yet stored.                                                   |
-| [`next_run`](_autosummary/whenthen.core.html.md#whenthen.core.next_run)(job, \*[, root, now])                    | The first occurrence not yet handled (`None` if paused, finished, or not forecastable). |
-| [`put_job`](_autosummary/whenthen.core.html.md#whenthen.core.put_job)(job, \*[, replace, root])                 | Store `job`.                                                                            |
-| [`record_stem`](_autosummary/whenthen.core.html.md#whenthen.core.record_stem)(occurrence)                           | The file name a run record gets for an occurrence key.                                  |
-| [`refuse_inside_a_run`](_autosummary/whenthen.core.html.md#whenthen.core.refuse_inside_a_run)(what)                         | Raise when this process was started by whenthen: a scheduled run may not `what`.        |
-| [`remove_job`](_autosummary/whenthen.core.html.md#whenthen.core.remove_job)(name, \*[, root])                      | Take a job out of the schedule.                                                         |
-| [`resolve_program`](_autosummary/whenthen.core.html.md#whenthen.core.resolve_program)(program, \*[, path, cwd])         | The absolute path of `program`, looked up on `path` as the scheduler would.             |
-| [`running`](_autosummary/whenthen.core.html.md#whenthen.core.running)(name, \*[, root])                         | The record of a run of `name` that is going on right now, if there is one.              |
-| [`runs`](_autosummary/whenthen.core.html.md#whenthen.core.runs)(name, \*[, limit, root])                     | A job's latest run records, newest first.                                               |
-| [`runs_dir`](_autosummary/whenthen.core.html.md#whenthen.core.runs_dir)(name[, root])                            | The folder of one job's run records and logs.                                           |
-| [`set_paused`](_autosummary/whenthen.core.html.md#whenthen.core.set_paused)(name, paused, \*[, root, now])         | Pause or resume a job.                                                                  |
-| [`state_store`](_autosummary/whenthen.core.html.md#whenthen.core.state_store)([root])                               | Per job, the last occurrence the tick handled.                                          |
-| [`task_environment`](_autosummary/whenthen.core.html.md#whenthen.core.task_environment)(task, \*, name, occurrence)      | The environment a task runs with: a small base, the task's own, the file's, ours.       |
-| [`tick`](_autosummary/whenthen.core.html.md#whenthen.core.tick)(\*[, root, now, spawn])                      | Fire every job that is due at `now`; return what was done.                              |
-| [`unstarted`](_autosummary/whenthen.core.html.md#whenthen.core.unstarted)(job, \*[, root, now])                   | The occurrence the tick claimed for `job` that never got a run record, if any.          |
+| [`clock_heartbeat`](_autosummary/whenthen.core.html.md#whenthen.core.clock_heartbeat)(\*[, root, now])                  | When the tick last ran, and whether that is too long ago.                                          |
+|----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
+| [`command_task`](_autosummary/whenthen.core.html.md#whenthen.core.command_task)(argv, \*[, cwd, env, env_file])      | A command task: one program and its arguments, run without a shell.                                |
+| [`describe_task`](_autosummary/whenthen.core.html.md#whenthen.core.describe_task)(task)                               | A task as one line a person can read (and, for a command, paste into a shell).                     |
+| [`failures_in_a_row`](_autosummary/whenthen.core.html.md#whenthen.core.failures_in_a_row)(records, \*[, since])           | How many of the latest runs failed, counting back from the newest.                                 |
+| [`file_sha256`](_autosummary/whenthen.core.html.md#whenthen.core.file_sha256)(path)                                 | The SHA-256 of a file's bytes, as hex.                                                             |
+| [`fire`](_autosummary/whenthen.core.html.md#whenthen.core.fire)(name, \*[, occurrence, scheduled_for, ...])  | Run job `name` once, for one occurrence, and return the run record.                                |
+| [`get_job`](_autosummary/whenthen.core.html.md#whenthen.core.get_job)(name, \*[, root])                         | The job called `name`; an error naming the jobs that exist when there is none.                     |
+| [`iso`](_autosummary/whenthen.core.html.md#whenthen.core.iso)(when)                                         | An instant as ISO text in UTC, to the second.                                                      |
+| [`iter_runs`](_autosummary/whenthen.core.html.md#whenthen.core.iter_runs)(name, \*[, root])                       | A job's run records, newest first, each read only when asked for.                                  |
+| [`job_state`](_autosummary/whenthen.core.html.md#whenthen.core.job_state)(job, \*[, root, now])                   | `paused`, `done` (it will never fire again), `waiting` (for an event) or `active`.                 |
+| [`jobs_store`](_autosummary/whenthen.core.html.md#whenthen.core.jobs_store)([root])                                | Job definitions by name.                                                                           |
+| [`make_job`](_autosummary/whenthen.core.html.md#whenthen.core.make_job)(name, \*, trigger, task[, overlap, ...]) | A checked job record, not yet stored.                                                              |
+| [`next_run`](_autosummary/whenthen.core.html.md#whenthen.core.next_run)(job, \*[, root, now])                    | The first occurrence not yet handled (`None` if paused, finished, or not forecastable).            |
+| [`put_job`](_autosummary/whenthen.core.html.md#whenthen.core.put_job)(job, \*[, replace, root])                 | Store `job`.                                                                                       |
+| [`record_stem`](_autosummary/whenthen.core.html.md#whenthen.core.record_stem)(occurrence)                           | The file name a run record gets for an occurrence key.                                             |
+| [`refuse_inside_a_run`](_autosummary/whenthen.core.html.md#whenthen.core.refuse_inside_a_run)(what)                         | Raise when this process was started by whenthen: a scheduled run may not `what`.                   |
+| [`remove_job`](_autosummary/whenthen.core.html.md#whenthen.core.remove_job)(name, \*[, root])                      | Take a job out of the schedule.                                                                    |
+| [`resolve_program`](_autosummary/whenthen.core.html.md#whenthen.core.resolve_program)(program, \*[, path, cwd])         | The absolute path of `program`, looked up on `path` as the scheduler would.                        |
+| [`run_command`](_autosummary/whenthen.core.html.md#whenthen.core.run_command)(task, env, log_path, timeout_s)       | Run the task; return `(status, exit_code, detail)`.                                                |
+| [`running`](_autosummary/whenthen.core.html.md#whenthen.core.running)(name, \*[, root])                         | The record of a run of `name` that is going on right now, if there is one.                         |
+| [`runs`](_autosummary/whenthen.core.html.md#whenthen.core.runs)(name, \*[, limit, root])                     | A job's latest run records, newest first.                                                          |
+| [`runs_dir`](_autosummary/whenthen.core.html.md#whenthen.core.runs_dir)(name[, root])                            | The folder of one job's run records and logs.                                                      |
+| [`set_paused`](_autosummary/whenthen.core.html.md#whenthen.core.set_paused)(name, paused, \*[, root, now])         | Pause or resume a job.                                                                             |
+| [`spawn_detached`](_autosummary/whenthen.core.html.md#whenthen.core.spawn_detached)(argv, \*, root)                    | Start `argv` in a session of its own, pointed at `root`; what it cannot say goes to the clock log. |
+| [`state_store`](_autosummary/whenthen.core.html.md#whenthen.core.state_store)([root])                               | Per job, the last occurrence the tick handled.                                                     |
+| [`tail`](_autosummary/whenthen.core.html.md#whenthen.core.tail)(path, \*[, limit])                           | The last non-empty line of a log, read from its tail only.                                         |
+| [`task_environment`](_autosummary/whenthen.core.html.md#whenthen.core.task_environment)(task, \*, name, occurrence)      | The environment a task runs with: a small base, the task's own, the file's, ours.                  |
+| [`tick`](_autosummary/whenthen.core.html.md#whenthen.core.tick)(\*[, root, now, spawn])                      | Fire every job that is due at `now`; return what was done.                                         |
+| [`unstarted`](_autosummary/whenthen.core.html.md#whenthen.core.unstarted)(job, \*[, root, now])                   | The occurrence the tick claimed for `job` that never got a run record, if any.                     |
+| [`utcnow`](_autosummary/whenthen.core.html.md#whenthen.core.utcnow)()                                          | Now, in UTC.                                                                                       |
 
 ### Exceptions
 
@@ -572,6 +896,12 @@ job when it is present: a scheduled run may not schedule more runs.
 Bases: [`WhenthenError`](_autosummary/whenthen.errors.html.md#whenthen.errors.WhenthenError), [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
 
 A job could not be made, found or run as asked.
+
+### whenthen.core.KEEP_TRIED_RUNS *= 20*
+
+Beyond those, this many older failed runs of a streak that is still going are kept
+too, so that a job whose runs are mostly skipped still shows its failures. It is
+also the longest failure streak a job can be asked to reach.
 
 ### whenthen.core.MAX_CLOCK_LOG_BYTES *= 1000000*
 
@@ -658,6 +988,20 @@ The job called `name`; an error naming the jobs that exist when there is none.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
+### whenthen.core.iso(when)
+
+An instant as ISO text in UTC, to the second.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### whenthen.core.iter_runs(name, , root=None)
+
+A job’s run records, newest first, each read only when asked for.
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
 ### whenthen.core.job_state(job, , root=None, now=None)
 
 `paused`, `done` (it will never fire again), `waiting` (for an event) or `active`.
@@ -672,7 +1016,7 @@ Job definitions by name.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
-### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, source=None, quote=None, intent=None, now=None)
+### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, on_failure_streak=None, owner_repo=None, source=None, quote=None, intent=None, now=None)
 
 A checked job record, not yet stored.
 
@@ -680,8 +1024,11 @@ A checked job record, not yet stored.
 `allow`); `timeout_s` stops a run that outlives it; `misfire_grace_s` is how
 late an occurrence may start (`None`: however late, once); `delay_s` is how
 long a run the tick starts waits before its task begins, so that jobs falling due
-on the same tick do not all start in the same second. `source` and `quote`
-record who asked and in which words.
+on the same tick do not all start in the same second. `on_failure_streak` is
+how many failed runs in a row get the job reported (`None`: the installation’s
+number; `0`: never), and `owner_repo` (`owner/name`) is the repository the
+job belongs to, for a report that goes to one ([`whenthen.alerts`](_autosummary/whenthen.alerts.html.md#module-whenthen.alerts)). `source`
+and `quote` record who asked and in which words.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -754,6 +1101,13 @@ found, every tick, silently” into an error the person sees at once.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### whenthen.core.run_command(task, env, log_path, timeout_s)
+
+Run the task; return `(status, exit_code, detail)`. Output goes to the log.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 ### whenthen.core.running(name, , root=None)
 
 The record of a run of `name` that is going on right now, if there is one.
@@ -782,12 +1136,26 @@ Pause or resume a job. Resuming does not replay what was missed while paused.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
+### whenthen.core.spawn_detached(argv, , root)
+
+Start `argv` in a session of its own, pointed at `root`; what it cannot say goes to the clock log.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### whenthen.core.state_store(root=None)
 
 Per job, the last occurrence the tick handled.
 
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
+
+### whenthen.core.tail(path, , limit=4096)
+
+The last non-empty line of a log, read from its tail only.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### whenthen.core.task_environment(task, , name, occurrence)
 
@@ -824,6 +1192,13 @@ process never came up (a broken interpreter, a bad flag), nothing else would say
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+### whenthen.core.utcnow()
+
+Now, in UTC.
+
+* **Return type:**
+  [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)
+
 
 # _autosummary/whenthen.errors.html.md
 
@@ -844,6 +1219,148 @@ was asked cannot be done” (one line for the caller) from a bug (a traceback).
 Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
 
 What was asked cannot be done; the message says why and what to do.
+
+
+# _autosummary/whenthen.github_issue.html.md
+
+# whenthen.github_issue
+
+A report command: one GitHub issue per failing job, closed when the job works again.
+
+Set it as the installation’s `on-failure` command:
+
+```default
+whenthen on-failure --command "{python} -m whenthen.github_issue"
+```
+
+It reads what happened from the environment [`whenthen.alerts`](_autosummary/whenthen.alerts.html.md#module-whenthen.alerts) gives it and talks
+to GitHub through the `gh` command, which must be signed in for the user the clock
+runs as.
+
+- `failing`: opens an issue in the job’s repository (`--owner-repo` on the job,
+  else `--repo` here), or adds a comment when the job’s issue is already open.
+- `recovered`, `removed`: comments on that issue and closes it.
+
+The issue is found again by a hidden marker in its body, made of the job’s name and
+the installation’s random id, so running the command twice for the same event changes
+nothing the second time, and two machines with a job of the same name keep two issues.
+
+**What is written.** The job’s name, its schedule, the status and the number of failed
+runs. Never the command line, a path or the machine’s name. The last line of the
+job’s log is included only when the repository is private (`--last-line`), and
+`--if-public owner/name` sends the report for a public repository to another one
+instead, with the declared repository named in the title.
+
+A trial (`WHENTHEN_TRIAL=1`, from `whenthen report <job> --event ...`) reads and
+writes nothing on GitHub beyond looking up the repository and the job’s issue: it
+prints what it would do.
+
+Exit status: 0 when done or when there was nothing to do, 1 when `gh` failed (the
+tick tries again later), 2 when it was not started by whenthen.
+
+```pycon
+>>> marker('nightly', installation='ab12cd34ef')
+'<!-- whenthen: job=nightly installation=ab12cd34ef -->'
+```
+
+### Module Attributes
+
+| [`GH_TIMEOUT_S`](_autosummary/whenthen.github_issue.html.md#whenthen.github_issue.GH_TIMEOUT_S)    | Seconds one `gh` call may take.                               |
+|------------------------------------------------------------------|---------------------------------------------------------------|
+| [`MAX_ISSUES_READ`](_autosummary/whenthen.github_issue.html.md#whenthen.github_issue.MAX_ISSUES_READ) | Open issues by the signed-in user read to find a job's issue. |
+
+### Functions
+
+| [`event_from_environment`](_autosummary/whenthen.github_issue.html.md#whenthen.github_issue.event_from_environment)(env)               | The event the report command was started for, read from `WHENTHEN_*`.     |
+|--------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`find_issue`](_autosummary/whenthen.github_issue.html.md#whenthen.github_issue.find_issue)(repo, mark, \*, gh)            | The open issue in `repo` whose body carries `mark`, with its comments.    |
+| [`main`](_autosummary/whenthen.github_issue.html.md#whenthen.github_issue.main)([argv, env, gh])                     | The command: read the event from the environment, write it to GitHub.     |
+| [`marker`](_autosummary/whenthen.github_issue.html.md#whenthen.github_issue.marker)(job, \*, installation)             | The hidden line that marks a job's issue.                                 |
+| [`report`](_autosummary/whenthen.github_issue.html.md#whenthen.github_issue.report)(event, \*[, repo, if_public, ...]) | Bring GitHub in line with `event`; return one line saying what was done.  |
+| [`run_gh`](_autosummary/whenthen.github_issue.html.md#whenthen.github_issue.run_gh)(\*args[, input])                   | Run `gh` and return `(exit status, stdout or the error text)`.            |
+| [`streak_marker`](_autosummary/whenthen.github_issue.html.md#whenthen.github_issue.streak_marker)(since)                      | The hidden line that marks what was written about one streak of failures. |
+| [`visibility`](_autosummary/whenthen.github_issue.html.md#whenthen.github_issue.visibility)(repo, \*, gh)                  | `PUBLIC`, `PRIVATE` or `INTERNAL`; `None` when GitHub did not say.        |
+
+### Exceptions
+
+| [`GhError`](_autosummary/whenthen.github_issue.html.md#whenthen.github_issue.GhError)   | `gh` could not do what was asked.   |
+|------------------------------------------------------------|-------------------------------------|
+
+### whenthen.github_issue.GH_TIMEOUT_S *= 20*
+
+Seconds one `gh` call may take. A report makes five calls at most, which must
+fit in the report’s own timeout (two minutes unless set otherwise).
+
+### *exception* whenthen.github_issue.GhError
+
+Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
+
+`gh` could not do what was asked.
+
+### whenthen.github_issue.MAX_ISSUES_READ *= 300*
+
+Open issues by the signed-in user read to find a job’s issue.
+
+### whenthen.github_issue.event_from_environment(env)
+
+The event the report command was started for, read from `WHENTHEN_*`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.github_issue.find_issue(repo, mark, , gh)
+
+The open issue in `repo` whose body carries `mark`, with its comments.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.github_issue.main(argv=None, \*, env=None, gh=<function run_gh>)
+
+The command: read the event from the environment, write it to GitHub.
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### whenthen.github_issue.marker(job, , installation)
+
+The hidden line that marks a job’s issue.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### whenthen.github_issue.report(event, \*, repo=None, if_public=None, last_line='private', gh=<function run_gh>)
+
+Bring GitHub in line with `event`; return one line saying what was done.
+
+`event` has `event`, `job`, `status`, `streak`, `since`, `last_line`,
+`when`, `owner_repo`, `installation` and `trial` (see
+[`event_from_environment()`](_autosummary/whenthen.github_issue.html.md#whenthen.github_issue.event_from_environment)). With `trial` set, nothing is written: the line
+says what would be.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### whenthen.github_issue.run_gh(\*args, input=None)
+
+Run `gh` and return `(exit status, stdout or the error text)`. The one outside contact.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.github_issue.streak_marker(since)
+
+The hidden line that marks what was written about one streak of failures.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### whenthen.github_issue.visibility(repo, , gh)
+
+`PUBLIC`, `PRIVATE` or `INTERNAL`; `None` when GitHub did not say.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
 # _autosummary/whenthen.html.md
@@ -891,7 +1408,7 @@ and on the command line as `python -m whenthen <verb>`. Every verb in
 | [`runs`](_autosummary/whenthen.html.md#whenthen.runs)(name, \*[, limit, root])                      | A job's latest runs, newest first: status, exit code, times, the log's last line.             |
 | [`script_put`](_autosummary/whenthen.html.md#whenthen.script_put)(name, \*[, text, from_, replace, root]) | Store a script under the data root so a job can point at it.                                  |
 | [`show`](_autosummary/whenthen.html.md#whenthen.show)(name, \*[, root])                             | One job in full: its record, its echo line, its next fire times and its latest runs.          |
-| [`status`](_autosummary/whenthen.html.md#whenthen.status)(\*[, root, clock])                          | Is everything running? The clock's heartbeat, and each job that is failing or overdue.        |
+| [`status`](_autosummary/whenthen.html.md#whenthen.status)(\*[, exit_code, root, clock])               | Is everything running? The clock's heartbeat, and each job that is failing or overdue.        |
 
 ### Exceptions
 
@@ -904,7 +1421,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 What was asked cannot be done; the message says why and what to do.
 
-### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
+### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -923,7 +1440,11 @@ outside calls `whenthen fire <job> --occurrence <unique id>`.
 `dry_run` checks everything and stores nothing. `timeout`, `grace` and
 `delay` are durations; `delay` (20s, 2m) makes each run the clock starts wait
 that long first, which keeps jobs that fall due together from starting together.
-`source` and `quote` record who asked, and in which words.
+`on_failure_streak` is how many failed runs in a row get this job reported by
+the `on-failure` command (default: that command’s own number; 0: never), and
+`owner_repo` (`owner/name`) the repository the job belongs to, which a report
+that opens an issue uses. `source` and `quote` record who asked, and in which
+words.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -1041,26 +1562,29 @@ One job in full: its record, its echo line, its next fire times and its latest r
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### whenthen.status(, root=None, clock=None)
+### whenthen.status(, exit_code=False, root=None, clock=None)
 
 Is everything running? The clock’s heartbeat, and each job that is failing or overdue.
 
 `ok` is true when there is nothing to look at. Read `problems`: each line says
-what is wrong and what to do.
+what is wrong and what to do. With `exit_code`, the command exits with status 1
+when `ok` is false, so another program can check health with one call.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### Modules
 
-| [`clocks`](_autosummary/whenthen.clocks.html.md#module-whenthen.clocks)         | The clock: the one OS entry that wakes whenthen once a minute.                            |
-|----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| [`core`](_autosummary/whenthen.core.html.md#module-whenthen.core)             | The engine: a job is `(trigger, task, policy)`; a tick finds what is due; `fire` runs it. |
-| [`errors`](_autosummary/whenthen.errors.html.md#module-whenthen.errors)         | The one base class of every error whenthen raises on purpose.                             |
-| [`store`](_autosummary/whenthen.store.html.md#module-whenthen.store)           | Where whenthen keeps its records: JSON files behind a mapping, and file locks.            |
-| [`tools`](_autosummary/whenthen.tools.html.md#module-whenthen.tools)           | The verbs: plain functions, JSON-ready values in and out.                                 |
-| [`triggers`](_autosummary/whenthen.triggers.html.md#module-whenthen.triggers)     | Triggers: the "when" of a job, as plain data, and the maths that says when it is due.     |
-| [`vocabulary`](_autosummary/whenthen.vocabulary.html.md#module-whenthen.vocabulary) | The vocabulary: names for tasks that come back, each one a command template.              |
+| [`alerts`](_autosummary/whenthen.alerts.html.md#module-whenthen.alerts)             | Telling someone when a job keeps failing, and when it works again.                        |
+|--------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`clocks`](_autosummary/whenthen.clocks.html.md#module-whenthen.clocks)             | The clock: the one OS entry that wakes whenthen once a minute.                            |
+| [`core`](_autosummary/whenthen.core.html.md#module-whenthen.core)                 | The engine: a job is `(trigger, task, policy)`; a tick finds what is due; `fire` runs it. |
+| [`errors`](_autosummary/whenthen.errors.html.md#module-whenthen.errors)             | The one base class of every error whenthen raises on purpose.                             |
+| [`github_issue`](_autosummary/whenthen.github_issue.html.md#module-whenthen.github_issue) | A report command: one GitHub issue per failing job, closed when the job works again.      |
+| [`store`](_autosummary/whenthen.store.html.md#module-whenthen.store)               | Where whenthen keeps its records: JSON files behind a mapping, and file locks.            |
+| [`tools`](_autosummary/whenthen.tools.html.md#module-whenthen.tools)               | The verbs: plain functions, JSON-ready values in and out.                                 |
+| [`triggers`](_autosummary/whenthen.triggers.html.md#module-whenthen.triggers)         | Triggers: the "when" of a job, as plain data, and the maths that says when it is due.     |
+| [`vocabulary`](_autosummary/whenthen.vocabulary.html.md#module-whenthen.vocabulary)     | The vocabulary: names for tasks that come back, each one a command template.              |
 
 
 # _autosummary/whenthen.store.html.md
@@ -1093,7 +1617,7 @@ test, a `dol` store over S3) can stand in for it: that is the `store` seam.
 |---------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
 | [`clock_log_path`](_autosummary/whenthen.store.html.md#whenthen.store.clock_log_path)([root])               | Where a crash of the tick, or of a run it started, is appended.                   |
 | [`data_dir`](_autosummary/whenthen.store.html.md#whenthen.store.data_dir)([root])                     | The data root: `root`, else `$WHENTHEN_DATA_DIR`, else `~/.local/share/whenthen`. |
-| [`file_lock`](_autosummary/whenthen.store.html.md#whenthen.store.file_lock)(path)                      | Hold an exclusive lock on `path` for the block; yields `False` if it is taken.    |
+| [`file_lock`](_autosummary/whenthen.store.html.md#whenthen.store.file_lock)(path, \*[, wait])          | Hold an exclusive lock on `path` for the block; yields `False` if it is taken.    |
 | [`heartbeat_path`](_autosummary/whenthen.store.html.md#whenthen.store.heartbeat_path)([root])               | Where the tick writes the time of its last run.                                   |
 | [`lock_path`](_autosummary/whenthen.store.html.md#whenthen.store.lock_path)(root, name)                | The lock file called `name` (`tick`, or `job.<job name>`).                        |
 | [`scripts_dir`](_autosummary/whenthen.store.html.md#whenthen.store.scripts_dir)([root])                  | Where stored scripts live.                                                        |
@@ -1166,12 +1690,13 @@ The data root: `root`, else `$WHENTHEN_DATA_DIR`, else `~/.local/share/whenthen`
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### whenthen.store.file_lock(path)
+### whenthen.store.file_lock(path, , wait=0.0)
 
 Hold an exclusive lock on `path` for the block; yields `False` if it is taken.
 
-Never waits. The lock belongs to the process and is released when it exits, however
-it exits, so a crashed run cannot leave a job locked.
+Waits at most `wait` seconds for a lock that is taken (by default, not at all).
+The lock belongs to the process and is released when it exits, however it exits,
+so a crashed run cannot leave a job locked.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
@@ -1244,15 +1769,22 @@ command line hides both, except `--clock` on the `clock` verb.
 | [`intents`](_autosummary/whenthen.tools.html.md#whenthen.tools.intents)(\*[, root])                                | The vocabulary: each intent's key, the phrases people use for it, its command and parameters. |
 | [`log`](_autosummary/whenthen.tools.html.md#whenthen.tools.log)(name, \*[, occurrence, lines, root])           | The end of a run's log (the latest run, or the one with `occurrence`).                        |
 | [`ls`](_autosummary/whenthen.tools.html.md#whenthen.tools.ls)(\*[, all, root])                                | The jobs: name, state, when, next fire, last run, command.                                    |
+| [`on_failure`](_autosummary/whenthen.tools.html.md#whenthen.tools.on_failure)(\*[, command, streak, timeout, ...])    | Set, show or remove the command run when a job keeps failing, and when it works again.        |
 | [`pause`](_autosummary/whenthen.tools.html.md#whenthen.tools.pause)(name, \*[, root])                            | Stop a job from firing until it is resumed.                                                   |
+| [`report`](_autosummary/whenthen.tools.html.md#whenthen.tools.report)(name, \*[, event, root])                    | Send the report that is waiting for a job now.                                                |
 | [`resume`](_autosummary/whenthen.tools.html.md#whenthen.tools.resume)(name, \*[, root])                           | Let a paused job fire again.                                                                  |
 | [`rm`](_autosummary/whenthen.tools.html.md#whenthen.tools.rm)(name, \*[, root])                               | Remove a job from the schedule.                                                               |
 | [`run`](_autosummary/whenthen.tools.html.md#whenthen.tools.run)(name, \*[, root])                              | Run a job now, once, exactly as the clock would, and return the run record.                   |
 | [`runs`](_autosummary/whenthen.tools.html.md#whenthen.tools.runs)(name, \*[, limit, root])                      | A job's latest runs, newest first: status, exit code, times, the log's last line.             |
 | [`script_put`](_autosummary/whenthen.tools.html.md#whenthen.tools.script_put)(name, \*[, text, from_, replace, root]) | Store a script under the data root so a job can point at it.                                  |
 | [`show`](_autosummary/whenthen.tools.html.md#whenthen.tools.show)(name, \*[, root])                             | One job in full: its record, its echo line, its next fire times and its latest runs.          |
-| [`status`](_autosummary/whenthen.tools.html.md#whenthen.tools.status)(\*[, root, clock])                          | Is everything running? The clock's heartbeat, and each job that is failing or overdue.        |
+| [`status`](_autosummary/whenthen.tools.html.md#whenthen.tools.status)(\*[, exit_code, root, clock])               | Is everything running? The clock's heartbeat, and each job that is failing or overdue.        |
 | [`tick`](_autosummary/whenthen.tools.html.md#whenthen.tools.tick)(\*[, root])                                   | Fire whatever is due.                                                                         |
+
+### Classes
+
+| [`Result`](_autosummary/whenthen.tools.html.md#whenthen.tools.Result)   | A verb's result that also says how a command line should exit (`exit_status`).   |
+|-----------------------------------------------------------|----------------------------------------------------------------------------------|
 
 ### whenthen.tools.CALL_CHECK_TIMEOUT_S *= 30*
 
@@ -1262,7 +1794,13 @@ How long the add-time check of a `--call` target may take.
 
 A job whose next occurrence is this many seconds in the past is called overdue.
 
-### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
+### *class* whenthen.tools.Result
+
+Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+A verb’s result that also says how a command line should exit (`exit_status`).
+
+### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -1281,7 +1819,11 @@ outside calls `whenthen fire <job> --occurrence <unique id>`.
 `dry_run` checks everything and stores nothing. `timeout`, `grace` and
 `delay` are durations; `delay` (20s, 2m) makes each run the clock starts wait
 that long first, which keeps jobs that fall due together from starting together.
-`source` and `quote` record who asked, and in which words.
+`on_failure_streak` is how many failed runs in a row get this job reported by
+the `on-failure` command (default: that command’s own number; 0: never), and
+`owner_repo` (`owner/name`) the repository the job belongs to, which a report
+that opens an issue uses. `source` and `quote` record who asked, and in which
+words.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -1369,7 +1911,7 @@ The jobs: name, state, when, next fire, last run, command. `all` includes finish
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### whenthen.tools.machine_verbs *= [<function clock>, <function tick>, <function call>, <function install_skills>]*
+### whenthen.tools.machine_verbs *= [<function clock>, <function tick>, <function call>, <function install_skills>, <function on_failure>, <function report>]*
 
 these install or
 remove an OS entry, run arbitrary importable code, or write into a Claude home.
@@ -1377,9 +1919,45 @@ remove an OS entry, run arbitrary importable code, or write into a Claude home.
 * **Type:**
   Plumbing for the machine whenthen runs on. Command line only
 
+### whenthen.tools.on_failure(, command=None, streak=None, timeout=None, cwd=None, env=None, env_file=None, off=False, root=None)
+
+Set, show or remove the command run when a job keeps failing, and when it works again.
+
+With no option: what is set, and the reports that are open. `command` is one
+program with its arguments (no shell syntax; `{python}` stands for the
+interpreter whenthen runs in), run once when a job has failed
+`streak` runs in a row (default 3; a job’s own `--on-failure-streak` wins,
+and a job that runs once is reported at its first failure),
+once when that job next succeeds, and once if it is removed while failing. It
+reads what happened from its environment (`WHENTHEN_EVENT`, `WHENTHEN_JOB`,
+`WHENTHEN_STATUS`, `WHENTHEN_STREAK`, `WHENTHEN_SINCE`,
+`WHENTHEN_LAST_LINE`, `WHENTHEN_WHEN`, `WHENTHEN_OWNER_REPO`). `timeout`
+(default 2m) stops a report that hangs. `env` and `env_file` are as for
+`add`: secrets go in the file. `off` removes the command; jobs then fail
+without a report, as before.
+
+Setting the command looks at every job at once, so one already failing is
+reported within a minute.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### whenthen.tools.pause(name, , root=None)
 
 Stop a job from firing until it is resumed.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.tools.report(name, , event=None, root=None)
+
+Send the report that is waiting for a job now. The tick does this by itself.
+
+`event` (failing, recovered, removed) runs the `on-failure` command for a
+report made up from the job’s latest runs, and records nothing: a trial by hand.
+The command is told it is a trial (`WHENTHEN_TRIAL=1`); the shipped GitHub
+command then only says what it would do. A command of your own that ignores the
+variable acts for real.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -1440,12 +2018,13 @@ One job in full: its record, its echo line, its next fire times and its latest r
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### whenthen.tools.status(, root=None, clock=None)
+### whenthen.tools.status(, exit_code=False, root=None, clock=None)
 
 Is everything running? The clock’s heartbeat, and each job that is failing or overdue.
 
 `ok` is true when there is nothing to look at. Read `problems`: each line says
-what is wrong and what to do.
+what is wrong and what to do. With `exit_code`, the command exits with status 1
+when `ok` is false, so another program can check health with one call.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -1947,16 +2526,18 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-02 17:34 UTC** from commit <a href="https://github.com/thorwhalen/whenthen/commit/93a6ed5a88d916caeb95cd31243fd3f558b36170"><code>93a6ed5</code></a> on branch <code>main</code>, for **whenthen 0.0.5** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-04 14:20 UTC** from commit <a href="https://github.com/thorwhalen/whenthen/commit/74958382ce02e48200ba2006e2e5dbacce6433fc"><code>7495838</code></a> on branch <code>main</code>, for **whenthen 0.0.6** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.6) is behind the latest release on PyPI (0.0.7): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                            |
 |---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/whenthen/commit/93a6ed5a88d916caeb95cd31243fd3f558b36170"><code>93a6ed5a88d916caeb95cd31243fd3f558b36170</code></a> |
+| Commit              | <a href="https://github.com/thorwhalen/whenthen/commit/74958382ce02e48200ba2006e2e5dbacce6433fc"><code>74958382ce02e48200ba2006e2e5dbacce6433fc</code></a> |
 | Branch              | <code>main</code>                                                                                                                                          |
 | Tags at this commit | none                                                                                                                                                       |
 | Working tree        | clean                                                                                                                                                      |
@@ -1967,15 +2548,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>thorwhalen/whenthen</code>                                                           |
-| Run          | <a href="https://github.com/thorwhalen/whenthen/actions/runs/46933753070">46933753070</a>  |
+| Run          | <a href="https://github.com/thorwhalen/whenthen/actions/runs/47352632306">47352632306</a>  |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>93a6ed5a88d916caeb95cd31243fd3f558b36170</code> (in the history of the built commit) |
+| Event commit | <code>74958382ce02e48200ba2006e2e5dbacce6433fc</code> (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.25  |
+| epythet  | 0.2.26  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -1994,14 +2575,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.5/">0.0.5</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.7/">0.0.7</a>, newer than the documented version (0.0.6).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/thorwhalen/whenthen && cd whenthen
-git checkout 93a6ed5a88d916caeb95cd31243fd3f558b36170
-pip install "epythet==0.2.25"
+git checkout 74958382ce02e48200ba2006e2e5dbacce6433fc
+pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

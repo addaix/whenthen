@@ -41,7 +41,7 @@ and on the command line as `python -m whenthen <verb>`. Every verb in
 | [`runs`](#whenthen.runs)(name, \*[, limit, root])                      | A job's latest runs, newest first: status, exit code, times, the log's last line.             |
 | [`script_put`](#whenthen.script_put)(name, \*[, text, from_, replace, root]) | Store a script under the data root so a job can point at it.                                  |
 | [`show`](#whenthen.show)(name, \*[, root])                             | One job in full: its record, its echo line, its next fire times and its latest runs.          |
-| [`status`](#whenthen.status)(\*[, root, clock])                          | Is everything running? The clock's heartbeat, and each job that is failing or overdue.        |
+| [`status`](#whenthen.status)(\*[, exit_code, root, clock])               | Is everything running? The clock's heartbeat, and each job that is failing or overdue.        |
 
 ### Exceptions
 
@@ -54,7 +54,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 What was asked cannot be done; the message says why and what to do.
 
-### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
+### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -73,7 +73,11 @@ outside calls `whenthen fire <job> --occurrence <unique id>`.
 `dry_run` checks everything and stores nothing. `timeout`, `grace` and
 `delay` are durations; `delay` (20s, 2m) makes each run the clock starts wait
 that long first, which keeps jobs that fall due together from starting together.
-`source` and `quote` record who asked, and in which words.
+`on_failure_streak` is how many failed runs in a row get this job reported by
+the `on-failure` command (default: that command’s own number; 0: never), and
+`owner_repo` (`owner/name`) the repository the job belongs to, which a report
+that opens an issue uses. `source` and `quote` record who asked, and in which
+words.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -191,23 +195,26 @@ One job in full: its record, its echo line, its next fire times and its latest r
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### whenthen.status(, root=None, clock=None)
+### whenthen.status(, exit_code=False, root=None, clock=None)
 
 Is everything running? The clock’s heartbeat, and each job that is failing or overdue.
 
 `ok` is true when there is nothing to look at. Read `problems`: each line says
-what is wrong and what to do.
+what is wrong and what to do. With `exit_code`, the command exits with status 1
+when `ok` is false, so another program can check health with one call.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### Modules
 
-| [`clocks`](whenthen.clocks.html.md#module-whenthen.clocks)         | The clock: the one OS entry that wakes whenthen once a minute.                            |
-|----------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| [`core`](whenthen.core.html.md#module-whenthen.core)             | The engine: a job is `(trigger, task, policy)`; a tick finds what is due; `fire` runs it. |
-| [`errors`](whenthen.errors.html.md#module-whenthen.errors)         | The one base class of every error whenthen raises on purpose.                             |
-| [`store`](whenthen.store.html.md#module-whenthen.store)           | Where whenthen keeps its records: JSON files behind a mapping, and file locks.            |
-| [`tools`](whenthen.tools.html.md#module-whenthen.tools)           | The verbs: plain functions, JSON-ready values in and out.                                 |
-| [`triggers`](whenthen.triggers.html.md#module-whenthen.triggers)     | Triggers: the "when" of a job, as plain data, and the maths that says when it is due.     |
-| [`vocabulary`](whenthen.vocabulary.html.md#module-whenthen.vocabulary) | The vocabulary: names for tasks that come back, each one a command template.              |
+| [`alerts`](whenthen.alerts.html.md#module-whenthen.alerts)             | Telling someone when a job keeps failing, and when it works again.                        |
+|--------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`clocks`](whenthen.clocks.html.md#module-whenthen.clocks)             | The clock: the one OS entry that wakes whenthen once a minute.                            |
+| [`core`](whenthen.core.html.md#module-whenthen.core)                 | The engine: a job is `(trigger, task, policy)`; a tick finds what is due; `fire` runs it. |
+| [`errors`](whenthen.errors.html.md#module-whenthen.errors)             | The one base class of every error whenthen raises on purpose.                             |
+| [`github_issue`](whenthen.github_issue.html.md#module-whenthen.github_issue) | A report command: one GitHub issue per failing job, closed when the job works again.      |
+| [`store`](whenthen.store.html.md#module-whenthen.store)               | Where whenthen keeps its records: JSON files behind a mapping, and file locks.            |
+| [`tools`](whenthen.tools.html.md#module-whenthen.tools)               | The verbs: plain functions, JSON-ready values in and out.                                 |
+| [`triggers`](whenthen.triggers.html.md#module-whenthen.triggers)         | Triggers: the "when" of a job, as plain data, and the maths that says when it is due.     |
+| [`vocabulary`](whenthen.vocabulary.html.md#module-whenthen.vocabulary)     | The vocabulary: names for tasks that come back, each one a command template.              |

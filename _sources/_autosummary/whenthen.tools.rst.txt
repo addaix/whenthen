@@ -27,7 +27,9 @@ whenthen.tools
       intents
       log
       ls
+      on_failure
       pause
+      report
       resume
       rm
       run
@@ -36,4 +38,10 @@ whenthen.tools
       show
       status
       tick
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Result
    
