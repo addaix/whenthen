@@ -326,7 +326,7 @@ def test_a_job_that_runs_once_is_reported_at_its_first_failure(
         tools.on_failure(command=command, streak=21, root=root)
 
 
-def test_recovery_before_anyone_was_told_sends_nothing(
+def test_recovery_before_any_report_was_started_sends_nothing(
     root, clock, tmp_path, deliver_inline
 ):
     command, seen = _recorder(tmp_path, exit_status=1)
@@ -335,21 +335,122 @@ def test_recovery_before_anyone_was_told_sends_nothing(
     tools.fire("quick", root=root)  # failing, not yet sent
     flag.write_text("")
     tools.fire("quick", root=root)  # ok again before the tick
-    assert (
-        list(alerts.alerts_store(root)) == [] and tools.tick(root=root)["reports"] == []
-    )
-    # the same when the failing report was tried and its command failed every time
+    assert list(alerts.alerts_store(root)) == []
+    assert tools.tick(root=root)["reports"] == [] and _events(seen) == []
+    # once a try was started the recovery is sent, even though the try was recorded as
+    # failed: a command stopped at its timeout may have done its work
     flag.unlink()
     tools.fire("quick", root=root)
     assert tools.tick(root=root)["reports"] == ["quick"]
     assert alerts.alerts_store(root)["quick"]["report"]["status"] == "failed"
     flag.write_text("")
     tools.fire("quick", root=root)
-    assert list(alerts.alerts_store(root)) == []
-    assert [e["WHENTHEN_EVENT"] for e in _events(seen)] == ["failing"]
-    assert tools.status(root=root, clock=clock)["problems"] == [
-        p for p in tools.status(root=root, clock=clock)["problems"] if "report" not in p
-    ]
+    assert alerts.alerts_store(root)["quick"]["event"] == "recovered"
+
+
+def test_a_told_failure_keeps_its_recovery_through_a_second_failure(
+    root, clock, tmp_path, deliver_inline
+):
+    command, seen = _recorder(tmp_path)
+    tools.on_failure(command=command, streak=1, root=root)
+    flag = _flaky_job("bouncy", tmp_path, root, clock, owner_repo="octo/tool")
+    tools.fire("bouncy", root=root)
+    tools.tick(root=root)  # failing: told
+    flag.write_text("")
+    tools.fire("bouncy", root=root)  # recovered, waiting for the tick
+    flag.unlink()
+    tools.fire("bouncy", root=root)  # failing again before the recovery went out
+    again = alerts.alerts_store(root)["bouncy"]
+    assert (again["event"], again["told"], again["report"]["tries"]) == (
+        "failing",
+        True,
+        0,
+    )
+    flag.write_text("")
+    tools.fire("bouncy", root=root)  # and ok again, still before the tick
+    assert alerts.alerts_store(root)["bouncy"]["event"] == "recovered"
+    assert tools.tick(root=root)["reports"] == ["bouncy"]
+    assert [e["WHENTHEN_EVENT"] for e in _events(seen)] == ["failing", "recovered"]
+    # the same when it is removed instead
+    flag.unlink()
+    tools.fire("bouncy", root=root)
+    tools.tick(root=root)
+    flag.write_text("")
+    tools.fire("bouncy", root=root)
+    flag.unlink()
+    tools.fire("bouncy", root=root)
+    tools.rm("bouncy", root=root)
+    assert tools.tick(root=root)["reports"] == ["bouncy"]
+    assert _events(seen)[-1]["WHENTHEN_EVENT"] == "removed"
+
+
+def test_a_late_report_gives_the_whole_streak_and_skips_finished_one_offs(
+    root, clock, tmp_path, spawn_inline
+):
+    _flaky_job("long-bad", tmp_path, root, clock)
+    for n in range(7):
+        tools.fire("long-bad", root=root)
+    tools.add("ran-once", command=f"{sys.executable} -c 'raise SystemExit(4)'", in_="1h", root=root, clock=clock)  # fmt: skip
+    late = core.utcnow() + timedelta(hours=2)
+    assert len(core.tick(root=root, now=late, spawn=spawn_inline)["fired"]) >= 1
+    job = core.jobs_store(root)["ran-once"]
+    assert core.runs("ran-once", root=root)[0]["status"] == "failed"
+    assert core.job_state(job, root=root, now=late) == "done"
+    command, _ = _recorder(tmp_path)
+    tools.on_failure(command=command, root=root)
+    assert (
+        alerts.watch_all(root=root, now=late) == []
+    )  # long-bad was raised when the command was set
+    (alert,) = tools.on_failure(root=root)["alerts"]
+    failed = core.runs("long-bad", limit=50, root=root)  # the tick ran it once more
+    assert len(failed) >= 7 and (alert["job"], alert["streak"], alert["since"]) == (
+        "long-bad",
+        len(failed),
+        failed[-1]["started_at"],
+    )
+
+
+def test_settings_that_cannot_be_read_are_not_written_over(root, tmp_path):
+    command, _ = _recorder(tmp_path)
+    tools.on_failure(command=command, root=root)
+    first = alerts.installation_id(root)
+    alerts.settings_path(root).write_text(
+        alerts.settings_path(root).read_text() + "garbage"
+    )
+    with pytest.raises(core.JobError, match="cannot be read"):
+        tools.on_failure(command=command, streak=2, root=root)
+    assert alerts.settings_path(root).read_text().endswith("garbage")
+    assert (
+        alerts.installation_id(root) == first
+        and tools.on_failure(root=root)["set"] is False
+    )
+    alerts.installation_path(root).write_text("")  # an empty id file is made good, once
+    assert alerts.installation_id(root) == alerts.installation_id(root) != ""
+
+
+def test_a_spawn_that_fails_is_tried_again_and_a_trial_keeps_its_own_log(
+    root, clock, tmp_path
+):
+    command, seen = _recorder(tmp_path)
+    tools.on_failure(command=command, streak=1, root=root)
+    _flaky_job("unspawned", tmp_path, root, clock)
+    tools.fire("unspawned", root=root)
+
+    def no_process(name, *, root=None):
+        raise OSError("fork: resource temporarily unavailable")
+
+    now = core.utcnow()
+    assert alerts.deliver_due(root=root, now=now, spawn=no_process) == []
+    assert alerts.alerts_store(root)["unspawned"]["report"]["tries"] == 1
+    later = now + timedelta(seconds=alerts.REPORT_RETRY_SECONDS + 1)
+    assert alerts.deliver_due(root=root, now=later, spawn=lambda name, *, root=None: None) == ["unspawned"]  # fmt: skip
+    alerts.report_log_path("unspawned", root).write_text("the real report's log\n")
+    tools.report("unspawned", event="failing", root=root)
+    assert (
+        alerts.report_log_path("unspawned", root).read_text()
+        == "the real report's log\n"
+    )
+    assert alerts.report_log_path("unspawned", root).with_suffix(".trial.log").exists()
 
 
 def test_recovery_is_reported_where_the_failure_was(
@@ -432,7 +533,8 @@ def test_one_bad_alert_file_stops_neither_the_tick_nor_the_other_reports(
     (folder / "bbb.json").write_text("{not json")
     assert tools.tick(root=root)["reports"] == ["zed"]
     problems = tools.status(root=root, clock=clock)["problems"]
-    assert sum("cannot be read" in p for p in problems) == 2
+    assert sum("cannot be read; remove that file" in p for p in problems) == 2
+    assert not any("whenthen report aaa" in p for p in problems)
 
     # and whatever else goes wrong in there, the tick still answers
     def broken(**kwargs):

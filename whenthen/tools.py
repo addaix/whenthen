@@ -595,6 +595,12 @@ def status(
             )
     setting = alerts.on_failure_setting(root)
     for late in alerts.undelivered(root) if setting else []:
+        if late.get("unreadable"):
+            problems.append(
+                f"{late['name']}: the record of this job's failure report (alerts/{late['name']}.json "
+                "in the data directory) cannot be read; remove that file"
+            )
+            continue
         problems.append(
             f"{late['name']}: the {late['event']} report could not be delivered after {late['tries']} "
             f"tr{'y' if late['tries'] == 1 else 'ies'} ({late['detail'] or 'no detail'})"

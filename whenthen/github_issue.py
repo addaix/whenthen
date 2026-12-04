@@ -42,8 +42,9 @@ import subprocess
 import sys
 from collections.abc import Callable, Mapping
 
-#: Seconds one ``gh`` call may take.
-GH_TIMEOUT_S = 25
+#: Seconds one ``gh`` call may take. A report makes five calls at most, which must
+#: fit in the report's own timeout (two minutes unless set otherwise).
+GH_TIMEOUT_S = 20
 
 #: Open issues by the signed-in user read to find a job's issue.
 MAX_ISSUES_READ = 300

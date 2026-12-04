@@ -110,19 +110,41 @@ def on_failure_setting(root: str | os.PathLike | None = None) -> dict | None:
     return section
 
 
+def installation_path(root: str | os.PathLike | None = None) -> Path:
+    """The file that holds this installation's random id."""
+    return data_dir(root) / "installation-id"
+
+
 def installation_id(root: str | os.PathLike | None = None) -> str:
     """A random id for this installation, made the first time it is asked for.
 
     A report command uses it to tell this installation's issue for a job from another
     machine's. It is random, not derived from the machine's name or any path, so it
-    can be written where others read it.
+    can be written where others read it. It has a file of its own and is written
+    once, whole (a link to a finished file), so nothing that rewrites the settings can
+    change it and two processes asking at once get the same answer.
     """
-    with file_lock(lock_path(root, "settings"), wait=LOCK_WAIT_S):
-        settings = read_settings(root)
-        if not settings.get("installation"):
-            settings["installation"] = secrets.token_hex(6)
-            _write_settings(settings, root)
-        return settings["installation"]
+    path = installation_path(root)
+    try:
+        found = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        found = ""
+    if found:
+        return found
+    path.parent.mkdir(parents=True, exist_ok=True)
+    draft = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(4)}")
+    draft.write_text(secrets.token_hex(6) + "\n", encoding="utf-8")
+    try:
+        if path.exists() and not path.read_text(encoding="utf-8").strip():
+            path.unlink()  # an empty file: nothing was ever published under it
+        os.link(
+            draft, path
+        )  # fails if another process got there first: theirs is the id
+    except OSError:
+        pass
+    finally:
+        draft.unlink(missing_ok=True)
+    return path.read_text(encoding="utf-8").strip()
 
 
 def set_on_failure(
@@ -133,7 +155,10 @@ def set_on_failure(
     root: str | os.PathLike | None = None,
     now: datetime | None = None,
 ) -> dict | None:
-    """Store the report command (a command task), or remove it with ``task=None``."""
+    """Store the report command (a command task), or remove it with ``task=None``.
+
+    Refuses to write over a settings file it cannot read.
+    """
     core.refuse_inside_a_run("change what is run when a job fails")
     if not 1 <= streak <= core.KEEP_TRIED_RUNS:
         raise core.JobError(
@@ -142,8 +167,25 @@ def set_on_failure(
     if timeout_s <= 0:
         raise core.JobError("the timeout must be a positive number of seconds")
     installation_id(root)
-    with file_lock(lock_path(root, "settings"), wait=LOCK_WAIT_S):
-        settings = read_settings(root)
+    with file_lock(lock_path(root, "settings"), wait=LOCK_WAIT_S) as mine:
+        if not mine:
+            raise core.JobError(
+                "the settings are being changed by another process: try again"
+            )
+        path = settings_path(root)
+        if path.exists():
+            try:
+                settings = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as e:
+                raise core.JobError(
+                    f"{path.name} in the data directory cannot be read ({e}); repair or remove it first"
+                ) from e
+            if not isinstance(settings, dict):
+                raise core.JobError(
+                    f"{path.name} in the data directory is not a settings record; repair or remove it first"
+                )
+        else:
+            settings = {}
         if task is None:
             settings.pop("on_failure", None)
         else:
@@ -254,10 +296,16 @@ def make_alert(event: str, job: Mapping, found: Mapping, now: datetime) -> dict:
 
 
 def _was_told(alert: Mapping) -> bool:
-    """Whether the ``failing`` report of ``alert`` reached its command, or may be reaching it now."""
+    """Whether the failure behind ``alert`` may have reached the report command.
+
+    True once a try was started, however it was recorded as ending (a command killed
+    at its timeout may have done its work), and when the alert took the place of a
+    report about a failure that had been told (``told``). Only an alert no try was
+    ever started for is known to have told nobody.
+    """
     report = alert.get("report") or {}
-    return report.get("status") == "ok" or (
-        report.get("status") == "pending" and report.get("tries", 0) > 0
+    return bool(
+        alert.get("told") or report.get("status") == "ok" or report.get("tries", 0) > 0
     )
 
 
@@ -294,11 +342,20 @@ def watch(
             found = health(
                 core.iter_runs(name, root=root),
                 since=job.get("created_at"),
-                enough=max(limit, 1),
+                # open: only "did it end ok since" matters; else count the streak in full
+                enough=1 if open_ else core.KEEP_TRIED_RUNS,
             )
             now = now or core.utcnow()
             if not open_ and found["streak"] >= limit:
-                alerts[name] = alert = make_alert("failing", job, found, now)
+                alert = make_alert("failing", job, found, now)
+                if current:
+                    # it replaces a `recovered` or `removed` not yet delivered: that failure
+                    # was told and is still open wherever it was reported
+                    alert["told"] = True
+                    alert["owner_repo"] = (
+                        current.get("owner_repo") or alert["owner_repo"]
+                    )
+                alerts[name] = alert
                 return alert
             if open_ and found["recovered"]:
                 if not _was_told(current):
@@ -321,15 +378,29 @@ def watch(
 def watch_all(
     *, root: str | os.PathLike | None = None, now: datetime | None = None
 ) -> list[dict]:
-    """:func:`watch` every job: for when the report command is first set."""
+    """:func:`watch` every job: for when the report command is first set.
+
+    A job that will never run again (a one-off that has run) is left out: its old
+    failure could be reported, but nothing would ever close the report.
+    """
     setting = on_failure_setting(root)
     if not setting:
         return []
-    raised = (
-        watch(name, root=root, now=now, setting=setting)
-        for name in list(core.jobs_store(root))
-    )
-    return [alert for alert in raised if alert]
+    jobs, raised = core.jobs_store(root), []
+    for name in list(jobs):
+        try:
+            job = jobs.get(name)
+            if (
+                not isinstance(job, dict)
+                or core.job_state(job, root=root, now=now) == "done"
+            ):
+                continue
+        except Exception:
+            continue
+        alert = watch(name, root=root, now=now, setting=setting)
+        if alert:
+            raised.append(alert)
+    return raised
 
 
 def mark_removed(
@@ -459,7 +530,10 @@ def deliver(
     alert = _read(alerts, name) if stored else alert
     if not alert:
         raise core.JobError(f"no report is waiting for the job {name!r}")
+    # a trial has a log of its own: it must not wipe, or mix into, that of a real report
     log_path = report_log_path(name, root)
+    if not stored:
+        log_path = log_path.with_suffix(".trial.log")
     try:
         log_path.parent.mkdir(parents=True, exist_ok=True)
         log_path.write_bytes(b"")  # the log is of this try only
@@ -541,7 +615,7 @@ def undelivered(root: str | os.PathLike | None = None) -> list[dict[str, Any]]:
             if name in alerts:
                 found.append(
                     {"name": name, "event": "unknown", "tries": 0, "gave_up": True,
-                     "detail": "its record under alerts/ cannot be read; remove the file"}
+                     "unreadable": True, "detail": "the record cannot be read"}
                 )  # fmt: skip
             continue
         report = alert.get("report") or {}
