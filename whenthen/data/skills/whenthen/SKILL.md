@@ -89,6 +89,7 @@ whenthen runs <name>     # history, newest first
 whenthen log <name>      # the end of the latest run's log
 whenthen pause <name>    # and: resume <name>, rm <name> (the definition is kept aside)
 whenthen clock           # the clock itself: status | install | remove   (--clock cron | launchd)
+whenthen on-failure      # the command run when a job keeps failing, and the reports that are open
 ```
 
 Never paste a raw job record or a command's JSON into an issue, a pull request or a message: it holds the machine's name, absolute paths, the `PATH` and the owner's quoted words. Quote the `echo` line.
@@ -108,13 +109,15 @@ whenthen intent-add update-correspondences \
 
 `{name}` is a required parameter, an argument that is exactly `{name?}` an optional one, `{python}` the interpreter running whenthen. A package contributes its own entry by handing a JSON document to `whenthen intent-add --from <file>`; nothing is imported.
 
+**Reports of failing jobs.** `whenthen on-failure --command "<one program>"` sets a command for the whole installation: it runs once when a job has failed three runs in a row (`--streak N`), once when that job next succeeds, once if it is removed while failing. Setting it changes what happens on the owner's machine for every job, and the shipped `python -m whenthen.github_issue` writes to GitHub: set, change or remove it only on the owner's word, and read back what it will do. For one job: `--on-failure-streak N` on `add` (0: never report it) and `--owner-repo owner/name` (where the GitHub command writes). Before pointing a job at a public repository, say to the owner that its name, schedule and failure count will be readable there; `--if-public owner/name` on the GitHub command sends those reports to another repository. `whenthen report <job> --event failing` is a real trial of the command. `whenthen status --exit-code` exits 1 when something is wrong.
+
 ## 8. Limits to state, not to hide
 
 - Times are honoured to the minute, and only while the machine is awake; what came due during sleep runs once on waking (`late_s` in the run record says how late).
 - Jobs run on the machine where they were added. Another machine is the same command run there.
 - The clock is launchd on macOS and cron elsewhere. A run has the owner's files and, under launchd, the login Keychain; under the cron clock on macOS it has no Keychain, so `gh` and tools that keep a token there fail (`whenthen clock` shows which clock is installed and says so; `whenthen clock install --clock launchd` switches). Tasks are commands. whenthen watches no condition other than time yet; a job can wait for an event that an outside program sends (`--on-event`, then `whenthen fire <name> --occurrence <unique-id>`).
 - A one-off that comes due while the same job is running waits for it. A recurring job's occurrence is skipped instead, and recorded.
-- Nothing tells the owner about a failure by itself: `whenthen status` has to be asked.
+- Nothing tells the owner about a failure by itself until an `on-failure` command is set (`whenthen on-failure` shows whether one is). A clock that stopped reports nothing either way.
 
 ## 9. When to hand over to the keeper
 

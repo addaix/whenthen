@@ -92,16 +92,20 @@ FAILED_STATUSES = ("failed", "timeout", "error", "interrupted")
 #: A claimed occurrence whose run never started is started again at most this many times.
 MAX_RESPAWNS = 3
 
+_OWNER_REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9_.-]+")
+
 
 class JobError(WhenthenError, ValueError):
     """A job could not be made, found or run as asked."""
 
 
-def _now() -> datetime:
+def utcnow() -> datetime:
+    """Now, in UTC."""
     return datetime.now(timezone.utc)
 
 
-def _iso(when: datetime) -> str:
+def iso(when: datetime) -> str:
+    """An instant as ISO text in UTC, to the second."""
     return when.astimezone(timezone.utc).isoformat(timespec="seconds")
 
 
@@ -243,6 +247,8 @@ def make_job(
     timeout_s: float | None = None,
     misfire_grace_s: float | None = None,
     delay_s: float | None = None,
+    on_failure_streak: int | None = None,
+    owner_repo: str | None = None,
     source: str | None = None,
     quote: str | None = None,
     intent: str | None = None,
@@ -254,10 +260,13 @@ def make_job(
     ``allow``); ``timeout_s`` stops a run that outlives it; ``misfire_grace_s`` is how
     late an occurrence may start (``None``: however late, once); ``delay_s`` is how
     long a run the tick starts waits before its task begins, so that jobs falling due
-    on the same tick do not all start in the same second. ``source`` and ``quote``
-    record who asked and in which words.
+    on the same tick do not all start in the same second. ``on_failure_streak`` is
+    how many failed runs in a row get the job reported (``None``: the installation's
+    number; ``0``: never), and ``owner_repo`` (``owner/name``) is the repository the
+    job belongs to, for a report that goes to one (:mod:`whenthen.alerts`). ``source``
+    and ``quote`` record who asked and in which words.
     """
-    now = now or _now()
+    now = now or utcnow()
     check_name(name, what="job name")
     if overlap not in OVERLAP_POLICIES:
         raise JobError(
@@ -282,6 +291,12 @@ def make_job(
         raise JobError(
             f"a delay spreads out jobs that fall due together; it can be at most {triggers.format_duration(MAX_DELAY_SECONDS)} (for a later start, give a later time)"
         )
+    if on_failure_streak is not None and on_failure_streak < 0:
+        raise JobError(
+            "the failure streak is a number of failed runs in a row (0: never report this job)"
+        )
+    if owner_repo is not None and not _OWNER_REPO.fullmatch(owner_repo):
+        raise JobError(f"a repository is written owner/name; got {owner_repo!r}")
     return {
         "name": name,
         "trigger": dict(trigger),
@@ -291,9 +306,11 @@ def make_job(
             "timeout_s": timeout_s,
             "misfire_grace_s": misfire_grace_s,
             "delay_s": delay_s,
+            "on_failure_streak": on_failure_streak,
+            "owner_repo": owner_repo,
         },
         "paused": False,
-        "created_at": _iso(now),
+        "created_at": iso(now),
         "machine": socket.gethostname(),
         "source": source,
         "quote": quote,
@@ -345,7 +362,7 @@ def remove_job(name: str, *, root: str | os.PathLike | None = None) -> Path:
     """Take a job out of the schedule. Its definition is kept under ``removed/``."""
     refuse_inside_a_run("remove jobs")
     job = get_job(name, root=root)
-    kept = data_dir(root) / "removed" / f"{name}.{triggers.key_of(_now())}.json"
+    kept = data_dir(root) / "removed" / f"{name}.{triggers.key_of(utcnow())}.json"
     write_atomic(kept, json.dumps(job, indent=2, sort_keys=True) + "\n")
     del jobs_store(root)[name]
     _forget_state(name, root)
@@ -367,7 +384,7 @@ def set_paused(
     if not paused:
         state = state_store(root)
         state[name] = {
-            **triggers.skip_to(job["trigger"], state.get(name) or {}, now or _now()),
+            **triggers.skip_to(job["trigger"], state.get(name) or {}, now or utcnow()),
             "note": "resumed",
         }
     return job
@@ -422,7 +439,7 @@ def unstarted(
     key, claimed = state.get("last_key"), state.get("claimed_at")
     if not key or not claimed or _record_path(job["name"], key, root).exists():
         return None
-    age = ((now or _now()) - triggers.instant(claimed)).total_seconds()
+    age = ((now or utcnow()) - triggers.instant(claimed)).total_seconds()
     return (
         {"job": job["name"], "occurrence": key, "claimed_at": claimed}
         if age > UNSTARTED_SECONDS
@@ -485,6 +502,11 @@ def _spawn_fire(occurrence: Mapping, *, root) -> None:
         argv += ["--scheduled-for", occurrence["scheduled_for"]]
     if occurrence.get("coalesced"):
         argv.append("--coalesced")
+    spawn_detached(argv, root=root)
+
+
+def spawn_detached(argv: list[str], *, root) -> None:
+    """Start ``argv`` in a session of its own, pointed at ``root``; what it cannot say goes to the clock log."""
     env = dict(os.environ)
     if root is not None:
         env["WHENTHEN_DATA_DIR"] = str(data_dir(root))
@@ -516,10 +538,10 @@ def tick(
     ``whenthen fire`` on this machine. It is a seam for a Python caller that embeds
     the tick (and for tests); the tick that cron runs always uses the default.
     """
-    now = now or _now()
+    now = now or utcnow()
     spawn = spawn or _spawn_fire
     result: dict[str, Any] = {
-        "ticked_at": _iso(now),
+        "ticked_at": iso(now),
         "fired": [],
         "missed": [],
         "errors": [],
@@ -540,7 +562,7 @@ def tick(
                     # `fire` refuses a key that has a record, so this cannot run it twice.
                     state[name] = {
                         **before,
-                        "claimed_at": _iso(now),
+                        "claimed_at": iso(now),
                         "respawns": before.get("respawns", 0) + 1,
                     }
                     again = {
@@ -571,13 +593,13 @@ def tick(
                 ):
                     continue  # a one-off is the whole job: it waits for the run in progress, it is not skipped
                 key, when = found.key, found.scheduled_for
-                state[name] = {**found.state, "last_key": key, "claimed_at": _iso(now)}
+                state[name] = {**found.state, "last_key": key, "claimed_at": iso(now)}
                 late = (now - when).total_seconds() if when else 0.0
                 grace = job["policy"].get("misfire_grace_s")
                 if grace is not None and late > grace:
                     _write_record(name, key, {
                         "job": name, "occurrence": key, "status": "missed", "source": "tick",
-                        "scheduled_for": _iso(when), "late_s": round(late),
+                        "scheduled_for": iso(when), "late_s": round(late),
                         "detail": f"due {triggers.format_duration(late)} ago, beyond the job's grace of {triggers.format_duration(grace)}",
                     }, root=root)  # fmt: skip
                     _prune(name, keep=DFLT_KEEP_RUNS, root=root)
@@ -586,7 +608,7 @@ def tick(
                 occurrence = {
                     "job": name,
                     "key": key,
-                    "scheduled_for": _iso(when) if when else None,
+                    "scheduled_for": iso(when) if when else None,
                     "coalesced": found.coalesced,
                 }
                 try:
@@ -611,7 +633,7 @@ def tick(
                 result["errors"].append(
                     {"job": name, "error": f"{type(e).__name__}: {e}"}
                 )
-        stamp = {"last_tick": _iso(now), "errors": result["errors"]}
+        stamp = {"last_tick": iso(now), "errors": result["errors"]}
         write_atomic(heartbeat_path(root), json.dumps(stamp) + "\n")
         _trim(clock_log_path(root))
     return result
@@ -689,7 +711,7 @@ def _claim(name: str, occurrence: str, record: Mapping, *, root) -> bool:
     return True
 
 
-def _tail(path: Path, *, limit: int = 4096) -> str:
+def tail(path: Path, *, limit: int = 4096) -> str:
     """The last non-empty line of a log, read from its tail only."""
     try:
         with open(path, "rb") as f:
@@ -725,7 +747,7 @@ def _stoppable():
         signal.signal(signal.SIGTERM, previous)
 
 
-def _run_command(
+def run_command(
     task: Mapping, env: Mapping[str, str], log_path: Path, timeout_s: float | None
 ) -> tuple[str, int | None, str]:
     """Run the task; return ``(status, exit_code, detail)``. Output goes to the log."""
@@ -832,7 +854,7 @@ def fire(
     the job.
     """
     job = get_job(name, root=root)
-    started = now or _now()
+    started = now or utcnow()
     key = occurrence or f"manual-{triggers.key_of(started)}-{secrets.token_hex(3)}"
     if job.get("paused") and source != "manual":
         # Not recorded: the key is not used up, so the same event can be sent again after a resume.
@@ -850,7 +872,7 @@ def fire(
         "occurrence": key,
         "source": source,
         "status": "started",
-        "started_at": _iso(started),
+        "started_at": iso(started),
         "scheduled_for": scheduled_for,
         "coalesced": coalesced,
         "machine": socket.gethostname(),
@@ -910,16 +932,16 @@ def fire(
                 # Holding the job's lock, so the wait counts as the run for the overlap rule.
                 time.sleep(delay)
                 clock = time.monotonic()
-            status, code, detail = _run_command(
+            status, code, detail = run_command(
                 job["task"], env, log_path, job["policy"].get("timeout_s")
             )
             return finish(
                 status,
                 exit_code=code,
                 detail=detail,
-                ended_at=_iso(_now()),
+                ended_at=iso(utcnow()),
                 duration_s=round(time.monotonic() - clock, 1),
-                last_line=_tail(log_path),
+                last_line=tail(log_path),
             )
     except _Stopped:
         return finish(
@@ -1010,9 +1032,9 @@ def clock_heartbeat(
         last = triggers.instant(stamp["last_tick"])
     except (OSError, ValueError, KeyError, TypeError):
         return {"last_tick": None, "stale": True, "tick_errors": []}
-    age = ((now or _now()) - last).total_seconds()
+    age = ((now or utcnow()) - last).total_seconds()
     return {
-        "last_tick": _iso(last),
+        "last_tick": iso(last),
         "age_s": round(age),
         "stale": age > STALE_CLOCK_SECONDS,
         "tick_errors": stamp.get("errors") or [],

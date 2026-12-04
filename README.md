@@ -82,6 +82,23 @@ whenthen clock              # what wakes the tick: status | install | remove (--
 
 `whenthen status` reports the things that go wrong silently: a clock that stopped ticking, a job that keeps failing, a job that is overdue, an occurrence skipped as too late or whose run never started, a job record that cannot be read.
 
+`whenthen status --exit-code` exits with status 1 when something is wrong, so another program can check with one call.
+
+### Being told when a job keeps failing
+
+Set one command for the installation, and whenthen runs it once when a job has failed three runs in a row, once when that job next succeeds, and once if the job is removed while failing:
+
+```bash
+whenthen on-failure --command "notify-send 'a scheduled job is failing'"   # any program
+whenthen on-failure --command "python -m whenthen.github_issue"            # one issue per failing job
+whenthen on-failure                 # what is set, and the reports that are open
+whenthen on-failure --off
+```
+
+The command reads what happened from its environment: `WHENTHEN_EVENT` (`failing`, `recovered`, `removed`), `WHENTHEN_JOB`, `WHENTHEN_STATUS`, `WHENTHEN_STREAK`, `WHENTHEN_SINCE`, `WHENTHEN_LAST_LINE`, `WHENTHEN_WHEN`, `WHENTHEN_OWNER_REPO`. `--streak 5` changes the number for every job; `--on-failure-streak N` on `whenthen add` changes it for one (0: never report this job). A report whose command fails is tried again every ten minutes, five times in all, and `whenthen status` then says it could not be delivered. `whenthen report <job> --event failing` sends a trial report by hand.
+
+`whenthen.github_issue` ships with the package. It opens one issue per failing job in the repository the job names (`whenthen add ... --owner-repo owner/name`, else its own `--repo owner/name`), adds a comment when the job fails again while the issue is open, and closes the issue when the job succeeds or is removed. It needs `gh`, signed in. It writes the job's name, schedule, status and number of failed runs; never the command line, a path or the machine's name. The last line of the job's log is added only when the repository is not public, and `--if-public owner/name` sends the report for a public repository to another one instead.
+
 A job record and the JSON these commands print hold the machine's name, absolute paths and the stored request. Quote the `echo` line in a bug report, not the raw output.
 
 ## The vocabulary
@@ -134,5 +151,5 @@ A package that installs its own launchd agent, systemd timer or crontab line can
 - Two data roots on one machine each get their own clock entry.
 - The guards (a run cannot reschedule; a job is bound to its script) protect against accidents and careless agents. They are not a security boundary: anything running as the same user can edit the records.
 - The clock is launchd on macOS and cron on Linux. The cron clock also works on macOS (`whenthen clock install --clock cron`), but a job it starts there cannot read the login Keychain, so `gh` and other tools that keep a token in it fail; that is why it is not the default. Installing one clock removes the other.
-- Nothing reports a failure unasked: ask `whenthen status`.
+- A failure is reported unasked only once an `on-failure` command is set, and only while the clock ticks: a clock that stopped can report nothing, so something outside has to notice that (`whenthen status --exit-code` from another machine's check is one way).
 - Requires Python 3.10 or later. One dependency: [`cw`](https://pypi.org/project/cw/), which generates the command line.

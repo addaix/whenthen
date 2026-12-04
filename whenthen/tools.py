@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
-from . import core, triggers
+from . import alerts, core, triggers
 from . import vocabulary as _intents
 from ._bundled import claude_homes, install_bundled
 from . import clocks
@@ -281,6 +281,8 @@ def add(
     grace: str | None = None,
     delay: str | None = None,
     overlap: str = "skip",
+    on_failure_streak: int | None = None,
+    owner_repo: str | None = None,
     source: str | None = None,
     quote: str | None = None,
     replace: bool = False,
@@ -305,7 +307,11 @@ def add(
     ``dry_run`` checks everything and stores nothing. ``timeout``, ``grace`` and
     ``delay`` are durations; ``delay`` (20s, 2m) makes each run the clock starts wait
     that long first, which keeps jobs that fall due together from starting together.
-    ``source`` and ``quote`` record who asked, and in which words.
+    ``on_failure_streak`` is how many failed runs in a row get this job reported by
+    the ``on-failure`` command (default: that command's own number; 0: never), and
+    ``owner_repo`` (``owner/name``) the repository the job belongs to, which a report
+    that opens an issue uses. ``source`` and ``quote`` record who asked, and in which
+    words.
     """
     now = _now()
     params = _pairs(param, what="--param")
@@ -340,6 +346,8 @@ def add(
         if grace
         else None,
         delay_s=triggers.parse_duration(delay).total_seconds() if delay else None,
+        on_failure_streak=on_failure_streak,
+        owner_repo=owner_repo,
         source=source,
         quote=quote,
         intent=intent,
@@ -456,7 +464,7 @@ def run(name: str, *, root: str | None = None) -> dict:
     The way to test a job before trusting it: same program, same environment, same
     log. It is a real run, so use it when running the task now is harmless.
     """
-    return core.fire(name, source="manual", root=root)
+    return fire(name, source="manual", root=root)
 
 
 def runs(name: str, *, limit: int = 10, root: str | None = None) -> list[dict]:
@@ -502,11 +510,20 @@ def log(
     }
 
 
-def status(*, root: str | None = None, clock: Any = None) -> dict:
+class Result(dict):
+    """A verb's result that also says how a command line should exit (``exit_status``)."""
+
+    exit_status = 0
+
+
+def status(
+    *, exit_code: bool = False, root: str | None = None, clock: Any = None
+) -> dict:
     """Is everything running? The clock's heartbeat, and each job that is failing or overdue.
 
     ``ok`` is true when there is nothing to look at. Read ``problems``: each line says
-    what is wrong and what to do.
+    what is wrong and what to do. With ``exit_code``, the command exits with status 1
+    when ``ok`` is false, so another program can check health with one call.
     """
     now = _now()
     jobs, unreadable = _read_jobs(root)
@@ -576,7 +593,15 @@ def status(*, root: str | None = None, clock: Any = None) -> dict:
             problems.append(
                 f"{job['name']}: due {triggers.format_duration((now - nxt).total_seconds())} ago and not run"
             )
-    return {
+    setting = alerts.on_failure_setting(root)
+    for late in alerts.undelivered(root) if setting else []:
+        problems.append(
+            f"{late['name']}: the {late['event']} report could not be delivered after {late['tries']} "
+            f"tr{'y' if late['tries'] == 1 else 'ies'} ({late['detail'] or 'no detail'})"
+            + ("; no more tries" if late["gave_up"] else "")
+            + f": `whenthen report {late['name']}` sends it now"
+        )
+    result = Result({
         "ok": not problems,
         "problems": problems,
         "clock": {**installed, **beat},
@@ -591,12 +616,19 @@ def status(*, root: str | None = None, clock: Any = None) -> dict:
         },
         "failing": failing,
         "overdue": overdue,
-    }
+        "on_failure": core.describe_task(setting["task"]) if setting else None,
+    })  # fmt: skip
+    if exit_code and problems:
+        result.exit_status = 1
+    return result
 
 
 def tick(*, root: str | None = None) -> dict:
     """Fire whatever is due. The clock calls this once a minute; calling it by hand is harmless."""
-    return core.tick(root=root)
+    result = core.tick(root=root)
+    if "skipped" not in result:
+        result["reports"] = alerts.deliver_due(root=root)
+    return result
 
 
 def fire(
@@ -613,7 +645,10 @@ def fire(
     ``occurrence`` is a key that makes the run happen at most once: fire the same key
     twice and the second call does nothing.
     """
-    return core.fire(
+    setting = alerts.on_failure_setting(root)
+    if setting:  # the previous run may have been killed before it could be looked at
+        alerts.watch(name, root=root, setting=setting)
+    result = core.fire(
         name,
         occurrence=occurrence,
         scheduled_for=scheduled_for,
@@ -621,6 +656,9 @@ def fire(
         coalesced=coalesced,
         root=root,
     )
+    if setting:
+        alerts.watch(name, root=root, setting=setting)
+    return result
 
 
 def clock(
@@ -650,6 +688,97 @@ def clock(
         return {**done, "warnings": warnings} if warnings else done
     done = getattr(_clock_for(clock, root), action)()
     return {**done, **core.clock_heartbeat(root=root)} if action == "status" else done
+
+
+def on_failure(
+    *,
+    command: str | None = None,
+    streak: int | None = None,
+    timeout: str | None = None,
+    cwd: str | None = None,
+    env: list[str] | None = None,
+    env_file: str | None = None,
+    off: bool = False,
+    root: str | None = None,
+) -> dict:
+    """Set, show or remove the command run when a job keeps failing, and when it works again.
+
+    With no option: what is set, and the reports that are open. ``command`` is one
+    program with its arguments (no shell syntax), run once when a job has failed
+    ``streak`` runs in a row (default 3; a job's own ``--on-failure-streak`` wins),
+    once when that job next succeeds, and once if it is removed while failing. It
+    reads what happened from its environment (``WHENTHEN_EVENT``, ``WHENTHEN_JOB``,
+    ``WHENTHEN_STATUS``, ``WHENTHEN_STREAK``, ``WHENTHEN_SINCE``,
+    ``WHENTHEN_LAST_LINE``, ``WHENTHEN_WHEN``, ``WHENTHEN_OWNER_REPO``). ``timeout``
+    (default 2m) stops a report that hangs. ``env`` and ``env_file`` are as for
+    ``add``: secrets go in the file. ``off`` removes the command; jobs then fail
+    without a report, as before.
+
+    Setting the command looks at every job at once, so one already failing is
+    reported within a minute.
+    """
+    given = [command, streak, timeout, cwd, env, env_file]
+    if off:
+        if any(value is not None for value in given):
+            raise core.JobError("--off removes the command; give nothing else with it")
+        alerts.set_on_failure(None, root=root)
+    elif command is not None:
+        argv = shlex.split(command)
+        task = core.command_task(
+            argv, cwd=cwd, env=_pairs(env, what="--env"), env_file=env_file
+        )
+        alerts.set_on_failure(
+            task,
+            streak=alerts.DFLT_STREAK if streak is None else streak,
+            timeout_s=triggers.parse_duration(timeout).total_seconds()
+            if timeout
+            else alerts.DFLT_REPORT_TIMEOUT_S,
+            root=root,
+        )
+        alerts.watch_all(root=root)
+    elif any(value is not None for value in given):
+        raise core.JobError(
+            "say what to run with --command (the other options go with it)"
+        )
+    setting = alerts.on_failure_setting(root)
+    store = alerts.alerts_store(root)
+    result: dict[str, Any] = {
+        "set": bool(setting),
+        "command": core.describe_task(setting["task"]) if setting else None,
+        "streak": setting.get("streak") if setting else None,
+        "timeout_s": setting.get("timeout_s") if setting else None,
+        "alerts": [store.get(name) for name in store if store.get(name)],
+    }
+    if command is not None:
+        result["warnings"] = _shell_warnings(shlex.split(command))
+    return result
+
+
+def report(
+    name: str,
+    *,
+    event: str | None = None,
+    root: str | None = None,
+) -> dict:
+    """Send the report that is waiting for a job now. The tick does this by itself.
+
+    ``event`` (failing, recovered, removed) sends a report made up from the job's
+    latest runs instead, and records nothing: the way to try the ``on-failure``
+    command by hand.
+    """
+    if event is None:
+        return alerts.deliver(name, root=root)
+    if event not in alerts.EVENTS:
+        raise core.JobError(
+            f"an event is one of {', '.join(alerts.EVENTS)}; got {event!r}"
+        )
+    job = core.get_job(name, root=root)
+    found = alerts.health(
+        core.runs(name, limit=alerts.RECENT_RUNS, root=root),
+        since=job.get("created_at"),
+    )
+    made = alerts.make_alert(event, job, found, _now())
+    return alerts.deliver(name, root=root, alert=made)
 
 
 def intents(*, root: str | None = None) -> list[dict]:
@@ -851,6 +980,6 @@ verbs = [
 
 #: Plumbing for the machine whenthen runs on. Command line only: these install or
 #: remove an OS entry, run arbitrary importable code, or write into a Claude home.
-machine_verbs = [clock, tick, call, install_skills]
+machine_verbs = [clock, tick, call, install_skills, on_failure, report]
 
 _dispatch_funcs = [*verbs, *machine_verbs]

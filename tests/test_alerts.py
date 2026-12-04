@@ -1,0 +1,401 @@
+"""Reports of jobs that keep failing: when one is raised, how it is delivered, what GitHub is told."""
+
+import json
+import sys
+from datetime import timedelta
+
+import pytest
+
+from whenthen import alerts, core, github_issue, tools
+from whenthen.__main__ import main
+
+
+def _recorder(tmp_path, *, exit_status=0):
+    """A report command that appends the event it was given to a file, and the file."""
+    seen = tmp_path / "seen.jsonl"
+    script = tmp_path / "recorder.py"
+    script.write_text(
+        "import json, os, sys\n"
+        f"open({str(seen)!r}, 'a').write(json.dumps({{k: v for k, v in os.environ.items() if k.startswith('WHENTHEN_')}}) + '\\n')\n"
+        f"sys.exit({exit_status})\n"
+    )
+    return f"{sys.executable} {script}", seen
+
+
+def _events(seen):
+    return (
+        [json.loads(line) for line in seen.read_text().splitlines()]
+        if seen.exists()
+        else []
+    )
+
+
+def _flaky_job(name, tmp_path, root, clock, **more):
+    """A job that fails until ``<name>.ok`` exists."""
+    flag = tmp_path / f"{name}.ok"
+    tools.add(
+        name,
+        command=f"{sys.executable} -c \"import os, sys; print('ran'); sys.exit(0 if os.path.exists({str(flag)!r}) else 3)\"",
+        every="1h", root=root, clock=clock, **more,
+    )  # fmt: skip
+    return flag
+
+
+@pytest.fixture
+def deliver_inline(monkeypatch):
+    """Reports started by the tick are delivered in this process."""
+    monkeypatch.setattr(
+        alerts,
+        "spawn_report",
+        lambda name, *, root=None: alerts.deliver(name, root=root),
+    )
+
+
+def test_health_counts_only_runs_that_tried_the_task():
+    records = [
+        {"status": "skipped_overlap"},
+        {
+            "status": "failed",
+            "started_at": "2026-12-04T10:02:00+00:00",
+            "last_line": "boom",
+        },
+        {"status": "missed"},
+        {"status": "timeout", "started_at": "2026-12-04T10:00:00+00:00"},
+        {"status": "ok", "started_at": "2026-12-04T09:00:00+00:00"},
+        {"status": "failed", "started_at": "2026-12-04T08:00:00+00:00"},
+    ]
+    found = alerts.health(records)
+    assert found == {
+        "streak": 2, "since": "2026-12-04T10:00:00+00:00", "recovered": False,
+        "status": "failed", "last_line": "boom",
+    }  # fmt: skip
+    assert alerts.health(records[4:])["recovered"] is True
+    assert alerts.health([]) == {
+        "streak": 0, "since": None, "recovered": False, "status": None, "last_line": "",
+    }  # fmt: skip
+    # the runs of an earlier definition of the job say nothing about this one
+    assert alerts.health(records, since="2026-12-04T10:01:00+00:00")["streak"] == 1
+
+
+def test_nothing_is_watched_until_a_command_is_set(root, clock, tmp_path):
+    _flaky_job("quiet", tmp_path, root, clock)
+    for _ in range(4):
+        assert tools.fire("quiet", root=root)["status"] == "failed"
+    assert list(alerts.alerts_store(root)) == []
+    assert tools.tick(root=root)["reports"] == []
+    assert tools.on_failure(root=root) == {
+        "set": False, "command": None, "streak": None, "timeout_s": None, "alerts": [],
+    }  # fmt: skip
+
+
+def test_a_streak_is_reported_once_and_recovery_once(
+    root, clock, tmp_path, deliver_inline
+):
+    command, seen = _recorder(tmp_path)
+    assert tools.on_failure(command=command, root=root)["streak"] == 3
+    flag = _flaky_job("nightly", tmp_path, root, clock, owner_repo="octo/tool")
+    tools.fire("nightly", root=root)
+    tools.fire("nightly", root=root)
+    assert (
+        list(alerts.alerts_store(root)) == [] and tools.tick(root=root)["reports"] == []
+    )
+    tools.fire("nightly", root=root)  # the third failure in a row
+    assert alerts.alerts_store(root)["nightly"]["report"]["status"] == "pending"
+    assert tools.tick(root=root)["reports"] == ["nightly"]
+    (event,) = _events(seen)
+    assert (
+        event["WHENTHEN_EVENT"], event["WHENTHEN_JOB"], event["WHENTHEN_STATUS"],
+        event["WHENTHEN_STREAK"], event["WHENTHEN_LAST_LINE"], event["WHENTHEN_OWNER_REPO"],
+        event["WHENTHEN_WHEN"],
+    ) == ("failing", "nightly", "failed", "3", "ran", "octo/tool", "every 1h")  # fmt: skip
+    assert event["WHENTHEN_SINCE"] and event["WHENTHEN_DATA_DIR"] == root
+    assert alerts.alerts_store(root)["nightly"]["report"]["status"] == "ok"
+
+    tools.fire("nightly", root=root)  # still failing: said already
+    assert tools.tick(root=root)["reports"] == [] and len(_events(seen)) == 1
+
+    flag.write_text("")
+    assert tools.fire("nightly", root=root)["status"] == "ok"
+    assert tools.tick(root=root)["reports"] == ["nightly"]
+    assert [e["WHENTHEN_EVENT"] for e in _events(seen)] == ["failing", "recovered"]
+    assert list(alerts.alerts_store(root)) == []  # nothing left to watch
+    tools.fire("nightly", root=root)
+    assert tools.tick(root=root)["reports"] == [] and len(_events(seen)) == 2
+
+
+def test_a_job_sets_its_own_streak_and_zero_means_never(
+    root, clock, tmp_path, deliver_inline
+):
+    command, seen = _recorder(tmp_path)
+    tools.on_failure(command=command, streak=5, root=root)
+    _flaky_job("touchy", tmp_path, root, clock, on_failure_streak=1)
+    _flaky_job("known-bad", tmp_path, root, clock, on_failure_streak=0)
+    tools.fire("touchy", root=root)
+    for _ in range(6):
+        tools.fire("known-bad", root=root)
+    assert tools.tick(root=root)["reports"] == ["touchy"]
+    assert [e["WHENTHEN_JOB"] for e in _events(seen)] == ["touchy"]
+    with pytest.raises(core.JobError, match="0: never report"):
+        tools.add("x", command="echo a", every="1h", on_failure_streak=-1, root=root, clock=clock)  # fmt: skip
+    with pytest.raises(core.JobError, match="owner/name"):
+        tools.add("x", command="echo a", every="1h", owner_repo="just-a-name", root=root, clock=clock)  # fmt: skip
+
+
+def test_setting_the_command_reports_what_is_already_failing(
+    root, clock, tmp_path, deliver_inline
+):
+    _flaky_job("old-trouble", tmp_path, root, clock)
+    for _ in range(3):
+        tools.fire("old-trouble", root=root)
+    command, seen = _recorder(tmp_path)
+    shown = tools.on_failure(command=command, root=root)
+    assert [a["job"] for a in shown["alerts"]] == ["old-trouble"]
+    assert tools.tick(root=root)["reports"] == ["old-trouble"]
+    assert _events(seen)[0]["WHENTHEN_EVENT"] == "failing"
+    assert tools.on_failure(off=True, root=root)["set"] is False
+    assert tools.tick(root=root)["reports"] == []
+    with pytest.raises(core.JobError, match="give nothing else"):
+        tools.on_failure(off=True, streak=2, root=root)
+    with pytest.raises(core.JobError, match="--command"):
+        tools.on_failure(streak=2, root=root)
+    with pytest.raises(core.JobError, match="1 or more"):
+        tools.on_failure(command=command, streak=0, root=root)
+
+
+def test_a_run_that_was_killed_is_seen_before_the_next_one(
+    root, clock, tmp_path, deliver_inline
+):
+    command, seen = _recorder(tmp_path)
+    tools.on_failure(command=command, streak=2, root=root)
+    flag = _flaky_job("killed", tmp_path, root, clock)
+    for _ in range(
+        2
+    ):  # fired without the watch that follows a run, as if the run had been killed
+        core.fire("killed", root=root)
+    assert list(alerts.alerts_store(root)) == []
+    flag.write_text("")
+    tools.fire(
+        "killed", root=root
+    )  # looked at before this run: failing; after it: recovered
+    assert tools.tick(root=root)["reports"] == ["killed"]
+    assert [e["WHENTHEN_EVENT"] for e in _events(seen)] == ["recovered"]
+
+
+def test_a_report_that_fails_is_tried_again_later_then_given_up(
+    root, clock, tmp_path, deliver_inline
+):
+    command, seen = _recorder(tmp_path, exit_status=1)
+    tools.on_failure(command=command, streak=1, root=root)
+    _flaky_job("unlucky", tmp_path, root, clock)
+    tools.fire("unlucky", root=root)
+    now = core.utcnow()
+    assert alerts.deliver_due(root=root, now=now) == ["unlucky"]
+    report = alerts.alerts_store(root)["unlucky"]["report"]
+    assert (report["status"], report["tries"]) == ("failed", 1)
+    assert alerts.deliver_due(root=root, now=now + timedelta(seconds=60)) == []
+    for n in range(2, alerts.MAX_REPORT_TRIES + 1):
+        later = now + timedelta(seconds=n * alerts.REPORT_RETRY_SECONDS)
+        assert alerts.deliver_due(root=root, now=later) == ["unlucky"]
+    much_later = now + timedelta(days=1)
+    assert alerts.deliver_due(root=root, now=much_later) == []
+    assert len(_events(seen)) == alerts.MAX_REPORT_TRIES
+    problems = tools.status(root=root, clock=clock)["problems"]
+    assert any(
+        "the failing report could not be delivered after 5 tries" in p
+        and "no more tries" in p
+        and "`whenthen report unlucky`" in p
+        for p in problems
+    )
+
+
+def test_removing_a_failing_job_is_reported(root, clock, tmp_path, deliver_inline):
+    command, seen = _recorder(tmp_path)
+    tools.on_failure(command=command, streak=1, root=root)
+    _flaky_job("short-lived", tmp_path, root, clock, owner_repo="octo/tool")
+    tools.fire("short-lived", root=root)
+    tools.tick(root=root)
+    tools.rm("short-lived", root=root)
+    assert tools.tick(root=root)["reports"] == ["short-lived"]
+    last = _events(seen)[-1]
+    assert (last["WHENTHEN_EVENT"], last["WHENTHEN_OWNER_REPO"]) == (
+        "removed",
+        "octo/tool",
+    )
+    assert list(alerts.alerts_store(root)) == []
+
+
+def test_report_by_hand_sends_a_trial_event_and_records_nothing(root, clock, tmp_path):
+    with pytest.raises(core.JobError, match="no command is set"):
+        tools.report("anything", root=root)
+    command, seen = _recorder(tmp_path)
+    tools.on_failure(command=command, root=root)
+    _flaky_job("trial", tmp_path, root, clock)
+    with pytest.raises(core.JobError, match="no report is waiting"):
+        tools.report("trial", root=root)
+    with pytest.raises(core.JobError, match="an event is one of"):
+        tools.report("trial", event="exploded", root=root)
+    sent = tools.report("trial", event="failing", root=root)
+    assert (sent["status"], sent["event"]) == ("ok", "failing")
+    assert _events(seen)[0]["WHENTHEN_EVENT"] == "failing"
+    assert list(alerts.alerts_store(root)) == []
+
+
+def test_status_exit_code(root, clock, tmp_path, monkeypatch, capsys):
+    assert tools.status(exit_code=True, root=root, clock=clock).exit_status == 0
+    _flaky_job("bad", tmp_path, root, clock)
+    tools.fire("bad", root=root)
+    core.tick(root=root, spawn=lambda *a, **k: None)
+    assert tools.status(root=root, clock=clock).exit_status == 0  # only when asked
+    assert tools.status(exit_code=True, root=root, clock=clock).exit_status == 1
+    monkeypatch.setenv("WHENTHEN_DATA_DIR", root)
+    monkeypatch.setattr(tools, "_clock_for", lambda *a, **k: clock)
+    assert main(["status"]) == 0
+    capsys.readouterr()
+    assert main(["status", "--exit-code"]) == 1
+    assert (
+        json.loads(capsys.readouterr().out)["ok"] is False
+    )  # the report is still printed
+
+
+# ---------------------------------------------------------------------- the GitHub command
+
+
+class FakeGh:
+    """An in-memory GitHub, driven through the ``gh`` arguments the command uses."""
+
+    def __init__(self, *, visibility=None):
+        self.visibility = visibility or {}
+        self.issues = {}  # repo -> list of {number, title, body, comments, open}
+        self.calls = []
+        self.fail = False
+
+    def __call__(self, *args, input=None):
+        self.calls.append(args)
+        if self.fail:
+            return 1, "HTTP 502"
+        kind, verb = args[0], args[1]
+        if (kind, verb) == ("repo", "view"):
+            return 0, self.visibility.get(args[2], "PRIVATE") + "\n"
+        repo = args[args.index("-R") + 1]
+        issues = self.issues.setdefault(repo, [])
+        if verb == "list":
+            return 0, json.dumps(
+                [
+                    {"number": i["number"], "body": i["body"]}
+                    for i in issues
+                    if i["open"]
+                ]
+            )
+        if verb == "create":
+            number = len(issues) + 1
+            issues.append(
+                {"number": number, "title": args[args.index("--title") + 1], "body": input,
+                 "comments": [], "open": True}
+            )  # fmt: skip
+            return 0, f"https://github.com/{repo}/issues/{number}\n"
+        issue = next(i for i in issues if i["number"] == int(args[2]))
+        if verb == "view":
+            return 0, json.dumps(
+                {"number": issue["number"], "body": issue["body"],
+                 "comments": [{"body": c} for c in issue["comments"]]}
+            )  # fmt: skip
+        if verb == "comment":
+            issue["comments"].append(input)
+            return 0, ""
+        if verb == "close":
+            issue["comments"].append(args[args.index("--comment") + 1])
+            issue["open"] = False
+            return 0, ""
+        raise AssertionError(f"unexpected gh call: {args}")
+
+
+def _env(event, **more):
+    return {
+        "WHENTHEN_EVENT": event, "WHENTHEN_JOB": "nightly", "WHENTHEN_STATUS": "failed",
+        "WHENTHEN_STREAK": "3", "WHENTHEN_SINCE": "2026-12-04T02:00:00+00:00",
+        "WHENTHEN_LAST_LINE": "TypeError: secret detail", "WHENTHEN_WHEN": "every 1h",
+        "WHENTHEN_OWNER_REPO": "octo/tool", **more,
+    }  # fmt: skip
+
+
+def test_one_issue_per_job_updated_and_closed(capsys):
+    gh = FakeGh()
+    assert github_issue.main([], env=_env("failing"), gh=gh) == 0
+    (issue,) = gh.issues["octo/tool"]
+    assert issue["title"] == "Scheduled job nightly keeps failing"
+    assert "Failed runs in a row: 3" in issue["body"] and "every 1h" in issue["body"]
+    assert "TypeError: secret detail" in issue["body"]  # a private repository
+    assert "<!-- whenthen: job=nightly installation=" in issue["body"]
+    # the same event again (a retry): nothing is written twice
+    assert github_issue.main([], env=_env("failing"), gh=gh) == 0
+    assert len(gh.issues["octo/tool"]) == 1 and issue["comments"] == []
+    assert "already says so" in capsys.readouterr().out
+    # a new streak while the issue is still open: one comment
+    again = _env("failing", WHENTHEN_SINCE="2026-12-05T02:00:00+00:00")
+    assert github_issue.main([], env=again, gh=gh) == 0
+    assert len(issue["comments"]) == 1 and "failing again" in issue["comments"][0]
+    assert github_issue.main([], env=_env("recovered"), gh=gh) == 0
+    assert issue["open"] is False and "ended ok" in issue["comments"][-1]
+    # nothing open: recovery has nothing to do, and a later failure opens a new issue
+    assert github_issue.main([], env=_env("recovered"), gh=gh) == 0
+    assert github_issue.main([], env=_env("failing"), gh=gh) == 0
+    assert [i["open"] for i in gh.issues["octo/tool"]] == [False, True]
+    assert github_issue.main([], env=_env("removed"), gh=gh) == 0
+    assert "removed from the schedule" in gh.issues["octo/tool"][1]["comments"][-1]
+
+
+def test_a_public_repository_gets_no_log_text_and_can_be_redirected():
+    gh = FakeGh(visibility={"octo/tool": "PUBLIC"})
+    github_issue.main([], env=_env("failing"), gh=gh)
+    body = gh.issues["octo/tool"][0]["body"]
+    assert "secret detail" not in body and "Last line" not in body
+    github_issue.main(
+        ["--last-line", "always"], env=_env("failing", WHENTHEN_JOB="loud"), gh=gh
+    )
+    assert "secret detail" in gh.issues["octo/tool"][1]["body"]
+
+    gh = FakeGh(visibility={"octo/tool": "PUBLIC"})
+    github_issue.main(["--if-public", "octo/private-notes"], env=_env("failing"), gh=gh)
+    assert "octo/tool" not in gh.issues
+    (moved,) = gh.issues["octo/private-notes"]
+    assert moved["title"] == "[octo/tool] Scheduled job nightly keeps failing"
+    assert "secret detail" in moved["body"]  # the other repository is private
+    github_issue.main(
+        ["--if-public", "octo/private-notes"], env=_env("recovered"), gh=gh
+    )
+    assert moved["open"] is False
+
+    # visibility unknown counts as public
+    gh = FakeGh()
+    gh.visibility = {}
+    real = gh.__call__
+    gh2 = lambda *a, input=None: (
+        (1, "not found") if a[:2] == ("repo", "view") else real(*a, input=input)
+    )  # noqa: E731
+    github_issue.main([], env=_env("failing"), gh=gh2)
+    assert "secret detail" not in gh.issues["octo/tool"][0]["body"]
+
+
+def test_the_command_says_what_it_cannot_do(capsys):
+    gh = FakeGh()
+    # no repository anywhere: nothing written, and not an error to retry
+    assert (
+        github_issue.main([], env=_env("failing", WHENTHEN_OWNER_REPO=""), gh=gh) == 0
+    )
+    assert "declares no repository" in capsys.readouterr().out and gh.calls == []
+    assert github_issue.main(["--repo", "octo/fallback"], env=_env("failing", WHENTHEN_OWNER_REPO=""), gh=gh) == 0  # fmt: skip
+    assert len(gh.issues["octo/fallback"]) == 1
+    gh.fail = True
+    assert github_issue.main([], env=_env("recovered"), gh=gh) == 1  # tried again later
+    assert "HTTP 502" in capsys.readouterr().err
+    assert github_issue.main([], env={}, gh=gh) == 2
+    assert "run by whenthen" in capsys.readouterr().err
+
+
+def test_nothing_private_is_in_what_is_written(monkeypatch):
+    monkeypatch.setattr(github_issue.socket, "gethostname", lambda: "my-laptop.local")
+    gh = FakeGh(visibility={"octo/tool": "PUBLIC"})
+    github_issue.main([], env=_env("failing"), gh=gh)
+    issue = gh.issues["octo/tool"][0]
+    assert "my-laptop" not in issue["body"] + issue["title"]
+    assert github_issue.installation_id("/a") != github_issue.installation_id("/b")

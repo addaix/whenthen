@@ -70,6 +70,12 @@ def _config(funcs) -> dict:
     return config
 
 
+def _egress(result, **streams) -> int:
+    """Print the result as JSON; exit as the result asks (``exit_status``), else as ``cw`` says."""
+    code = cw.json_egress(result, **streams)
+    return getattr(result, "exit_status", 0) or code or 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the command line and return its exit status."""
     return cw.dispatch(
@@ -77,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
         argv,
         prog="whenthen",
         convention=cw.MODERN,
-        egress=cw.json_egress,
+        egress=_egress,
         config=_config(_dispatch_funcs),
     )
 
