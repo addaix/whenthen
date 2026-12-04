@@ -20,6 +20,7 @@ import contextlib
 import json
 import os
 import re
+import time
 import tempfile
 from collections.abc import MutableMapping
 from pathlib import Path
@@ -38,6 +39,9 @@ class BadName(WhenthenError, ValueError):
 
 #: Where the records live when nothing says otherwise.
 DFLT_DATA_DIR = "~/.local/share/whenthen"
+
+#: Seconds between two tries for a lock that is being waited for.
+_LOCK_POLL_S = 0.05
 
 
 def data_dir(root: str | os.PathLike | None = None) -> Path:
@@ -157,24 +161,29 @@ class JsonFiles(MutableMapping):
 
 
 @contextlib.contextmanager
-def file_lock(path: str | os.PathLike) -> Iterator[bool]:
+def file_lock(path: str | os.PathLike, *, wait: float = 0.0) -> Iterator[bool]:
     """Hold an exclusive lock on ``path`` for the block; yields ``False`` if it is taken.
 
-    Never waits. The lock belongs to the process and is released when it exits, however
-    it exits, so a crashed run cannot leave a job locked.
+    Waits at most ``wait`` seconds for a lock that is taken (by default, not at all).
+    The lock belongs to the process and is released when it exits, however it exits,
+    so a crashed run cannot leave a job locked.
     """
     import fcntl  # POSIX only, like the schedulers whenthen drives
 
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    deadline = time.monotonic() + wait
     with open(path, "a") as handle:
-        try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except (
-            BlockingIOError
-        ):  # taken; any other error (no locks on this file system) is raised
-            yield False
-            return
+        while True:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                # taken; any other error (no locks on this file system) is raised
+                if time.monotonic() >= deadline:
+                    yield False
+                    return
+                time.sleep(_LOCK_POLL_S)
         try:
             yield True
         finally:
