@@ -23,9 +23,9 @@ dependencies = [
 whenthen = "whenthen.__main__:main"
 
 [project.urls]
-Homepage = "https://github.com/thorwhalen/whenthen"
-Repository = "https://github.com/thorwhalen/whenthen"
-Documentation = "https://thorwhalen.github.io/whenthen"
+Homepage = "https://github.com/addaix/whenthen"
+Repository = "https://github.com/addaix/whenthen"
+Documentation = "https://addaix.github.io/whenthen"
 
 [project.optional-dependencies]
 dev = [
