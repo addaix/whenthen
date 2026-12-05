@@ -1,4 +1,4 @@
-> built 2026-12-04 14:20 UTC from 7495838 (main) · whenthen 0.0.6. Details: build_info.json
+> built 2026-12-05 16:21 UTC from e99628b (main) · whenthen 0.0.7. Details: build_info.json
 
 # index.html.md
 
@@ -2526,31 +2526,29 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-04 14:20 UTC** from commit <a href="https://github.com/thorwhalen/whenthen/commit/74958382ce02e48200ba2006e2e5dbacce6433fc"><code>7495838</code></a> on branch <code>main</code>, for **whenthen 0.0.6** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 16:21 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/e99628b1e1567048aa38d80cd02d022ac4b205c8"><code>e99628b</code></a> on branch <code>main</code>, for **whenthen 0.0.7** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.6) is behind the latest release on PyPI (0.0.7): `pip install whenthen` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
-|                     |                                                                                                                                                            |
-|---------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/thorwhalen/whenthen/commit/74958382ce02e48200ba2006e2e5dbacce6433fc"><code>74958382ce02e48200ba2006e2e5dbacce6433fc</code></a> |
-| Branch              | <code>main</code>                                                                                                                                          |
-| Tags at this commit | none                                                                                                                                                       |
-| Working tree        | clean                                                                                                                                                      |
-| Remote              | <code>https://github.com/thorwhalen/whenthen</code>                                                                                                        |
+|                     |                                                                                                                                                        |
+|---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/e99628b1e1567048aa38d80cd02d022ac4b205c8"><code>e99628b1e1567048aa38d80cd02d022ac4b205c8</code></a> |
+| Branch              | <code>main</code>                                                                                                                                      |
+| Tags at this commit | none                                                                                                                                                   |
+| Working tree        | clean                                                                                                                                                  |
+| Remote              | <code>https://github.com/addaix/whenthen</code>                                                                                                        |
 
 ## Continuous integration
 
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
-| Repository   | <code>thorwhalen/whenthen</code>                                                           |
-| Run          | <a href="https://github.com/thorwhalen/whenthen/actions/runs/47352632306">47352632306</a>  |
+| Repository   | <code>addaix/whenthen</code>                                                               |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47541440050">47541440050</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>74958382ce02e48200ba2006e2e5dbacce6433fc</code> (in the history of the built commit) |
+| Event commit | <code>e99628b1e1567048aa38d80cd02d022ac4b205c8</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2575,13 +2573,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.7/">0.0.7</a>, newer than the documented version (0.0.6).
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.7/">0.0.7</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
-git clone https://github.com/thorwhalen/whenthen && cd whenthen
-git checkout 74958382ce02e48200ba2006e2e5dbacce6433fc
+git clone https://github.com/addaix/whenthen && cd whenthen
+git checkout e99628b1e1567048aa38d80cd02d022ac4b205c8
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
@@ -2608,10 +2606,10 @@ Skills are folders holding a `SKILL.md` (the [Agent Skills](https://agentskills.
 Schedule a command to run later or on a recurring schedule with the `whenthen` command, so that it survives this session, a reboot and a sleeping laptop; and look after what is scheduled. Use when the owner says “do this in 10 hours”, “run X tomorrow at 7”, “every morning”, “every 30 minutes”, “every weekday at 6”, “on the 1st of the month”, “set up automatic updates”, “run the sync automatically”, “update correspondences every night”, “schedule this”, “make this recurring”, “add a cron job”, “what is scheduled”, “is my job still running”, “why didn’t X run”, “pause / stop / remove that job”. Turns the owner’s English into one exact command and one exact time rule, checks both before anything is stored, and reads the result back in one line. Not for a reminder to the owner (a push at a time: a reminder tool such as the openloops-remind skill, where installed), not for “tell me when this command finishes” (a notification, not a schedule), not for a wait or a poll inside this session that may die with it (/loop, ScheduleWakeup, CronCreate), and not for work on a GitHub repository that needs no local file (a cloud scheduled task).
 
 ```bash
-gh skill install thorwhalen/whenthen whenthen --agent claude-code
+gh skill install addaix/whenthen whenthen --agent claude-code
 ```
 
-Source: [`whenthen/data/skills/whenthen`](https://github.com/thorwhalen/whenthen/tree/HEAD/whenthen/data/skills/whenthen) (bundled with the pip package).
+Source: [`whenthen/data/skills/whenthen`](https://github.com/addaix/whenthen/tree/HEAD/whenthen/data/skills/whenthen) (bundled with the pip package).
 
 The bundled skills are also on disk after `pip install whenthen`, under the package’s `data/skills/` directory; link them into an agent without network access with `skill link-skills <that directory>`.
 
@@ -2623,16 +2621,16 @@ Subagents are Markdown files with a frontmatter (`name`, `description`, `tools`)
 
 Sets up and looks after scheduled jobs with the `whenthen` command, in a fresh context: turns the owner’s request into checked jobs (one-off, recurring), writes and stores the script when a task is more than one command, audits what is scheduled, and finds out why a job did not run or keeps failing. Returns a short JSON report with each job’s echo line, never raw logs. Invoke on “schedule this and that”, “set up automatic updates for X”, “write a script for this and run it every night”, “audit my scheduled jobs”, “why didn’t the nightly job run”, “is everything scheduled still working”, or when the calling session dispatches rather than works. The brief must quote the owner’s words and name the session he spoke to. It adds only harmless jobs within what the quote asks, and returns anything that changes things elsewhere, or runs an agent, as a proposal for the owner’s yes.
 
-Source: [`whenthen/data/agents/whenthen-keeper.md`](https://github.com/thorwhalen/whenthen/tree/HEAD/whenthen/data/agents/whenthen-keeper.md); tools: `Bash, Read, Grep, Glob, Write`.
+Source: [`whenthen/data/agents/whenthen-keeper.md`](https://github.com/addaix/whenthen/tree/HEAD/whenthen/data/agents/whenthen-keeper.md); tools: `Bash, Read, Grep, Glob, Write`.
 
 ## Machine-readable documentation
 
 This site publishes the same documentation in forms that fit an agent’s context window:
 
-- [`llms.txt`](https://thorwhalen.github.io/whenthen/llms.txt): an index of every page with a one-line description ([llms.txt](https://llmstxt.org) format)
-- [`whenthen.md`](https://thorwhalen.github.io/whenthen/whenthen.md): the whole documentation as one Markdown file
+- [`llms.txt`](https://addaix.github.io/whenthen/llms.txt): an index of every page with a one-line description ([llms.txt](https://llmstxt.org) format)
+- [`whenthen.md`](https://addaix.github.io/whenthen/whenthen.md): the whole documentation as one Markdown file
 - `<page>.html.md`: a rendered Markdown twin of every page, advertised from each page’s `<head>` with `<link rel="alternate" type="text/markdown">`
-- [`objects.inv`](https://thorwhalen.github.io/whenthen/objects.inv): the Sphinx inventory: a symbol-to-URL index (`sphobjinv convert plain objects.inv -`)
+- [`objects.inv`](https://addaix.github.io/whenthen/objects.inv): the Sphinx inventory: a symbol-to-URL index (`sphobjinv convert plain objects.inv -`)
 
 
 # api.html.md
