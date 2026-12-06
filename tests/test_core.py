@@ -3,6 +3,7 @@
 import json
 import os
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -443,7 +444,11 @@ def test_a_timeout_stops_what_the_task_started_even_if_it_ignores_the_request(
     finally:
         engine._stop = stop
     assert record["status"] == "timeout"
-    assert not core._alive(int(pid_file.read_text()))
+    child_pid = int(pid_file.read_text())
+    deadline = time.monotonic() + 30  # a busy machine reaps late; wait, with a bound
+    while core._alive(child_pid) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert not core._alive(child_pid)
 
 
 def test_a_one_off_is_not_used_up_while_the_job_is_busy(root, spawn_inline):

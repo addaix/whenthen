@@ -279,7 +279,12 @@ def label_for(root: str | os.PathLike | None = None) -> str:
 def launchd_agent(
     *, python: str | None = None, root: str | os.PathLike | None = None
 ) -> dict:
-    """whenthen's launchd agent as the dict its file holds: the tick, every minute.
+    """whenthen's launchd agent as the dict its file holds: the tick, on every minute.
+
+    ``StartCalendarInterval`` with an empty dictionary (every field a wildcard) fires at
+    second 0 of each minute, as cron does, and launchd runs it once on waking when a
+    minute was missed. ``StartInterval`` counted from when the agent was loaded, so it
+    drifted, and a job due at 05:00 could start up to a minute late.
 
     ``AbandonProcessGroup`` keeps launchd from ending the runs a tick started when the
     tick itself exits a moment later. ``ProcessType`` is ``Interactive``: without it,
@@ -288,8 +293,8 @@ def launchd_agent(
     timeout (a courier that walks a few hundred session folders did, every minute).
 
     >>> agent = launchd_agent(python='/usr/bin/python3', root='/data/wt')
-    >>> agent['ProgramArguments'], agent['StartInterval'], agent['EnvironmentVariables']
-    (['/usr/bin/python3', '-m', 'whenthen', 'tick'], 60, {'WHENTHEN_DATA_DIR': '/data/wt'})
+    >>> agent['ProgramArguments'], agent['StartCalendarInterval'], agent['EnvironmentVariables']
+    (['/usr/bin/python3', '-m', 'whenthen', 'tick'], {}, {'WHENTHEN_DATA_DIR': '/data/wt'})
     >>> agent['ProcessType']
     'Interactive'
     """
@@ -297,7 +302,7 @@ def launchd_agent(
     agent = {
         "Label": label_for(root),
         "ProgramArguments": spec["argv"],
-        "StartInterval": TICK_SECONDS,
+        "StartCalendarInterval": {},
         "RunAtLoad": True,
         "AbandonProcessGroup": True,
         "ProcessType": "Interactive",
