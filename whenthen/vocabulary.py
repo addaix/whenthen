@@ -56,6 +56,7 @@ from .store import JsonFiles, check_name, data_dir
 #: The entry-point group in which a package offers a JSON file of intents.
 ENTRY_POINT_GROUP = "whenthen.intents"
 
+
 def _bool(text: str) -> bool:
     lowered = text.strip().lower()
     if lowered in ("true", "yes", "on", "1"):
@@ -212,10 +213,19 @@ def expand(
     )
     if missing:
         raise IntentError(f"the intent {intent['key']!r} needs: {', '.join(missing)}")
-    for name, text in given.items():  # a wrong value is refused here, not when the job runs
-        _convert(intent["key"], name, declared.get(name, {}).get("type", "str"), str(text))
+    for (
+        name,
+        text,
+    ) in given.items():  # a wrong value is refused here, not when the job runs
+        _convert(
+            intent["key"], name, declared.get(name, {}).get("type", "str"), str(text)
+        )
     defaults = {n: str(d["default"]) for n, d in declared.items() if "default" in d}
-    values = {**defaults, **{k: str(v) for k, v in given.items()}, "python": sys.executable}
+    values = {
+        **defaults,
+        **{k: str(v) for k, v in given.items()},
+        "python": sys.executable,
+    }
     argv = []
     for element in intent["argv"]:
         whole = _FIELD.fullmatch(element)
@@ -271,7 +281,14 @@ def discover(
                 state = (
                     "new" if have is None else "same" if have == record else "differs"
                 )
-                rows.append({"key": record["key"], "state": state, "from": dist, "record": record})
+                rows.append(
+                    {
+                        "key": record["key"],
+                        "state": state,
+                        "from": dist,
+                        "record": record,
+                    }
+                )
         except (OSError, ValueError, AttributeError, WhenthenError) as e:
             rows.append({"key": None, "state": "error", "from": dist, "error": str(e)})
     return rows
