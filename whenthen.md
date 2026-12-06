@@ -1,4 +1,4 @@
-> built 2026-12-06 12:51 UTC from 851f004 (main) · whenthen 0.0.21. Details: build_info.json
+> built 2026-12-06 12:54 UTC from c468078 (main) · whenthen 0.0.22. Details: build_info.json
 
 # index.html.md
 
@@ -277,12 +277,13 @@ True
 
 ### Functions
 
-| [`build`](_autosummary/whenthen.agents.html.md#whenthen.agents.build)(prompt, \*[, runner, tools, ...])           | `(argv, marker)`: the command for a prompt, and what to put under `task["agent"]`.               |
-|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
-| [`claude_argv`](_autosummary/whenthen.agents.html.md#whenthen.agents.claude_argv)(prompt, \*[, tools, budget_usd, ...]) | The `claude -p` command for `prompt`: JSON output, deny-by-default, an allowlist and a cap.      |
-| [`read_result`](_autosummary/whenthen.agents.html.md#whenthen.agents.read_result)(text)                                 | The result object a run printed: its message (cut), cost, turns, and how it ended.               |
-| [`read_run`](_autosummary/whenthen.agents.html.md#whenthen.agents.read_run)(task, log_text)                          | The result of a finished agent run, read from its log; `None` for a task that is not an agent's. |
-| [`split_tools`](_autosummary/whenthen.agents.html.md#whenthen.agents.split_tools)(text)                                 | `Read,Bash(git log:*, x)` -> `['Read', 'Bash(git log:*, x)']`: commas inside parentheses stay.   |
+| [`build`](_autosummary/whenthen.agents.html.md#whenthen.agents.build)(prompt, \*[, runner, tools, ...])           | `(argv, marker)`: the command for a prompt, and what to put under `task["agent"]`.                            |
+|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
+| [`claude_argv`](_autosummary/whenthen.agents.html.md#whenthen.agents.claude_argv)(prompt, \*[, tools, budget_usd, ...]) | The `claude -p` command for `prompt`: JSON output, deny-by-default, an allowlist and a cap.                   |
+| [`current`](_autosummary/whenthen.agents.html.md#whenthen.agents.current)(task)                                     | The task with its command rebuilt to today's safe defaults (a task that is not an agent's is returned as is). |
+| [`read_result`](_autosummary/whenthen.agents.html.md#whenthen.agents.read_result)(text)                                 | The result object a run printed: its message (cut), cost, turns, and how it ended.                            |
+| [`read_run`](_autosummary/whenthen.agents.html.md#whenthen.agents.read_run)(task, log_text)                          | The result of a finished agent run, read from its log; `None` for a task that is not an agent's.              |
+| [`split_tools`](_autosummary/whenthen.agents.html.md#whenthen.agents.split_tools)(text)                                 | `Read,Bash(git log:*, x)` -> `['Read', 'Bash(git log:*, x)']`: commas inside parentheses stay.                |
 
 ### Classes
 
@@ -346,6 +347,16 @@ The `claude -p` command for `prompt`: JSON output, deny-by-default, an allowlist
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.agents.current(task)
+
+The task with its command rebuilt to today’s safe defaults (a task that is not an agent’s is returned as is).
+
+The prompt, tools, spend cap and model are read back from the command stored when the job
+was added, so a fix to the defaults reaches jobs added before it. The program’s path is kept.
+
+* **Return type:**
+  [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)
 
 ### whenthen.agents.read_result(text)
 
@@ -3381,18 +3392,18 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 12:51 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/851f0041e98c8aa750209bc16b728e93918c9a45"><code>851f004</code></a> on branch <code>main</code>, for **whenthen 0.0.21** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 12:54 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/c4680786a0c25efd6a58e2e353192068a309a09b"><code>c468078</code></a> on branch <code>main</code>, for **whenthen 0.0.22** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.21) is behind the latest release on PyPI (0.0.22): `pip install whenthen` gives newer code than these docs describe.
+- The documented version (0.0.22) is behind the latest release on PyPI (0.0.23): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/851f0041e98c8aa750209bc16b728e93918c9a45"><code>851f0041e98c8aa750209bc16b728e93918c9a45</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/c4680786a0c25efd6a58e2e353192068a309a09b"><code>c4680786a0c25efd6a58e2e353192068a309a09b</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3403,9 +3414,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47651477293">47651477293</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47651781496">47651781496</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>851f0041e98c8aa750209bc16b728e93918c9a45</code> (in the history of the built commit) |
+| Event commit | <code>c4680786a0c25efd6a58e2e353192068a309a09b</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3430,13 +3441,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.22/">0.0.22</a>, newer than the documented version (0.0.21).
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.23/">0.0.23</a>, newer than the documented version (0.0.22).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 851f0041e98c8aa750209bc16b728e93918c9a45
+git checkout c4680786a0c25efd6a58e2e353192068a309a09b
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
