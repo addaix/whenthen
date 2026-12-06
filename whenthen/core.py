@@ -1165,7 +1165,8 @@ def fire(
         with (
             _stoppable(),
             file_lock(
-                lock_path(root, f"job.{name}"), wait=REPLACE_WAIT_S if replacing else 0.0
+                lock_path(root, f"job.{name}"),
+                wait=REPLACE_WAIT_S if replacing else 0.0,
             ) as free,
         ):
             if not free and job["policy"].get("overlap", "skip") != "allow":
