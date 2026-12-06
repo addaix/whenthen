@@ -47,7 +47,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from . import triggers
+from . import guards, triggers
 from .errors import WhenthenError
 from .store import (
     JsonFiles,
@@ -255,6 +255,7 @@ def make_job(
     delay_s: float | None = None,
     on_failure_streak: int | None = None,
     owner_repo: str | None = None,
+    subscription_only: bool | None = None,
     source: str | None = None,
     quote: str | None = None,
     intent: str | None = None,
@@ -269,7 +270,10 @@ def make_job(
     on the same tick do not all start in the same second. ``on_failure_streak`` is
     how many failed runs in a row get the job reported (``None``: the installation's
     number; ``0``: never), and ``owner_repo`` (``owner/name``) is the repository the
-    job belongs to, for a report that goes to one (:mod:`whenthen.alerts`). ``source``
+    job belongs to, for a report that goes to one (:mod:`whenthen.alerts`).
+    ``subscription_only`` refuses to start an agent run while an API-key route exists
+    (:mod:`whenthen.guards`); ``None`` turns it on when the program is ``claude``.
+    ``source``
     and ``quote`` record who asked and in which words.
     """
     now = now or utcnow()
@@ -314,6 +318,7 @@ def make_job(
             "delay_s": delay_s,
             "on_failure_streak": on_failure_streak,
             "owner_repo": owner_repo,
+            "subscription_only": subscription_only,
         },
         "paused": False,
         "created_at": iso(now),
@@ -933,6 +938,9 @@ def fire(
                     exit_code=None,
                     detail=f"could not read the environment file: {getattr(e, 'strerror', None) or e}",
                 )
+            reason, env = guards.refusal(job, env)
+            if reason:
+                return finish("error", exit_code=None, detail=reason)
             delay = job["policy"].get("delay_s")
             if delay and source == "tick":
                 # Holding the job's lock, so the wait counts as the run for the overlap rule.

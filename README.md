@@ -107,6 +107,16 @@ A job record and the JSON these commands print hold the machine's name, absolute
 
 With an editable install the clock runs `python -m whenthen tick` from the working tree, so a half-edited checkout stops every job on the machine until it is whole again. Two ways to avoid it: change whenthen in a git worktree, never in the checkout the clock runs from; or run `whenthen clock install --pin`, which makes the clock run a copy of the package kept under the data root. The copy changes only when `whenthen clock install --pin` is run again, and `whenthen clock status` shows it as `pinned`. A plain `whenthen clock install` goes back to the installed code.
 
+## Agents on a subscription, never on an API key
+
+A job that runs `claude -p` unwatched is billed per token if an API-key route is reachable: Claude Code tries it before the subscription login. A job whose program is `claude` (or any job added with `--subscription-only true`) therefore refuses to start, and records a failed run with the reason, while any of these exists:
+
+- a route variable in the job's environment: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_USE_BEDROCK`, `_VERTEX`, `_FOUNDRY`, or any `ANTHROPIC_*`, `CLAUDE_CODE_USE_*` or `*_API_KEY` name;
+- `apiKeyHelper`, or such a variable under `env`, in the user, managed or project settings, or a stored console key (`primaryApiKey`) in `~/.claude.json`;
+- a login that `claude auth status --json`, run under the job's own environment, does not show as the subscription (`claude.ai` with a `subscriptionType`, or `oauth_token` from `CLAUDE_CODE_OAUTH_TOKEN`).
+
+The task also gets an allowlisted environment (`whenthen.guards.ALLOWED_ENV`): a variable not named there never reaches it. `--subscription-only false` turns the guard off for one job. A script that runs `claude` is not detected: add that job with `--subscription-only true`.
+
 ## The vocabulary
 
 Name a request once, use it by name afterwards:

@@ -264,6 +264,18 @@ def _check_call_where_it_runs(ref: str, task: dict) -> None:
         )
 
 
+def _truth(value: bool | str | None, *, what: str) -> bool | None:
+    """``True``/``False`` from a bool or from the text a command line gives (``false``, ``no``, ``0``...)."""
+    if value is None or isinstance(value, bool):
+        return value
+    lowered = str(value).strip().lower()
+    if lowered in ("true", "yes", "on", "1"):
+        return True
+    if lowered in ("false", "no", "off", "0"):
+        return False
+    raise core.JobError(f"{what} is true or false; got {value!r}")
+
+
 def add(
     name: str,
     *,
@@ -291,6 +303,7 @@ def add(
     overlap: str = "skip",
     on_failure_streak: int | None = None,
     owner_repo: str | None = None,
+    subscription_only: str | None = None,
     source: str | None = None,
     quote: str | None = None,
     replace: bool = False,
@@ -318,7 +331,9 @@ def add(
     ``on_failure_streak`` is how many failed runs in a row get this job reported by
     the ``on-failure`` command (default: that command's own number; 0: never), and
     ``owner_repo`` (``owner/name``) the repository the job belongs to, which a report
-    that opens an issue uses. ``source`` and ``quote`` record who asked, and in which
+    that opens an issue uses. ``subscription_only`` refuses to start the job while an
+    API-key route is reachable (on by default when the program is ``claude``; pass
+    false to turn it off). ``source`` and ``quote`` record who asked, and in which
     words.
     """
     now = _now()
@@ -356,6 +371,7 @@ def add(
         delay_s=triggers.parse_duration(delay).total_seconds() if delay else None,
         on_failure_streak=on_failure_streak,
         owner_repo=owner_repo,
+        subscription_only=_truth(subscription_only, what="subscription_only"),
         source=source,
         quote=quote,
         intent=intent,
