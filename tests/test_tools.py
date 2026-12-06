@@ -922,3 +922,44 @@ def test_log_shows_the_newest_run_that_has_a_log(root, clock):
         "was not run" in line
         for line in tools.status(root=root, clock=clock)["problems"]
     )
+
+
+def test_a_pinned_clock_runs_a_copy_the_tree_cannot_break(tmp_path):
+    data = str(tmp_path / "wt")
+    copy = clock_module.pin_package(data)
+    assert clock_module.pin_package(data) == copy  # the same code: one copy
+    done = subprocess.run(
+        [sys.executable, "-c", "import whenthen; print(whenthen.__file__)"],
+        env={"PYTHONPATH": copy}, cwd=tmp_path, capture_output=True, text=True,
+    )  # fmt: skip
+    assert done.stdout.strip().startswith(copy), done
+
+
+def test_a_pinned_cron_line_names_the_copy_and_status_does_not_call_it_stale(tmp_path):
+    data = str(tmp_path / "wt")
+    cron = FakeCrontab(python="/py", root=data, pythonpath=clock_module.pin_package(data))
+    assert "PYTHONPATH=" in cron.install()["line"]
+    fresh = FakeCrontab(cron.text, python="/py", root=data)  # an install without --pin
+    status = fresh.status()
+    assert status["pinned"] == cron.pythonpath and "note" not in status
+    assert "PYTHONPATH" not in fresh.install()["line"]  # which unpins it
+
+
+def test_a_pinned_launchd_agent_sets_pythonpath(tmp_path):
+    data = str(tmp_path / "wt")
+    copy = clock_module.pin_package(data)
+    clock = FakeLaunchd(
+        python="/py", root=data, agents_dir=tmp_path / "agents", pythonpath=copy
+    )
+    clock.install()
+    agent = plistlib.loads(clock.path.read_bytes())
+    assert agent["EnvironmentVariables"]["PYTHONPATH"] == copy
+    plain = FakeLaunchd(
+        python="/py", root=data, agents_dir=tmp_path / "agents", loaded=True
+    )
+    assert plain.status()["pinned"] == copy and "note" not in plain.status()
+
+
+def test_pin_goes_with_install_only(root, clock):
+    with pytest.raises(core.JobError):
+        tools.clock("status", pin=True, root=root, clock=clock)

@@ -58,6 +58,12 @@ DFLT_AGENTS_DIR = "~/Library/LaunchAgents"
 #: How often a clock runs the tick.
 TICK_SECONDS = 60
 
+#: The variable that puts a folder ahead of the installed packages on the import path.
+PYTHONPATH_ENV = "PYTHONPATH"
+
+#: The folder, under the data root, that holds the copies of the package a pinned clock runs.
+PINNED_FOLDER = "pinned"
+
 #: How long to wait for launchd to let go of an agent before loading its new file.
 UNLOAD_WAIT_S = 5.0
 
@@ -74,19 +80,26 @@ class ClockError(WhenthenError, RuntimeError):
 
 
 def tick_spec(
-    *, python: str | None = None, root: str | os.PathLike | None = None
+    *,
+    python: str | None = None,
+    root: str | os.PathLike | None = None,
+    pythonpath: str | os.PathLike | None = None,
 ) -> dict:
     """What a clock must run each minute, in parts: ``argv``, ``env`` and the ``log`` path.
 
     A crontab line joins them into one shell command; a launchd agent or a systemd
     unit takes them separately. The tick's standard output is to be discarded (what
     ran is in the run records, and the tick leaves a heartbeat); only its standard
-    error, a crash, belongs in the log.
+    error, a crash, belongs in the log. ``pythonpath`` (see :func:`pin_package`) makes
+    the tick import whenthen from that folder, ahead of an editable install.
     """
     pinned = root or os.environ.get(DATA_DIR_ENV)
     spec = {
         "argv": [python or sys.executable, "-m", "whenthen", "tick"],
-        "env": {DATA_DIR_ENV: str(pinned)} if pinned else {},
+        "env": {
+            **({DATA_DIR_ENV: str(pinned)} if pinned else {}),
+            **({PYTHONPATH_ENV: str(pythonpath)} if pythonpath else {}),
+        },
         "log": str(clock_log_path(root)),
     }
     for text in (*spec["argv"], *spec["env"].values(), spec["log"]):
@@ -97,15 +110,65 @@ def tick_spec(
     return spec
 
 
+def pinned_dir(root: str | os.PathLike | None = None) -> Path:
+    """The folder under the data root that holds the pinned copies of the package."""
+    return data_dir(root) / PINNED_FOLDER
+
+
+def pin_package(root: str | os.PathLike | None = None) -> str:
+    """Copy the running package under the data root; return the folder to put on ``PYTHONPATH``.
+
+    A clock that runs the tick from an editable install runs whatever the working tree
+    holds, so an edit in progress stops every job. A clock pinned to the copy this
+    makes never sees the tree again: it changes only when ``whenthen clock install
+    --pin`` is run again. The folder is named by a digest of the package's files, so
+    pinning the same code twice makes one copy, and other copies are removed.
+    """
+    source = Path(__file__).resolve().parent
+    files = sorted(
+        p for p in source.rglob("*") if p.is_file() and "__pycache__" not in p.parts
+    )
+    digest = hashlib.sha256()
+    for path in files:
+        digest.update(str(path.relative_to(source)).encode("utf-8"))
+        digest.update(path.read_bytes())
+    target = pinned_dir(root) / digest.hexdigest()[:12]
+    if not (target / source.name).is_dir():
+        staging = target.with_name(f"{target.name}.{os.getpid()}.part")
+        shutil.rmtree(staging, ignore_errors=True)
+        shutil.copytree(
+            source, staging / source.name, ignore=shutil.ignore_patterns("__pycache__")
+        )
+        try:
+            staging.rename(target)
+        except OSError:  # another install made the same copy first
+            shutil.rmtree(staging, ignore_errors=True)
+    for other in pinned_dir(root).iterdir():
+        if other != target:
+            shutil.rmtree(other, ignore_errors=True)
+    return str(target)
+
+
+def installed_pin(env: dict | None, root: str | os.PathLike | None = None) -> str | None:
+    """The pinned folder an installed clock's environment names, when it is one of ours."""
+    found = (env or {}).get(PYTHONPATH_ENV)
+    if found and Path(found).parent == pinned_dir(root):
+        return found
+    return None
+
+
 def tick_command(
-    *, python: str | None = None, root: str | os.PathLike | None = None
+    *,
+    python: str | None = None,
+    root: str | os.PathLike | None = None,
+    pythonpath: str | os.PathLike | None = None,
 ) -> str:
     """The shell command the cron clock runs each minute.
 
     >>> print(tick_command(python='/usr/bin/python3', root='/data/wt'))
     WHENTHEN_DATA_DIR=/data/wt /usr/bin/python3 -m whenthen tick > /dev/null 2>> /data/wt/clock.log
     """
-    spec = tick_spec(python=python, root=root)
+    spec = tick_spec(python=python, root=root, pythonpath=pythonpath)
     prefix = "".join(
         f"{name}={shlex.quote(value)} " for name, value in spec["env"].items()
     )
@@ -132,13 +195,31 @@ def marker_for(root: str | os.PathLike | None = None) -> str:
 
 
 def cron_line(
-    *, python: str | None = None, root: str | os.PathLike | None = None
+    *,
+    python: str | None = None,
+    root: str | os.PathLike | None = None,
+    pythonpath: str | os.PathLike | None = None,
 ) -> str:
     """whenthen's crontab line: every minute, the tick command, the marker.
 
     cron turns an unescaped ``%`` into a newline, so each one is escaped.
     """
-    return f"* * * * * {tick_command(python=python, root=root).replace('%', chr(92) + '%')} {marker_for(root)}"
+    return f"* * * * * {tick_command(python=python, root=root, pythonpath=pythonpath).replace('%', chr(92) + '%')} {marker_for(root)}"
+
+
+def _line_env(line: str) -> dict[str, str]:
+    """The ``NAME=value`` words that lead a crontab line's command."""
+    try:
+        words = shlex.split(line.partition("* * * * *")[2])
+    except ValueError:
+        return {}
+    found = {}
+    for word in words:
+        name, equals, value = word.partition("=")
+        if not equals or not name.isidentifier():
+            break
+        found[name] = value
+    return found
 
 
 def _lines(crontab: str) -> list[str]:
@@ -189,10 +270,15 @@ class CronClock:
     name = "cron"
 
     def __init__(
-        self, *, python: str | None = None, root: str | os.PathLike | None = None
+        self,
+        *,
+        python: str | None = None,
+        root: str | os.PathLike | None = None,
+        pythonpath: str | os.PathLike | None = None,
     ):
         self.python = python or sys.executable
         self.root = root
+        self.pythonpath = pythonpath
         self.marker = marker_for(root)
 
     # The two methods below are the whole contact with the OS; a test replaces them.
@@ -221,9 +307,11 @@ class CronClock:
         ):
             raise ClockError(f"could not write the crontab: {done.stderr.strip()}")
 
-    def line(self) -> str:
-        """The line this clock would install."""
-        return cron_line(python=self.python, root=self.root)
+    def line(self, *, pythonpath: str | os.PathLike | None = None) -> str:
+        """The line this clock would install (``pythonpath``: the pinned copy it runs)."""
+        return cron_line(
+            python=self.python, root=self.root, pythonpath=pythonpath or self.pythonpath
+        )
 
     def status(self) -> dict:
         """Whether the line is installed, and what it is."""
@@ -232,7 +320,10 @@ class CronClock:
         except ClockError as e:
             return {"clock": self.name, "installed": False, "problem": str(e)}
         status = {"clock": self.name, "installed": found is not None, "line": found}
-        if found is not None and found != self.line():
+        pin = installed_pin(_line_env(found), self.root) if found else None
+        if pin:
+            status["pinned"] = pin
+        if found is not None and found != self.line(pythonpath=pin):
             status["note"] = (
                 "the installed line differs from the one this environment would write; `whenthen clock install` refreshes it"
             )
@@ -277,7 +368,10 @@ def label_for(root: str | os.PathLike | None = None) -> str:
 
 
 def launchd_agent(
-    *, python: str | None = None, root: str | os.PathLike | None = None
+    *,
+    python: str | None = None,
+    root: str | os.PathLike | None = None,
+    pythonpath: str | os.PathLike | None = None,
 ) -> dict:
     """whenthen's launchd agent as the dict its file holds: the tick, on every minute.
 
@@ -298,7 +392,7 @@ def launchd_agent(
     >>> agent['ProcessType']
     'Interactive'
     """
-    spec = tick_spec(python=python, root=root)
+    spec = tick_spec(python=python, root=root, pythonpath=pythonpath)
     agent = {
         "Label": label_for(root),
         "ProgramArguments": spec["argv"],
@@ -329,9 +423,11 @@ class LaunchdClock:
         python: str | None = None,
         root: str | os.PathLike | None = None,
         agents_dir: str | os.PathLike | None = None,
+        pythonpath: str | os.PathLike | None = None,
     ):
         self.python = python or sys.executable
         self.root = root
+        self.pythonpath = pythonpath
         self.label = label_for(root)
         self.path = (
             Path(agents_dir or DFLT_AGENTS_DIR).expanduser() / f"{self.label}.plist"
@@ -351,9 +447,11 @@ class LaunchdClock:
     def _domain(self) -> str:
         return f"gui/{os.getuid()}"
 
-    def agent(self) -> dict:
-        """The agent this clock would install."""
-        return launchd_agent(python=self.python, root=self.root)
+    def agent(self, *, pythonpath: str | os.PathLike | None = None) -> dict:
+        """The agent this clock would install (``pythonpath``: the pinned copy it runs)."""
+        return launchd_agent(
+            python=self.python, root=self.root, pythonpath=pythonpath or self.pythonpath
+        )
 
     def _on_disk(self) -> dict | None:
         """What the agent file holds now (``None``: no file, or not a readable one)."""
@@ -361,6 +459,10 @@ class LaunchdClock:
             return plistlib.loads(self.path.read_bytes())
         except Exception:  # a hand-edited file can fail in the XML parser's own ways
             return None
+
+    def _pin(self) -> str | None:
+        """The pinned copy the installed agent runs, if it runs one."""
+        return installed_pin((self._on_disk() or {}).get("EnvironmentVariables"), self.root)
 
     def _loaded(self) -> bool:
         return self.launchctl("print", self.target).returncode == 0
@@ -383,6 +485,8 @@ class LaunchdClock:
             "installed": loaded,
             "unit": str(self.path) if has_file else None,
         }
+        if self._pin():
+            status["pinned"] = self._pin()
         if has_file and not loaded:
             status["problem"] = (
                 "the agent file is there but launchd has not loaded it: `whenthen clock install` loads it"
@@ -391,7 +495,7 @@ class LaunchdClock:
             status["note"] = (
                 "launchd has the agent loaded but its file is gone, so it stops at the next logout; `whenthen clock install` writes it again"
             )
-        elif loaded and self._on_disk() != self.agent():
+        elif loaded and self._on_disk() != self.agent(pythonpath=self._pin()):
             status["note"] = (
                 "the installed agent differs from the one this environment would write; `whenthen clock install` replaces it, hand edits included"
             )
