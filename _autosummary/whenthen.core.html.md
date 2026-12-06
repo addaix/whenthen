@@ -39,6 +39,8 @@ that embeds the tick; default a detached process).
 | [`MAX_DELAY_SECONDS`](#whenthen.core.MAX_DELAY_SECONDS)   | The longest a job's start may be delayed after the tick finds it due.                                                                                         |
 | [`ANY_MACHINE`](#whenthen.core.ANY_MACHINE)         | the tick never skips it.                                                                                                                                      |
 | [`FAILED_STATUSES`](#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                                                                                          |
+| [`DFLT_RETRY_AFTER_S`](#whenthen.core.DFLT_RETRY_AFTER_S)  | Seconds between a failed attempt and its retry when the job gives no `retry_after`.                                                                           |
+| [`MAX_RETRIES`](#whenthen.core.MAX_RETRIES)         | The most retries a job can ask for.                                                                                                                           |
 | [`MAX_RESPAWNS`](#whenthen.core.MAX_RESPAWNS)        | A claimed occurrence whose run never started is started again at most this many times.                                                                        |
 
 ### Functions
@@ -97,6 +99,10 @@ hands a job almost nothing; these are the ones a program needs to find its home.
 
 Run records (and their logs) kept per job; older ones are dropped after each run.
 
+### whenthen.core.DFLT_RETRY_AFTER_S *= 60*
+
+Seconds between a failed attempt and its retry when the job gives no `retry_after`.
+
 ### whenthen.core.FAILED_STATUSES *= ('failed', 'timeout', 'error', 'interrupted')*
 
 Run statuses that mean the task did not do its work.
@@ -129,6 +135,10 @@ The longest a job’s start may be delayed after the tick finds it due.
 ### whenthen.core.MAX_RESPAWNS *= 3*
 
 A claimed occurrence whose run never started is started again at most this many times.
+
+### whenthen.core.MAX_RETRIES *= 10*
+
+The most retries a job can ask for.
 
 ### whenthen.core.STALE_CLOCK_SECONDS *= 180*
 
@@ -192,9 +202,12 @@ The SHA-256 of a file’s bytes, as hex.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### whenthen.core.fire(name, , occurrence=None, scheduled_for=None, source='manual', coalesced=False, root=None, now=None, keep_runs=200)
+### whenthen.core.fire(name, , occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, root=None, now=None, keep_runs=200)
 
 Run job `name` once, for one occurrence, and return the run record.
+
+`attempt` above 1 is the tick starting a retry of an occurrence whose run record
+says `retrying`; it is the only way a key already recorded runs again.
 
 `occurrence` is the key that makes the run happen at most once: the tick passes
 the scheduled instant, an event source passes the event’s id (any non-empty
@@ -241,7 +254,7 @@ Job definitions by name.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
-### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
+### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, retry=None, retry_after_s=None, no_retry_on=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
 
 A checked job record, not yet stored.
 
@@ -255,7 +268,9 @@ number; `0`: never), and `owner_repo` (`owner/name`) is the repository the
 job belongs to, for a report that goes to one ([`whenthen.alerts`](whenthen.alerts.html.md#module-whenthen.alerts)).
 `subscription_only` refuses to start an agent run while an API-key route exists
 ([`whenthen.guards`](whenthen.guards.html.md#module-whenthen.guards)); `None` turns it on when the program is `claude`.
-`machine` is the machine whose tick runs the job (default: this one; `*` for
+`retry` is how many more attempts a failed run gets within the same occurrence,
+`retry_after_s` the wait before each, and `no_retry_on` the exit codes that mean
+a retry will not help. `machine` is the machine whose tick runs the job (default: this one; `*` for
 whichever machine ticks, which is what a root that only one machine uses needs
 when its host name may change). `confirmed_by` is who saw the command and said yes,
 and `review` the reasons it was marked ([`whenthen.risk`](whenthen.risk.html.md#module-whenthen.risk)). `source` and

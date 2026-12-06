@@ -1,4 +1,4 @@
-> built 2026-12-06 11:10 UTC from 7a5dcc2 (main) · whenthen 0.0.14. Details: build_info.json
+> built 2026-12-06 11:13 UTC from 7ead1c6 (main) · whenthen 0.0.15. Details: build_info.json
 
 # index.html.md
 
@@ -75,6 +75,8 @@ A job runs the script it was added with and no other: the script’s hash is sto
 A rule whenthen cannot honour exactly is refused with the reason, not approximated. “At 9 and again at 17 on Fridays” is two jobs. On the days clocks change, a daily job runs once and an hourly one runs every hour.
 
 A job added with `--on-event` waits for a program that already knows the moment: a build script, a git hook, a shortcut on a phone. That program calls `whenthen fire <job> --occurrence <id>`, with an id unique to the event; the same id never runs twice.
+
+Retries: `--retry 3 --retry-after 10m` gives a failed run up to three more attempts within the same occurrence (the run record keeps each attempt, and `status` shows `retrying` until the last one), and `--no-retry-on 2,3` lists exit codes that mean a retry will not help. A retry is started by the tick, so it survives a reboot or a sleep; a newer occurrence ends the retries of an older one. One occurrence counts as one failure in a streak, however many attempts it took.
 
 Policy: `--timeout 30m` stops a long run and everything it started; `--grace 1h` skips an occurrence that would start later than that (default: run it once, however late); `--overlap allow` lets a run start while the previous one is going (default: skip and record it); `--delay 20s` makes each run wait that long before it starts, so that several jobs due in the same minute do not all start in the same second.
 
@@ -928,6 +930,8 @@ that embeds the tick; default a detached process).
 | [`MAX_DELAY_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_DELAY_SECONDS)   | The longest a job's start may be delayed after the tick finds it due.                                                                                         |
 | [`ANY_MACHINE`](_autosummary/whenthen.core.html.md#whenthen.core.ANY_MACHINE)         | the tick never skips it.                                                                                                                                      |
 | [`FAILED_STATUSES`](_autosummary/whenthen.core.html.md#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                                                                                          |
+| [`DFLT_RETRY_AFTER_S`](_autosummary/whenthen.core.html.md#whenthen.core.DFLT_RETRY_AFTER_S)  | Seconds between a failed attempt and its retry when the job gives no `retry_after`.                                                                           |
+| [`MAX_RETRIES`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_RETRIES)         | The most retries a job can ask for.                                                                                                                           |
 | [`MAX_RESPAWNS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_RESPAWNS)        | A claimed occurrence whose run never started is started again at most this many times.                                                                        |
 
 ### Functions
@@ -986,6 +990,10 @@ hands a job almost nothing; these are the ones a program needs to find its home.
 
 Run records (and their logs) kept per job; older ones are dropped after each run.
 
+### whenthen.core.DFLT_RETRY_AFTER_S *= 60*
+
+Seconds between a failed attempt and its retry when the job gives no `retry_after`.
+
 ### whenthen.core.FAILED_STATUSES *= ('failed', 'timeout', 'error', 'interrupted')*
 
 Run statuses that mean the task did not do its work.
@@ -1018,6 +1026,10 @@ The longest a job’s start may be delayed after the tick finds it due.
 ### whenthen.core.MAX_RESPAWNS *= 3*
 
 A claimed occurrence whose run never started is started again at most this many times.
+
+### whenthen.core.MAX_RETRIES *= 10*
+
+The most retries a job can ask for.
 
 ### whenthen.core.STALE_CLOCK_SECONDS *= 180*
 
@@ -1081,9 +1093,12 @@ The SHA-256 of a file’s bytes, as hex.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### whenthen.core.fire(name, , occurrence=None, scheduled_for=None, source='manual', coalesced=False, root=None, now=None, keep_runs=200)
+### whenthen.core.fire(name, , occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, root=None, now=None, keep_runs=200)
 
 Run job `name` once, for one occurrence, and return the run record.
+
+`attempt` above 1 is the tick starting a retry of an occurrence whose run record
+says `retrying`; it is the only way a key already recorded runs again.
 
 `occurrence` is the key that makes the run happen at most once: the tick passes
 the scheduled instant, an event source passes the event’s id (any non-empty
@@ -1130,7 +1145,7 @@ Job definitions by name.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
-### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
+### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, retry=None, retry_after_s=None, no_retry_on=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
 
 A checked job record, not yet stored.
 
@@ -1144,7 +1159,9 @@ number; `0`: never), and `owner_repo` (`owner/name`) is the repository the
 job belongs to, for a report that goes to one ([`whenthen.alerts`](_autosummary/whenthen.alerts.html.md#module-whenthen.alerts)).
 `subscription_only` refuses to start an agent run while an API-key route exists
 ([`whenthen.guards`](_autosummary/whenthen.guards.html.md#module-whenthen.guards)); `None` turns it on when the program is `claude`.
-`machine` is the machine whose tick runs the job (default: this one; `*` for
+`retry` is how many more attempts a failed run gets within the same occurrence,
+`retry_after_s` the wait before each, and `no_retry_on` the exit codes that mean
+a retry will not help. `machine` is the machine whose tick runs the job (default: this one; `*` for
 whichever machine ticks, which is what a root that only one machine uses needs
 when its host name may change). `confirmed_by` is who saw the command and said yes,
 and `review` the reasons it was marked ([`whenthen.risk`](_autosummary/whenthen.risk.html.md#module-whenthen.risk)). `source` and
@@ -1722,7 +1739,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 What was asked cannot be done; the message says why and what to do.
 
-### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
+### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -1752,7 +1769,10 @@ the `on-failure` command (default: that command’s own number; 0: never), and
 that opens an issue uses. `subscription_only` refuses to start the job while an
 API-key route is reachable (on by default when the program is `claude`; pass
 false to turn it off). `machine` is the machine whose tick runs the job (default:
-this one; `*`: whichever machine ticks). A command that deletes, publishes, sends,
+this one; `*`: whichever machine ticks). `retry` N gives a failed run N more
+attempts within the same occurrence, `retry_after` (default 1m) apart, and
+`no_retry_on` (`2,3`) lists exit codes that mean a retry will not help; the
+run record keeps every attempt. A command that deletes, publishes, sends,
 spends or runs elsewhere, a stored script and an agent run are *marked*
 ([`whenthen.risk`](_autosummary/whenthen.risk.html.md#module-whenthen.risk)): `add` refuses them unless `confirmed_by` names who saw
 the exact command and agreed, and `dry_run` reports the mark (`review`) so that
@@ -1762,12 +1782,13 @@ words.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### whenthen.fire(name, , occurrence=None, scheduled_for=None, source='manual', coalesced=False, root=None)
+### whenthen.fire(name, , occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, root=None)
 
 Run a job for one occurrence. The entry point for the tick and for outside events.
 
 `occurrence` is a key that makes the run happen at most once: fire the same key
-twice and the second call does nothing.
+twice and the second call does nothing. `attempt` above 1 is the tick starting
+a retry (see `add --retry`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -2340,7 +2361,7 @@ Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 A verb’s result that also says how a command line should exit (`exit_status`).
 
-### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
+### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -2370,7 +2391,10 @@ the `on-failure` command (default: that command’s own number; 0: never), and
 that opens an issue uses. `subscription_only` refuses to start the job while an
 API-key route is reachable (on by default when the program is `claude`; pass
 false to turn it off). `machine` is the machine whose tick runs the job (default:
-this one; `*`: whichever machine ticks). A command that deletes, publishes, sends,
+this one; `*`: whichever machine ticks). `retry` N gives a failed run N more
+attempts within the same occurrence, `retry_after` (default 1m) apart, and
+`no_retry_on` (`2,3`) lists exit codes that mean a retry will not help; the
+run record keeps every attempt. A command that deletes, publishes, sends,
 spends or runs elsewhere, a stored script and an agent run are *marked*
 ([`whenthen.risk`](_autosummary/whenthen.risk.html.md#module-whenthen.risk)): `add` refuses them unless `confirmed_by` names who saw
 the exact command and agreed, and `dry_run` reports the mark (`review`) so that
@@ -2404,12 +2428,13 @@ install) cannot stop every job; `whenthen clock install --pin` again refreshes t
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### whenthen.tools.fire(name, , occurrence=None, scheduled_for=None, source='manual', coalesced=False, root=None)
+### whenthen.tools.fire(name, , occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, root=None)
 
 Run a job for one occurrence. The entry point for the tick and for outside events.
 
 `occurrence` is a key that makes the run happen at most once: fire the same key
-twice and the second call does nothing.
+twice and the second call does nothing. `attempt` above 1 is the tick starting
+a retry (see `add --retry`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -3157,18 +3182,16 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 11:10 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/7a5dcc22aa3f1e34058573db5426bd7848b5a4f6"><code>7a5dcc2</code></a> on branch <code>main</code>, for **whenthen 0.0.14** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 11:13 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/7ead1c6c778f2596f668c707a38928ce8bff6549"><code>7ead1c6</code></a> on branch <code>main</code>, for **whenthen 0.0.15** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.14) is behind the latest release on PyPI (0.0.15): `pip install whenthen` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/7a5dcc22aa3f1e34058573db5426bd7848b5a4f6"><code>7a5dcc22aa3f1e34058573db5426bd7848b5a4f6</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/7ead1c6c778f2596f668c707a38928ce8bff6549"><code>7ead1c6c778f2596f668c707a38928ce8bff6549</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3179,9 +3202,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47642289151">47642289151</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47642530341">47642530341</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>7a5dcc22aa3f1e34058573db5426bd7848b5a4f6</code> (in the history of the built commit) |
+| Event commit | <code>7ead1c6c778f2596f668c707a38928ce8bff6549</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3206,13 +3229,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.15/">0.0.15</a>, newer than the documented version (0.0.14).
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.15/">0.0.15</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 7a5dcc22aa3f1e34058573db5426bd7848b5a4f6
+git checkout 7ead1c6c778f2596f668c707a38928ce8bff6549
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
