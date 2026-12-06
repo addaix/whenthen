@@ -911,7 +911,14 @@ def tail(path: Path, *, limit: int = 4096) -> str:
 
 
 def _stop_previous(name: str, *, root) -> None:
-    """Ask the run of ``name`` that is going on to end (SIGTERM: it stops its task and says so)."""
+    """Ask the run of ``name`` that is going on to end (SIGTERM: it stops its task and says so).
+
+    Only while someone holds the job's lock: a ``started`` record left by a run that died
+    (a reboot, a kill) names a pid that may by now be any process of the user's.
+    """
+    with file_lock(lock_path(root, f"job.{name}")) as free:
+        if free:
+            return
     previous = running(name, root=root, not_pid=os.getpid())
     if previous:
         try:
