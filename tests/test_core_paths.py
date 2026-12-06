@@ -1,0 +1,193 @@
+"""Paths of the scheduler core that only fail when something is off: damaged files, signals, a taken lock."""
+
+import os
+import signal
+import socket
+import sys
+import threading
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from whenthen import core, triggers
+from whenthen.store import file_lock, lock_path
+
+T0 = datetime(2026, 12, 7, tzinfo=timezone.utc)
+
+
+def _job(root, name="j", argv=None, **kw):
+    task = core.command_task(argv or [sys.executable, "-c", "pass"])
+    core.put_job(core.make_job(name, trigger=triggers.build(now=T0, every="1h"), task=task, now=T0, **kw), root=root)
+    return name
+
+
+def test_alive_is_false_for_what_is_not_a_pid_and_true_for_this_process():
+    assert not core._alive(None) and not core._alive(0) and not core._alive("12") and not core._alive(-3)
+    assert core._alive(os.getpid())
+    assert not core._alive(2**22 + 999_999)
+
+
+def test_alive_counts_a_process_of_someone_else_as_alive(monkeypatch):
+    def denied(pid, sig):
+        raise PermissionError
+
+    monkeypatch.setattr(os, "kill", denied)
+    assert core._alive(1234)
+
+
+@pytest.mark.parametrize(
+    "argv, kw, match",
+    [
+        ([], {}, "empty"),
+        (["true"], {"env": {"A\nB": "x"}}, "cannot be stored"),
+        (["true"], {"env": {"A": "x\ny"}}, "cannot be stored"),
+        (["true"], {"env": {"A=B": "x"}}, "cannot be stored"),
+        (["true"], {"cwd": "/no/such/folder"}, "does not exist"),
+        (["true"], {"env_file": "/no/such/file"}, "does not exist"),
+        (["/no/such/program"], {}, "not an executable"),
+        (["no-such-program-anywhere"], {"env": {"PATH": "/nonexistent"}}, "not"),
+    ],
+)
+def test_a_command_task_that_cannot_run_is_refused_when_it_is_added(argv, kw, match):
+    with pytest.raises(core.JobError, match=match):
+        core.command_task(argv, **kw)
+
+
+def test_unreadable_run_files_are_skipped_not_fatal(root):
+    name = _job(root)
+    folder = core.runs_dir(name, root)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "broken.json").write_text("{not json")
+    assert core.running(name, root=root) is None
+    assert core.runs(name, root=root) == []
+    assert core._status_of(folder / "broken.json") is None
+    (folder / "list.json").write_text("[1, 2]")
+    assert core._status_of(folder / "list.json") is None
+    assert core._read_record(folder / "broken.json") is None
+    assert core._read_record(folder / "list.json") is None
+    assert core._read_record(folder / "absent.json") is None
+
+
+def test_a_script_that_cannot_be_read_is_reported(tmp_path):
+    gone = tmp_path / "gone.py"
+    assert "could not be read" in core._script_changed({"argv": [str(gone)], "script_sha256": "abc"})
+    assert core._script_changed({"argv": [str(gone)]}) is None
+    gone.write_text("print(1)")
+    assert "changed after" in core._script_changed({"argv": [str(gone)], "script_sha256": "abc"})
+
+
+def test_the_tick_does_nothing_while_another_tick_holds_its_lock(root):
+    _job(root)
+    with file_lock(lock_path(root, "tick")):
+        done = core.tick(root=root, now=T0 + timedelta(hours=2), spawn=lambda o, *, root: pytest.fail("fired"))
+    assert done["skipped"] == "another tick is running"
+
+
+def test_the_tick_spawns_fire_with_every_argument_the_occurrence_carries(root, monkeypatch):
+    seen = []
+    monkeypatch.setattr(core, "spawn_detached", lambda argv, *, root: seen.append(argv))
+    core._spawn_fire({"job": "j", "key": "k", "scheduled_for": "2026-12-07T01:00:00+00:00", "coalesced": True, "attempt": 3}, root=root)
+    (argv,) = seen
+    assert argv[-7:] == ["--source", "tick", "--scheduled-for", "2026-12-07T01:00:00+00:00", "--coalesced", "--attempt", "3"]
+    assert argv[argv.index("fire") + 1] == "j" and argv[argv.index("--occurrence") + 1] == "k"
+    assert "--coalesced" in argv and argv[argv.index("--attempt") + 1] == "3"
+    core._spawn_fire({"job": "j", "key": "k", "scheduled_for": None}, root=root)
+    assert "--coalesced" not in seen[-1] and "--attempt" not in seen[-1] and "--scheduled-for" not in seen[-1]
+
+
+def test_spawn_detached_points_the_child_at_the_data_root(root, tmp_path):
+    out = tmp_path / "out.txt"
+    core.spawn_detached([sys.executable, "-c", f"import os; open({str(out)!r}, 'w').write(os.environ['WHENTHEN_DATA_DIR'])"], root=root)
+    import time
+
+    for _ in range(100):
+        if out.exists() and out.read_text():
+            break
+        time.sleep(0.1)
+    assert out.read_text() == str(core.data_dir(root))
+
+
+def test_the_same_occurrence_run_twice_at_once_is_a_duplicate(root):
+    name = _job(root)
+    with file_lock(core.run_lock_path(root, name, "k")):
+        assert core.fire(name, occurrence="k", root=root)["status"] == "duplicate"
+    assert core.fire(name, occurrence="k", root=root)["status"] == "ok"
+    assert core.fire(name, occurrence="k", root=root)["status"] == "duplicate"
+    assert not core.run_lock_path(root, name, "k").exists()  # a lock does not outlive its run
+
+
+def test_a_retry_that_is_not_waiting_is_a_duplicate(root):
+    name = _job(root)
+    assert core.fire(name, occurrence="nope", attempt=2, root=root)["status"] == "duplicate"
+    core.fire(name, occurrence="done", root=root)
+    assert core.fire(name, occurrence="done", attempt=2, root=root)["status"] == "duplicate"
+
+
+def test_an_unexpected_failure_in_a_run_is_recorded_not_left_started(root, monkeypatch):
+    name = _job(root)
+
+    def boom(*a, **k):
+        raise RuntimeError("disk on fire")
+
+    monkeypatch.setattr(core, "run_command", boom)
+    record = core.fire(name, occurrence="k", root=root)
+    assert record["status"] == "error" and "disk on fire" in record["detail"]
+    assert core.runs(name, root=root)[0]["status"] == "error"
+
+
+def test_telling_whenthen_to_stop_ends_the_run_and_says_so(root, monkeypatch):
+    name = _job(root, argv=[sys.executable, "-c", "import time; time.sleep(30)"])
+    threading.Timer(1.0, os.kill, (os.getpid(), signal.SIGTERM)).start()
+    record = core.fire(name, occurrence="k", root=root)
+    assert record["status"] == "interrupted"
+    assert signal.getsignal(signal.SIGTERM) is not None  # the handler is put back
+
+
+def test_the_stop_handler_is_not_installed_off_the_main_thread():
+    result = []
+
+    def work():
+        with core._stoppable():
+            result.append("ran")
+
+    t = threading.Thread(target=work)
+    t.start()
+    t.join()
+    assert result == ["ran"]
+
+
+def test_stop_previous_ignores_a_run_that_is_already_gone(root, monkeypatch):
+    name = _job(root, overlap="replace")
+    monkeypatch.setattr(core, "running", lambda *a, **k: {"pid": 2**22 + 777_777})
+    code = "import sys; from whenthen import core; core._stop_previous(sys.argv[1], root=sys.argv[2])"
+    import subprocess
+
+    with file_lock(lock_path(root, f"job.{name}")):  # a run holds the job, but the pid it names is gone
+        monkeypatch.setattr(os, "kill", lambda pid, sig: (_ for _ in ()).throw(ProcessLookupError()))
+        # same process: the probe sees the lock taken by another descriptor
+        core._stop_previous(name, root=root)  # must not raise
+
+
+def test_the_local_host_name_is_only_asked_of_macos(monkeypatch):
+    core._local_host_name.cache_clear()
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert core._local_host_name() is None
+    core._local_host_name.cache_clear()
+    monkeypatch.setattr(sys, "platform", "darwin")
+
+    class Done:
+        returncode, stdout = 0, " Mac-Mini \n"
+
+    monkeypatch.setattr(core.subprocess, "run", lambda *a, **k: Done)
+    assert core._local_host_name() == "Mac-Mini"
+    core._local_host_name.cache_clear()
+    Done.returncode = 1
+    assert core._local_host_name() is None
+    core._local_host_name.cache_clear()
+
+    def missing(*a, **k):
+        raise FileNotFoundError
+
+    monkeypatch.setattr(core.subprocess, "run", missing)
+    assert core._local_host_name() is None
+    core._local_host_name.cache_clear()
