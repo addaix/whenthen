@@ -825,3 +825,33 @@ def test_retry_options_are_checked():
     ):  # fmt: skip
         with pytest.raises(core.JobError):
             core.make_job("x", trigger=when, task=task, now=NOW, **bad)
+
+
+def test_count_ends_a_job_after_that_many_runs(root, spawn_inline):
+    task = core.command_task([sys.executable, "-c", "pass"])
+    core.put_job(core.make_job("thrice", trigger=triggers.build(now=NOW, every="1h"), task=task, count=3, now=NOW), root=root)
+    for hours in range(1, 7):
+        core.tick(root=root, now=NOW + timedelta(hours=hours, seconds=5), spawn=spawn_inline)
+    assert len(core.runs("thrice", root=root)) == 3
+    job_ = core.get_job("thrice", root=root)
+    assert core.job_state(job_, root=root) == "done" and core.next_run(job_, root=root) is None
+
+
+def test_until_ends_a_job_at_that_instant(root, spawn_inline):
+    task = core.command_task([sys.executable, "-c", "pass"])
+    until = (NOW + timedelta(hours=3, minutes=30)).isoformat()
+    core.put_job(core.make_job("brief", trigger=triggers.build(now=NOW, every="1h"), task=task, until=until, now=NOW), root=root)
+    for hours in range(1, 7):
+        core.tick(root=root, now=NOW + timedelta(hours=hours, seconds=5), spawn=spawn_inline)
+    assert len(core.runs("brief", root=root)) == 3  # 11:00, 12:00, 13:00; not 14:00
+    assert core.job_state(core.get_job("brief", root=root), root=root, now=NOW + timedelta(hours=7)) == "done"
+
+
+def test_end_conditions_are_checked_and_shown(root, clock):
+    task = core.command_task([sys.executable, "-c", "pass"])
+    when = triggers.build(now=NOW, every="1h")
+    for bad in (dict(count=0), dict(until=(NOW - timedelta(hours=1)).isoformat())):
+        with pytest.raises(core.JobError):
+            core.make_job("x", trigger=when, task=task, now=NOW, **bad)
+    added = tools.add("e", command="echo a", every="1h", count=2, until="2099-01-01T00:00", dry_run=True, root=root, clock=clock)
+    assert "until" in added["echo"] and "2 runs at most" in added["echo"]
