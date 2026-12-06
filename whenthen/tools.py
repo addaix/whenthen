@@ -334,6 +334,7 @@ def add(
     overlap: str = "skip",
     on_failure_streak: int | None = None,
     ping_url: str | None = None,
+    on_failure_command: str | None = None,
     owner_repo: str | None = None,
     subscription_only: str | None = None,
     agent: str | None = None,
@@ -383,6 +384,9 @@ def add(
     ``delay`` are durations; ``jitter`` (5m) adds a wait between 0 and that, fixed for each
     occurrence and machine, so many jobs or machines do not start together; ``delay`` (20s, 2m) makes each run the clock starts wait
     that long first, which keeps jobs that fall due together from starting together.
+    ``on_failure_command`` (one program with its arguments, as ``on-failure --command``) is
+    run for this job's failure reports instead of the installation's command, which must
+    still be set (it holds the streak and time limit); it is reviewed like the job's own.
     ``ping_url`` is requested (a plain GET) after each run of this job that succeeds, so
     an outside monitor notices when it stops succeeding; it is a credential, shown masked.
     ``on_failure_streak`` is how many failed runs in a row get this job reported by
@@ -450,7 +454,15 @@ def add(
         except_days=except_days, anchor=anchor,
     )  # fmt: skip
     confirmed_by = (confirmed_by or "").strip() or None
+    failure_task = None
+    if on_failure_command:
+        failure_task = core.command_task(
+            [sys.executable if a == "{python}" else a for a in shlex.split(on_failure_command)],
+            cwd=cwd,
+        )
     reasons = risk.review(task, root=root, reviewer=reviewer)
+    if failure_task:
+        reasons += [f"its failure command: {r}" for r in risk.review(failure_task, root=root, reviewer=reviewer)]
     if reasons and not confirmed_by and not dry_run:
         raise core.JobError(
             "this job needs a person's yes before it is scheduled: "
@@ -471,6 +483,7 @@ def add(
         jitter_s=triggers.parse_duration(jitter).total_seconds() if jitter else None,
         on_failure_streak=on_failure_streak,
         ping_url=_ping.check_url(ping_url) if ping_url else None,
+        on_failure_task=failure_task,
         owner_repo=owner_repo,
         subscription_only=_truth(subscription_only, what="subscription_only"),
         machine=machine,

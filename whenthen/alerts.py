@@ -563,6 +563,9 @@ def deliver(
     alert = _read(alerts, name) if stored else alert
     if not alert:
         raise core.JobError(f"no report is waiting for the job {name!r}")
+    job = core.jobs_store(root).get(name)
+    own = (job.get("policy") or {}).get("on_failure_task") if isinstance(job, dict) else None
+    task = own or setting["task"]  # a job's own command, when it has one, else the installation's
     # a trial has a log of its own: it must not wipe, or mix into, that of a real report
     log_path = report_log_path(name, root)
     if not stored:
@@ -571,8 +574,8 @@ def deliver(
         log_path.parent.mkdir(parents=True, exist_ok=True)
         log_path.write_bytes(b"")  # the log is of this try only
         status, code, detail = (run or core.run_command)(
-            setting["task"],
-            report_environment(alert, setting["task"], root=root),
+            task,
+            report_environment(alert, task, root=root),
             log_path,
             setting.get("timeout_s", DFLT_REPORT_TIMEOUT_S),
         )

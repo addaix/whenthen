@@ -854,3 +854,23 @@ def test_nothing_about_the_machine_is_in_what_is_written(
     assert (
         captured["WHENTHEN_INSTALLATION"] in written
     )  # random, made once: says nothing
+
+
+def _sub(tmp_path, name):
+    (tmp_path / name).mkdir()
+    return tmp_path / name
+
+
+def test_a_job_can_have_its_own_failure_command(root, clock, tmp_path, deliver_inline):
+    shared, shared_seen = _recorder(_sub(tmp_path, "a"))
+    own, own_seen = _recorder(_sub(tmp_path, "b"))
+    tools.on_failure(command=shared, streak=1, root=root)
+    _flaky_job("special", tmp_path, root, clock, on_failure_command=own)
+    _flaky_job("plain", tmp_path, root, clock)
+    shown = tools.show("special", root=root)["job"]["policy"]["on_failure_task"]
+    assert shown["argv"][-1].endswith("recorder.py")
+    tools.fire("special", root=root)
+    tools.fire("plain", root=root)
+    assert sorted(tools.tick(root=root)["reports"]) == ["plain", "special"]
+    assert [e["WHENTHEN_JOB"] for e in _events(own_seen)] == ["special"]
+    assert [e["WHENTHEN_JOB"] for e in _events(shared_seen)] == ["plain"]
