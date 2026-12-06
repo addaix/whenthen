@@ -1095,7 +1095,10 @@ def fire(
     the job.
     """
     job = get_job(name, root=root)
-    job = {**job, "task": agents.current(job["task"])}  # today's safe flags, for jobs added earlier
+    job = {
+        **job,
+        "task": agents.current(job["task"]),
+    }  # today's safe flags, for jobs added earlier
     started = now or utcnow()
     began = time.monotonic()
     key = occurrence or f"manual-{triggers.key_of(started)}-{secrets.token_hex(3)}"
