@@ -261,7 +261,7 @@
 </section>
 <section id="more-than-one-machine">
 <h2>More than one machine<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#more-than-one-machine" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#more-than-one-machine'">¶</a></h2>
-<p>A job belongs to the machine it was added on (<code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">add</span> <span class="pre">--machine</span> <span class="pre">'*'</span></code> makes it belong to whichever machine ticks). Each machine’s tick runs only its own jobs, so a data root that a file synchroniser shares between machines does not run every job twice; the jobs of other machines are left alone, and <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">status</span></code> lists them under <code class="docutils literal notranslate"><span class="pre">jobs.on_other_machines</span></code> and says so when none of the jobs is this machine’s (a changed host name looks like that). Host names are compared by their first label, ignoring case. whenthen does not reach other machines: to schedule something on another one, run the same <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">add</span></code> there.</p>
+<p>A job belongs to the machine it was added on (<code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">add</span> <span class="pre">--machine</span> <span class="pre">'*'</span></code> makes it belong to whichever machine ticks). Each machine’s tick runs only its own jobs, so a data root that a file synchroniser shares between machines does not run every job twice; the jobs of other machines are left alone, and <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">status</span></code> lists them under <code class="docutils literal notranslate"><span class="pre">jobs.on_other_machines</span></code> and says so when none of the jobs is this machine’s (a changed host name looks like that). On macOS a job is bound to the machine’s own name (<code class="docutils literal notranslate"><span class="pre">scutil</span> <span class="pre">--get</span> <span class="pre">LocalHostName</span></code>), which does not change with the network; elsewhere to its host name. Names are compared by their first label, ignoring case. A job added before whenthen 0.0.26 runs on whichever machine ticks. whenthen does not reach other machines: to schedule something on another one, run the same <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">add</span></code> there.</p>
 </section>
 <section id="changing-whenthen-itself">
 <h2>Changing whenthen itself<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#changing-whenthen-itself" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#changing-whenthen-itself'">¶</a></h2>
@@ -367,7 +367,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 13:02 UTC from <a href="https://github.com/addaix/whenthen/commit/07e1c5b7cff1da04d1d3c35db229020a4ba2454a">07e1c5b</a> (main) · whenthen 0.0.24 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 16:31 UTC from <a href="https://github.com/addaix/whenthen/commit/b101a5f7562bbd0e2a9a640fa579074908939b43">b101a5f</a> (main) · whenthen 0.0.25 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -400,7 +400,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=f91d8841"></script>
+<script src="_static/documentation_options.js?v=5d650c58"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

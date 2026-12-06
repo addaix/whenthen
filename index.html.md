@@ -123,7 +123,7 @@ A job record and the JSON these commands print hold the machine’s name, absolu
 
 ## More than one machine
 
-A job belongs to the machine it was added on (`whenthen add --machine '*'` makes it belong to whichever machine ticks). Each machine’s tick runs only its own jobs, so a data root that a file synchroniser shares between machines does not run every job twice; the jobs of other machines are left alone, and `whenthen status` lists them under `jobs.on_other_machines` and says so when none of the jobs is this machine’s (a changed host name looks like that). Host names are compared by their first label, ignoring case. whenthen does not reach other machines: to schedule something on another one, run the same `whenthen add` there.
+A job belongs to the machine it was added on (`whenthen add --machine '*'` makes it belong to whichever machine ticks). Each machine’s tick runs only its own jobs, so a data root that a file synchroniser shares between machines does not run every job twice; the jobs of other machines are left alone, and `whenthen status` lists them under `jobs.on_other_machines` and says so when none of the jobs is this machine’s (a changed host name looks like that). On macOS a job is bound to the machine’s own name (`scutil --get LocalHostName`), which does not change with the network; elsewhere to its host name. Names are compared by their first label, ignoring case. A job added before whenthen 0.0.26 runs on whichever machine ticks. whenthen does not reach other machines: to schedule something on another one, run the same `whenthen add` there.
 
 ## Changing whenthen itself
 

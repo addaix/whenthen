@@ -1,4 +1,4 @@
-> built 2026-12-06 13:02 UTC from 07e1c5b (main) · whenthen 0.0.24. Details: build_info.json
+> built 2026-12-06 16:31 UTC from b101a5f (main) · whenthen 0.0.25. Details: build_info.json
 
 # index.html.md
 
@@ -127,7 +127,7 @@ A job record and the JSON these commands print hold the machine’s name, absolu
 
 ## More than one machine
 
-A job belongs to the machine it was added on (`whenthen add --machine '*'` makes it belong to whichever machine ticks). Each machine’s tick runs only its own jobs, so a data root that a file synchroniser shares between machines does not run every job twice; the jobs of other machines are left alone, and `whenthen status` lists them under `jobs.on_other_machines` and says so when none of the jobs is this machine’s (a changed host name looks like that). Host names are compared by their first label, ignoring case. whenthen does not reach other machines: to schedule something on another one, run the same `whenthen add` there.
+A job belongs to the machine it was added on (`whenthen add --machine '*'` makes it belong to whichever machine ticks). Each machine’s tick runs only its own jobs, so a data root that a file synchroniser shares between machines does not run every job twice; the jobs of other machines are left alone, and `whenthen status` lists them under `jobs.on_other_machines` and says so when none of the jobs is this machine’s (a changed host name looks like that). On macOS a job is bound to the machine’s own name (`scutil --get LocalHostName`), which does not change with the network; elsewhere to its host name. Names are compared by their first label, ignoring case. A job added before whenthen 0.0.26 runs on whichever machine ticks. whenthen does not reach other machines: to schedule something on another one, run the same `whenthen add` there.
 
 ## Changing whenthen itself
 
@@ -1145,6 +1145,7 @@ that embeds the tick; default a detached process).
 | [`state_store`](_autosummary/whenthen.core.html.md#whenthen.core.state_store)([root])                               | Per job, the last occurrence the tick handled.                                                     |
 | [`tail`](_autosummary/whenthen.core.html.md#whenthen.core.tail)(path, \*[, limit])                           | The last non-empty line of a log, read from its tail only.                                         |
 | [`task_environment`](_autosummary/whenthen.core.html.md#whenthen.core.task_environment)(task, \*, name, occurrence)      | The environment a task runs with: a small base, the task's own, the file's, ours.                  |
+| [`this_machine`](_autosummary/whenthen.core.html.md#whenthen.core.this_machine)()                                    | The name a new job is bound to: a stable one (on macOS the host name changes with the network).    |
 | [`tick`](_autosummary/whenthen.core.html.md#whenthen.core.tick)(\*[, root, now, spawn])                      | Fire every job that is due at `now`; return what was done.                                         |
 | [`unstarted`](_autosummary/whenthen.core.html.md#whenthen.core.unstarted)(job, \*[, root, now])                   | The occurrence the tick claimed for `job` that never got a run record, if any.                     |
 | [`utcnow`](_autosummary/whenthen.core.html.md#whenthen.core.utcnow)()                                          | Now, in UTC.                                                                                       |
@@ -1232,7 +1233,9 @@ An occurrence the tick claimed is reported if it has no run record after this lo
 Whether the tick of this machine runs the job: it was added here, or is for any machine.
 
 A data root shared between machines holds every machine’s jobs; each machine’s
-tick runs only its own. A job record without a machine (an old one) runs anywhere.
+tick runs only its own. A record written before jobs were bound to a machine
+(without `machine_bound`: its `machine` was the host name of the day, for
+information only) runs anywhere, as does one without a machine.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -1491,6 +1494,13 @@ The environment a task runs with: a small base, the task’s own, the file’s, 
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.core.this_machine()
+
+The name a new job is bound to: a stable one (on macOS the host name changes with the network).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### whenthen.core.tick(, root=None, now=None, spawn=None)
 
@@ -3408,7 +3418,7 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 13:02 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/07e1c5b7cff1da04d1d3c35db229020a4ba2454a"><code>07e1c5b</code></a> on branch <code>main</code>, for **whenthen 0.0.24** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 16:31 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/b101a5f7562bbd0e2a9a640fa579074908939b43"><code>b101a5f</code></a> on branch <code>main</code>, for **whenthen 0.0.25** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3417,7 +3427,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/07e1c5b7cff1da04d1d3c35db229020a4ba2454a"><code>07e1c5b7cff1da04d1d3c35db229020a4ba2454a</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/b101a5f7562bbd0e2a9a640fa579074908939b43"><code>b101a5f7562bbd0e2a9a640fa579074908939b43</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3428,9 +3438,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47652424994">47652424994</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47673375113">47673375113</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>07e1c5b7cff1da04d1d3c35db229020a4ba2454a</code> (in the history of the built commit) |
+| Event commit | <code>b101a5f7562bbd0e2a9a640fa579074908939b43</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3455,13 +3465,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.24/">0.0.24</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.25/">0.0.25</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 07e1c5b7cff1da04d1d3c35db229020a4ba2454a
+git checkout b101a5f7562bbd0e2a9a640fa579074908939b43
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

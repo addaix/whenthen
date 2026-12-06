@@ -76,6 +76,7 @@ that embeds the tick; default a detached process).
 | [`state_store`](#whenthen.core.state_store)([root])                               | Per job, the last occurrence the tick handled.                                                     |
 | [`tail`](#whenthen.core.tail)(path, \*[, limit])                           | The last non-empty line of a log, read from its tail only.                                         |
 | [`task_environment`](#whenthen.core.task_environment)(task, \*, name, occurrence)      | The environment a task runs with: a small base, the task's own, the file's, ours.                  |
+| [`this_machine`](#whenthen.core.this_machine)()                                    | The name a new job is bound to: a stable one (on macOS the host name changes with the network).    |
 | [`tick`](#whenthen.core.tick)(\*[, root, now, spawn])                      | Fire every job that is due at `now`; return what was done.                                         |
 | [`unstarted`](#whenthen.core.unstarted)(job, \*[, root, now])                   | The occurrence the tick claimed for `job` that never got a run record, if any.                     |
 | [`utcnow`](#whenthen.core.utcnow)()                                          | Now, in UTC.                                                                                       |
@@ -163,7 +164,9 @@ An occurrence the tick claimed is reported if it has no run record after this lo
 Whether the tick of this machine runs the job: it was added here, or is for any machine.
 
 A data root shared between machines holds every machine’s jobs; each machine’s
-tick runs only its own. A job record without a machine (an old one) runs anywhere.
+tick runs only its own. A record written before jobs were bound to a machine
+(without `machine_bound`: its `machine` was the host name of the day, for
+information only) runs anywhere, as does one without a machine.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -422,6 +425,13 @@ The environment a task runs with: a small base, the task’s own, the file’s, 
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.core.this_machine()
+
+The name a new job is bound to: a stable one (on macOS the host name changes with the network).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ### whenthen.core.tick(, root=None, now=None, spawn=None)
 
