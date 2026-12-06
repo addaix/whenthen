@@ -8,6 +8,7 @@ stderr and exit status 1, never a traceback.
 
 from __future__ import annotations
 
+from typing import Any
 import functools
 import inspect
 import sys
@@ -47,7 +48,7 @@ def _plain_errors(func):
     return wrapper
 
 
-def _config(funcs) -> dict:
+def _config(funcs) -> dict[str, Any]:
     """Per command: hide the seam arguments, and name the flags Python could not."""
     config = {}
     for func in funcs:

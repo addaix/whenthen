@@ -26,6 +26,7 @@ runtime dependencies can copy this file instead of depending on ``skill``.
 
 from __future__ import annotations
 
+from typing import Any
 import os
 import shutil
 from collections.abc import Iterable
@@ -128,7 +129,7 @@ def install_bundled(
     homes: Iterable[str | Path] | None = None,
     force: bool = False,
     dry_run: bool = False,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Install a package's bundled skills and agents into each Claude home.
 
     ``source_dir`` holds ``skills/<name>/`` directories and/or ``agents/<name>.md`` files
@@ -151,7 +152,7 @@ def install_bundled(
     homes = [
         Path(h).expanduser() for h in (homes if homes is not None else claude_homes())
     ]
-    rows: list[dict] = []
+    rows: list[dict[str, Any]] = []
     for home in homes:
         for src, rel in _assets(source_dir):
             dest = home / rel
