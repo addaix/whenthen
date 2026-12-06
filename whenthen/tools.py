@@ -21,6 +21,7 @@ import re
 import shlex
 import subprocess
 import sys
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
@@ -93,7 +94,7 @@ def _remove_clocks(root, *, but: str | None = None) -> tuple[list[str], list[str
 
 def _install_clock(
     clock: Any, root, *, pin: bool = False, keep_pin: bool = False
-) -> dict:
+) -> dict[str, Any]:
     """Install the clock, and remove any other one, so the tick is woken once a minute, not twice.
 
     Other clocks are looked for only when the clock was chosen by name or by default: an
@@ -160,7 +161,7 @@ def _when_text(when: datetime | None, now: datetime) -> str | None:
     return f"{triggers.format_instant(when)} ({relative})"
 
 
-def _echo(job: dict, upcoming: list[datetime], now: datetime) -> str:
+def _echo(job: dict[str, Any], upcoming: list[datetime], now: datetime) -> str:
     """The one line a person checks before trusting a job."""
     text = f"{job['name']}: runs `{core.describe_task(job['task'])}` "
     if not triggers.can_forecast(job["trigger"]):
@@ -253,7 +254,7 @@ def _shell_warnings(argv: list[str]) -> list[str]:
     ]
 
 
-def _check_call_where_it_runs(ref: str, task: dict) -> None:
+def _check_call_where_it_runs(ref: str, task: dict[str, Any]) -> None:
     """Import a ``--call`` target the way the run will: its folder, its small environment.
 
     The process adding the job may find the module (the current folder is on its
@@ -364,7 +365,7 @@ def add(
     root: str | None = None,
     clock: Any = None,
     reviewer: Any = None,
-) -> dict:
+) -> dict[str, Any]:
     """Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
     What (exactly one): ``agent`` (a prompt for a headless agent run, or ``agent_from``,
@@ -555,7 +556,7 @@ def add(
     return result
 
 
-def _read_jobs(root) -> tuple[list[dict], list[dict]]:
+def _read_jobs(root) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Every job that can be read and evaluated, and a row for each that cannot."""
     good, unreadable = [], []
     store = core.jobs_store(root)
@@ -576,7 +577,7 @@ def _read_jobs(root) -> tuple[list[dict], list[dict]]:
     return good, unreadable
 
 
-def _summary(job: dict, *, root, now: datetime) -> dict:
+def _summary(job: dict[str, Any], *, root, now: datetime) -> dict[str, Any]:
     latest = core.runs(job["name"], limit=1, root=root)
     nxt = core.next_run(job, root=root, now=now)
     state = core.job_state(job, root=root, now=now)
@@ -592,7 +593,7 @@ def _summary(job: dict, *, root, now: datetime) -> dict:
     }
 
 
-def _without_secrets(job: dict) -> dict:
+def _without_secrets(job: dict[str, Any]) -> dict[str, Any]:
     """The job as shown to a reader: a ping URL is a credential, so only where it goes is kept."""
     url = (job.get("policy") or {}).get("ping_url")
     if not url:
@@ -600,7 +601,7 @@ def _without_secrets(job: dict) -> dict:
     return {**job, "policy": {**job["policy"], "ping_url": _ping.masked(url)}}
 
 
-def ls(*, all: bool = False, root: str | None = None) -> list[dict]:
+def ls(*, all: bool = False, root: str | None = None) -> list[dict[str, Any]]:
     """The jobs: name, state, when, next fire, last run, command. ``all`` includes finished one-offs."""
     now = _now()
     jobs, unreadable = _read_jobs(root)
@@ -608,7 +609,7 @@ def ls(*, all: bool = False, root: str | None = None) -> list[dict]:
     return [row for row in rows if all or row["state"] != "done"] + unreadable
 
 
-def show(name: str, *, root: str | None = None) -> dict:
+def show(name: str, *, root: str | None = None) -> dict[str, Any]:
     """One job in full: its record, its echo line, its next fire times and its latest runs."""
     now = _now()
     job = core.get_job(name, root=root)
@@ -631,25 +632,25 @@ def show(name: str, *, root: str | None = None) -> dict:
     }
 
 
-def rm(name: str, *, root: str | None = None) -> dict:
+def rm(name: str, *, root: str | None = None) -> dict[str, Any]:
     """Remove a job from the schedule. Its definition is kept aside, and the path is returned."""
     kept = core.remove_job(name, root=root)
     return {"removed": name, "kept_at": str(kept)}
 
 
-def pause(name: str, *, root: str | None = None) -> dict:
+def pause(name: str, *, root: str | None = None) -> dict[str, Any]:
     """Stop a job from firing until it is resumed."""
     core.set_paused(name, True, root=root)
     return {"name": name, "state": "paused"}
 
 
-def resume(name: str, *, root: str | None = None) -> dict:
+def resume(name: str, *, root: str | None = None) -> dict[str, Any]:
     """Let a paused job fire again. What it missed while paused is not replayed."""
     job = core.set_paused(name, False, root=root)
     return _summary(job, root=root, now=_now())
 
 
-def run(name: str, *, root: str | None = None) -> dict:
+def run(name: str, *, root: str | None = None) -> dict[str, Any]:
     """Run a job now, once, exactly as the clock would, and return the run record.
 
     The way to test a job before trusting it: same program, same environment, same
@@ -658,7 +659,9 @@ def run(name: str, *, root: str | None = None) -> dict:
     return fire(name, source="manual", root=root)
 
 
-def runs(name: str, *, limit: int = 10, root: str | None = None) -> list[dict]:
+def runs(
+    name: str, *, limit: int = 10, root: str | None = None
+) -> list[dict[str, Any]]:
     """A job's latest runs, newest first: status, exit code, times, the log's last line."""
     core.get_job(name, root=root)
     return core.runs(name, limit=limit, root=root)
@@ -670,7 +673,7 @@ def log(
     occurrence: str | None = None,
     lines: int = 40,
     root: str | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """The end of a run's log (the latest run, or the one with ``occurrence``)."""
     records = core.runs(name, limit=200, root=root)
     wanted = [r for r in records if occurrence in (None, r["occurrence"])]
@@ -701,15 +704,15 @@ def log(
     }
 
 
-class Result(dict):
+class Result(dict[str, Any]):
     """A verb's result that also says how a command line should exit (``exit_status``)."""
 
-    exit_status = 0
+    exit_status: int = 0
 
 
 def status(
     *, exit_code: bool = False, root: str | None = None, clock: Any = None
-) -> dict:
+) -> dict[str, Any]:
     """Is everything running? The clock's heartbeat, and each job that is failing or overdue.
 
     ``ok`` is true when there is nothing to look at. Read ``problems``: each line says
@@ -834,7 +837,7 @@ def status(
     return result
 
 
-def tick(*, root: str | None = None) -> dict:
+def tick(*, root: str | None = None) -> dict[str, Any]:
     """Fire whatever is due. The clock calls this once a minute; calling it by hand is harmless."""
     result = core.tick(root=root)
     if "skipped" not in result:
@@ -853,7 +856,7 @@ def ping(
     off: bool = False,
     test: bool = False,
     root: str | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Set, show or remove the dead-man ping: a URL the tick requests after each run.
 
     An outside monitor that alerts when the request stops arriving is the only thing
@@ -895,7 +898,7 @@ def fire(
     coalesced: bool = False,
     attempt: int = 1,
     root: str | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Run a job for one occurrence. The entry point for the tick and for outside events.
 
     ``occurrence`` is a key that makes the run happen at most once: fire the same key
@@ -930,7 +933,7 @@ def clock(
     pin: bool = False,
     root: str | None = None,
     clock: Any = None,
-) -> dict:
+) -> dict[str, Any]:
     """The clock that wakes whenthen each minute: ``status``, ``install`` or ``remove``.
 
     ``clock`` names which one (``cron``, ``launchd``); without it, the one installed, and
@@ -974,7 +977,7 @@ def on_failure(
     confirmed_by: str | None = None,
     reviewer: Any = None,
     root: str | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Set, show or remove the command run when a job keeps failing, and when it works again.
 
     With no option: what is set, and the reports that are open. ``command`` is one
@@ -1051,7 +1054,7 @@ def report(
     *,
     event: str | None = None,
     root: str | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Send the report that is waiting for a job now. The tick does this by itself.
 
     ``event`` (failing, recovered, removed) runs the ``on-failure`` command for a
@@ -1076,7 +1079,7 @@ def report(
     return alerts.deliver(name, root=root, alert=made)
 
 
-def _declared_note(spec: dict | None) -> str:
+def _declared_note(spec: dict[str, Any] | None) -> str:
     """``" (int, default 7)"`` for a declared parameter, nothing for a plain one."""
     if not spec:
         return ""
@@ -1084,7 +1087,7 @@ def _declared_note(spec: dict | None) -> str:
     return f" ({spec['type']}{default})"
 
 
-def intents(*, discover: bool = False, root: str | None = None) -> list[dict]:
+def intents(*, discover: bool = False, root: str | None = None) -> list[dict[str, Any]]:
     """The vocabulary: each intent's key, the phrases people use for it, its command and parameters.
 
     With ``discover``, what the installed packages offer instead (each entry new, the
@@ -1137,7 +1140,7 @@ def intent_add(
     discovered: str | None = None,
     replace: bool = False,
     root: str | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Add an intent to the vocabulary, from flags or from a JSON document.
 
     ``discovered`` is the key of an entry an installed package offers (see
@@ -1198,7 +1201,7 @@ def intent_add(
     return record
 
 
-def intent_rm(key: str, *, root: str | None = None) -> dict:
+def intent_rm(key: str, *, root: str | None = None) -> dict[str, Any]:
     """Remove an intent from the vocabulary. Jobs already made from it keep their command."""
     core.refuse_inside_a_run("change the vocabulary")
     _intents.get_intent(key, root=root)
@@ -1213,7 +1216,7 @@ def script_put(
     from_: str | None = None,
     replace: bool = False,
     root: str | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Store a script under the data root so a job can point at it.
 
     The script is given as ``text``, or read from ``from_``: a file, or ``-`` (the
@@ -1300,7 +1303,7 @@ def call(ref: str, *, kwargs: str | None = None, check: bool = False) -> Any:
 
 def install_skills(
     *, home: list[str] | None = None, force: bool = False, dry_run: bool = False
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Link the bundled skill and agent into Claude Code homes. Idempotent.
 
     ``home`` names one or more homes; by default every home on this machine
@@ -1316,13 +1319,21 @@ def install_skills(
 
 #: What whenthen does, as functions any surface may expose (a command line, an MCP
 #: server, an HTTP service): the single list they are generated from.
-verbs = [
+verbs: list[Callable[..., Any]] = [
     add, ls, show, rm, pause, resume, run, runs, log, status,
     intents, intent_add, intent_rm, script_put, fire,
 ]  # fmt: skip
 
 #: Plumbing for the machine whenthen runs on. Command line only: these install or
 #: remove an OS entry, run arbitrary importable code, or write into a Claude home.
-machine_verbs = [clock, tick, call, install_skills, on_failure, report, ping]
+machine_verbs: list[Callable[..., Any]] = [
+    clock,
+    tick,
+    call,
+    install_skills,
+    on_failure,
+    report,
+    ping,
+]
 
 _dispatch_funcs = [*verbs, *machine_verbs]

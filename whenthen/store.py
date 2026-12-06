@@ -101,7 +101,7 @@ def write_atomic(path: Path, text: str, *, mode: int = 0o600) -> None:
         raise
 
 
-class JsonFiles(MutableMapping):
+class JsonFiles(MutableMapping[str, Any]):
     """A folder of ``<key>.json`` files as a mapping from key to the decoded document.
 
     >>> import tempfile
@@ -112,7 +112,7 @@ class JsonFiles(MutableMapping):
     """
 
     def __init__(self, rootdir: str | os.PathLike[str]) -> None:
-        self.rootdir = Path(rootdir)
+        self.rootdir: Path = Path(rootdir)
 
     def _path(self, key: str) -> Path:
         return self.rootdir / f"{check_name(key, what='key')}.json"
