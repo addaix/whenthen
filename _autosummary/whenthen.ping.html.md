@@ -60,7 +60,7 @@ The URL when it is an http(s) address with a host; an error that says so otherwi
 The outcome of the latest ping: `{"at", "ok", "error"}` (empty when none was sent).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.ping.masked(url)
 
@@ -74,14 +74,14 @@ The outcome of the latest ping: `{"at", "ok", "error"}` (empty when none was sen
 Request `url` once; `{"at", "ok", "error"}`, never raising (the error text hides the URL).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.ping.send(, root=None, now=None, opener=None)
 
 Request the ping URL if one is set; remember and return the outcome (`None`: none is set).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.ping.setting(root=None)
 

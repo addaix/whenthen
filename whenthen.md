@@ -1,4 +1,4 @@
-> built 2026-12-06 19:05 UTC from 6edf443 (main) · whenthen 0.0.41. Details: build_info.json
+> built 2026-12-06 22:18 UTC from 664ef87 (main) · whenthen 0.0.42. Details: build_info.json
 
 # index.html.md
 
@@ -1256,7 +1256,7 @@ information only) runs anywhere, as does one without a machine.
 When the tick last ran, and whether that is too long ago.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.core.command_task(argv, , cwd=None, env=None, env_file=None)
 
@@ -1269,7 +1269,7 @@ in `env_file` (`NAME=value` lines), read when the task runs and never copied
 into the record.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.core.describe_task(task)
 
@@ -1303,7 +1303,7 @@ The run holds its own lock for as long as it lasts, so that a `started` record
 can be told from one a dead run left.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.core.get_job(name, , root=None)
 
@@ -1324,7 +1324,7 @@ An instant as ISO text in UTC, to the second.
 A job’s run records, newest first, each read only when asked for.
 
 * **Return type:**
-  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 ### whenthen.core.job_state(job, , root=None, now=None)
 
@@ -1338,7 +1338,7 @@ A job’s run records, newest first, each read only when asked for.
 Job definitions by name.
 
 * **Return type:**
-  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
+  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, jitter_s=None, on_failure_streak=None, ping_url=None, on_failure_task=None, owner_repo=None, subscription_only=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after_s=None, no_retry_on=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
 
@@ -1459,14 +1459,14 @@ after a reboot, and the job’s own lock is held by one run at a time (not by ov
 The record of a run of `name` that is going on right now, if there is one (not `not_pid`’s).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.core.runs(name, , limit=10, root=None)
 
 A job’s latest run records, newest first.
 
 * **Return type:**
-  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 ### whenthen.core.runs_dir(name, root=None)
 
@@ -1494,7 +1494,7 @@ Start `argv` in a session of its own, pointed at `root`; what it cannot say goes
 Per job, the last occurrence the tick handled.
 
 * **Return type:**
-  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
+  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.core.tail(path, , limit=4096)
 
@@ -1533,7 +1533,7 @@ recorded as missed and not run.
 the tick (and for tests); the tick that cron runs always uses the default.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.core.unstarted(job, , root=None, now=None)
 
@@ -1543,7 +1543,7 @@ The tick claims an occurrence, then starts its run in another process. If that
 process never came up (a broken interpreter, a bad flag), nothing else would say.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.core.utcnow()
 
@@ -2231,7 +2231,7 @@ The URL when it is an http(s) address with a host; an error that says so otherwi
 The outcome of the latest ping: `{"at", "ok", "error"}` (empty when none was sent).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.ping.masked(url)
 
@@ -2245,14 +2245,14 @@ The outcome of the latest ping: `{"at", "ok", "error"}` (empty when none was sen
 Request `url` once; `{"at", "ok", "error"}`, never raising (the error text hides the URL).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.ping.send(, root=None, now=None, opener=None)
 
 Request the ping URL if one is set; remember and return the outcome (`None`: none is set).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.ping.setting(root=None)
 
@@ -3413,7 +3413,7 @@ imports nothing. A file that cannot be read is reported as an `error` row, not
 raised, so one broken package does not hide the others. Nothing is stored.
 
 * **Return type:**
-  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 ### whenthen.vocabulary.expand(intent, params=None)
 
@@ -3435,21 +3435,21 @@ The exact argv for `intent` with `params` filled in.
 The intent stored under `key`; an error naming the keys that exist otherwise.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.vocabulary.intents_store(root=None)
 
 Intents by key.
 
 * **Return type:**
-  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
+  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.vocabulary.make_intent(key, , argv, phrases=None, description='', cwd=None, contributed_by=None, params=None)
 
 A checked intent record. `params` declares types and defaults (see the module’s docstring).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.vocabulary.parameters(argv, declared=None)
 
@@ -3470,18 +3470,16 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 19:05 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/6edf44301805470c19307d05b5c23ad844ce1fa2"><code>6edf443</code></a> on branch <code>main</code>, for **whenthen 0.0.41** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 22:18 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/664ef8743701ba805c92d4fc65439e2384560425"><code>664ef87</code></a> on branch <code>main</code>, for **whenthen 0.0.42** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.41) is behind the latest release on PyPI (0.0.42): `pip install whenthen` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/6edf44301805470c19307d05b5c23ad844ce1fa2"><code>6edf44301805470c19307d05b5c23ad844ce1fa2</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/664ef8743701ba805c92d4fc65439e2384560425"><code>664ef8743701ba805c92d4fc65439e2384560425</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3492,9 +3490,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47689013154">47689013154</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47709131179">47709131179</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>6edf44301805470c19307d05b5c23ad844ce1fa2</code> (in the history of the built commit) |
+| Event commit | <code>664ef8743701ba805c92d4fc65439e2384560425</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3519,13 +3517,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.42/">0.0.42</a>, newer than the documented version (0.0.41).
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.42/">0.0.42</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 6edf44301805470c19307d05b5c23ad844ce1fa2
+git checkout 664ef8743701ba805c92d4fc65439e2384560425
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

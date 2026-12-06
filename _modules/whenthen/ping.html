@@ -193,113 +193,115 @@
 </span><span id="line-17">
 </span><span id="line-18"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 </span><span id="line-19">
-</span><span id="line-20"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
-</span><span id="line-21"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-</span><span id="line-22"><span class="kn">import</span><span class="w"> </span><span class="nn">urllib.error</span>
-</span><span id="line-23"><span class="kn">import</span><span class="w"> </span><span class="nn">urllib.request</span>
-</span><span id="line-24"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
-</span><span id="line-25"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span>
-</span><span id="line-26"><span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">urlsplit</span>
-</span><span id="line-27">
-</span><span id="line-28"><span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">alerts</span><span class="p">,</span> <span class="n">core</span>
-</span><span id="line-29"><span class="kn">from</span><span class="w"> </span><span class="nn">.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">data_dir</span><span class="p">,</span> <span class="n">write_atomic</span>
-</span><span id="line-30">
-</span><span id="line-31"><span class="c1">#: Seconds the request may take; a monitor that is slow must not slow the tick.</span>
-</span><span id="line-32"><span class="n">TIMEOUT_S</span> <span class="o">=</span> <span class="mf">5.0</span>
-</span><span id="line-33">
-</span><span id="line-34"><span class="c1">#: How the request is made (a seam for tests): ``(url, timeout_s) -&gt; None``, raising on failure.</span>
-</span><span id="line-35"><span class="n">Opener</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span>
-</span><span id="line-36">
-</span><span id="line-37">
+</span><span id="line-20"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+</span><span id="line-21"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+</span><span id="line-22"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+</span><span id="line-23"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span id="line-24"><span class="kn">import</span><span class="w"> </span><span class="nn">urllib.error</span>
+</span><span id="line-25"><span class="kn">import</span><span class="w"> </span><span class="nn">urllib.request</span>
+</span><span id="line-26"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
+</span><span id="line-27"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span>
+</span><span id="line-28"><span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">urlsplit</span>
+</span><span id="line-29">
+</span><span id="line-30"><span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">alerts</span><span class="p">,</span> <span class="n">core</span>
+</span><span id="line-31"><span class="kn">from</span><span class="w"> </span><span class="nn">.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">data_dir</span><span class="p">,</span> <span class="n">write_atomic</span>
+</span><span id="line-32">
+</span><span id="line-33"><span class="c1">#: Seconds the request may take; a monitor that is slow must not slow the tick.</span>
+</span><span id="line-34"><span class="n">TIMEOUT_S</span> <span class="o">=</span> <span class="mf">5.0</span>
+</span><span id="line-35">
+</span><span id="line-36"><span class="c1">#: How the request is made (a seam for tests): ``(url, timeout_s) -&gt; None``, raising on failure.</span>
+</span><span id="line-37"><span class="n">Opener</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span>
+</span><span id="line-38">
+</span><span id="line-39">
 <div class="viewcode-block" id="masked">
 <a class="viewcode-back" href="../../_autosummary/whenthen.ping.html#whenthen.ping.masked">[docs]</a>
-</span><span id="line-38"><span class="k">def</span><span class="w"> </span><span class="nf">masked</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-39"><span class="w">    </span><span class="sd">"""``scheme://host/…``: where the ping goes, without the part that is the credential."""</span>
-</span><span id="line-40">    <span class="n">parts</span> <span class="o">=</span> <span class="n">urlsplit</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
-</span><span id="line-41">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parts</span><span class="o">.</span><span class="n">scheme</span><span class="si">}</span><span class="s2">://</span><span class="si">{</span><span class="n">parts</span><span class="o">.</span><span class="n">hostname</span><span class="si">}</span><span class="s2">/…"</span></div>
+</span><span id="line-40"><span class="k">def</span><span class="w"> </span><span class="nf">masked</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-41"><span class="w">    </span><span class="sd">"""``scheme://host/…``: where the ping goes, without the part that is the credential."""</span>
+</span><span id="line-42">    <span class="n">parts</span> <span class="o">=</span> <span class="n">urlsplit</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
+</span><span id="line-43">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">parts</span><span class="o">.</span><span class="n">scheme</span><span class="si">}</span><span class="s2">://</span><span class="si">{</span><span class="n">parts</span><span class="o">.</span><span class="n">hostname</span><span class="si">}</span><span class="s2">/…"</span></div>
 
-</span><span id="line-42">
-</span><span id="line-43">
+</span><span id="line-44">
+</span><span id="line-45">
 <div class="viewcode-block" id="check_url">
 <a class="viewcode-back" href="../../_autosummary/whenthen.ping.html#whenthen.ping.check_url">[docs]</a>
-</span><span id="line-44"><span class="k">def</span><span class="w"> </span><span class="nf">check_url</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-45"><span class="w">    </span><span class="sd">"""The URL when it is an http(s) address with a host; an error that says so otherwise."""</span>
-</span><span id="line-46">    <span class="n">parts</span> <span class="o">=</span> <span class="n">urlsplit</span><span class="p">(</span><span class="n">url</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
-</span><span id="line-47">    <span class="k">if</span> <span class="n">parts</span><span class="o">.</span><span class="n">scheme</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"http"</span><span class="p">,</span> <span class="s2">"https"</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">parts</span><span class="o">.</span><span class="n">hostname</span><span class="p">:</span>
-</span><span id="line-48">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span>
-</span><span id="line-49">            <span class="s2">"the ping is an http or https address, such as https://hc-ping.com/&lt;id&gt;"</span>
-</span><span id="line-50">        <span class="p">)</span>
-</span><span id="line-51">    <span class="k">return</span> <span class="n">url</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span></div>
+</span><span id="line-46"><span class="k">def</span><span class="w"> </span><span class="nf">check_url</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-47"><span class="w">    </span><span class="sd">"""The URL when it is an http(s) address with a host; an error that says so otherwise."""</span>
+</span><span id="line-48">    <span class="n">parts</span> <span class="o">=</span> <span class="n">urlsplit</span><span class="p">(</span><span class="n">url</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+</span><span id="line-49">    <span class="k">if</span> <span class="n">parts</span><span class="o">.</span><span class="n">scheme</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"http"</span><span class="p">,</span> <span class="s2">"https"</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">parts</span><span class="o">.</span><span class="n">hostname</span><span class="p">:</span>
+</span><span id="line-50">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span>
+</span><span id="line-51">            <span class="s2">"the ping is an http or https address, such as https://hc-ping.com/&lt;id&gt;"</span>
+</span><span id="line-52">        <span class="p">)</span>
+</span><span id="line-53">    <span class="k">return</span> <span class="n">url</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span></div>
 
-</span><span id="line-52">
-</span><span id="line-53">
+</span><span id="line-54">
+</span><span id="line-55">
 <div class="viewcode-block" id="setting">
 <a class="viewcode-back" href="../../_autosummary/whenthen.ping.html#whenthen.ping.setting">[docs]</a>
-</span><span id="line-54"><span class="k">def</span><span class="w"> </span><span class="nf">setting</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-55"><span class="w">    </span><span class="sd">"""The ping URL, or ``None`` when there is none."""</span>
-</span><span id="line-56">    <span class="n">section</span> <span class="o">=</span> <span class="n">alerts</span><span class="o">.</span><span class="n">read_settings</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ping"</span><span class="p">)</span>
-</span><span id="line-57">    <span class="n">url</span> <span class="o">=</span> <span class="n">section</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">section</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span id="line-58">    <span class="k">return</span> <span class="n">url</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">url</span> <span class="k">else</span> <span class="kc">None</span></div>
+</span><span id="line-56"><span class="k">def</span><span class="w"> </span><span class="nf">setting</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-57"><span class="w">    </span><span class="sd">"""The ping URL, or ``None`` when there is none."""</span>
+</span><span id="line-58">    <span class="n">section</span> <span class="o">=</span> <span class="n">alerts</span><span class="o">.</span><span class="n">read_settings</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ping"</span><span class="p">)</span>
+</span><span id="line-59">    <span class="n">url</span> <span class="o">=</span> <span class="n">section</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">section</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span id="line-60">    <span class="k">return</span> <span class="n">url</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">url</span> <span class="k">else</span> <span class="kc">None</span></div>
 
-</span><span id="line-59">
-</span><span id="line-60">
-</span><span id="line-61"><span class="k">def</span><span class="w"> </span><span class="nf">last_path</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
-</span><span id="line-62">    <span class="k">return</span> <span class="n">data_dir</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"ping.json"</span>
-</span><span id="line-63">
-</span><span id="line-64">
+</span><span id="line-61">
+</span><span id="line-62">
+</span><span id="line-63"><span class="k">def</span><span class="w"> </span><span class="nf">last_path</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span id="line-64">    <span class="k">return</span> <span class="n">data_dir</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"ping.json"</span>
+</span><span id="line-65">
+</span><span id="line-66">
 <div class="viewcode-block" id="last">
 <a class="viewcode-back" href="../../_autosummary/whenthen.ping.html#whenthen.ping.last">[docs]</a>
-</span><span id="line-65"><span class="k">def</span><span class="w"> </span><span class="nf">last</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-66"><span class="w">    </span><span class="sd">"""The outcome of the latest ping: ``{"at", "ok", "error"}`` (empty when none was sent)."""</span>
-</span><span id="line-67">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-68">        <span class="n">found</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">last_path</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
-</span><span id="line-69">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-</span><span id="line-70">        <span class="k">return</span> <span class="p">{}</span>
-</span><span id="line-71">    <span class="k">return</span> <span class="n">found</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span></div>
+</span><span id="line-67"><span class="k">def</span><span class="w"> </span><span class="nf">last</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-68"><span class="w">    </span><span class="sd">"""The outcome of the latest ping: ``{"at", "ok", "error"}`` (empty when none was sent)."""</span>
+</span><span id="line-69">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-70">        <span class="n">found</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">last_path</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+</span><span id="line-71">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span id="line-72">        <span class="k">return</span> <span class="p">{}</span>
+</span><span id="line-73">    <span class="k">return</span> <span class="n">found</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span></div>
 
-</span><span id="line-72">
-</span><span id="line-73">
-</span><span id="line-74"><span class="k">def</span><span class="w"> </span><span class="nf">_open</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">timeout_s</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-75">    <span class="n">request</span> <span class="o">=</span> <span class="n">urllib</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">Request</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"User-Agent"</span><span class="p">:</span> <span class="s2">"whenthen-ping"</span><span class="p">})</span>
-</span><span id="line-76">    <span class="k">with</span> <span class="n">urllib</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">urlopen</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout_s</span><span class="p">)</span> <span class="k">as</span> <span class="n">response</span><span class="p">:</span>  <span class="c1"># noqa: S310 (http/https only, checked)</span>
-</span><span id="line-77">        <span class="n">response</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-</span><span id="line-78">
-</span><span id="line-79">
+</span><span id="line-74">
+</span><span id="line-75">
+</span><span id="line-76"><span class="k">def</span><span class="w"> </span><span class="nf">_open</span><span class="p">(</span><span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">timeout_s</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-77">    <span class="n">request</span> <span class="o">=</span> <span class="n">urllib</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">Request</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"User-Agent"</span><span class="p">:</span> <span class="s2">"whenthen-ping"</span><span class="p">})</span>
+</span><span id="line-78">    <span class="k">with</span> <span class="n">urllib</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">urlopen</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout_s</span><span class="p">)</span> <span class="k">as</span> <span class="n">response</span><span class="p">:</span>  <span class="c1"># noqa: S310 (http/https only, checked)</span>
+</span><span id="line-79">        <span class="n">response</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+</span><span id="line-80">
+</span><span id="line-81">
 <div class="viewcode-block" id="request">
 <a class="viewcode-back" href="../../_autosummary/whenthen.ping.html#whenthen.ping.request">[docs]</a>
-</span><span id="line-80"><span class="k">def</span><span class="w"> </span><span class="nf">request</span><span class="p">(</span>
-</span><span id="line-81">    <span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">opener</span><span class="p">:</span> <span class="n">Opener</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-82"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-83"><span class="w">    </span><span class="sd">"""Request ``url`` once; ``{"at", "ok", "error"}``, never raising (the error text hides the URL)."""</span>
-</span><span id="line-84">    <span class="n">at</span> <span class="o">=</span> <span class="n">core</span><span class="o">.</span><span class="n">iso</span><span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">core</span><span class="o">.</span><span class="n">utcnow</span><span class="p">())</span>
-</span><span id="line-85">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-86">        <span class="p">(</span><span class="n">opener</span> <span class="ow">or</span> <span class="n">_open</span><span class="p">)(</span><span class="n">url</span><span class="p">,</span> <span class="n">TIMEOUT_S</span><span class="p">)</span>
-</span><span id="line-87">        <span class="k">return</span> <span class="p">{</span><span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="p">,</span> <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="kc">None</span><span class="p">}</span>
-</span><span id="line-88">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># nothing about a monitor may break a run</span>
-</span><span id="line-89">        <span class="c1"># the exception text can repeat the URL, which is the credential</span>
-</span><span id="line-90">        <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-91">            <span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="p">,</span>
-</span><span id="line-92">            <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="line-93">            <span class="s2">"error"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">url</span><span class="p">,</span><span class="w"> </span><span class="n">masked</span><span class="p">(</span><span class="n">url</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span id="line-94">        <span class="p">}</span></div>
+</span><span id="line-82"><span class="k">def</span><span class="w"> </span><span class="nf">request</span><span class="p">(</span>
+</span><span id="line-83">    <span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">opener</span><span class="p">:</span> <span class="n">Opener</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-84"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span id="line-85"><span class="w">    </span><span class="sd">"""Request ``url`` once; ``{"at", "ok", "error"}``, never raising (the error text hides the URL)."""</span>
+</span><span id="line-86">    <span class="n">at</span> <span class="o">=</span> <span class="n">core</span><span class="o">.</span><span class="n">iso</span><span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">core</span><span class="o">.</span><span class="n">utcnow</span><span class="p">())</span>
+</span><span id="line-87">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-88">        <span class="p">(</span><span class="n">opener</span> <span class="ow">or</span> <span class="n">_open</span><span class="p">)(</span><span class="n">url</span><span class="p">,</span> <span class="n">TIMEOUT_S</span><span class="p">)</span>
+</span><span id="line-89">        <span class="k">return</span> <span class="p">{</span><span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="p">,</span> <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="kc">None</span><span class="p">}</span>
+</span><span id="line-90">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># nothing about a monitor may break a run</span>
+</span><span id="line-91">        <span class="c1"># the exception text can repeat the URL, which is the credential</span>
+</span><span id="line-92">        <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-93">            <span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="p">,</span>
+</span><span id="line-94">            <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="line-95">            <span class="s2">"error"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">url</span><span class="p">,</span><span class="w"> </span><span class="n">masked</span><span class="p">(</span><span class="n">url</span><span class="p">))</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span id="line-96">        <span class="p">}</span></div>
 
-</span><span id="line-95">
-</span><span id="line-96">
+</span><span id="line-97">
+</span><span id="line-98">
 <div class="viewcode-block" id="send">
 <a class="viewcode-back" href="../../_autosummary/whenthen.ping.html#whenthen.ping.send">[docs]</a>
-</span><span id="line-97"><span class="k">def</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span>
-</span><span id="line-98">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-99">    <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-100">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-101">    <span class="n">opener</span><span class="p">:</span> <span class="n">Opener</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-102"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-103"><span class="w">    </span><span class="sd">"""Request the ping URL if one is set; remember and return the outcome (``None``: none is set)."""</span>
-</span><span id="line-104">    <span class="n">url</span> <span class="o">=</span> <span class="n">setting</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
-</span><span id="line-105">    <span class="k">if</span> <span class="ow">not</span> <span class="n">url</span><span class="p">:</span>
-</span><span id="line-106">        <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-107">    <span class="n">outcome</span> <span class="o">=</span> <span class="n">request</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">opener</span><span class="o">=</span><span class="n">opener</span><span class="p">)</span>
-</span><span id="line-108">    <span class="n">write_atomic</span><span class="p">(</span><span class="n">last_path</span><span class="p">(</span><span class="n">root</span><span class="p">),</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">outcome</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-109">    <span class="k">return</span> <span class="n">outcome</span></div>
+</span><span id="line-99"><span class="k">def</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span>
+</span><span id="line-100">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-101">    <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-102">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-103">    <span class="n">opener</span><span class="p">:</span> <span class="n">Opener</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-104"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-105"><span class="w">    </span><span class="sd">"""Request the ping URL if one is set; remember and return the outcome (``None``: none is set)."""</span>
+</span><span id="line-106">    <span class="n">url</span> <span class="o">=</span> <span class="n">setting</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
+</span><span id="line-107">    <span class="k">if</span> <span class="ow">not</span> <span class="n">url</span><span class="p">:</span>
+</span><span id="line-108">        <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-109">    <span class="n">outcome</span> <span class="o">=</span> <span class="n">request</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">opener</span><span class="o">=</span><span class="n">opener</span><span class="p">)</span>
+</span><span id="line-110">    <span class="n">write_atomic</span><span class="p">(</span><span class="n">last_path</span><span class="p">(</span><span class="n">root</span><span class="p">),</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">outcome</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-111">    <span class="k">return</span> <span class="n">outcome</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -314,7 +316,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=20c5f126"></script>
+    <script src="../../_static/documentation_options.js?v=173d7b4c"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
