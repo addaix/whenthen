@@ -19,6 +19,7 @@ whenthen.ping
       last
       last_path
       masked
+      request
       send
       setting
    

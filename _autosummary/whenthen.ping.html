@@ -168,10 +168,13 @@ The request has a short timeout and never breaks a tick; its outcome is remember
 <tr class="row-even"><td><p><a class="reference internal" href="#whenthen.ping.masked" title="whenthen.ping.masked"><code class="xref py py-obj docutils literal notranslate"><span class="pre">masked</span></code></a>(url)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">scheme://host/…</span></code>: where the ping goes, without the part that is the credential.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.ping.send" title="whenthen.ping.send"><code class="xref py py-obj docutils literal notranslate"><span class="pre">send</span></code></a>(*[, root, now, opener])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.ping.request" title="whenthen.ping.request"><code class="xref py py-obj docutils literal notranslate"><span class="pre">request</span></code></a>(url, *[, now, opener])</p></td>
+<td><p>Request <code class="docutils literal notranslate"><span class="pre">url</span></code> once; <code class="docutils literal notranslate"><span class="pre">{"at",</span> <span class="pre">"ok",</span> <span class="pre">"error"}</span></code>, never raising (the error text hides the URL).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.ping.send" title="whenthen.ping.send"><code class="xref py py-obj docutils literal notranslate"><span class="pre">send</span></code></a>(*[, root, now, opener])</p></td>
 <td><p>Request the ping URL if one is set; remember and return the outcome (<code class="docutils literal notranslate"><span class="pre">None</span></code>: none is set).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.ping.setting" title="whenthen.ping.setting"><code class="xref py py-obj docutils literal notranslate"><span class="pre">setting</span></code></a>([root])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.ping.setting" title="whenthen.ping.setting"><code class="xref py py-obj docutils literal notranslate"><span class="pre">setting</span></code></a>([root])</p></td>
 <td><p>The ping URL, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when there is none.</p></td>
 </tr>
 </tbody>
@@ -223,6 +226,16 @@ The request has a short timeout and never breaks a tick; its outcome is remember
 </dl>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="whenthen.ping.request">
+<span class="sig-prename descclassname"><span class="pre">whenthen.ping.</span></span><span class="sig-name descname"><span class="pre">request</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">opener</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/ping.html#request"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.ping.request" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.ping.request'">¶</a></dt>
+<dd><p>Request <code class="docutils literal notranslate"><span class="pre">url</span></code> once; <code class="docutils literal notranslate"><span class="pre">{"at",</span> <span class="pre">"ok",</span> <span class="pre">"error"}</span></code>, never raising (the error text hides the URL).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="whenthen.ping.send">
 <span class="sig-prename descclassname"><span class="pre">whenthen.ping.</span></span><span class="sig-name descname"><span class="pre">send</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">opener</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/ping.html#send"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.ping.send" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.ping.send'">¶</a></dt>
 <dd><p>Request the ping URL if one is set; remember and return the outcome (<code class="docutils literal notranslate"><span class="pre">None</span></code>: none is set).</p>
@@ -251,6 +264,7 @@ The request has a short timeout and never breaks a tick; its outcome is remember
 <li><a :data-current="activeSection === '#whenthen.ping.check_url'" class="reference internal" href="#whenthen.ping.check_url"><code class="docutils literal notranslate"><span class="pre">check_url()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.ping.last'" class="reference internal" href="#whenthen.ping.last"><code class="docutils literal notranslate"><span class="pre">last()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.ping.masked'" class="reference internal" href="#whenthen.ping.masked"><code class="docutils literal notranslate"><span class="pre">masked()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.ping.request'" class="reference internal" href="#whenthen.ping.request"><code class="docutils literal notranslate"><span class="pre">request()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.ping.send'" class="reference internal" href="#whenthen.ping.send"><code class="docutils literal notranslate"><span class="pre">send()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.ping.setting'" class="reference internal" href="#whenthen.ping.setting"><code class="docutils literal notranslate"><span class="pre">setting()</span></code></a></li>
 </ul>
@@ -266,7 +280,7 @@ The request has a short timeout and never breaks a tick; its outcome is remember
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=8bafd125"></script>
+<script src="../_static/documentation_options.js?v=2fd7553c"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -26,13 +26,14 @@ The request has a short timeout and never breaks a tick; its outcome is remember
 
 ### Functions
 
-| [`check_url`](#whenthen.ping.check_url)(url)                | The URL when it is an http(s) address with a host; an error that says so otherwise.        |
-|--------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
-| [`last`](#whenthen.ping.last)([root])                  | The outcome of the latest ping: `{"at", "ok", "error"}` (empty when none was sent).        |
-| `last_path`([root])                                                            |                                                                                            |
-| [`masked`](#whenthen.ping.masked)(url)                   | `scheme://host/…`: where the ping goes, without the part that is the credential.           |
-| [`send`](#whenthen.ping.send)(\*[, root, now, opener]) | Request the ping URL if one is set; remember and return the outcome (`None`: none is set). |
-| [`setting`](#whenthen.ping.setting)([root])               | The ping URL, or `None` when there is none.                                                |
+| [`check_url`](#whenthen.ping.check_url)(url)                  | The URL when it is an http(s) address with a host; an error that says so otherwise.        |
+|----------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| [`last`](#whenthen.ping.last)([root])                    | The outcome of the latest ping: `{"at", "ok", "error"}` (empty when none was sent).        |
+| `last_path`([root])                                                              |                                                                                            |
+| [`masked`](#whenthen.ping.masked)(url)                     | `scheme://host/…`: where the ping goes, without the part that is the credential.           |
+| [`request`](#whenthen.ping.request)(url, \*[, now, opener]) | Request `url` once; `{"at", "ok", "error"}`, never raising (the error text hides the URL). |
+| [`send`](#whenthen.ping.send)(\*[, root, now, opener])   | Request the ping URL if one is set; remember and return the outcome (`None`: none is set). |
+| [`setting`](#whenthen.ping.setting)([root])                 | The ping URL, or `None` when there is none.                                                |
 
 ### whenthen.ping.Opener
 
@@ -67,6 +68,13 @@ The outcome of the latest ping: `{"at", "ok", "error"}` (empty when none was sen
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### whenthen.ping.request(url, , now=None, opener=None)
+
+Request `url` once; `{"at", "ok", "error"}`, never raising (the error text hides the URL).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 ### whenthen.ping.send(, root=None, now=None, opener=None)
 
