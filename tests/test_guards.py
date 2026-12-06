@@ -311,3 +311,14 @@ def test_an_agent_run_has_only_the_named_tools_and_no_connectors():
     assert argv[argv.index("--tools") + 1] == "Read,Bash"  # the tools that exist at all
     assert argv[argv.index("--allowedTools") + 1] == "Read,Bash(git log:*),Bash(git diff:*)"
     assert "--strict-mcp-config" in argv  # the owner's connectors are not the job's business
+
+
+def test_a_tool_entry_cannot_widen_the_run():
+    from whenthen import agents
+
+    for bad in ("default", "*", "mcp__x__y", "Read;rm"):
+        with pytest.raises(agents.AgentError):
+            agents.claude_argv("x", tools=[bad], program="claude")
+    assert agents.split_tools("Read, Bash(x --f=%h,%s), Grep") == ["Read", "Bash(x --f=%h,%s)", "Grep"]
+    argv = agents.claude_argv("x", program="claude")
+    assert argv[argv.index("--setting-sources") + 1] == "project" and "--disable-slash-commands" in argv

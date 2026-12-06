@@ -20,6 +20,12 @@ What a measured run does (Claude Code 2.1.x, one trivial prompt, 6 Dec 2026):
   command (measured). What restricts the run is ``--tools`` (the built-in tools that
   exist at all) together with ``--strict-mcp-config`` (no connector servers): with both,
   the agent reported it had no shell and only ``Read``. So both are always passed.
+- ``--allowedTools "Bash(git status)"`` with ``--tools Bash`` still let a run use any
+  shell command while the user's settings held ``Bash(**)``: the pattern does not narrow
+  what a user rule allows. With ``--setting-sources project`` (user settings, their hooks
+  and their rules are not read) the same run was refused ``ls`` and the refusal is in
+  ``permission_denials``. ``--disable-slash-commands`` drops skills. Settings of the
+  job's own working folder still apply, as they do for the owner there.
 - A trivial prompt cost about 0.3 to 0.4 USD at list price, mostly the start-up context
   (on a subscription this is allowance, not a bill).
 
@@ -39,6 +45,7 @@ True
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -66,6 +73,30 @@ class AgentError(WhenthenError, ValueError):
     """An agent task cannot be built."""
 
 
+def _check_tools(tools: Sequence[str]) -> None:
+    """Refuse a tool entry that would widen the run: ``default``, ``*``, an empty name, a connector tool."""
+    for tool in tools:
+        name = tool.split("(")[0].strip()
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", name) or name.lower() == "default":
+            raise AgentError(f"{tool!r} is not a tool name an unattended run may be given")
+        if name.startswith("mcp__"):
+            raise AgentError(f"{tool!r}: an agent job has no connectors (--strict-mcp-config)")
+
+
+def split_tools(text: str) -> list[str]:
+    """``Read,Bash(git log:*, x)`` -> ``['Read', 'Bash(git log:*, x)']``: commas inside parentheses stay."""
+    parts, depth, current = [], 0, ""
+    for ch in text:
+        depth += ch == "("
+        depth -= ch == ")"
+        if ch == "," and depth <= 0:
+            parts.append(current)
+            current = ""
+        else:
+            current += ch
+    return [p.strip() for p in [*parts, current] if p.strip()]
+
+
 def _base_names(tools: Sequence[str]) -> list[str]:
     """``Bash(git log:*)`` -> ``Bash``: ``--tools`` takes names; the allowlist keeps the narrower pattern."""
     return list(dict.fromkeys(t.split("(")[0].strip() for t in tools))
@@ -80,6 +111,7 @@ def claude_argv(
     program: str | None = None,
 ) -> list[str]:
     """The ``claude -p`` command for ``prompt``: JSON output, deny-by-default, an allowlist and a cap."""
+    _check_tools(tools)
     program = program or shutil.which("claude")
     if not program:
         raise AgentError(
@@ -91,6 +123,8 @@ def claude_argv(
         "--tools", ",".join(_base_names(tools)),
         "--allowedTools", ",".join(tools),
         "--strict-mcp-config",
+        "--setting-sources", "project",
+        "--disable-slash-commands",
         "--max-budget-usd", f"{budget_usd:g}",
     ]  # fmt: skip
     if model:
