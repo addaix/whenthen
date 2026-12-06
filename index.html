@@ -224,6 +224,7 @@
 <p>A rule whenthen cannot honour exactly is refused with the reason, not approximated. “At 9 and again at 17 on Fridays” is two jobs. On the days clocks change, a daily job runs once and an hourly one runs every hour.</p>
 <p>A job added with <code class="docutils literal notranslate"><span class="pre">--on-event</span></code> waits for a program that already knows the moment: a build script, a git hook, a shortcut on a phone. That program calls <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">fire</span> <span class="pre">&lt;job&gt;</span> <span class="pre">--occurrence</span> <span class="pre">&lt;id&gt;</span></code>, with an id unique to the event; the same id never runs twice.</p>
 <p>End conditions: <code class="docutils literal notranslate"><span class="pre">--count</span> <span class="pre">5</span></code> stops a job after five runs, <code class="docutils literal notranslate"><span class="pre">--until</span> <span class="pre">2026-12-31T23:00</span></code> after that instant (<code class="docutils literal notranslate"><span class="pre">status</span></code> then shows it as <code class="docutils literal notranslate"><span class="pre">done</span></code>); a retry does not count as a run.</p>
+<p>Jitter: <code class="docutils literal notranslate"><span class="pre">--jitter</span> <span class="pre">5m</span></code> adds a wait between 0 and 5 minutes to each tick-started run, fixed for the machine, job and occurrence, so many jobs or machines do not start together.</p>
 <p>Retries: <code class="docutils literal notranslate"><span class="pre">--retry</span> <span class="pre">3</span> <span class="pre">--retry-after</span> <span class="pre">10m</span></code> gives a failed run up to three more attempts within the same occurrence (the run record keeps each attempt, and <code class="docutils literal notranslate"><span class="pre">status</span></code> shows <code class="docutils literal notranslate"><span class="pre">retrying</span></code> until the last one), and <code class="docutils literal notranslate"><span class="pre">--no-retry-on</span> <span class="pre">2,3</span></code> lists exit codes that mean a retry will not help. A retry is started by the tick, so it survives a reboot or a sleep; a newer occurrence ends the retries of an older one. One occurrence counts as one failure in a streak, however many attempts it took.</p>
 <p>Policy: <code class="docutils literal notranslate"><span class="pre">--timeout</span> <span class="pre">30m</span></code> stops a long run and everything it started; <code class="docutils literal notranslate"><span class="pre">--grace</span> <span class="pre">1h</span></code> skips an occurrence that would start later than that (default: run it once, however late); <code class="docutils literal notranslate"><span class="pre">--overlap</span> <span class="pre">allow</span></code> lets a run start while the previous one is going (default: skip and record it); <code class="docutils literal notranslate"><span class="pre">--delay</span> <span class="pre">20s</span></code> makes each run wait that long before it starts, so that several jobs due in the same minute do not all start in the same second.</p>
 </section>
@@ -363,7 +364,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 11:53 UTC from <a href="https://github.com/addaix/whenthen/commit/2a5d027647a963d7e7fd426e0d9074a15506e161">2a5d027</a> (main) · whenthen 0.0.17 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 11:56 UTC from <a href="https://github.com/addaix/whenthen/commit/3f5af8ad056d14498608260e471068a0c2830104">3f5af8a</a> (main) · whenthen 0.0.18 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -396,7 +397,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=63b572e7"></script>
+<script src="_static/documentation_options.js?v=8bafd125"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>
