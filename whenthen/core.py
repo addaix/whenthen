@@ -654,14 +654,25 @@ def tick(
                 pending = (before or {}).get("retry")
                 if pending and triggers.instant(pending["at"]) <= now:
                     claimed = pending.get("claimed_at")
-                    if not claimed or (now - triggers.instant(claimed)).total_seconds() > UNSTARTED_SECONDS:
-                        state[name] = {**before, "retry": {**pending, "claimed_at": iso(now)}}
+                    if (
+                        not claimed
+                        or (now - triggers.instant(claimed)).total_seconds()
+                        > UNSTARTED_SECONDS
+                    ):
+                        state[name] = {
+                            **before,
+                            "retry": {**pending, "claimed_at": iso(now)},
+                        }
                         spawn({
                             "job": name, "key": pending["key"], "attempt": pending["attempt"],
                             "scheduled_for": pending.get("scheduled_for"), "coalesced": False,
                         }, root=root)  # fmt: skip
                         result["fired"].append(
-                            {"job": name, "occurrence": pending["key"], "retry": pending["attempt"]}
+                            {
+                                "job": name,
+                                "occurrence": pending["key"],
+                                "retry": pending["attempt"],
+                            }
                         )
                     continue
                 found = triggers.due(
@@ -933,7 +944,11 @@ def _retry_after(
     policy: Mapping, status: str, code: int | None, attempt: int
 ) -> tuple[float | None, str]:
     """Seconds to wait before the next attempt, or ``None`` when there is none, and why not."""
-    if status not in FAILED_STATUSES or status == "interrupted" or not policy.get("retry"):
+    if (
+        status not in FAILED_STATUSES
+        or status == "interrupted"
+        or not policy.get("retry")
+    ):
         return None, ""
     if code in (policy.get("no_retry_on") or ()):
         return None, f"exit code {code} means a retry will not help (the job says so)"
@@ -1035,7 +1050,12 @@ def fire(
                 "status": "duplicate",
                 "detail": "this occurrence has no retry waiting",
             }
-        record = {**previous, "status": "started", "pid": os.getpid(), "machine": socket.gethostname()}
+        record = {
+            **previous,
+            "status": "started",
+            "pid": os.getpid(),
+            "machine": socket.gethostname(),
+        }
         _write_record(name, key, record, root=root)
     elif not _claim(name, key, record, root=root):
         return {
@@ -1094,13 +1114,19 @@ def fire(
             status, code, detail = run_command(
                 job["task"], env, log_path, job["policy"].get("timeout_s")
             )
-            ended = started + timedelta(seconds=time.monotonic() - began)  # follows a given `now`
+            ended = started + timedelta(
+                seconds=time.monotonic() - began
+            )  # follows a given `now`
             tried = [
                 *record.get("attempts", []),
                 {"attempt": attempt, "status": status, "exit_code": code,
                  "started_at": attempt_began, "ended_at": iso(ended)},
             ]  # fmt: skip
-            more: dict[str, Any] = {"attempts": tried} if len(tried) > 1 or job["policy"].get("retry") else {}
+            more: dict[str, Any] = (
+                {"attempts": tried}
+                if len(tried) > 1 or job["policy"].get("retry")
+                else {}
+            )
             wait, why = _retry_after(job["policy"], status, code, attempt)
             if why:
                 detail = f"{detail}; {why}" if detail else why

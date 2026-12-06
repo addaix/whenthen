@@ -273,7 +273,9 @@ def _exit_codes(text: str | None) -> list[int] | None:
     try:
         return [int(c) for c in re.split(r"[,\s]+", str(text).strip()) if c]
     except ValueError:
-        raise core.JobError(f"--no-retry-on is exit codes such as 2,3; got {text!r}") from None
+        raise core.JobError(
+            f"--no-retry-on is exit codes such as 2,3; got {text!r}"
+        ) from None
 
 
 def _truth(value: bool | str | None, *, what: str) -> bool | None:
@@ -421,7 +423,9 @@ def add(
         subscription_only=_truth(subscription_only, what="subscription_only"),
         machine=machine,
         retry=retry,
-        retry_after_s=triggers.parse_duration(retry_after).total_seconds() if retry_after else None,
+        retry_after_s=triggers.parse_duration(retry_after).total_seconds()
+        if retry_after
+        else None,
         no_retry_on=_exit_codes(no_retry_on),
         confirmed_by=confirmed_by,
         review=reasons,
