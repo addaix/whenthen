@@ -1,4 +1,4 @@
-> built 2026-12-06 17:08 UTC from 5900e54 (main) · whenthen 0.0.34. Details: build_info.json
+> built 2026-12-06 17:13 UTC from d80066b (main) · whenthen 0.0.35. Details: build_info.json
 
 # index.html.md
 
@@ -84,7 +84,7 @@ Per-job ping: `--ping-url https://hc-ping.com/<id>` requests that URL after each
 
 Catch-up: when a machine sleeps through several occurrences a job runs the latest once. `--catch-up all` runs each missed one instead, oldest first, one per tick; `--grace` still drops the ones that are too late, all at once. A missed occurrence waits for the run in progress (it is not recorded as skipped), and because one is started per tick (and a job whose runs outlast its gap falls further behind, so give it a `--grace`), `--catch-up all` is refused for a job that runs more often than every 2 minutes.
 
-Jitter: `--jitter 5m` adds a wait between 0 and 5 minutes to each tick-started run, fixed for the machine, job and occurrence, so many jobs or machines do not start together.
+Jitter: `--jitter 5m` (with `--delay`, at most half the gap between runs: the wait holds the job’s lock, so a longer one is refused unless `--overlap allow`) adds a wait between 0 and 5 minutes to each tick-started run, fixed for the machine, job and occurrence, so many jobs or machines do not start together.
 
 Retries: `--retry 3 --retry-after 10m` gives a failed run up to three more attempts within the same occurrence (the run record keeps each attempt, and `status` shows `retrying` until the last one), and `--no-retry-on 2,3` lists exit codes that mean a retry will not help. A retry is started by the tick, so it survives a reboot or a sleep; a newer occurrence ends the retries of an older one. One occurrence counts as one failure in a streak, however many attempts it took.
 
@@ -3450,16 +3450,18 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 17:08 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/5900e547ae3a4c103a4cae374a1e2eff59a72734"><code>5900e54</code></a> on branch <code>main</code>, for **whenthen 0.0.34** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 17:13 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/d80066bca44623e8f3298c3bc1bcaea8cbc70ade"><code>d80066b</code></a> on branch <code>main</code>, for **whenthen 0.0.35** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.35) is behind the latest release on PyPI (0.0.36): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/5900e547ae3a4c103a4cae374a1e2eff59a72734"><code>5900e547ae3a4c103a4cae374a1e2eff59a72734</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/d80066bca44623e8f3298c3bc1bcaea8cbc70ade"><code>d80066bca44623e8f3298c3bc1bcaea8cbc70ade</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3470,9 +3472,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47677157961">47677157961</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47677602430">47677602430</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>2e18e4cdd47173e7a0aee6385dee2bffd8e030f6</code> (in the history of the built commit) |
+| Event commit | <code>d80066bca44623e8f3298c3bc1bcaea8cbc70ade</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3497,13 +3499,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.34/">0.0.34</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.36/">0.0.36</a>, newer than the documented version (0.0.35).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 5900e547ae3a4c103a4cae374a1e2eff59a72734
+git checkout d80066bca44623e8f3298c3bc1bcaea8cbc70ade
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
