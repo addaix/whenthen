@@ -43,7 +43,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Iterator, Mapping, MutableMapping
+from collections.abc import Iterator, Mapping, MutableMapping, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -394,6 +394,11 @@ def make_job(
     if until is not None:
         if triggers.instant(until) <= now:
             raise JobError(f"--until {until} is already past")
+        first = triggers.next_fire(trigger, now) if triggers.can_forecast(trigger) else None
+        if first is not None and first > triggers.instant(until):
+            raise JobError(
+                f"--until {until} is before the job's first run ({first.isoformat(timespec='seconds')}), so it would never run"
+            )
     if count is not None and count < 1:
         raise JobError("--count is a number of runs, 1 or more")
     if retry is not None and not 0 <= retry <= MAX_RETRIES:
@@ -507,8 +512,10 @@ def set_paused(
     jobs_store(root)[name] = job
     if not paused:
         state = state_store(root)
+        before = state.get(name) or {}
         state[name] = {
-            **triggers.skip_to(job["trigger"], state.get(name) or {}, now or utcnow()),
+            **triggers.skip_to(job["trigger"], before, now or utcnow()),
+            **({"fired": before["fired"]} if before.get("fired") else {}),  # --count survives a pause
             "note": "resumed",
         }
     return job
@@ -532,9 +539,23 @@ def next_run(
     state = state_store(root).get(job["name"]) or {}
     if _ended(job, state):
         return None
-    return triggers.first_unhandled(
+    first = triggers.first_unhandled(
         job["trigger"], state=state, since=_since(job), now=now
     )
+    return first if first is None or within_end(job, [first]) else None
+
+
+def within_end(
+    job: Mapping, instants: Sequence[datetime], *, fired: int = 0
+) -> list[datetime]:
+    """The instants that fall inside the job's own end conditions (``until``, and ``count`` less ``fired``)."""
+    policy = job.get("policy") or {}
+    found = list(instants)
+    if policy.get("until"):
+        found = [w for w in found if w <= triggers.instant(policy["until"])]
+    if policy.get("count"):
+        found = found[: max(policy["count"] - fired, 0)]
+    return found
 
 
 def _ended(job: Mapping, state: Mapping, *, when: datetime | None = None) -> bool:
@@ -761,6 +782,7 @@ def tick(
                     since=_since(job),
                     now=now,
                     all_missed=job["policy"].get("catch_up") == "all",
+                    until=job["policy"].get("until"),
                 )
                 if found is None:
                     continue

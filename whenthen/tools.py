@@ -521,7 +521,7 @@ def add(
         intent=intent,
         now=now,
     )
-    upcoming = triggers.upcoming(trigger, after=now, count=3)
+    upcoming = core.within_end(job, triggers.upcoming(trigger, after=now, count=3))
     result: dict[str, Any] = {
         "registered": False,
         "echo": _echo(job, upcoming, now),
@@ -617,6 +617,11 @@ def show(name: str, *, root: str | None = None) -> dict:
         [nxt, *triggers.upcoming(job["trigger"], after=max(nxt, now), count=2)]
         if nxt
         else []
+    )
+    upcoming = core.within_end(
+        job,
+        upcoming,
+        fired=(core.state_store(root).get(name) or {}).get("fired", 0),
     )
     return {
         **_summary(job, root=root, now=now),

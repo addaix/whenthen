@@ -705,13 +705,16 @@ def _timed(next_after: Callable, previous: Callable, *, recurring: bool = True) 
         since: datetime,
         now: datetime,
         all_missed: bool = False,
+        until: str | None = None,
     ) -> Due | None:
         first = next_after(trigger, cursor(state, since, now))
         if first is None or first > now:
             return None
         if all_missed:  # each missed occurrence in turn, one per call
             return Due(key_of(first), first, False, {"last_occurrence": _stamp(first)})
-        latest = previous(trigger, now) or first
+        # "the latest" is the latest inside the job's life: not one after its `until`
+        by = min(now, instant(until)) if until else now
+        latest = (previous(trigger, by) or first) if first <= by else first
         return Due(
             key_of(latest), latest, latest > first, {"last_occurrence": _stamp(latest)}
         )
@@ -790,13 +793,15 @@ def due(
     since: datetime,
     now: datetime,
     all_missed: bool = False,
+    until: str | None = None,
 ) -> Due | None:
     """The occurrence to fire now, or ``None``. What the tick calls, whatever the kind.
 
     For a kind on a timeline, occurrences missed since the last one handled (the
     machine was asleep) are coalesced: only the latest is returned, marked so. With
     ``all_missed``, the earliest unhandled one is returned instead, and the next call
-    returns the one after it.
+    returns the one after it. With ``until`` (an ISO instant), "the latest" is the latest
+    at or before it.
 
     >>> t = {'kind': 'every', 'seconds': 3600, 'anchor': '2026-12-02T10:00:00+00:00'}
     >>> at = lambda h, m=0: datetime(2026, 12, 2, h, m, tzinfo=timezone.utc)
@@ -811,9 +816,11 @@ def due(
     True
     """
     kind = kind_of(trigger)
-    extra = (
+    extra: dict = (
         {"all_missed": True} if all_missed else {}
     )  # a kind that predates it is not asked
+    if until:
+        extra["until"] = until
     return kind.due(trigger, state=state, since=since, now=now, **extra)
 
 
