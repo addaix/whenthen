@@ -174,7 +174,9 @@ def lock_held(path: str | os.PathLike) -> bool:
     if not path.exists():
         return False
     try:
-        handle = open(path, "r")  # read-only: a lock file of another user can still be probed
+        handle = open(
+            path, "r"
+        )  # read-only: a lock file of another user can still be probed
     except OSError:
         return False
     with handle:

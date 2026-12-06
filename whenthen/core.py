@@ -383,7 +383,9 @@ def make_job(
     ):
         if value is not None and value <= 0:
             raise JobError(f"the {label} must be a positive number of seconds")
-    if (delay_s or jitter_s) and overlap != "allow":  # skip drops the next runs, replace stops this one
+    if (
+        delay_s or jitter_s
+    ) and overlap != "allow":  # skip drops the next runs, replace stops this one
         gap = triggers.min_gap_seconds(trigger, after=now, look=10)
         wait = (delay_s or 0) + (jitter_s or 0)
         if gap is not None and wait * 2 > gap:
@@ -657,7 +659,9 @@ def _in_flight(record: Mapping, *, root) -> bool:
         record.get("status") == "started"
         and record.get("machine") == socket.gethostname()
         and _alive(record.get("pid"))
-        and lock_held(run_lock_path(root, record.get("job"), str(record.get("occurrence"))))
+        and lock_held(
+            run_lock_path(root, record.get("job"), str(record.get("occurrence")))
+        )
     )
 
 
