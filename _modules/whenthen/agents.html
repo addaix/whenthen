@@ -256,148 +256,155 @@
 </span><span id="line-77"><span class="w">    </span><span class="sd">"""Refuse a tool entry that would widen the run: ``default``, ``*``, an empty name, a connector tool."""</span>
 </span><span id="line-78">    <span class="k">for</span> <span class="n">tool</span> <span class="ow">in</span> <span class="n">tools</span><span class="p">:</span>
 </span><span id="line-79">        <span class="n">name</span> <span class="o">=</span> <span class="n">tool</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"("</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span id="line-80">        <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z][A-Za-z0-9_]*"</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="ow">or</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"default"</span><span class="p">:</span>
-</span><span id="line-81">            <span class="k">raise</span> <span class="n">AgentError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tool</span><span class="si">!r}</span><span class="s2"> is not a tool name an unattended run may be given"</span><span class="p">)</span>
-</span><span id="line-82">        <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"mcp__"</span><span class="p">):</span>
-</span><span id="line-83">            <span class="k">raise</span> <span class="n">AgentError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tool</span><span class="si">!r}</span><span class="s2">: an agent job has no connectors (--strict-mcp-config)"</span><span class="p">)</span>
-</span><span id="line-84">
-</span><span id="line-85">
+</span><span id="line-80">        <span class="k">if</span> <span class="p">(</span>
+</span><span id="line-81">            <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z][A-Za-z0-9_]*"</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+</span><span id="line-82">            <span class="ow">or</span> <span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"default"</span>
+</span><span id="line-83">        <span class="p">):</span>
+</span><span id="line-84">            <span class="k">raise</span> <span class="n">AgentError</span><span class="p">(</span>
+</span><span id="line-85">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tool</span><span class="si">!r}</span><span class="s2"> is not a tool name an unattended run may be given"</span>
+</span><span id="line-86">            <span class="p">)</span>
+</span><span id="line-87">        <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"mcp__"</span><span class="p">):</span>
+</span><span id="line-88">            <span class="k">raise</span> <span class="n">AgentError</span><span class="p">(</span>
+</span><span id="line-89">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tool</span><span class="si">!r}</span><span class="s2">: an agent job has no connectors (--strict-mcp-config)"</span>
+</span><span id="line-90">            <span class="p">)</span>
+</span><span id="line-91">
+</span><span id="line-92">
 <div class="viewcode-block" id="split_tools">
 <a class="viewcode-back" href="../../_autosummary/whenthen.agents.html#whenthen.agents.split_tools">[docs]</a>
-</span><span id="line-86"><span class="k">def</span><span class="w"> </span><span class="nf">split_tools</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span id="line-87"><span class="w">    </span><span class="sd">"""``Read,Bash(git log:*, x)`` -&gt; ``['Read', 'Bash(git log:*, x)']``: commas inside parentheses stay."""</span>
-</span><span id="line-88">    <span class="n">parts</span><span class="p">,</span> <span class="n">depth</span><span class="p">,</span> <span class="n">current</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">""</span>
-</span><span id="line-89">    <span class="k">for</span> <span class="n">ch</span> <span class="ow">in</span> <span class="n">text</span><span class="p">:</span>
-</span><span id="line-90">        <span class="n">depth</span> <span class="o">+=</span> <span class="n">ch</span> <span class="o">==</span> <span class="s2">"("</span>
-</span><span id="line-91">        <span class="n">depth</span> <span class="o">-=</span> <span class="n">ch</span> <span class="o">==</span> <span class="s2">")"</span>
-</span><span id="line-92">        <span class="k">if</span> <span class="n">ch</span> <span class="o">==</span> <span class="s2">","</span> <span class="ow">and</span> <span class="n">depth</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
-</span><span id="line-93">            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">current</span><span class="p">)</span>
-</span><span id="line-94">            <span class="n">current</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span id="line-95">        <span class="k">else</span><span class="p">:</span>
-</span><span id="line-96">            <span class="n">current</span> <span class="o">+=</span> <span class="n">ch</span>
-</span><span id="line-97">    <span class="k">return</span> <span class="p">[</span><span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">[</span><span class="o">*</span><span class="n">parts</span><span class="p">,</span> <span class="n">current</span><span class="p">]</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span></div>
+</span><span id="line-93"><span class="k">def</span><span class="w"> </span><span class="nf">split_tools</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-94"><span class="w">    </span><span class="sd">"""``Read,Bash(git log:*, x)`` -&gt; ``['Read', 'Bash(git log:*, x)']``: commas inside parentheses stay."""</span>
+</span><span id="line-95">    <span class="n">parts</span><span class="p">,</span> <span class="n">depth</span><span class="p">,</span> <span class="n">current</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">""</span>
+</span><span id="line-96">    <span class="k">for</span> <span class="n">ch</span> <span class="ow">in</span> <span class="n">text</span><span class="p">:</span>
+</span><span id="line-97">        <span class="n">depth</span> <span class="o">+=</span> <span class="n">ch</span> <span class="o">==</span> <span class="s2">"("</span>
+</span><span id="line-98">        <span class="n">depth</span> <span class="o">-=</span> <span class="n">ch</span> <span class="o">==</span> <span class="s2">")"</span>
+</span><span id="line-99">        <span class="k">if</span> <span class="n">ch</span> <span class="o">==</span> <span class="s2">","</span> <span class="ow">and</span> <span class="n">depth</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span id="line-100">            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">current</span><span class="p">)</span>
+</span><span id="line-101">            <span class="n">current</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span id="line-102">        <span class="k">else</span><span class="p">:</span>
+</span><span id="line-103">            <span class="n">current</span> <span class="o">+=</span> <span class="n">ch</span>
+</span><span id="line-104">    <span class="k">return</span> <span class="p">[</span><span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">[</span><span class="o">*</span><span class="n">parts</span><span class="p">,</span> <span class="n">current</span><span class="p">]</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span></div>
 
-</span><span id="line-98">
-</span><span id="line-99">
-</span><span id="line-100"><span class="k">def</span><span class="w"> </span><span class="nf">_base_names</span><span class="p">(</span><span class="n">tools</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span id="line-101"><span class="w">    </span><span class="sd">"""``Bash(git log:*)`` -&gt; ``Bash``: ``--tools`` takes names; the allowlist keeps the narrower pattern."""</span>
-</span><span id="line-102">    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"("</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tools</span><span class="p">))</span>
-</span><span id="line-103">
-</span><span id="line-104">
+</span><span id="line-105">
+</span><span id="line-106">
+</span><span id="line-107"><span class="k">def</span><span class="w"> </span><span class="nf">_base_names</span><span class="p">(</span><span class="n">tools</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-108"><span class="w">    </span><span class="sd">"""``Bash(git log:*)`` -&gt; ``Bash``: ``--tools`` takes names; the allowlist keeps the narrower pattern."""</span>
+</span><span id="line-109">    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"("</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tools</span><span class="p">))</span>
+</span><span id="line-110">
+</span><span id="line-111">
 <div class="viewcode-block" id="claude_argv">
 <a class="viewcode-back" href="../../_autosummary/whenthen.agents.html#whenthen.agents.claude_argv">[docs]</a>
-</span><span id="line-105"><span class="k">def</span><span class="w"> </span><span class="nf">claude_argv</span><span class="p">(</span>
-</span><span id="line-106">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-107">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-108">    <span class="n">tools</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">DFLT_TOOLS</span><span class="p">,</span>
-</span><span id="line-109">    <span class="n">budget_usd</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_BUDGET_USD</span><span class="p">,</span>
-</span><span id="line-110">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-111">    <span class="n">program</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-112"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span id="line-113"><span class="w">    </span><span class="sd">"""The ``claude -p`` command for ``prompt``: JSON output, deny-by-default, an allowlist and a cap."""</span>
-</span><span id="line-114">    <span class="n">_check_tools</span><span class="p">(</span><span class="n">tools</span><span class="p">)</span>
-</span><span id="line-115">    <span class="n">program</span> <span class="o">=</span> <span class="n">program</span> <span class="ow">or</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"claude"</span><span class="p">)</span>
-</span><span id="line-116">    <span class="k">if</span> <span class="ow">not</span> <span class="n">program</span><span class="p">:</span>
-</span><span id="line-117">        <span class="k">raise</span> <span class="n">AgentError</span><span class="p">(</span>
-</span><span id="line-118">            <span class="s2">"`claude` was not found on the PATH; install Claude Code, or pass its full path as the program"</span>
-</span><span id="line-119">        <span class="p">)</span>
-</span><span id="line-120">    <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span>
-</span><span id="line-121">        <span class="n">program</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="n">prompt</span><span class="p">,</span> <span class="s2">"--output-format"</span><span class="p">,</span> <span class="s2">"json"</span><span class="p">,</span>
-</span><span id="line-122">        <span class="s2">"--permission-mode"</span><span class="p">,</span> <span class="n">UNATTENDED_MODES</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
-</span><span id="line-123">        <span class="s2">"--tools"</span><span class="p">,</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_base_names</span><span class="p">(</span><span class="n">tools</span><span class="p">)),</span>
-</span><span id="line-124">        <span class="s2">"--allowedTools"</span><span class="p">,</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">tools</span><span class="p">),</span>
-</span><span id="line-125">        <span class="s2">"--strict-mcp-config"</span><span class="p">,</span>
-</span><span id="line-126">        <span class="s2">"--setting-sources"</span><span class="p">,</span> <span class="s2">"project"</span><span class="p">,</span>
-</span><span id="line-127">        <span class="s2">"--disable-slash-commands"</span><span class="p">,</span>
-</span><span id="line-128">        <span class="s2">"--max-budget-usd"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">budget_usd</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span id="line-129">    <span class="p">]</span>  <span class="c1"># fmt: skip</span>
-</span><span id="line-130">    <span class="k">if</span> <span class="n">model</span><span class="p">:</span>
-</span><span id="line-131">        <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--model"</span><span class="p">,</span> <span class="n">model</span><span class="p">]</span>
-</span><span id="line-132">    <span class="k">return</span> <span class="n">argv</span></div>
+</span><span id="line-112"><span class="k">def</span><span class="w"> </span><span class="nf">claude_argv</span><span class="p">(</span>
+</span><span id="line-113">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-114">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-115">    <span class="n">tools</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">DFLT_TOOLS</span><span class="p">,</span>
+</span><span id="line-116">    <span class="n">budget_usd</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_BUDGET_USD</span><span class="p">,</span>
+</span><span id="line-117">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-118">    <span class="n">program</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-119"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-120"><span class="w">    </span><span class="sd">"""The ``claude -p`` command for ``prompt``: JSON output, deny-by-default, an allowlist and a cap."""</span>
+</span><span id="line-121">    <span class="n">_check_tools</span><span class="p">(</span><span class="n">tools</span><span class="p">)</span>
+</span><span id="line-122">    <span class="n">program</span> <span class="o">=</span> <span class="n">program</span> <span class="ow">or</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"claude"</span><span class="p">)</span>
+</span><span id="line-123">    <span class="k">if</span> <span class="ow">not</span> <span class="n">program</span><span class="p">:</span>
+</span><span id="line-124">        <span class="k">raise</span> <span class="n">AgentError</span><span class="p">(</span>
+</span><span id="line-125">            <span class="s2">"`claude` was not found on the PATH; install Claude Code, or pass its full path as the program"</span>
+</span><span id="line-126">        <span class="p">)</span>
+</span><span id="line-127">    <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span>
+</span><span id="line-128">        <span class="n">program</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="n">prompt</span><span class="p">,</span> <span class="s2">"--output-format"</span><span class="p">,</span> <span class="s2">"json"</span><span class="p">,</span>
+</span><span id="line-129">        <span class="s2">"--permission-mode"</span><span class="p">,</span> <span class="n">UNATTENDED_MODES</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+</span><span id="line-130">        <span class="s2">"--tools"</span><span class="p">,</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_base_names</span><span class="p">(</span><span class="n">tools</span><span class="p">)),</span>
+</span><span id="line-131">        <span class="s2">"--allowedTools"</span><span class="p">,</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">tools</span><span class="p">),</span>
+</span><span id="line-132">        <span class="s2">"--strict-mcp-config"</span><span class="p">,</span>
+</span><span id="line-133">        <span class="s2">"--setting-sources"</span><span class="p">,</span> <span class="s2">"project"</span><span class="p">,</span>
+</span><span id="line-134">        <span class="s2">"--disable-slash-commands"</span><span class="p">,</span>
+</span><span id="line-135">        <span class="s2">"--max-budget-usd"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">budget_usd</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span id="line-136">    <span class="p">]</span>  <span class="c1"># fmt: skip</span>
+</span><span id="line-137">    <span class="k">if</span> <span class="n">model</span><span class="p">:</span>
+</span><span id="line-138">        <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--model"</span><span class="p">,</span> <span class="n">model</span><span class="p">]</span>
+</span><span id="line-139">    <span class="k">return</span> <span class="n">argv</span></div>
 
-</span><span id="line-133">
-</span><span id="line-134">
+</span><span id="line-140">
+</span><span id="line-141">
 <div class="viewcode-block" id="read_result">
 <a class="viewcode-back" href="../../_autosummary/whenthen.agents.html#whenthen.agents.read_result">[docs]</a>
-</span><span id="line-135"><span class="k">def</span><span class="w"> </span><span class="nf">read_result</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-136"><span class="w">    </span><span class="sd">"""The result object a run printed: its message (cut), cost, turns, and how it ended."""</span>
-</span><span id="line-137">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()):</span>
-</span><span id="line-138">        <span class="n">line</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span id="line-139">        <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"{"</span><span class="p">):</span>
-</span><span id="line-140">            <span class="k">continue</span>
-</span><span id="line-141">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-142">            <span class="n">found</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
-</span><span id="line-143">        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span id="line-144">            <span class="k">continue</span>
-</span><span id="line-145">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"result"</span><span class="p">:</span>
-</span><span id="line-146">            <span class="n">message</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">)</span>
-</span><span id="line-147">            <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-148">                <span class="s2">"message"</span><span class="p">:</span> <span class="n">message</span><span class="p">[:</span><span class="n">MAX_MESSAGE_CHARS</span><span class="p">]</span>
-</span><span id="line-149">                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span>
-</span><span id="line-150">                <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-151">                <span class="s2">"is_error"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"is_error"</span><span class="p">)),</span>
-</span><span id="line-152">                <span class="s2">"subtype"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"subtype"</span><span class="p">),</span>
-</span><span id="line-153">                <span class="s2">"terminal_reason"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"terminal_reason"</span><span class="p">),</span>
-</span><span id="line-154">                <span class="s2">"turns"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"num_turns"</span><span class="p">),</span>
-</span><span id="line-155">                <span class="s2">"cost_usd"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"total_cost_usd"</span><span class="p">),</span>
-</span><span id="line-156">                <span class="s2">"errors"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"errors"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[],</span>
-</span><span id="line-157">            <span class="p">}</span>
-</span><span id="line-158">    <span class="k">return</span> <span class="kc">None</span></div>
+</span><span id="line-142"><span class="k">def</span><span class="w"> </span><span class="nf">read_result</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-143"><span class="w">    </span><span class="sd">"""The result object a run printed: its message (cut), cost, turns, and how it ended."""</span>
+</span><span id="line-144">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()):</span>
+</span><span id="line-145">        <span class="n">line</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span id="line-146">        <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"{"</span><span class="p">):</span>
+</span><span id="line-147">            <span class="k">continue</span>
+</span><span id="line-148">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-149">            <span class="n">found</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+</span><span id="line-150">        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span id="line-151">            <span class="k">continue</span>
+</span><span id="line-152">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">and</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"result"</span><span class="p">:</span>
+</span><span id="line-153">            <span class="n">message</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">)</span>
+</span><span id="line-154">            <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-155">                <span class="s2">"message"</span><span class="p">:</span> <span class="n">message</span><span class="p">[:</span><span class="n">MAX_MESSAGE_CHARS</span><span class="p">]</span>
+</span><span id="line-156">                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span>
+</span><span id="line-157">                <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-158">                <span class="s2">"is_error"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"is_error"</span><span class="p">)),</span>
+</span><span id="line-159">                <span class="s2">"subtype"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"subtype"</span><span class="p">),</span>
+</span><span id="line-160">                <span class="s2">"terminal_reason"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"terminal_reason"</span><span class="p">),</span>
+</span><span id="line-161">                <span class="s2">"turns"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"num_turns"</span><span class="p">),</span>
+</span><span id="line-162">                <span class="s2">"cost_usd"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"total_cost_usd"</span><span class="p">),</span>
+</span><span id="line-163">                <span class="s2">"errors"</span><span class="p">:</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"errors"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[],</span>
+</span><span id="line-164">            <span class="p">}</span>
+</span><span id="line-165">    <span class="k">return</span> <span class="kc">None</span></div>
 
-</span><span id="line-159">
-</span><span id="line-160">
+</span><span id="line-166">
+</span><span id="line-167">
 <div class="viewcode-block" id="Runner">
 <a class="viewcode-back" href="../../_autosummary/whenthen.agents.html#whenthen.agents.Runner">[docs]</a>
-</span><span id="line-161"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="line-162"><span class="k">class</span><span class="w"> </span><span class="nc">Runner</span><span class="p">:</span>
-</span><span id="line-163"><span class="w">    </span><span class="sd">"""One agent program: how its command is built, and how its output is read."""</span>
-</span><span id="line-164">
-</span><span id="line-165">    <span class="n">argv</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span>
-</span><span id="line-166">    <span class="n">result</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span></div>
-
-</span><span id="line-167">
-</span><span id="line-168">
-</span><span id="line-169"><span class="c1">#: The agent programs a task can name, by the name stored in ``task["agent"]["runner"]``.</span>
-</span><span id="line-170"><span class="n">RUNNERS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Runner</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"claude"</span><span class="p">:</span> <span class="n">Runner</span><span class="p">(</span><span class="n">claude_argv</span><span class="p">,</span> <span class="n">read_result</span><span class="p">)}</span>
+</span><span id="line-168"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="line-169"><span class="k">class</span><span class="w"> </span><span class="nc">Runner</span><span class="p">:</span>
+</span><span id="line-170"><span class="w">    </span><span class="sd">"""One agent program: how its command is built, and how its output is read."""</span>
 </span><span id="line-171">
-</span><span id="line-172">
+</span><span id="line-172">    <span class="n">argv</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span>
+</span><span id="line-173">    <span class="n">result</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span></div>
+
+</span><span id="line-174">
+</span><span id="line-175">
+</span><span id="line-176"><span class="c1">#: The agent programs a task can name, by the name stored in ``task["agent"]["runner"]``.</span>
+</span><span id="line-177"><span class="n">RUNNERS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Runner</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"claude"</span><span class="p">:</span> <span class="n">Runner</span><span class="p">(</span><span class="n">claude_argv</span><span class="p">,</span> <span class="n">read_result</span><span class="p">)}</span>
+</span><span id="line-178">
+</span><span id="line-179">
 <div class="viewcode-block" id="build">
 <a class="viewcode-back" href="../../_autosummary/whenthen.agents.html#whenthen.agents.build">[docs]</a>
-</span><span id="line-173"><span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span>
-</span><span id="line-174">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-175">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-176">    <span class="n">runner</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"claude"</span><span class="p">,</span>
-</span><span id="line-177">    <span class="n">tools</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-178">    <span class="n">budget_usd</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-179">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-180"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-</span><span id="line-181"><span class="w">    </span><span class="sd">"""``(argv, marker)``: the command for a prompt, and what to put under ``task["agent"]``."""</span>
-</span><span id="line-182">    <span class="k">if</span> <span class="n">runner</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">RUNNERS</span><span class="p">:</span>
-</span><span id="line-183">        <span class="k">raise</span> <span class="n">AgentError</span><span class="p">(</span>
-</span><span id="line-184">            <span class="sa">f</span><span class="s2">"no agent runner named </span><span class="si">{</span><span class="n">runner</span><span class="si">!r}</span><span class="s2">; there is: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">RUNNERS</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-185">        <span class="p">)</span>
-</span><span id="line-186">    <span class="k">if</span> <span class="ow">not</span> <span class="n">prompt</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-</span><span id="line-187">        <span class="k">raise</span> <span class="n">AgentError</span><span class="p">(</span><span class="s2">"the agent's prompt is empty"</span><span class="p">)</span>
-</span><span id="line-188">    <span class="k">if</span> <span class="n">budget_usd</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">budget_usd</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
-</span><span id="line-189">        <span class="k">raise</span> <span class="n">AgentError</span><span class="p">(</span><span class="s2">"the spend cap is a positive number of dollars"</span><span class="p">)</span>
-</span><span id="line-190">    <span class="n">argv</span> <span class="o">=</span> <span class="n">RUNNERS</span><span class="p">[</span><span class="n">runner</span><span class="p">]</span><span class="o">.</span><span class="n">argv</span><span class="p">(</span>
-</span><span id="line-191">        <span class="n">prompt</span><span class="p">,</span>
-</span><span id="line-192">        <span class="n">tools</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">tools</span><span class="p">)</span> <span class="k">if</span> <span class="n">tools</span> <span class="k">else</span> <span class="n">DFLT_TOOLS</span><span class="p">,</span>
-</span><span id="line-193">        <span class="n">budget_usd</span><span class="o">=</span><span class="n">budget_usd</span> <span class="ow">or</span> <span class="n">DFLT_BUDGET_USD</span><span class="p">,</span>
-</span><span id="line-194">        <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
-</span><span id="line-195">    <span class="p">)</span>
-</span><span id="line-196">    <span class="k">return</span> <span class="n">argv</span><span class="p">,</span> <span class="p">{</span><span class="s2">"runner"</span><span class="p">:</span> <span class="n">runner</span><span class="p">}</span></div>
+</span><span id="line-180"><span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span>
+</span><span id="line-181">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-182">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-183">    <span class="n">runner</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"claude"</span><span class="p">,</span>
+</span><span id="line-184">    <span class="n">tools</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-185">    <span class="n">budget_usd</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-186">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-187"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+</span><span id="line-188"><span class="w">    </span><span class="sd">"""``(argv, marker)``: the command for a prompt, and what to put under ``task["agent"]``."""</span>
+</span><span id="line-189">    <span class="k">if</span> <span class="n">runner</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">RUNNERS</span><span class="p">:</span>
+</span><span id="line-190">        <span class="k">raise</span> <span class="n">AgentError</span><span class="p">(</span>
+</span><span id="line-191">            <span class="sa">f</span><span class="s2">"no agent runner named </span><span class="si">{</span><span class="n">runner</span><span class="si">!r}</span><span class="s2">; there is: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">RUNNERS</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-192">        <span class="p">)</span>
+</span><span id="line-193">    <span class="k">if</span> <span class="ow">not</span> <span class="n">prompt</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span id="line-194">        <span class="k">raise</span> <span class="n">AgentError</span><span class="p">(</span><span class="s2">"the agent's prompt is empty"</span><span class="p">)</span>
+</span><span id="line-195">    <span class="k">if</span> <span class="n">budget_usd</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">budget_usd</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span id="line-196">        <span class="k">raise</span> <span class="n">AgentError</span><span class="p">(</span><span class="s2">"the spend cap is a positive number of dollars"</span><span class="p">)</span>
+</span><span id="line-197">    <span class="n">argv</span> <span class="o">=</span> <span class="n">RUNNERS</span><span class="p">[</span><span class="n">runner</span><span class="p">]</span><span class="o">.</span><span class="n">argv</span><span class="p">(</span>
+</span><span id="line-198">        <span class="n">prompt</span><span class="p">,</span>
+</span><span id="line-199">        <span class="n">tools</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">tools</span><span class="p">)</span> <span class="k">if</span> <span class="n">tools</span> <span class="k">else</span> <span class="n">DFLT_TOOLS</span><span class="p">,</span>
+</span><span id="line-200">        <span class="n">budget_usd</span><span class="o">=</span><span class="n">budget_usd</span> <span class="ow">or</span> <span class="n">DFLT_BUDGET_USD</span><span class="p">,</span>
+</span><span id="line-201">        <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+</span><span id="line-202">    <span class="p">)</span>
+</span><span id="line-203">    <span class="k">return</span> <span class="n">argv</span><span class="p">,</span> <span class="p">{</span><span class="s2">"runner"</span><span class="p">:</span> <span class="n">runner</span><span class="p">}</span></div>
 
-</span><span id="line-197">
-</span><span id="line-198">
+</span><span id="line-204">
+</span><span id="line-205">
 <div class="viewcode-block" id="read_run">
 <a class="viewcode-back" href="../../_autosummary/whenthen.agents.html#whenthen.agents.read_run">[docs]</a>
-</span><span id="line-199"><span class="k">def</span><span class="w"> </span><span class="nf">read_run</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">log_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-200"><span class="w">    </span><span class="sd">"""The result of a finished agent run, read from its log; ``None`` for a task that is not an agent's."""</span>
-</span><span id="line-201">    <span class="n">marker</span> <span class="o">=</span> <span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"agent"</span><span class="p">)</span>
-</span><span id="line-202">    <span class="k">if</span> <span class="ow">not</span> <span class="n">marker</span> <span class="ow">or</span> <span class="n">marker</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"runner"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">RUNNERS</span><span class="p">:</span>
-</span><span id="line-203">        <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-204">    <span class="k">return</span> <span class="n">RUNNERS</span><span class="p">[</span><span class="n">marker</span><span class="p">[</span><span class="s2">"runner"</span><span class="p">]]</span><span class="o">.</span><span class="n">result</span><span class="p">(</span><span class="n">log_text</span><span class="p">)</span></div>
+</span><span id="line-206"><span class="k">def</span><span class="w"> </span><span class="nf">read_run</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">log_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-207"><span class="w">    </span><span class="sd">"""The result of a finished agent run, read from its log; ``None`` for a task that is not an agent's."""</span>
+</span><span id="line-208">    <span class="n">marker</span> <span class="o">=</span> <span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"agent"</span><span class="p">)</span>
+</span><span id="line-209">    <span class="k">if</span> <span class="ow">not</span> <span class="n">marker</span> <span class="ow">or</span> <span class="n">marker</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"runner"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">RUNNERS</span><span class="p">:</span>
+</span><span id="line-210">        <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-211">    <span class="k">return</span> <span class="n">RUNNERS</span><span class="p">[</span><span class="n">marker</span><span class="p">[</span><span class="s2">"runner"</span><span class="p">]]</span><span class="o">.</span><span class="n">result</span><span class="p">(</span><span class="n">log_text</span><span class="p">)</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -412,7 +419,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=056c92e6"></script>
+    <script src="../../_static/documentation_options.js?v=a11416ff"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

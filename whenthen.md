@@ -1,4 +1,4 @@
-> built 2026-12-06 12:05 UTC from b97722b (main) · whenthen 0.0.20. Details: build_info.json
+> built 2026-12-06 12:51 UTC from 851f004 (main) · whenthen 0.0.21. Details: build_info.json
 
 # index.html.md
 
@@ -84,7 +84,7 @@ Jitter: `--jitter 5m` adds a wait between 0 and 5 minutes to each tick-started r
 
 Retries: `--retry 3 --retry-after 10m` gives a failed run up to three more attempts within the same occurrence (the run record keeps each attempt, and `status` shows `retrying` until the last one), and `--no-retry-on 2,3` lists exit codes that mean a retry will not help. A retry is started by the tick, so it survives a reboot or a sleep; a newer occurrence ends the retries of an older one. One occurrence counts as one failure in a streak, however many attempts it took.
 
-Policy: `--timeout 30m` stops a long run and everything it started; `--grace 1h` skips an occurrence that would start later than that (default: run it once, however late); `--overlap allow` lets a run start while the previous one is going (default: skip and record it); `--delay 20s` makes each run wait that long before it starts, so that several jobs due in the same minute do not all start in the same second.
+Policy: `--timeout 30m` stops a long run and everything it started; `--grace 1h` skips an occurrence that would start later than that (default: run it once, however late); `--overlap allow` lets a run start while the previous one is going `--overlap replace` stops the previous run first (SIGTERM, then the task’s group is killed) and then starts (default: skip and record it); `--delay 20s` makes each run wait that long before it starts, so that several jobs due in the same minute do not all start in the same second.
 
 ## Looking after jobs
 
@@ -1091,6 +1091,7 @@ that embeds the tick; default a detached process).
 | [`DFLT_KEEP_RUNS`](_autosummary/whenthen.core.html.md#whenthen.core.DFLT_KEEP_RUNS)      | Run records (and their logs) kept per job; older ones are dropped after each run.                                                                             |
 | [`KEEP_TRIED_RUNS`](_autosummary/whenthen.core.html.md#whenthen.core.KEEP_TRIED_RUNS)     | Beyond those, this many older failed runs of a streak that is still going are kept too, so that a job whose runs are mostly skipped still shows its failures. |
 | [`MAX_DELAY_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_DELAY_SECONDS)   | The longest a job's start may be delayed after the tick finds it due.                                                                                         |
+| [`REPLACE_WAIT_S`](_autosummary/whenthen.core.html.md#whenthen.core.REPLACE_WAIT_S)      | Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).                                                                |
 | [`ANY_MACHINE`](_autosummary/whenthen.core.html.md#whenthen.core.ANY_MACHINE)         | the tick never skips it.                                                                                                                                      |
 | [`FAILED_STATUSES`](_autosummary/whenthen.core.html.md#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                                                                                          |
 | [`AGENT_LOG_BYTES`](_autosummary/whenthen.core.html.md#whenthen.core.AGENT_LOG_BYTES)     | How much of the end of a run's log is read for an agent's result.                                                                                             |
@@ -1121,7 +1122,7 @@ that embeds the tick; default a detached process).
 | [`remove_job`](_autosummary/whenthen.core.html.md#whenthen.core.remove_job)(name, \*[, root])                      | Take a job out of the schedule.                                                                    |
 | [`resolve_program`](_autosummary/whenthen.core.html.md#whenthen.core.resolve_program)(program, \*[, path, cwd])         | The absolute path of `program`, looked up on `path` as the scheduler would.                        |
 | [`run_command`](_autosummary/whenthen.core.html.md#whenthen.core.run_command)(task, env, log_path, timeout_s)       | Run the task; return `(status, exit_code, detail)`.                                                |
-| [`running`](_autosummary/whenthen.core.html.md#whenthen.core.running)(name, \*[, root])                         | The record of a run of `name` that is going on right now, if there is one.                         |
+| [`running`](_autosummary/whenthen.core.html.md#whenthen.core.running)(name, \*[, root, not_pid])                | The record of a run of `name` that is going on right now, if there is one (not `not_pid`'s).       |
 | [`runs`](_autosummary/whenthen.core.html.md#whenthen.core.runs)(name, \*[, limit, root])                     | A job's latest run records, newest first.                                                          |
 | [`runs_dir`](_autosummary/whenthen.core.html.md#whenthen.core.runs_dir)(name[, root])                            | The folder of one job's run records and logs.                                                      |
 | [`set_paused`](_autosummary/whenthen.core.html.md#whenthen.core.set_paused)(name, paused, \*[, root, now])         | Pause or resume a job.                                                                             |
@@ -1198,6 +1199,10 @@ A claimed occurrence whose run never started is started again at most this many 
 ### whenthen.core.MAX_RETRIES *= 10*
 
 The most retries a job can ask for.
+
+### whenthen.core.REPLACE_WAIT_S *= 20.0*
+
+Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).
 
 ### whenthen.core.STALE_CLOCK_SECONDS *= 180*
 
@@ -1317,8 +1322,8 @@ Job definitions by name.
 
 A checked job record, not yet stored.
 
-`overlap` says what to do when the previous run is still going (`skip` or
-`allow`); `timeout_s` stops a run that outlives it; `misfire_grace_s` is how
+`overlap` says what to do when the previous run is still going (`skip`, `allow` or
+`replace`: stop the previous run, then start); `timeout_s` stops a run that outlives it; `misfire_grace_s` is how
 late an occurrence may start (`None`: however late, once); `delay_s` is how
 long a run the tick starts waits before its task begins, so that jobs falling due
 on the same tick do not all start in the same second. `on_failure_streak` is
@@ -1414,9 +1419,9 @@ Run the task; return `(status, exit_code, detail)`. Output goes to the log.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### whenthen.core.running(name, , root=None)
+### whenthen.core.running(name, , root=None, not_pid=None)
 
-The record of a run of `name` that is going on right now, if there is one.
+The record of a run of `name` that is going on right now, if there is one (not `not_pid`’s).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -3376,16 +3381,18 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 12:05 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/b97722b8a6075282a9fbdc1feb913c10cf6ca3f6"><code>b97722b</code></a> on branch <code>main</code>, for **whenthen 0.0.20** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 12:51 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/851f0041e98c8aa750209bc16b728e93918c9a45"><code>851f004</code></a> on branch <code>main</code>, for **whenthen 0.0.21** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.21) is behind the latest release on PyPI (0.0.22): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/b97722b8a6075282a9fbdc1feb913c10cf6ca3f6"><code>b97722b8a6075282a9fbdc1feb913c10cf6ca3f6</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/851f0041e98c8aa750209bc16b728e93918c9a45"><code>851f0041e98c8aa750209bc16b728e93918c9a45</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3396,9 +3403,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47647171368">47647171368</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47651477293">47651477293</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>b97722b8a6075282a9fbdc1feb913c10cf6ca3f6</code> (in the history of the built commit) |
+| Event commit | <code>851f0041e98c8aa750209bc16b728e93918c9a45</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3423,13 +3430,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.20/">0.0.20</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.22/">0.0.22</a>, newer than the documented version (0.0.21).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout b97722b8a6075282a9fbdc1feb913c10cf6ca3f6
+git checkout 851f0041e98c8aa750209bc16b728e93918c9a45
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

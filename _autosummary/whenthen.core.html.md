@@ -37,6 +37,7 @@ that embeds the tick; default a detached process).
 | [`DFLT_KEEP_RUNS`](#whenthen.core.DFLT_KEEP_RUNS)      | Run records (and their logs) kept per job; older ones are dropped after each run.                                                                             |
 | [`KEEP_TRIED_RUNS`](#whenthen.core.KEEP_TRIED_RUNS)     | Beyond those, this many older failed runs of a streak that is still going are kept too, so that a job whose runs are mostly skipped still shows its failures. |
 | [`MAX_DELAY_SECONDS`](#whenthen.core.MAX_DELAY_SECONDS)   | The longest a job's start may be delayed after the tick finds it due.                                                                                         |
+| [`REPLACE_WAIT_S`](#whenthen.core.REPLACE_WAIT_S)      | Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).                                                                |
 | [`ANY_MACHINE`](#whenthen.core.ANY_MACHINE)         | the tick never skips it.                                                                                                                                      |
 | [`FAILED_STATUSES`](#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                                                                                          |
 | [`AGENT_LOG_BYTES`](#whenthen.core.AGENT_LOG_BYTES)     | How much of the end of a run's log is read for an agent's result.                                                                                             |
@@ -67,7 +68,7 @@ that embeds the tick; default a detached process).
 | [`remove_job`](#whenthen.core.remove_job)(name, \*[, root])                      | Take a job out of the schedule.                                                                    |
 | [`resolve_program`](#whenthen.core.resolve_program)(program, \*[, path, cwd])         | The absolute path of `program`, looked up on `path` as the scheduler would.                        |
 | [`run_command`](#whenthen.core.run_command)(task, env, log_path, timeout_s)       | Run the task; return `(status, exit_code, detail)`.                                                |
-| [`running`](#whenthen.core.running)(name, \*[, root])                         | The record of a run of `name` that is going on right now, if there is one.                         |
+| [`running`](#whenthen.core.running)(name, \*[, root, not_pid])                | The record of a run of `name` that is going on right now, if there is one (not `not_pid`'s).       |
 | [`runs`](#whenthen.core.runs)(name, \*[, limit, root])                     | A job's latest run records, newest first.                                                          |
 | [`runs_dir`](#whenthen.core.runs_dir)(name[, root])                            | The folder of one job's run records and logs.                                                      |
 | [`set_paused`](#whenthen.core.set_paused)(name, paused, \*[, root, now])         | Pause or resume a job.                                                                             |
@@ -144,6 +145,10 @@ A claimed occurrence whose run never started is started again at most this many 
 ### whenthen.core.MAX_RETRIES *= 10*
 
 The most retries a job can ask for.
+
+### whenthen.core.REPLACE_WAIT_S *= 20.0*
+
+Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).
 
 ### whenthen.core.STALE_CLOCK_SECONDS *= 180*
 
@@ -263,8 +268,8 @@ Job definitions by name.
 
 A checked job record, not yet stored.
 
-`overlap` says what to do when the previous run is still going (`skip` or
-`allow`); `timeout_s` stops a run that outlives it; `misfire_grace_s` is how
+`overlap` says what to do when the previous run is still going (`skip`, `allow` or
+`replace`: stop the previous run, then start); `timeout_s` stops a run that outlives it; `misfire_grace_s` is how
 late an occurrence may start (`None`: however late, once); `delay_s` is how
 long a run the tick starts waits before its task begins, so that jobs falling due
 on the same tick do not all start in the same second. `on_failure_streak` is
@@ -360,9 +365,9 @@ Run the task; return `(status, exit_code, detail)`. Output goes to the log.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### whenthen.core.running(name, , root=None)
+### whenthen.core.running(name, , root=None, not_pid=None)
 
-The record of a run of `name` that is going on right now, if there is one.
+The record of a run of `name` that is going on right now, if there is one (not `not_pid`’s).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)

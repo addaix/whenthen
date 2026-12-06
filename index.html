@@ -227,7 +227,7 @@
 <p>Per-job ping: <code class="docutils literal notranslate"><span class="pre">--ping-url</span> <span class="pre">https://hc-ping.com/&lt;id&gt;</span></code> requests that URL after each run of that job that succeeds (a failed run sends nothing, and that silence is what the outside monitor notices). The URL is a credential: <code class="docutils literal notranslate"><span class="pre">show</span></code> and the echo line print only <code class="docutils literal notranslate"><span class="pre">https://host/…</span></code>.</p>
 <p>Jitter: <code class="docutils literal notranslate"><span class="pre">--jitter</span> <span class="pre">5m</span></code> adds a wait between 0 and 5 minutes to each tick-started run, fixed for the machine, job and occurrence, so many jobs or machines do not start together.</p>
 <p>Retries: <code class="docutils literal notranslate"><span class="pre">--retry</span> <span class="pre">3</span> <span class="pre">--retry-after</span> <span class="pre">10m</span></code> gives a failed run up to three more attempts within the same occurrence (the run record keeps each attempt, and <code class="docutils literal notranslate"><span class="pre">status</span></code> shows <code class="docutils literal notranslate"><span class="pre">retrying</span></code> until the last one), and <code class="docutils literal notranslate"><span class="pre">--no-retry-on</span> <span class="pre">2,3</span></code> lists exit codes that mean a retry will not help. A retry is started by the tick, so it survives a reboot or a sleep; a newer occurrence ends the retries of an older one. One occurrence counts as one failure in a streak, however many attempts it took.</p>
-<p>Policy: <code class="docutils literal notranslate"><span class="pre">--timeout</span> <span class="pre">30m</span></code> stops a long run and everything it started; <code class="docutils literal notranslate"><span class="pre">--grace</span> <span class="pre">1h</span></code> skips an occurrence that would start later than that (default: run it once, however late); <code class="docutils literal notranslate"><span class="pre">--overlap</span> <span class="pre">allow</span></code> lets a run start while the previous one is going (default: skip and record it); <code class="docutils literal notranslate"><span class="pre">--delay</span> <span class="pre">20s</span></code> makes each run wait that long before it starts, so that several jobs due in the same minute do not all start in the same second.</p>
+<p>Policy: <code class="docutils literal notranslate"><span class="pre">--timeout</span> <span class="pre">30m</span></code> stops a long run and everything it started; <code class="docutils literal notranslate"><span class="pre">--grace</span> <span class="pre">1h</span></code> skips an occurrence that would start later than that (default: run it once, however late); <code class="docutils literal notranslate"><span class="pre">--overlap</span> <span class="pre">allow</span></code> lets a run start while the previous one is going <code class="docutils literal notranslate"><span class="pre">--overlap</span> <span class="pre">replace</span></code> stops the previous run first (SIGTERM, then the task’s group is killed) and then starts (default: skip and record it); <code class="docutils literal notranslate"><span class="pre">--delay</span> <span class="pre">20s</span></code> makes each run wait that long before it starts, so that several jobs due in the same minute do not all start in the same second.</p>
 </section>
 <section id="looking-after-jobs">
 <h2>Looking after jobs<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#looking-after-jobs" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#looking-after-jobs'">¶</a></h2>
@@ -365,7 +365,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 12:05 UTC from <a href="https://github.com/addaix/whenthen/commit/b97722b8a6075282a9fbdc1feb913c10cf6ca3f6">b97722b</a> (main) · whenthen 0.0.20 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 12:51 UTC from <a href="https://github.com/addaix/whenthen/commit/851f0041e98c8aa750209bc16b728e93918c9a45">851f004</a> (main) · whenthen 0.0.21 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -398,7 +398,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=056c92e6"></script>
+<script src="_static/documentation_options.js?v=a11416ff"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

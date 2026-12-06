@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-06T12:05:35Z",
+  "built_at": "2026-12-06T12:51:34Z",
   "package": {
     "name": "whenthen",
-    "version": "0.0.20",
+    "version": "0.0.21",
     "display_name": "whenthen",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "b97722b8a6075282a9fbdc1feb913c10cf6ca3f6",
-    "short_commit": "b97722b",
+    "commit": "851f0041e98c8aa750209bc16b728e93918c9a45",
+    "short_commit": "851f004",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/whenthen",
-    "commit_url": "https://github.com/addaix/whenthen/commit/b97722b8a6075282a9fbdc1feb913c10cf6ca3f6",
+    "commit_url": "https://github.com/addaix/whenthen/commit/851f0041e98c8aa750209bc16b728e93918c9a45",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/whenthen",
-    "sha": "b97722b8a6075282a9fbdc1feb913c10cf6ca3f6",
+    "sha": "851f0041e98c8aa750209bc16b728e93918c9a45",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47647171368",
-    "run_url": "https://github.com/addaix/whenthen/actions/runs/47647171368",
+    "run_id": "47651477293",
+    "run_url": "https://github.com/addaix/whenthen/actions/runs/47651477293",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,18 +56,20 @@
   },
   "site": {
     "modules_documented": 14,
-    "objects_documented": 265
+    "objects_documented": 266
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.20",
-    "relation": "same",
+    "latest": "0.0.22",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/whenthen && cd whenthen\ngit checkout b97722b8a6075282a9fbdc1feb913c10cf6ca3f6\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/whenthen && cd whenthen\ngit checkout 851f0041e98c8aa750209bc16b728e93918c9a45\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.0.21) is behind the latest release on PyPI (0.0.22): `pip install whenthen` gives newer code than these docs describe."
+    ]
   }
 }
