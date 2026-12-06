@@ -966,6 +966,7 @@ def on_failure(
     env: list[str] | None = None,
     env_file: str | None = None,
     off: bool = False,
+    confirmed_by: str | None = None,
     root: str | None = None,
 ) -> dict:
     """Set, show or remove the command run when a job keeps failing, and when it works again.
@@ -980,7 +981,9 @@ def on_failure(
     ``WHENTHEN_STATUS``, ``WHENTHEN_STREAK``, ``WHENTHEN_SINCE``,
     ``WHENTHEN_LAST_LINE``, ``WHENTHEN_WHEN``, ``WHENTHEN_OWNER_REPO``). ``timeout``
     (default 2m) stops a report that hangs. ``env`` and ``env_file`` are as for
-    ``add``: secrets go in the file. ``off`` removes the command; jobs then fail
+    ``add``: secrets go in the file. A command the risk floor marks (it deletes, sends,
+    spends, runs inline code or an agent) is refused unless ``confirmed_by`` says who
+    agreed to it, as for ``add``; the confirmation is kept with the setting. ``off`` removes the command; jobs then fail
     without a report, as before.
 
     Setting the command looks at every job at once, so one already failing is
@@ -997,8 +1000,17 @@ def on_failure(
         task = core.command_task(
             argv, cwd=cwd, env=_pairs(env, what="--env"), env_file=env_file
         )
+        reasons = risk.review(task, root=root)
+        confirmed_by = (confirmed_by or "").strip() or None
+        if reasons and not confirmed_by:
+            raise core.JobError(
+                "this failure command needs a person's yes before it is stored: "
+                + "; ".join(reasons)
+                + ". Show them the exact command, and when they agree, set it again with --confirmed-by <who>"
+            )
         alerts.set_on_failure(
             task,
+            review={"reasons": reasons, "confirmed_by": confirmed_by} if reasons else None,
             streak=alerts.DFLT_STREAK if streak is None else streak,
             timeout_s=triggers.parse_duration(timeout).total_seconds()
             if timeout

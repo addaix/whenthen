@@ -887,10 +887,23 @@ def test_a_failure_command_that_runs_an_agent_passes_the_subscription_guard(
     ran = []
     tools.on_failure(
         command=f"{agent} -p diagnose", env=["ANTHROPIC_API_KEY=sk-test"], streak=1, root=root
-    )
+    , confirmed_by="test")
     _flaky_job("j", tmp_path, root, clock)
     tools.fire("j", root=root)
     alerts.claim_due(root=root)
     outcome = alerts.deliver("j", root=root, run=lambda *a: ran.append(a) or ("ok", 0, ""))
     assert ran == [] and outcome["status"] == "error"
     assert "subscription_only" in outcome["detail"] and "ANTHROPIC_API_KEY" in outcome["detail"]
+
+
+def test_the_installations_failure_command_goes_through_the_risk_floor(root):
+    for marked in ("gh issue create -R o/r --title x --body y", "rm -rf /tmp/somewhere", 'claude -p "fix it"'):
+        with pytest.raises(core.JobError, match="needs a person's yes"):
+            tools.on_failure(command=marked, root=root)
+        assert alerts.on_failure_setting(root) is None  # nothing stored
+    shown = tools.on_failure(command="gh issue create -R o/r --title x --body y", confirmed_by="owner", root=root)
+    assert shown["set"] is True
+    assert alerts.on_failure_setting(root)["review"]["confirmed_by"] == "owner"
+    tools.on_failure(off=True, root=root)
+    tools.on_failure(command="echo reported", root=root)  # an unmarked command needs no yes
+    assert "review" not in alerts.on_failure_setting(root)
