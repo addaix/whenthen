@@ -234,3 +234,71 @@ def test_claude_status_that_hangs_fails_closed(tmp_path, home, monkeypatch):
     slow = status_program(tmp_path, "import time; time.sleep(30)")
     monkeypatch.setattr(guards, "STATUS_TIMEOUT_S", 0.5)
     assert guards.claude_status({"PATH": slow}, None) == {}
+
+
+# ------------------------------------------------------------------ agent tasks (#5)
+
+
+@pytest.fixture
+def fake_agent(tmp_path, home, monkeypatch):
+    """A `claude` on the PATH that prints a result object; its status check says subscribed."""
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    out = tmp_path / "result.json"
+    out.write_text(json.dumps({"type": "result", "is_error": False, "result": "all done",
+                               "total_cost_usd": 0.12, "num_turns": 3, "subtype": "success"}))
+    program = bin_ / "claude"
+    program.write_text(f"#!{sys.executable}\nimport sys\nprint(open({str(out)!r}).read())\n")
+    program.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_}:{__import__('os').environ['PATH']}")
+    monkeypatch.setattr(guards, "claude_status", lambda *a, **k: SUBSCRIBED)
+    return out
+
+
+def test_an_agent_job_is_built_safe_and_its_result_lands_in_the_run_record(root, clock, fake_agent):
+    from whenthen import tools
+
+    plan = tools.add(
+        "digest", agent="summarise the inbox", agent_budget=0.5, every="1d",
+        dry_run=True, root=root, clock=clock,
+    )  # fmt: skip
+    argv = plan["job"]["task"]["argv"]
+    assert argv[1:3] == ["-p", "summarise the inbox"]
+    assert argv[argv.index("--permission-mode") + 1] == "dontAsk"
+    assert argv[argv.index("--allowedTools") + 1] == "Read,Grep,Glob"
+    assert argv[argv.index("--max-budget-usd") + 1] == "0.5"
+    assert plan["job"]["policy"]["timeout_s"] == 1800
+    assert plan["review"]["marked"]  # an agent run needs a person's yes
+    with pytest.raises(core.JobError, match="needs a person's yes"):
+        tools.add("digest", agent="x", every="1d", root=root, clock=clock)
+    tools.add("digest", agent="summarise the inbox", every="1d", confirmed_by="owner", root=root, clock=clock)
+    record = core.fire("digest", root=root)
+    assert record["status"] == "ok"
+    assert record["result"] == {
+        "message": "all done", "is_error": False, "subtype": "success",
+        "terminal_reason": None, "turns": 3, "cost_usd": 0.12, "errors": [],
+    }  # fmt: skip
+
+
+def test_an_agent_that_reports_an_error_is_a_failed_run_even_at_exit_zero(root, clock, fake_agent):
+    from whenthen import tools
+
+    fake_agent.write_text(json.dumps({"type": "result", "is_error": True, "subtype": "error_max_budget_usd"}))
+    tools.add("cap", agent="x", every="1d", confirmed_by="owner", root=root, clock=clock)
+    record = core.fire("cap", root=root)
+    assert record["status"] == "failed" and "error_max_budget_usd" in record["detail"]
+
+
+def test_what_goes_with_agent_is_checked(root, clock, fake_agent, tmp_path):
+    from whenthen import tools
+
+    with pytest.raises(core.JobError, match="exactly one"):
+        tools.add("x", agent="p", command="echo a", every="1d", root=root, clock=clock)
+    with pytest.raises(core.JobError, match="go with --agent"):
+        tools.add("x", command="echo a", agent_budget=1, every="1d", root=root, clock=clock)
+    prompt = tmp_path / "prompt.md"
+    prompt.write_text("do the thing\n")
+    plan = tools.add("x", agent_from=str(prompt), agent_tools="Read, Bash(git status)", every="1d",
+                     dry_run=True, root=root, clock=clock)  # fmt: skip
+    assert plan["job"]["task"]["argv"][2] == "do the thing\n"
+    assert "Read,Bash(git status)" in plan["job"]["task"]["argv"]
