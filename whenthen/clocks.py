@@ -149,7 +149,9 @@ def pin_package(root: str | os.PathLike | None = None) -> str:
     return str(target)
 
 
-def installed_pin(env: dict | None, root: str | os.PathLike | None = None) -> str | None:
+def installed_pin(
+    env: dict | None, root: str | os.PathLike | None = None
+) -> str | None:
     """The pinned folder an installed clock's environment names, when it is one of ours."""
     found = (env or {}).get(PYTHONPATH_ENV)
     if found and Path(found).parent == pinned_dir(root):
@@ -462,7 +464,9 @@ class LaunchdClock:
 
     def _pin(self) -> str | None:
         """The pinned copy the installed agent runs, if it runs one."""
-        return installed_pin((self._on_disk() or {}).get("EnvironmentVariables"), self.root)
+        return installed_pin(
+            (self._on_disk() or {}).get("EnvironmentVariables"), self.root
+        )
 
     def _loaded(self) -> bool:
         return self.launchctl("print", self.target).returncode == 0

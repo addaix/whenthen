@@ -44,7 +44,11 @@ OVERDUE_SECONDS = 600
 
 
 def _clock_for(
-    clock: Any, root, *, installed: list[str] | None = None, pythonpath: str | None = None
+    clock: Any,
+    root,
+    *,
+    installed: list[str] | None = None,
+    pythonpath: str | None = None,
 ) -> Any:
     """The clock to use: an object as given, or one named in ``clocks.CLOCKS``.
 
