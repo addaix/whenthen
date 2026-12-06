@@ -78,7 +78,7 @@ Per-job ping: `--ping-url https://hc-ping.com/<id>` requests that URL after each
 
 Catch-up: when a machine sleeps through several occurrences a job runs the latest once. `--catch-up all` runs each missed one instead, oldest first, one per tick; `--grace` still drops the ones that are too late, all at once. A missed occurrence waits for the run in progress (it is not recorded as skipped), and because one is started per tick (and a job whose runs outlast its gap falls further behind, so give it a `--grace`), `--catch-up all` is refused for a job that runs more often than every 2 minutes.
 
-Jitter: `--jitter 5m` adds a wait between 0 and 5 minutes to each tick-started run, fixed for the machine, job and occurrence, so many jobs or machines do not start together.
+Jitter: `--jitter 5m` (with `--delay`, at most half the gap between runs: the wait holds the job's lock, so a longer one is refused unless `--overlap allow`) adds a wait between 0 and 5 minutes to each tick-started run, fixed for the machine, job and occurrence, so many jobs or machines do not start together.
 
 Retries: `--retry 3 --retry-after 10m` gives a failed run up to three more attempts within the same occurrence (the run record keeps each attempt, and `status` shows `retrying` until the last one), and `--no-retry-on 2,3` lists exit codes that mean a retry will not help. A retry is started by the tick, so it survives a reboot or a sleep; a newer occurrence ends the retries of an older one. One occurrence counts as one failure in a streak, however many attempts it took.
 
