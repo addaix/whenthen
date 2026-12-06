@@ -284,6 +284,7 @@ def make_job(
     timeout_s: float | None = None,
     misfire_grace_s: float | None = None,
     delay_s: float | None = None,
+    jitter_s: float | None = None,
     on_failure_streak: int | None = None,
     owner_repo: str | None = None,
     subscription_only: bool | None = None,
@@ -339,9 +340,14 @@ def make_job(
         ("timeout", timeout_s),
         ("grace", misfire_grace_s),
         ("delay", delay_s),
+        ("jitter", jitter_s),
     ):
         if value is not None and value <= 0:
             raise JobError(f"the {label} must be a positive number of seconds")
+    if jitter_s is not None and jitter_s > MAX_DELAY_SECONDS:
+        raise JobError(
+            f"jitter can be at most {triggers.format_duration(MAX_DELAY_SECONDS)}"
+        )
     if delay_s is not None and delay_s > MAX_DELAY_SECONDS:
         raise JobError(
             f"a delay spreads out jobs that fall due together; it can be at most {triggers.format_duration(MAX_DELAY_SECONDS)} (for a later start, give a later time)"
@@ -376,6 +382,7 @@ def make_job(
             "timeout_s": timeout_s,
             "misfire_grace_s": misfire_grace_s,
             "delay_s": delay_s,
+            "jitter_s": jitter_s,
             "on_failure_streak": on_failure_streak,
             "owner_repo": owner_repo,
             "subscription_only": subscription_only,
@@ -979,6 +986,19 @@ def _script_changed(task: Mapping) -> str | None:
     return None
 
 
+def _jitter(job: Mapping, key: str) -> float:
+    """A wait in ``[0, jitter_s)`` that depends only on the job and the occurrence.
+
+    Many machines (or jobs) given the same ``jitter_s`` start at different seconds, and
+    the same occurrence always waits the same time, so a replay or a retry is predictable.
+    """
+    spread = job["policy"].get("jitter_s") or 0
+    if not spread:
+        return 0.0
+    digest = hashlib.sha256(f"{socket.gethostname()}|{job['name']}|{key}".encode()).digest()
+    return spread * int.from_bytes(digest[:8], "big") / 2**64
+
+
 def _read_record(path: Path) -> dict | None:
     try:
         found = json.loads(path.read_text(encoding="utf-8"))
@@ -1148,7 +1168,7 @@ def fire(
                     exit_code=None,
                     detail=f"could not read the environment file: {getattr(e, 'strerror', None) or e}",
                 )
-            delay = job["policy"].get("delay_s")
+            delay = (job["policy"].get("delay_s") or 0) + _jitter(job, key)
             if delay and source == "tick":
                 # Holding the job's lock, so the wait counts as the run for the overlap rule.
                 time.sleep(delay)

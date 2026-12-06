@@ -167,6 +167,8 @@ def _echo(job: dict, upcoming: list[datetime], now: datetime) -> str:
     if job["trigger"].get("kind") == "at":
         return text + f"once, {_when_text(upcoming[0], now)}."
     text += triggers.describe(job["trigger"])
+    if job["policy"].get("jitter_s"):
+        text += f", each run starting up to {triggers.format_duration(job['policy']['jitter_s'])} late"
     if job["policy"].get("delay_s"):
         text += f", each run starting {triggers.format_duration(job['policy']['delay_s'])} after it is due"
     policy = job["policy"]
@@ -324,6 +326,7 @@ def add(
     timeout: str | None = None,
     grace: str | None = None,
     delay: str | None = None,
+    jitter: str | None = None,
     overlap: str = "skip",
     on_failure_streak: int | None = None,
     owner_repo: str | None = None,
@@ -371,8 +374,9 @@ def add(
     Or ``on_event`` (a name): no time at all, the job runs only when something
     outside calls ``whenthen fire <job> --occurrence <unique id>``.
 
-    ``dry_run`` checks everything and stores nothing. ``timeout``, ``grace`` and
-    ``delay`` are durations; ``delay`` (20s, 2m) makes each run the clock starts wait
+    ``dry_run`` checks everything and stores nothing. ``timeout``, ``grace``, ``jitter`` and
+    ``delay`` are durations; ``jitter`` (5m) adds a wait between 0 and that, fixed for each
+    occurrence and machine, so many jobs or machines do not start together; ``delay`` (20s, 2m) makes each run the clock starts wait
     that long first, which keeps jobs that fall due together from starting together.
     ``on_failure_streak`` is how many failed runs in a row get this job reported by
     the ``on-failure`` command (default: that command's own number; 0: never), and
@@ -459,6 +463,7 @@ def add(
         if grace
         else None,
         delay_s=triggers.parse_duration(delay).total_seconds() if delay else None,
+        jitter_s=triggers.parse_duration(jitter).total_seconds() if jitter else None,
         on_failure_streak=on_failure_streak,
         owner_repo=owner_repo,
         subscription_only=_truth(subscription_only, what="subscription_only"),
