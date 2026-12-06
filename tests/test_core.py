@@ -1038,3 +1038,47 @@ def test_the_echo_and_next_run_stop_at_the_end_conditions(root):
     assert len(r["next"]) == 2
     with pytest.raises(core.JobError, match="never run"):
         tools.add("g", command="true", every="1h", until=(now + timedelta(minutes=2)).isoformat(timespec="seconds"), dry_run=True, root=root)
+
+
+def test_catch_up_all_waits_for_the_run_in_progress_instead_of_skipping_the_backlog(root):
+    import threading
+
+    def _fire_now(o, *, root):
+        core.fire(o["job"], occurrence=o["key"], scheduled_for=o["scheduled_for"], source="tick", root=root)
+
+    t0 = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
+    core.put_job(core.make_job("h", trigger=triggers.build(now=t0, every="1h"), task=core.command_task(["sleep", "1.5"]), catch_up="all", now=t0), root=root)
+    threads = []
+
+    def spawn(o, *, root):
+        t = threading.Thread(target=_fire_now, args=(o,), kwargs={"root": root})
+        t.start()
+        threads.append(t)
+
+    now = t0 + timedelta(hours=4, minutes=5)
+    for _ in range(14):
+        core.tick(root=root, now=now, spawn=spawn)
+        now += timedelta(minutes=1)
+        time.sleep(0.5)
+    for t in threads:
+        t.join()
+    statuses = [r["status"] for r in core.runs("h", limit=50, root=root)]
+    assert "skipped_overlap" not in statuses and statuses.count("ok") == 4
+
+
+def test_catch_up_all_drops_everything_beyond_the_grace_in_one_step(root):
+    t0 = datetime(2026, 12, 7, tzinfo=timezone.utc)
+    core.put_job(core.make_job("m", trigger=triggers.build(now=t0, every="3m"), task=core.command_task(["true"]), catch_up="all", misfire_grace_s=300, now=t0), root=root)
+    fired = []
+    now = t0 + timedelta(days=1)
+    out = core.tick(root=root, now=now, spawn=lambda o, root: fired.append(o))
+    assert len(out["missed"]) == 1 and fired == []  # one record, the whole day dropped
+    out = core.tick(root=root, now=now + timedelta(minutes=1), spawn=lambda o, root: fired.append(o))
+    assert len(fired) == 1  # and the very next tick runs an occurrence inside the grace
+
+
+def test_catch_up_all_needs_gaps_of_two_ticks(root):
+    t0 = datetime(2026, 12, 7, tzinfo=timezone.utc)
+    with pytest.raises(core.JobError, match="one missed occurrence per tick"):
+        core.make_job("x", trigger=triggers.build(now=t0, every="1m"), task=core.command_task(["true"]), catch_up="all", now=t0)
+    core.make_job("x", trigger=triggers.build(now=t0, every="2m"), task=core.command_task(["true"]), catch_up="all", now=t0)
