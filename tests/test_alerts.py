@@ -897,7 +897,7 @@ def test_a_failure_command_that_runs_an_agent_passes_the_subscription_guard(
 
 
 def test_the_installations_failure_command_goes_through_the_risk_floor(root):
-    for marked in ("gh issue create -R o/r --title x --body y", "rm -rf /tmp/somewhere", 'claude -p "fix it"'):
+    for marked in ("gh issue create -R o/r --title x --body y", "rm -rf /tmp/somewhere", 'sh -c "echo hi"'):
         with pytest.raises(core.JobError, match="needs a person's yes"):
             tools.on_failure(command=marked, root=root)
         assert alerts.on_failure_setting(root) is None  # nothing stored
