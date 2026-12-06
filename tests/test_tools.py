@@ -963,3 +963,71 @@ def test_a_pinned_launchd_agent_sets_pythonpath(tmp_path):
 def test_pin_goes_with_install_only(root, clock):
     with pytest.raises(core.JobError):
         tools.clock("status", pin=True, root=root, clock=clock)
+
+
+def _offer(tmp_path, monkeypatch, documents, *, name="offerpkg"):
+    """An installed distribution whose entry point names a JSON file of intents."""
+    site = tmp_path / "site"
+    info = site / f"{name}-1.0.dist-info"
+    info.mkdir(parents=True)
+    (info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {name}\nVersion: 1.0\n")
+    (info / "entry_points.txt").write_text(
+        f"[whenthen.intents]\n{name} = {name}.data:intents.json\n"
+    )
+    (site / name / "data").mkdir(parents=True)
+    (site / name / "data" / "intents.json").write_text(json.dumps(documents))
+    monkeypatch.syspath_prepend(str(site))
+    return site
+
+
+DAYS = {
+    "key": "prune",
+    "argv": ["{python}", "-m", "pruner", "--days", "{days}"],
+    "params": {"days": {"type": "int", "default": 7}},
+}
+
+
+def test_typed_parameters_are_checked_when_the_job_is_added(root, clock):
+    tools.intent_add(text=json.dumps(DAYS), root=root)
+    row = {r["key"]: r for r in tools.intents(root=root)}["prune"]
+    assert row["params"] == {"days": "optional (int, default 7)"}
+    echo = lambda **kw: tools.add(  # noqa: E731
+        "p", intent="prune", every="1d", dry_run=True, root=root, clock=clock, **kw
+    )
+    assert echo()["job"]["task"]["argv"][-1] == "7"  # the default
+    assert echo(param=["days=30"])["job"]["task"]["argv"][-1] == "30"
+    with pytest.raises(Exception, match="days as int"):
+        echo(param=["days=often"])
+    with pytest.raises(Exception, match="does not take"):
+        tools.intent_add(
+            text=json.dumps({**DAYS, "key": "bad", "params": {"nope": {"type": "int"}}}),
+            root=root,
+        )
+    with pytest.raises(Exception, match="the types are"):
+        tools.intent_add(
+            text=json.dumps({**DAYS, "key": "bad", "params": {"days": {"type": "date"}}}),
+            root=root,
+        )
+
+
+def test_a_package_offers_its_entries_and_nothing_joins_until_added(
+    root, tmp_path, monkeypatch
+):
+    _offer(tmp_path, monkeypatch, [DAYS, {"key": "other", "argv": ["{python}", "-V"]}])
+    offered = {r["key"]: r for r in tools.intents(discover=True, root=root)}
+    assert offered["prune"]["state"] == "new" and offered["prune"]["from"] == "offerpkg"
+    assert tools.intents(root=root) == []  # offering stores nothing
+    added = tools.intent_add(discovered="prune", root=root)
+    assert added["contributed_by"] == "offerpkg"
+    assert tools.intents(discover=True, root=root)[0]["state"] in ("same", "new")
+    states = {r["key"]: r["state"] for r in tools.intents(discover=True, root=root)}
+    assert states == {"prune": "same", "other": "new"}
+    with pytest.raises(Exception, match="no installed package offers"):
+        tools.intent_add(discovered="missing", root=root)
+
+
+def test_a_broken_offer_is_a_row_not_an_error(root, tmp_path, monkeypatch):
+    site = _offer(tmp_path, monkeypatch, [DAYS])
+    (site / "offerpkg" / "data" / "intents.json").write_text("{not json")
+    rows = tools.intents(discover=True, root=root)
+    assert rows[0]["state"] == "error" and rows[0]["from"] == "offerpkg"
