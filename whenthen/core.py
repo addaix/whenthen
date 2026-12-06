@@ -394,7 +394,9 @@ def make_job(
     if until is not None:
         if triggers.instant(until) <= now:
             raise JobError(f"--until {until} is already past")
-        first = triggers.next_fire(trigger, now) if triggers.can_forecast(trigger) else None
+        first = (
+            triggers.next_fire(trigger, now) if triggers.can_forecast(trigger) else None
+        )
         if first is not None and first > triggers.instant(until):
             raise JobError(
                 f"--until {until} is before the job's first run ({first.isoformat(timespec='seconds')}), so it would never run"
@@ -515,7 +517,9 @@ def set_paused(
         before = state.get(name) or {}
         state[name] = {
             **triggers.skip_to(job["trigger"], before, now or utcnow()),
-            **({"fired": before["fired"]} if before.get("fired") else {}),  # --count survives a pause
+            **(
+                {"fired": before["fired"]} if before.get("fired") else {}
+            ),  # --count survives a pause
             "note": "resumed",
         }
     return job
