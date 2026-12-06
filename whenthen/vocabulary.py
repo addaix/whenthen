@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import reprlib
 import os
 import re
 import sys
@@ -192,7 +193,7 @@ def _convert(key: str, name: str, kind: str, text: str) -> Any:
         return PARAM_TYPES[kind](text)
     except ValueError:
         raise IntentError(
-            f"the intent {key!r} takes {name} as {kind}; got {text!r}"
+            f"the intent {key!r} takes {name} as {kind}; got {reprlib.repr(text)}"
         ) from None
 
 
@@ -236,7 +237,7 @@ def expand(
         **{
             n: _canonical(kind_of(n), _convert(intent["key"], n, kind_of(n), str(d["default"])))
             for n, d in declared.items()
-            if "default" in d
+            if "default" in d and n not in given  # a default is read only when it is used
         },
         **{
             k: _canonical(kind_of(k), _convert(intent["key"], k, kind_of(k), str(v)))
@@ -272,9 +273,11 @@ def _offered_file(point: Any) -> Path:
     which is where an editable install keeps it.
     """
     relative = Path(*point.module.split(".")) / (point.attr or "intents.json")
-    path = point.dist.locate_file(relative)
-    if path.is_file():
-        return path
+    path = relative
+    if point.dist is not None:
+        path = point.dist.locate_file(relative)
+        if path.is_file():
+            return path
     top = importlib.util.find_spec(point.module.split(".")[0])
     for folder in (top.submodule_search_locations or []) if top else []:
         found = Path(folder).joinpath(*point.module.split(".")[1:], point.attr or "intents.json")
