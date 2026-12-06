@@ -42,7 +42,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from . import core, triggers
+from . import core, guards, triggers
 from .store import JsonFiles, data_dir, file_lock, lock_path, write_atomic
 
 #: Failed runs in a row before a job is reported, unless the job or the setting says otherwise.
@@ -579,12 +579,18 @@ def deliver(
     try:
         log_path.parent.mkdir(parents=True, exist_ok=True)
         log_path.write_bytes(b"")  # the log is of this try only
-        status, code, detail = (run or core.run_command)(
-            task,
-            report_environment(alert, task, root=root),
-            log_path,
-            setting.get("timeout_s", DFLT_REPORT_TIMEOUT_S),
-        )
+        env = report_environment(alert, task, root=root)
+        gate = {"policy": {}, "task": task}  # the report command passes a job's guards
+        refused = guards.refusal(gate, env)
+        if refused:
+            status, code, detail = "error", None, refused
+        else:
+            status, code, detail = (run or core.run_command)(
+                task,
+                guards.job_env(gate, env),
+                log_path,
+                setting.get("timeout_s", DFLT_REPORT_TIMEOUT_S),
+            )
     except Exception as e:
         status, code = "error", None
         detail = f"the report could not be run: {getattr(e, 'strerror', None) or e}"
