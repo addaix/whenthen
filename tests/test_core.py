@@ -886,13 +886,14 @@ def test_overlap_replace_stops_the_previous_run_and_starts_the_new_one(root, tmp
 
     script = tmp_path / "slow.py"
     marker = tmp_path / "done"
-    script.write_text(f"import time, pathlib\ntime.sleep(60)\npathlib.Path({str(marker)!r}).write_text('x')\n")
+    began = tmp_path / "began"
+    script.write_text(f"import time, pathlib\npathlib.Path({str(began)!r}).write_text('x')\ntime.sleep(60)\npathlib.Path({str(marker)!r}).write_text('x')\n")
     task = core.command_task([sys.executable, str(script)])
     core.put_job(core.make_job("r", trigger=triggers.build(now=NOW, every="1h"), task=task, overlap="replace", now=NOW), root=root)
     first = subprocess.Popen([sys.executable, "-m", "whenthen", "fire", "r", "--occurrence", "a"], cwd=os.getcwd(),
                              env={**os.environ, "WHENTHEN_DATA_DIR": str(root), "PYTHONPATH": os.getcwd()})
     for _ in range(100):
-        if core.running("r", root=root):
+        if began.exists():  # the task runs, so its fire holds the job's lock
             break
         time.sleep(0.1)
     assert core.running("r", root=root)
@@ -903,6 +904,27 @@ def test_overlap_replace_stops_the_previous_run_and_starts_the_new_one(root, tmp
     assert not marker.exists()  # the first run was stopped before it finished
     assert {r["occurrence"] if "occurrence" in r else r.get("key") for r in core.runs("r", root=root)} >= {"b"}
     assert all(r["status"] != "started" for r in core.runs("r", root=root))
+
+
+def test_overlap_replace_signals_nothing_for_a_record_a_dead_run_left(root, tmp_path):
+    """After a reboot, a stale ``started`` record's pid can be any process of the user's (#48)."""
+    import socket
+    import subprocess
+
+    task = core.command_task([sys.executable, "-c", "pass"])
+    core.put_job(core.make_job("r", trigger=triggers.build(now=NOW, every="1h"), task=task, overlap="replace", now=NOW), root=root)
+    bystander = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        core._write_record("r", "a", {
+            "job": "r", "occurrence": "a", "status": "started", "started_at": core.iso(NOW),
+            "machine": socket.gethostname(), "pid": bystander.pid,
+        }, root=root)  # fmt: skip
+        assert core.running("r", root=root)  # it looks like a run going on
+        assert core.fire("r", occurrence="b", root=root)["status"] == "ok"
+        assert bystander.poll() is None  # and it was not signalled
+    finally:
+        bystander.kill()
+        bystander.wait()
 
 
 def test_overlap_replace_is_accepted_and_others_are_not(root):
