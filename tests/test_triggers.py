@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from whenthen import triggers as t
+from whenthen import triggers
 
 UTC = timezone.utc
 
@@ -252,3 +253,82 @@ def test_an_every_hour_rule_has_no_hole_when_clocks_go_back():
     assert (t.next_fire(daily, first) - first) > timedelta(
         hours=23
     )  # a daily job still runs once
+
+
+def _fires(trigger, start, count):
+    out, after = [], start
+    for _ in range(count):
+        after = triggers.next_fire(trigger, after)
+        out.append(after.date().isoformat())
+    return out
+
+
+def test_the_last_day_of_the_month_including_february():
+    rule = triggers.calendar(times="23:00", days="last", tz="UTC")
+    start = datetime(2027, 1, 15, tzinfo=timezone.utc)
+    assert _fires(rule, start, 3) == ["2027-01-31", "2027-02-28", "2027-03-31"]
+    assert _fires(rule, datetime(2028, 2, 1, tzinfo=timezone.utc), 1) == ["2028-02-29"]
+    mixed = triggers.calendar(times="09:00", days="1,last", tz="UTC")
+    assert _fires(mixed, datetime(2027, 1, 2, tzinfo=timezone.utc), 3) == [
+        "2027-01-31", "2027-02-01", "2027-02-28",
+    ]  # fmt: skip
+
+
+def test_the_nth_weekday_of_the_month():
+    first_monday = triggers.calendar(times="09:00", weekdays="mon", nth="1", tz="UTC")
+    start = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    assert _fires(first_monday, start, 3) == ["2026-12-07", "2027-01-04", "2027-02-01"]
+    last_friday = triggers.calendar(times="09:00", weekdays="fri", nth="last", tz="UTC")
+    assert _fires(last_friday, start, 3) == ["2026-12-25", "2027-01-29", "2027-02-26"]
+    both = triggers.calendar(times="09:00", weekdays="tue", nth="2,4", tz="UTC")
+    assert _fires(both, start, 3) == ["2026-12-08", "2026-12-22", "2027-01-12"]
+
+
+def test_every_other_week_and_every_third_day_count_from_the_anchor():
+    other_friday = triggers.calendar(
+        times="09:00", weekdays="fri", every_weeks=2, anchor="2026-12-02", tz="UTC"
+    )  # the week of Mon 30 Nov is week 0, so Fri 4 Dec fires
+    start = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    assert _fires(other_friday, start, 3) == ["2026-12-04", "2026-12-18", "2027-01-01"]
+    third_day = triggers.calendar(times="09:00", every_days=3, anchor="2026-12-01", tz="UTC")
+    assert _fires(third_day, datetime(2026, 12, 1, 10, tzinfo=timezone.utc), 3) == [
+        "2026-12-04", "2026-12-07", "2026-12-10",
+    ]  # fmt: skip
+    before = datetime(2026, 11, 1, tzinfo=timezone.utc)  # it counts backwards as well
+    assert _fires(third_day, before, 1) == ["2026-11-01"]
+
+
+def test_days_can_be_skipped():
+    rule = triggers.calendar(times="09:00", days="24,25,26", months="dec", except_days="12-25,2026-12-26", tz="UTC")
+    assert _fires(rule, datetime(2026, 12, 1, tzinfo=timezone.utc), 2) == ["2026-12-24", "2027-12-24"]
+    triggers.calendar(times="09:00", except_days="02-29", tz="UTC")
+
+
+def test_what_cannot_be_said_is_refused_with_the_reason():
+    bad = [
+        dict(nth="1"),  # which weekday?
+        dict(weekdays="mon", nth="6"),
+        dict(weekdays="mon", nth="second"),
+        dict(every_weeks=2),
+        dict(weekdays="mon", every_weeks=1),
+        dict(weekdays="mon", every_weeks=2, every_days=3),
+        dict(weekdays="mon", every_days=3),
+        dict(days="1", weekdays="mon"),
+        dict(days="last", weekdays="mon"),
+        dict(except_days="13-45"),
+        dict(except_days="christmas"),
+        dict(every_days=2, anchor="soon"),
+    ]
+    for extra in bad:
+        with pytest.raises(triggers.TriggerError):
+            triggers.calendar(times="09:00", tz="UTC", **extra)
+
+
+def test_build_anchors_every_other_friday_on_the_day_it_was_asked():
+    now = datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc)  # a Wednesday
+    rule = triggers.build(now=now, times="09:00", weekdays="fri", every_weeks="2", tz="UTC")
+    assert rule["every"] == {"unit": "week", "n": 2, "anchor": "2026-11-30"}
+    assert triggers.describe(rule) == "at 09:00 on fri, every 2nd week counting from the week of 2026-11-30 (UTC)"
+    assert _fires(rule, now, 2) == ["2026-12-04", "2026-12-18"]
+    with pytest.raises(triggers.TriggerError, match="go with --times"):
+        triggers.build(now=now, every="1h", nth="1")

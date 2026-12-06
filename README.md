@@ -58,11 +58,15 @@ A job runs the script it was added with and no other: the script's hash is store
 | `--at 2026-12-03T07:00` or `--at 15:00` | once, at that time (a bare time means the next time it is that time) |
 | `--every 90m` | repeatedly, at any interval of a minute or more |
 | `--times 07:00,19:00` with `--weekdays mon-fri`, `--days 1,15`, `--months jun-aug` | on a calendar rule |
+| `--days last`, or `--days 1,last` | the last day of the month (leap years included) |
+| `--weekdays fri --nth 1` / `--nth last` / `--nth 2,4` | the first, the last, the second and fourth Friday of the month |
+| `--weekdays fri --every-weeks 2` | every other Friday; `--every-days 3` is every third day. Counted from `--anchor 2026-12-04` (default: today; for weeks, the week it falls in) |
+| `--except-days 12-25,2026-12-31` | skip these days (`MM-DD` every year, or `YYYY-MM-DD`) |
 | `--cron "0 6 * * 1-6"` | a five-field cron expression, converted to the calendar form |
 | `--tz Europe/Paris` | the zone for wall-clock times (default: the machine's, stored by name when the job is added) |
 | `--on-event build-finished` | no time: the job runs when another program says so (below) |
 
-A rule whenthen cannot honour exactly is refused with the reason, not approximated. On the days clocks change, a daily job runs once and an hourly one runs every hour.
+A rule whenthen cannot honour exactly is refused with the reason, not approximated. "At 9 and again at 17 on Fridays" is two jobs. On the days clocks change, a daily job runs once and an hourly one runs every hour.
 
 A job added with `--on-event` waits for a program that already knows the moment: a build script, a git hook, a shortcut on a phone. That program calls `whenthen fire <job> --occurrence <id>`, with an id unique to the event; the same id never runs twice.
 
