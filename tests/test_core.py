@@ -723,6 +723,39 @@ def test_the_tick_runs_only_the_jobs_of_its_own_machine(root, spawn_inline, monk
     assert core.belongs_here({"name": "old"})  # a record from before the field
 
 
+def test_a_record_from_before_jobs_were_bound_runs_anywhere(root, spawn_inline, monkeypatch):
+    """Records written before #30 carry the host name of the day for information only (#46).
+
+    On macOS that name follows the network (``Laptop.local`` at home, ``laptop-2.home``
+    elsewhere): binding old records to it stopped every job added on the other network.
+    """
+    monkeypatch.setattr(core.socket, "gethostname", lambda: "Laptop.local")
+    old = core.make_job(
+        "old", trigger=triggers.build(now=NOW, every="1h"),
+        task=core.command_task([sys.executable, "-c", "pass"]), now=NOW,
+    )  # fmt: skip
+    old = {k: v for k, v in old.items() if k != "machine_bound"}
+    old["machine"] = "laptop-2.home"  # the name it had on the day it was added
+    core.put_job(old, root=root)
+    done = core.tick(root=root, now=NOW + timedelta(hours=1, seconds=5), spawn=spawn_inline)
+    assert [f["job"] for f in done["fired"]] == ["old"] and done["elsewhere"] == []
+
+
+def test_a_new_job_is_bound_to_the_stable_name_of_the_machine(monkeypatch):
+    core._local_host_name.cache_clear()
+    monkeypatch.setattr(core, "_local_host_name", lambda: "Laptop")
+    monkeypatch.setattr(core.socket, "gethostname", lambda: "laptop-2.home")
+    made = core.make_job(
+        "new", trigger=triggers.build(now=NOW, every="1h"),
+        task=core.command_task([sys.executable, "-c", "pass"]), now=NOW,
+    )  # fmt: skip
+    assert made["machine"] == "Laptop" and made["machine_bound"]
+    assert core.belongs_here(made)  # on the network that names it laptop-2.home
+    monkeypatch.setattr(core.socket, "gethostname", lambda: "Laptop.local")
+    assert core.belongs_here(made)  # and back home
+    assert not core.belongs_here({**made, "machine": "other-box"})
+
+
 def test_status_says_when_no_job_belongs_to_this_machine(root, clock, monkeypatch):
     task = core.command_task([sys.executable, "-c", "pass"])
     made = core.make_job(
