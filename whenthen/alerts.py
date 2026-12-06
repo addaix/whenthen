@@ -150,6 +150,7 @@ def installation_id(root: str | os.PathLike | None = None) -> str:
 def set_on_failure(
     task: Mapping | None,
     *,
+    review: Mapping | None = None,
     streak: int = DFLT_STREAK,
     timeout_s: float = DFLT_REPORT_TIMEOUT_S,
     root: str | os.PathLike | None = None,
@@ -191,6 +192,7 @@ def set_on_failure(
         else:
             settings["on_failure"] = {
                 "task": dict(task),
+                **({"review": dict(review)} if review else {}),
                 "streak": streak,
                 "timeout_s": timeout_s,
                 "set_at": core.iso(now or core.utcnow()),

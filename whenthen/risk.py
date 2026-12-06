@@ -236,6 +236,8 @@ def _builtin(argv: list[str]) -> list[str]:
         module = argv[argv.index("-m") + 1 : argv.index("-m") + 2]
         if module and module[0] in ("twine",):
             found.append(f"publishes or sends (python -m {module[0]})")
+        if module and module[0] == "whenthen.github_issue":
+            found.append("sends (opens and closes GitHub issues)")
         if (
             module
             and module[0] == "whenthen"

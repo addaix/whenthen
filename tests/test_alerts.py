@@ -625,7 +625,7 @@ def test_the_tick_really_starts_the_report_process(root, clock, tmp_path, monkey
 
 
 def test_python_placeholder_and_the_installation_id(root, tmp_path):
-    shown = tools.on_failure(command="{python} -m whenthen.github_issue --repo octo/tool", root=root)  # fmt: skip
+    shown = tools.on_failure(command="{python} -m whenthen.github_issue --repo octo/tool", confirmed_by="test", root=root)  # fmt: skip
     assert shown["command"].startswith(f"{sys.executable} -m whenthen.github_issue")
     first = alerts.installation_id(root)
     assert len(first) == 12 and alerts.installation_id(root) == first
@@ -835,7 +835,7 @@ def test_nothing_about_the_machine_is_in_what_is_written(
         captured.update(env)
         return ("ok" if github_issue.main([], env=env, gh=gh) == 0 else "failed"), 0, ""
 
-    tools.on_failure(command="{python} -m whenthen.github_issue", streak=1, root=root)
+    tools.on_failure(command="{python} -m whenthen.github_issue", confirmed_by="test", streak=1, root=root)
     _flaky_job("leaky", tmp_path, root, clock, owner_repo="octo/tool")
     tools.fire("leaky", root=root)
     alerts.claim_due(root=root)
@@ -887,10 +887,23 @@ def test_a_failure_command_that_runs_an_agent_passes_the_subscription_guard(
     ran = []
     tools.on_failure(
         command=f"{agent} -p diagnose", env=["ANTHROPIC_API_KEY=sk-test"], streak=1, root=root
-    )
+    , confirmed_by="test")
     _flaky_job("j", tmp_path, root, clock)
     tools.fire("j", root=root)
     alerts.claim_due(root=root)
     outcome = alerts.deliver("j", root=root, run=lambda *a: ran.append(a) or ("ok", 0, ""))
     assert ran == [] and outcome["status"] == "error"
     assert "subscription_only" in outcome["detail"] and "ANTHROPIC_API_KEY" in outcome["detail"]
+
+
+def test_the_installations_failure_command_goes_through_the_risk_floor(root):
+    for marked in ("gh issue create -R o/r --title x --body y", "rm -rf /tmp/somewhere", 'sh -c "echo hi"'):
+        with pytest.raises(core.JobError, match="needs a person's yes"):
+            tools.on_failure(command=marked, root=root)
+        assert alerts.on_failure_setting(root) is None  # nothing stored
+    shown = tools.on_failure(command="gh issue create -R o/r --title x --body y", confirmed_by="owner", root=root)
+    assert shown["set"] is True
+    assert alerts.on_failure_setting(root)["review"]["confirmed_by"] == "owner"
+    tools.on_failure(off=True, root=root)
+    tools.on_failure(command="echo reported", root=root)  # an unmarked command needs no yes
+    assert "review" not in alerts.on_failure_setting(root)
