@@ -811,7 +811,9 @@ def due(
     True
     """
     kind = kind_of(trigger)
-    extra = {"all_missed": True} if all_missed else {}  # a kind that predates it is not asked
+    extra = (
+        {"all_missed": True} if all_missed else {}
+    )  # a kind that predates it is not asked
     return kind.due(trigger, state=state, since=since, now=now, **extra)
 
 
