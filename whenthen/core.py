@@ -577,12 +577,12 @@ def job_state(
     if not triggers.can_forecast(job["trigger"]):
         return "waiting"
     state = state_store(root).get(job["name"]) or {}
-    return (
-        "done"
-        if _ended(job, state, when=now or utcnow())
-        or triggers.finished(job["trigger"], state=state, since=_since(job), now=now)
-        else "active"
-    )
+    if _ended(job, state, when=now or utcnow()) or triggers.finished(
+        job["trigger"], state=state, since=_since(job), now=now
+    ):
+        return "done"
+    # nothing left before `until`, though `until` itself has not passed
+    return "done" if next_run(job, root=root, now=now) is None else "active"
 
 
 def unstarted(
@@ -774,7 +774,7 @@ def tick(
                             }
                         )
                     continue
-                if _ended(job, before or {}):
+                if _ended(job, before or {}) or (before or {}).get("ended"):
                     continue
                 found = triggers.due(
                     job["trigger"],

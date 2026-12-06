@@ -714,7 +714,7 @@ def _timed(next_after: Callable, previous: Callable, *, recurring: bool = True) 
             return Due(key_of(first), first, False, {"last_occurrence": _stamp(first)})
         # "the latest" is the latest inside the job's life: not one after its `until`
         by = min(now, instant(until)) if until else now
-        latest = (previous(trigger, by) or first) if first <= by else first
+        latest = previous(trigger, by if first <= by else now) or first
         return Due(
             key_of(latest), latest, latest > first, {"last_occurrence": _stamp(latest)}
         )
