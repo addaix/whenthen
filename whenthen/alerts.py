@@ -199,6 +199,39 @@ def set_on_failure(
     return settings.get("on_failure")
 
 
+def set_section(
+    name: str, value: Mapping | None, *, root: str | os.PathLike | None = None
+) -> None:
+    """Store (or, with ``None``, remove) one named section of the settings file.
+
+    Refuses to write over a settings file it cannot read, and is refused inside a run.
+    """
+    core.refuse_inside_a_run(f"change the {name} setting")
+    with file_lock(lock_path(root, "settings"), wait=LOCK_WAIT_S) as mine:
+        if not mine:
+            raise core.JobError(
+                "the settings are being changed by another process: try again"
+            )
+        path = settings_path(root)
+        settings: Any = {}
+        if path.exists():
+            try:
+                settings = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as e:
+                raise core.JobError(
+                    f"{path.name} in the data directory cannot be read ({e}); repair or remove it first"
+                ) from e
+            if not isinstance(settings, dict):
+                raise core.JobError(
+                    f"{path.name} in the data directory is not a settings record; repair or remove it first"
+                )
+        if value is None:
+            settings.pop(name, None)
+        else:
+            settings[name] = dict(value)
+        _write_settings(settings, root)
+
+
 # ----------------------------------------------------------------------------- alerts
 
 

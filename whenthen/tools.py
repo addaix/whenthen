@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from . import alerts, core, risk, triggers
+from . import ping as _ping
 from . import vocabulary as _intents
 from ._bundled import claude_homes, install_bundled
 from . import clocks
@@ -666,6 +667,11 @@ def status(
             problems.append(
                 f"{job['name']}: due {triggers.format_duration((now - nxt).total_seconds())} ago and not run"
             )
+    pinged = _ping.last(root) if _ping.setting(root) else {}
+    if pinged and not pinged.get("ok"):
+        problems.append(
+            f"the dead-man ping failed at {pinged.get('at')} ({pinged.get('error')}): the outside monitor will report this clock as stopped; `whenthen ping --test`"
+        )
     setting = alerts.on_failure_setting(root)
     for late in alerts.undelivered(root) if setting else []:
         if late.get("unreadable"):
@@ -697,6 +703,7 @@ def status(
         "failing": failing,
         "overdue": overdue,
         "on_failure": core.describe_task(setting["task"]) if setting else None,
+        "ping": _ping.masked(_ping.setting(root)) if _ping.setting(root) else None,
     })  # fmt: skip
     if exit_code and problems:
         result.exit_status = 1
@@ -712,6 +719,46 @@ def tick(*, root: str | None = None) -> dict:
         except Exception as e:
             result["reports"] = []
             result["report_error"] = f"{type(e).__name__}: {e}"
+        result["ping"] = _ping.send(root=root)  # last: it says the whole tick ran
+    return result
+
+
+def ping(
+    *,
+    url: str | None = None,
+    off: bool = False,
+    test: bool = False,
+    root: str | None = None,
+) -> dict:
+    """Set, show or remove the dead-man ping: a URL the tick requests after each run.
+
+    An outside monitor that alerts when the request stops arriving is the only thing
+    that can report a clock that stopped. ``url`` is an http(s) address (it is the
+    credential of the monitor, so it is stored with the settings and only its host is
+    ever shown); ``off`` removes it; ``test`` sends one request now. With no option:
+    what is set and how the latest request went.
+    """
+    if off and (url or test):
+        raise core.JobError("--off removes the ping; give nothing else with it")
+    if off:
+        alerts.set_section("ping", None, root=root)
+    elif url is not None:
+        alerts.set_section(
+            "ping",
+            {"url": _ping.check_url(url), "set_at": core.iso(core.utcnow())},
+            root=root,
+        )
+    current = _ping.setting(root)
+    result: dict[str, Any] = {
+        "set": bool(current),
+        "url": _ping.masked(current) if current else None,
+        "last": _ping.last(root) or None,
+    }
+    if test:
+        if not current:
+            raise core.JobError("no ping is set: `whenthen ping --url <address>`")
+        result["tested"] = _ping.send(root=root)
+        result["last"] = result["tested"]
     return result
 
 
@@ -1127,6 +1174,6 @@ verbs = [
 
 #: Plumbing for the machine whenthen runs on. Command line only: these install or
 #: remove an OS entry, run arbitrary importable code, or write into a Claude home.
-machine_verbs = [clock, tick, call, install_skills, on_failure, report]
+machine_verbs = [clock, tick, call, install_skills, on_failure, report, ping]
 
 _dispatch_funcs = [*verbs, *machine_verbs]
