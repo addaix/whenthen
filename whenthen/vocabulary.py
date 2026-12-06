@@ -229,15 +229,19 @@ def expand(
     )
     if missing:
         raise IntentError(f"the intent {intent['key']!r} needs: {', '.join(missing)}")
+
     def kind_of(name: str) -> str:
         return declared.get(name, {}).get("type", "str")
 
     # a wrong value is refused here, not when the job runs; what is stored is the converted one
     values = {
         **{
-            n: _canonical(kind_of(n), _convert(intent["key"], n, kind_of(n), str(d["default"])))
+            n: _canonical(
+                kind_of(n), _convert(intent["key"], n, kind_of(n), str(d["default"]))
+            )
             for n, d in declared.items()
-            if "default" in d and n not in given  # a default is read only when it is used
+            if "default" in d
+            and n not in given  # a default is read only when it is used
         },
         **{
             k: _canonical(kind_of(k), _convert(intent["key"], k, kind_of(k), str(v)))
@@ -280,10 +284,14 @@ def _offered_file(point: Any) -> Path:
             return path
     top = importlib.util.find_spec(point.module.split(".")[0])
     for folder in (top.submodule_search_locations or []) if top else []:
-        found = Path(folder).joinpath(*point.module.split(".")[1:], point.attr or "intents.json")
+        found = Path(folder).joinpath(
+            *point.module.split(".")[1:], point.attr or "intents.json"
+        )
         if found.is_file():
             return found
-    return path  # not found either way: the read fails with the path that was tried first
+    return (
+        path  # not found either way: the read fails with the path that was tried first
+    )
 
 
 def discover(
