@@ -55,7 +55,7 @@ Where the records live when nothing says otherwise.
 
 ### *class* whenthen.store.JsonFiles(rootdir)
 
-Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
+Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 A folder of `<key>.json` files as a mapping from key to the decoded document.
 

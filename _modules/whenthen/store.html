@@ -303,7 +303,7 @@
 </span><span id="line-103">
 <div class="viewcode-block" id="JsonFiles">
 <a class="viewcode-back" href="../../_autosummary/whenthen.store.html#whenthen.store.JsonFiles">[docs]</a>
-</span><span id="line-104"><span class="k">class</span><span class="w"> </span><span class="nc">JsonFiles</span><span class="p">(</span><span class="n">MutableMapping</span><span class="p">):</span>
+</span><span id="line-104"><span class="k">class</span><span class="w"> </span><span class="nc">JsonFiles</span><span class="p">(</span><span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]):</span>
 </span><span id="line-105"><span class="w">    </span><span class="sd">"""A folder of ``&lt;key&gt;.json`` files as a mapping from key to the decoded document.</span>
 </span><span id="line-106">
 </span><span id="line-107"><span class="sd">    &gt;&gt;&gt; import tempfile</span>
@@ -314,7 +314,7 @@
 </span><span id="line-112"><span class="sd">    """</span>
 </span><span id="line-113">
 </span><span id="line-114">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rootdir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-115">        <span class="bp">self</span><span class="o">.</span><span class="n">rootdir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">rootdir</span><span class="p">)</span>
+</span><span id="line-115">        <span class="bp">self</span><span class="o">.</span><span class="n">rootdir</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">rootdir</span><span class="p">)</span>
 </span><span id="line-116">
 </span><span id="line-117">    <span class="k">def</span><span class="w"> </span><span class="nf">_path</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
 </span><span id="line-118">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">rootdir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">check_name</span><span class="p">(</span><span class="n">key</span><span class="p">,</span><span class="w"> </span><span class="n">what</span><span class="o">=</span><span class="s1">'key'</span><span class="p">)</span><span class="si">}</span><span class="s2">.json"</span>
@@ -443,7 +443,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=78cc6f98"></script>
+    <script src="../../_static/documentation_options.js?v=dcb4eb81"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
