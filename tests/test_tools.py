@@ -1097,3 +1097,34 @@ def test_the_persons_own_rules_and_a_replaceable_classifier(root, clock):
         dry_run=True, reviewer=lambda task: ["a stricter reviewer said no"],
     )  # fmt: skip
     assert strict["review"]["reasons"] == ["a stricter reviewer said no"]
+
+
+def test_typed_values_reach_argv_in_their_canonical_form():
+    from whenthen import vocabulary as V
+
+    it = V.make_intent("k", argv=["head", "-n", "{lines}", "--verbose={loud}"],
+                       params={"lines": {"type": "int"}, "loud": {"type": "bool", "default": True}})
+    assert V.expand(it, {"lines": " 7", "loud": "yes"})[2:] == ["7", "--verbose=true"]
+    assert V.expand(it, {"lines": "1_000", "loud": "off"})[2:] == ["1000", "--verbose=false"]
+    assert V.expand(it, {"lines": "٣"})[2:] == ["3", "--verbose=true"]  # a default is spelt the same way
+    f = V.make_intent("f", argv=["prog", "{ratio}"], params={"ratio": {"type": "float"}})
+    for bad in ("nan", "inf", "-inf"):
+        with pytest.raises(V.IntentError, match="float"):
+            V.expand(f, {"ratio": bad})
+    assert V.expand(f, {"ratio": " 0.5"})[1] == "0.5"
+
+
+def test_an_editable_install_is_discovered_too(root, tmp_path, monkeypatch):
+    """The metadata is in one folder and the package's own files in another (PEP 660)."""
+    meta, src = tmp_path / "meta", tmp_path / "src"
+    info = meta / "demo_offer-1.0.dist-info"
+    info.mkdir(parents=True)
+    (info / "METADATA").write_text("Metadata-Version: 2.1\nName: demo-offer\nVersion: 1.0\n")
+    (info / "entry_points.txt").write_text("[whenthen.intents]\ndemo = demo_offer.data:intents.json\n")
+    (src / "demo_offer" / "data").mkdir(parents=True)
+    (src / "demo_offer" / "__init__.py").write_text("")
+    (src / "demo_offer" / "data" / "intents.json").write_text(json.dumps({"key": "demo-sync", "argv": ["echo", "hi"]}))
+    monkeypatch.syspath_prepend(str(meta))
+    monkeypatch.syspath_prepend(str(src))
+    rows = tools.intents(discover=True, root=root)
+    assert [(r["key"], r["state"]) for r in rows] == [("demo-sync", "new")]
