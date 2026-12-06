@@ -266,6 +266,13 @@
 </span></code></pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">{name}</span></code> is a required parameter, an argument that is exactly <code class="docutils literal notranslate"><span class="pre">{name?}</span></code> an optional one, <code class="docutils literal notranslate"><span class="pre">{python}</span></code> the interpreter running whenthen. A package can contribute its own entry as a JSON document: <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">intent-add</span> <span class="pre">--from</span> <span class="pre">entry.json</span></code>.</p>
+<p>Parameters are text unless the entry declares them: <code class="docutils literal notranslate"><span class="pre">"params":</span> <span class="pre">{"days":</span> <span class="pre">{"type":</span> <span class="pre">"int",</span> <span class="pre">"default":</span> <span class="pre">7}}</span></code> (types <code class="docutils literal notranslate"><span class="pre">str</span></code>, <code class="docutils literal notranslate"><span class="pre">int</span></code>, <code class="docutils literal notranslate"><span class="pre">float</span></code>, <code class="docutils literal notranslate"><span class="pre">bool</span></code>) makes <code class="docutils literal notranslate"><span class="pre">--param</span> <span class="pre">days=often</span></code> an error when the job is added, and a default makes the parameter optional.</p>
+<p>A package can also offer its entries without whenthen importing it, by naming a JSON file (one entry or a list) in the <code class="docutils literal notranslate"><span class="pre">whenthen.intents</span></code> entry-point group of its <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>:</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="k">[project.entry-points.</span><span class="s2">"whenthen.intents"</span><span class="k">]</span>
+</span><span id="line-2"><span class="n">mynotes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"mynotes.data:intents.json"</span>
+</span></code></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">intents</span> <span class="pre">--discover</span></code> lists what the installed packages offer, each marked <code class="docutils literal notranslate"><span class="pre">new</span></code>, <code class="docutils literal notranslate"><span class="pre">same</span></code> or <code class="docutils literal notranslate"><span class="pre">differs</span></code> from the stored entry. Nothing is stored by looking: an entry joins the vocabulary when a person runs <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">intent-add</span> <span class="pre">--discovered</span> <span class="pre">KEY</span></code>.</p>
 </section>
 <section id="from-python">
 <h2>From Python<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#from-python" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#from-python'">¶</a></h2>
@@ -330,7 +337,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 10:44 UTC from <a href="https://github.com/addaix/whenthen/commit/1c5bb1b9b5952fe2a7f6e64ec55c3f74c5829968">1c5bb1b</a> (main) · whenthen 0.0.10 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 10:48 UTC from <a href="https://github.com/addaix/whenthen/commit/df8b67c0772b2f813e8b949432690635baf7ec68">df8b67c</a> (main) · whenthen 0.0.11 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -361,7 +368,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=a83ce22a"></script>
+<script src="_static/documentation_options.js?v=0c446633"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

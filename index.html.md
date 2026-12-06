@@ -136,6 +136,17 @@ whenthen add nightly-backup --intent backup-notes --times 02:00
 
 `{name}` is a required parameter, an argument that is exactly `{name?}` an optional one, `{python}` the interpreter running whenthen. A package can contribute its own entry as a JSON document: `whenthen intent-add --from entry.json`.
 
+Parameters are text unless the entry declares them: `"params": {"days": {"type": "int", "default": 7}}` (types `str`, `int`, `float`, `bool`) makes `--param days=often` an error when the job is added, and a default makes the parameter optional.
+
+A package can also offer its entries without whenthen importing it, by naming a JSON file (one entry or a list) in the `whenthen.intents` entry-point group of its `pyproject.toml`:
+
+```toml
+[project.entry-points."whenthen.intents"]
+mynotes = "mynotes.data:intents.json"
+```
+
+`whenthen intents --discover` lists what the installed packages offer, each marked `new`, `same` or `differs` from the stored entry. Nothing is stored by looking: an entry joins the vocabulary when a person runs `whenthen intent-add --discovered KEY`.
+
 ## From Python
 
 ```python

@@ -32,7 +32,7 @@ command line hides both, except `--clock` on the `clock` verb.
 | [`install_skills`](#whenthen.tools.install_skills)(\*[, home, force, dry_run])         | Link the bundled skill and agent into Claude Code homes.                                      |
 | [`intent_add`](#whenthen.tools.intent_add)([key, command, phrase, ...])            | Add an intent to the vocabulary, from flags or from a JSON document.                          |
 | [`intent_rm`](#whenthen.tools.intent_rm)(key, \*[, root])                         | Remove an intent from the vocabulary.                                                         |
-| [`intents`](#whenthen.tools.intents)(\*[, root])                                | The vocabulary: each intent's key, the phrases people use for it, its command and parameters. |
+| [`intents`](#whenthen.tools.intents)(\*[, discover, root])                      | The vocabulary: each intent's key, the phrases people use for it, its command and parameters. |
 | [`log`](#whenthen.tools.log)(name, \*[, occurrence, lines, root])           | The end of a run's log (the latest run, or the one with `occurrence`).                        |
 | [`ls`](#whenthen.tools.ls)(\*[, all, root])                                | The jobs: name, state, when, next fire, last run, command.                                    |
 | [`on_failure`](#whenthen.tools.on_failure)(\*[, command, streak, timeout, ...])    | Set, show or remove the command run when a job keeps failing, and when it works again.        |
@@ -143,9 +143,12 @@ unless `force`.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### whenthen.tools.intent_add(key=None, , command=None, phrase=None, description='', cwd=None, contributed_by=None, text=None, from_=None, replace=False, root=None)
+### whenthen.tools.intent_add(key=None, , command=None, phrase=None, description='', cwd=None, contributed_by=None, text=None, from_=None, discovered=None, replace=False, root=None)
 
 Add an intent to the vocabulary, from flags or from a JSON document.
+
+`discovered` is the key of an entry an installed package offers (see
+`intents --discover`): adding it is the explicit act that puts it in the vocabulary.
 
 `command` is a template: `{name}` is a required parameter, an argument that is
 exactly `{name?}` an optional one, `{python}` the interpreter running whenthen.
@@ -162,9 +165,13 @@ Remove an intent from the vocabulary. Jobs already made from it keep their comma
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### whenthen.tools.intents(, root=None)
+### whenthen.tools.intents(, discover=False, root=None)
 
 The vocabulary: each intent’s key, the phrases people use for it, its command and parameters.
+
+With `discover`, what the installed packages offer instead (each entry new, the
+same as the stored one, or different), nothing stored: add one with
+`intent-add --discovered KEY`.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]

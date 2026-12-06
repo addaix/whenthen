@@ -4,10 +4,18 @@ whenthen.vocabulary
 .. automodule:: whenthen.vocabulary
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      ENTRY_POINT_GROUP
+      PARAM_TYPES
+   
    .. rubric:: Functions
 
    .. autosummary::
    
+      discover
       expand
       get_intent
       intents_store

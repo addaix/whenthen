@@ -1,4 +1,4 @@
-> built 2026-12-06 10:44 UTC from 1c5bb1b (main) · whenthen 0.0.10. Details: build_info.json
+> built 2026-12-06 10:48 UTC from df8b67c (main) · whenthen 0.0.11. Details: build_info.json
 
 # index.html.md
 
@@ -139,6 +139,17 @@ whenthen add nightly-backup --intent backup-notes --times 02:00
 ```
 
 `{name}` is a required parameter, an argument that is exactly `{name?}` an optional one, `{python}` the interpreter running whenthen. A package can contribute its own entry as a JSON document: `whenthen intent-add --from entry.json`.
+
+Parameters are text unless the entry declares them: `"params": {"days": {"type": "int", "default": 7}}` (types `str`, `int`, `float`, `bool`) makes `--param days=often` an error when the job is added, and a default makes the parameter optional.
+
+A package can also offer its entries without whenthen importing it, by naming a JSON file (one entry or a list) in the `whenthen.intents` entry-point group of its `pyproject.toml`:
+
+```toml
+[project.entry-points."whenthen.intents"]
+mynotes = "mynotes.data:intents.json"
+```
+
+`whenthen intents --discover` lists what the installed packages offer, each marked `new`, `same` or `differs` from the stored entry. Nothing is stored by looking: an entry joins the vocabulary when a person runs `whenthen intent-add --discovered KEY`.
 
 ## From Python
 
@@ -1667,7 +1678,7 @@ and on the command line as `python -m whenthen <verb>`. Every verb in
 | [`fire`](_autosummary/whenthen.html.md#whenthen.fire)(name, \*[, occurrence, scheduled_for, ...])   | Run a job for one occurrence.                                                                 |
 | [`intent_add`](_autosummary/whenthen.html.md#whenthen.intent_add)([key, command, phrase, ...])            | Add an intent to the vocabulary, from flags or from a JSON document.                          |
 | [`intent_rm`](_autosummary/whenthen.html.md#whenthen.intent_rm)(key, \*[, root])                         | Remove an intent from the vocabulary.                                                         |
-| [`intents`](_autosummary/whenthen.html.md#whenthen.intents)(\*[, root])                                | The vocabulary: each intent's key, the phrases people use for it, its command and parameters. |
+| [`intents`](_autosummary/whenthen.html.md#whenthen.intents)(\*[, discover, root])                      | The vocabulary: each intent's key, the phrases people use for it, its command and parameters. |
 | [`log`](_autosummary/whenthen.html.md#whenthen.log)(name, \*[, occurrence, lines, root])           | The end of a run's log (the latest run, or the one with `occurrence`).                        |
 | [`ls`](_autosummary/whenthen.html.md#whenthen.ls)(\*[, all, root])                                | The jobs: name, state, when, next fire, last run, command.                                    |
 | [`pause`](_autosummary/whenthen.html.md#whenthen.pause)(name, \*[, root])                            | Stop a job from firing until it is resumed.                                                   |
@@ -1731,9 +1742,12 @@ twice and the second call does nothing.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### whenthen.intent_add(key=None, , command=None, phrase=None, description='', cwd=None, contributed_by=None, text=None, from_=None, replace=False, root=None)
+### whenthen.intent_add(key=None, , command=None, phrase=None, description='', cwd=None, contributed_by=None, text=None, from_=None, discovered=None, replace=False, root=None)
 
 Add an intent to the vocabulary, from flags or from a JSON document.
+
+`discovered` is the key of an entry an installed package offers (see
+`intents --discover`): adding it is the explicit act that puts it in the vocabulary.
 
 `command` is a template: `{name}` is a required parameter, an argument that is
 exactly `{name?}` an optional one, `{python}` the interpreter running whenthen.
@@ -1750,9 +1764,13 @@ Remove an intent from the vocabulary. Jobs already made from it keep their comma
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### whenthen.intents(, root=None)
+### whenthen.intents(, discover=False, root=None)
 
 The vocabulary: each intent’s key, the phrases people use for it, its command and parameters.
+
+With `discover`, what the installed packages offer instead (each entry new, the
+same as the stored one, or different), nothing stored: add one with
+`intent-add --discovered KEY`.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -2039,7 +2057,7 @@ command line hides both, except `--clock` on the `clock` verb.
 | [`install_skills`](_autosummary/whenthen.tools.html.md#whenthen.tools.install_skills)(\*[, home, force, dry_run])         | Link the bundled skill and agent into Claude Code homes.                                      |
 | [`intent_add`](_autosummary/whenthen.tools.html.md#whenthen.tools.intent_add)([key, command, phrase, ...])            | Add an intent to the vocabulary, from flags or from a JSON document.                          |
 | [`intent_rm`](_autosummary/whenthen.tools.html.md#whenthen.tools.intent_rm)(key, \*[, root])                         | Remove an intent from the vocabulary.                                                         |
-| [`intents`](_autosummary/whenthen.tools.html.md#whenthen.tools.intents)(\*[, root])                                | The vocabulary: each intent's key, the phrases people use for it, its command and parameters. |
+| [`intents`](_autosummary/whenthen.tools.html.md#whenthen.tools.intents)(\*[, discover, root])                      | The vocabulary: each intent's key, the phrases people use for it, its command and parameters. |
 | [`log`](_autosummary/whenthen.tools.html.md#whenthen.tools.log)(name, \*[, occurrence, lines, root])           | The end of a run's log (the latest run, or the one with `occurrence`).                        |
 | [`ls`](_autosummary/whenthen.tools.html.md#whenthen.tools.ls)(\*[, all, root])                                | The jobs: name, state, when, next fire, last run, command.                                    |
 | [`on_failure`](_autosummary/whenthen.tools.html.md#whenthen.tools.on_failure)(\*[, command, streak, timeout, ...])    | Set, show or remove the command run when a job keeps failing, and when it works again.        |
@@ -2150,9 +2168,12 @@ unless `force`.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### whenthen.tools.intent_add(key=None, , command=None, phrase=None, description='', cwd=None, contributed_by=None, text=None, from_=None, replace=False, root=None)
+### whenthen.tools.intent_add(key=None, , command=None, phrase=None, description='', cwd=None, contributed_by=None, text=None, from_=None, discovered=None, replace=False, root=None)
 
 Add an intent to the vocabulary, from flags or from a JSON document.
+
+`discovered` is the key of an entry an installed package offers (see
+`intents --discover`): adding it is the explicit act that puts it in the vocabulary.
 
 `command` is a template: `{name}` is a required parameter, an argument that is
 exactly `{name?}` an optional one, `{python}` the interpreter running whenthen.
@@ -2169,9 +2190,13 @@ Remove an intent from the vocabulary. Jobs already made from it keep their comma
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### whenthen.tools.intents(, root=None)
+### whenthen.tools.intents(, discover=False, root=None)
 
 The vocabulary: each intent’s key, the phrases people use for it, its command and parameters.
+
+With `discover`, what the installed packages offer instead (each entry new, the
+same as the stored one, or different), nothing stored: add one with
+`intent-add --discovered KEY`.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -2726,29 +2751,73 @@ from the parameters given; an element that is exactly `{name?}` is dropped when
 that parameter is absent; `{python}` is the interpreter running whenthen. A missing
 required parameter is an error that names it.
 
+Parameters are strings unless the intent declares them: `"params": {"days":
+{"type": "int", "default": 7}}` (types `str`, `int`, `float`, `bool`) makes a
+wrong value an error when the job is added, not at 3 a.m., and a default makes a
+required parameter optional.
+
 Any package can contribute an intent without whenthen importing it: it hands a
 JSON document to `whenthen intent-add --from <file>`. Nothing is discovered by
 import, so a tool in another language, or in another environment, can contribute.
+A package can also *offer* its entries: it names a JSON file (a document, or a list of
+them) in the entry-point group `whenthen.intents`, as a path inside its
+distribution, written as the entry-point syntax `package.folder:file.json`:
+
+```default
+[project.entry-points."whenthen.intents"]
+correspond = "correspond.data:intents.json"
+```
+
+`whenthen intents --discover` lists what the installed packages offer and whether
+each entry is new, the same as the stored one, or differs; the file is read, never the
+package imported. An entry joins the vocabulary only when a person adds it
+(`whenthen intent-add --discovered KEY`).
+
+### Module Attributes
+
+| [`ENTRY_POINT_GROUP`](_autosummary/whenthen.vocabulary.html.md#whenthen.vocabulary.ENTRY_POINT_GROUP)   | The entry-point group in which a package offers a JSON file of intents.   |
+|----------------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`PARAM_TYPES`](_autosummary/whenthen.vocabulary.html.md#whenthen.vocabulary.PARAM_TYPES)         | The types a parameter may declare, each the function that reads its text. |
 
 ### Functions
 
-| [`expand`](_autosummary/whenthen.vocabulary.html.md#whenthen.vocabulary.expand)(intent[, params])                   | The exact argv for `intent` with `params` filled in.                          |
-|---------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------|
-| [`get_intent`](_autosummary/whenthen.vocabulary.html.md#whenthen.vocabulary.get_intent)(key, \*[, root])                | The intent stored under `key`; an error naming the keys that exist otherwise. |
-| [`intents_store`](_autosummary/whenthen.vocabulary.html.md#whenthen.vocabulary.intents_store)([root])                      | Intents by key.                                                               |
-| [`make_intent`](_autosummary/whenthen.vocabulary.html.md#whenthen.vocabulary.make_intent)(key, \*, argv[, phrases, ...]) | A checked intent record.                                                      |
-| [`parameters`](_autosummary/whenthen.vocabulary.html.md#whenthen.vocabulary.parameters)(argv)                           | The parameters an argv template takes, each with whether it is required.      |
+| [`discover`](_autosummary/whenthen.vocabulary.html.md#whenthen.vocabulary.discover)(\*[, root, group])                | What installed packages offer: each entry, with whether it is new, the same, or differs.   |
+|---------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| [`expand`](_autosummary/whenthen.vocabulary.html.md#whenthen.vocabulary.expand)(intent[, params])                   | The exact argv for `intent` with `params` filled in.                                       |
+| [`get_intent`](_autosummary/whenthen.vocabulary.html.md#whenthen.vocabulary.get_intent)(key, \*[, root])                | The intent stored under `key`; an error naming the keys that exist otherwise.              |
+| [`intents_store`](_autosummary/whenthen.vocabulary.html.md#whenthen.vocabulary.intents_store)([root])                      | Intents by key.                                                                            |
+| [`make_intent`](_autosummary/whenthen.vocabulary.html.md#whenthen.vocabulary.make_intent)(key, \*, argv[, phrases, ...]) | A checked intent record.                                                                   |
+| [`parameters`](_autosummary/whenthen.vocabulary.html.md#whenthen.vocabulary.parameters)(argv[, declared])               | The parameters an argv template takes, each with whether it is required.                   |
 
 ### Exceptions
 
 | [`IntentError`](_autosummary/whenthen.vocabulary.html.md#whenthen.vocabulary.IntentError)   | An intent could not be read, stored or expanded.   |
 |----------------------------------------------------------------|----------------------------------------------------|
 
+### whenthen.vocabulary.ENTRY_POINT_GROUP *= 'whenthen.intents'*
+
+The entry-point group in which a package offers a JSON file of intents.
+
 ### *exception* whenthen.vocabulary.IntentError
 
 Bases: [`WhenthenError`](_autosummary/whenthen.errors.html.md#whenthen.errors.WhenthenError), [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
 
 An intent could not be read, stored or expanded.
+
+### whenthen.vocabulary.PARAM_TYPES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]* *= {'bool': <function \_bool>, 'float': <class 'float'>, 'int': <class 'int'>, 'str': <class 'str'>}*
+
+The types a parameter may declare, each the function that reads its text.
+
+### whenthen.vocabulary.discover(, root=None, group='whenthen.intents')
+
+What installed packages offer: each entry, with whether it is new, the same, or differs.
+
+Reads the JSON file each entry point names (`package.folder:file.json`, inside the distribution) and
+imports nothing. A file that cannot be read is reported as an `error` row, not
+raised, so one broken package does not hide the others. Nothing is stored.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 ### whenthen.vocabulary.expand(intent, params=None)
 
@@ -2779,14 +2848,14 @@ Intents by key.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
-### whenthen.vocabulary.make_intent(key, , argv, phrases=None, description='', cwd=None, contributed_by=None)
+### whenthen.vocabulary.make_intent(key, , argv, phrases=None, description='', cwd=None, contributed_by=None, params=None)
 
-A checked intent record.
+A checked intent record. `params` declares types and defaults (see the module’s docstring).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### whenthen.vocabulary.parameters(argv)
+### whenthen.vocabulary.parameters(argv, declared=None)
 
 The parameters an argv template takes, each with whether it is required.
 
@@ -2805,16 +2874,18 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 10:44 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/1c5bb1b9b5952fe2a7f6e64ec55c3f74c5829968"><code>1c5bb1b</code></a> on branch <code>main</code>, for **whenthen 0.0.10** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 10:48 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/df8b67c0772b2f813e8b949432690635baf7ec68"><code>df8b67c</code></a> on branch <code>main</code>, for **whenthen 0.0.11** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.11) is behind the latest release on PyPI (0.0.12): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/1c5bb1b9b5952fe2a7f6e64ec55c3f74c5829968"><code>1c5bb1b9b5952fe2a7f6e64ec55c3f74c5829968</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/df8b67c0772b2f813e8b949432690635baf7ec68"><code>df8b67c0772b2f813e8b949432690635baf7ec68</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -2825,9 +2896,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47639794828">47639794828</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47640327914">47640327914</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>1c5bb1b9b5952fe2a7f6e64ec55c3f74c5829968</code> (in the history of the built commit) |
+| Event commit | <code>df8b67c0772b2f813e8b949432690635baf7ec68</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2852,13 +2923,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.10/">0.0.10</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.12/">0.0.12</a>, newer than the documented version (0.0.11).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 1c5bb1b9b5952fe2a7f6e64ec55c3f74c5829968
+git checkout df8b67c0772b2f813e8b949432690635baf7ec68
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
