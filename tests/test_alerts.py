@@ -874,3 +874,23 @@ def test_a_job_can_have_its_own_failure_command(root, clock, tmp_path, deliver_i
     assert sorted(tools.tick(root=root)["reports"]) == ["plain", "special"]
     assert [e["WHENTHEN_JOB"] for e in _events(own_seen)] == ["special"]
     assert [e["WHENTHEN_JOB"] for e in _events(shared_seen)] == ["plain"]
+
+
+def test_a_failure_command_that_runs_an_agent_passes_the_subscription_guard(
+    root, clock, tmp_path, monkeypatch
+):
+    """An unattended `claude` failure command is refused while an API key is reachable (#54)."""
+    bin_ = _sub(tmp_path, "bin")
+    agent = bin_ / "claude"
+    agent.write_text("#!/bin/sh\nexit 0\n")
+    agent.chmod(0o755)
+    ran = []
+    tools.on_failure(
+        command=f"{agent} -p diagnose", env=["ANTHROPIC_API_KEY=sk-test"], streak=1, root=root
+    )
+    _flaky_job("j", tmp_path, root, clock)
+    tools.fire("j", root=root)
+    alerts.claim_due(root=root)
+    outcome = alerts.deliver("j", root=root, run=lambda *a: ran.append(a) or ("ok", 0, ""))
+    assert ran == [] and outcome["status"] == "error"
+    assert "subscription_only" in outcome["detail"] and "ANTHROPIC_API_KEY" in outcome["detail"]
