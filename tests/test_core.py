@@ -694,3 +694,41 @@ def test_a_delay_spreads_the_runs_the_clock_starts(
             delay_s=0,
             now=NOW,
         )
+
+
+def test_the_tick_runs_only_the_jobs_of_its_own_machine(root, spawn_inline, monkeypatch):
+    monkeypatch.setattr(core.socket, "gethostname", lambda: "My-Box.local")
+    for name, machine in (("mine", None), ("theirs", "other-box"), ("anywhere", "*")):
+        task = core.command_task([sys.executable, "-c", "print('ran')"])
+        made = core.make_job(
+            name, trigger=triggers.build(now=NOW, every="1h"), task=task,
+            machine=machine, now=NOW,
+        )  # fmt: skip
+        core.put_job(made, root=root)
+    core.put_job(
+        core.make_job(
+            "same-host",
+            trigger=triggers.build(now=NOW, every="1h"),
+            task=core.command_task([sys.executable, "-c", "pass"]),
+            machine="my-box.home",  # the same machine under another domain
+            now=NOW,
+        ),
+        root=root,
+    )
+    done = core.tick(root=root, now=NOW + timedelta(hours=1, seconds=5), spawn=spawn_inline)
+    assert sorted(f["job"] for f in done["fired"]) == ["anywhere", "mine", "same-host"]
+    assert done["elsewhere"] == ["theirs"]
+    assert core.clock_heartbeat(root=root, now=NOW)["elsewhere"] == ["theirs"]
+    assert core.belongs_here({"name": "old"})  # a record from before the field
+
+
+def test_status_says_when_no_job_belongs_to_this_machine(root, clock, monkeypatch):
+    task = core.command_task([sys.executable, "-c", "pass"])
+    made = core.make_job(
+        "theirs", trigger=triggers.build(now=NOW, every="1h"), task=task,
+        machine="other-box", now=NOW,
+    )  # fmt: skip
+    core.put_job(made, root=root)
+    report = tools.status(root=root, clock=clock)
+    assert any("belongs to this machine" in p for p in report["problems"])
+    assert report["jobs"]["on_other_machines"] == ["theirs"]

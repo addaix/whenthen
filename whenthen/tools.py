@@ -304,6 +304,7 @@ def add(
     on_failure_streak: int | None = None,
     owner_repo: str | None = None,
     subscription_only: str | None = None,
+    machine: str | None = None,
     source: str | None = None,
     quote: str | None = None,
     replace: bool = False,
@@ -333,7 +334,8 @@ def add(
     ``owner_repo`` (``owner/name``) the repository the job belongs to, which a report
     that opens an issue uses. ``subscription_only`` refuses to start the job while an
     API-key route is reachable (on by default when the program is ``claude``; pass
-    false to turn it off). ``source`` and ``quote`` record who asked, and in which
+    false to turn it off). ``machine`` is the machine whose tick runs the job (default:
+    this one; ``*``: whichever machine ticks). ``source`` and ``quote`` record who asked, and in which
     words.
     """
     now = _now()
@@ -372,6 +374,7 @@ def add(
         on_failure_streak=on_failure_streak,
         owner_repo=owner_repo,
         subscription_only=_truth(subscription_only, what="subscription_only"),
+        machine=machine,
         source=source,
         quote=quote,
         intent=intent,
@@ -584,6 +587,13 @@ def status(
             problems.append(
                 f"{error.get('job')}: the last tick could not start this job ({error.get('error')})"
             )
+    elsewhere = [j["name"] for j in active if not core.belongs_here(j)]
+    if active and len(elsewhere) == len(active):
+        problems.append(
+            f"none of the {len(active)} job(s) belongs to this machine, so its tick runs none of them "
+            f"(they were added on {', '.join(sorted({j['machine'] for j in active}))}): "
+            "add them again here with --replace, or add them with --machine '*'"
+        )
     failing, overdue = [], []
     for job in jobs:
         records = core.runs(job["name"], limit=10, root=root)
@@ -643,6 +653,7 @@ def status(
                 1 for j in jobs if core.job_state(j, root=root) == "waiting"
             ),
             "unreadable": len(unreadable),
+            "on_other_machines": elsewhere,
         },
         "failing": failing,
         "overdue": overdue,
