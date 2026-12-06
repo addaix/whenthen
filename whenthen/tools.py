@@ -43,7 +43,9 @@ CALL_CHECK_TIMEOUT_S = 30
 OVERDUE_SECONDS = 600
 
 
-def _clock_for(clock: Any, root, *, installed: list[str] | None = None) -> Any:
+def _clock_for(
+    clock: Any, root, *, installed: list[str] | None = None, pythonpath: str | None = None
+) -> Any:
     """The clock to use: an object as given, or one named in ``clocks.CLOCKS``.
 
     With none named, it is the clock installed for this data root (``installed``, when
@@ -60,7 +62,7 @@ def _clock_for(clock: Any, root, *, installed: list[str] | None = None) -> Any:
             raise core.JobError(
                 f"no clock named {clock!r}; this version has: {', '.join(sorted(clocks.CLOCKS))}"
             )
-        return clocks.CLOCKS[clock](root=root)
+        return clocks.CLOCKS[clock](root=root, pythonpath=pythonpath)
     return clock
 
 
@@ -83,13 +85,15 @@ def _remove_clocks(root, *, but: str | None = None) -> tuple[list[str], list[str
     return removed, warnings
 
 
-def _install_clock(clock: Any, root) -> dict:
+def _install_clock(clock: Any, root, *, pin: bool = False) -> dict:
     """Install the clock, and remove any other one, so the tick is woken once a minute, not twice.
 
     Other clocks are looked for only when the clock was chosen by name or by default: an
     object handed in by a Python caller is installed and nothing else is touched.
     """
-    it = _clock_for(clock, root)
+    if pin and not (clock is None or isinstance(clock, str)):
+        raise core.JobError("a clock handed in as an object cannot be pinned")
+    it = _clock_for(clock, root, pythonpath=clocks.pin_package(root) if pin else None)
     done = it.install()
     if clock is None or isinstance(clock, str):
         removed, warnings = _remove_clocks(root, but=it.name)
@@ -672,13 +676,20 @@ def fire(
 
 
 def clock(
-    action: str = "status", *, root: str | None = None, clock: Any = None
+    action: str = "status",
+    *,
+    pin: bool = False,
+    root: str | None = None,
+    clock: Any = None,
 ) -> dict:
     """The clock that wakes whenthen each minute: ``status``, ``install`` or ``remove``.
 
     ``clock`` names which one (``cron``, ``launchd``); without it, the one installed, and
     on a machine with none, the one that suits it. Installing one removes the other;
-    ``remove`` with none named removes whichever is installed.
+    ``remove`` with none named removes whichever is installed. ``pin`` (with
+    ``install``) makes the clock run a copy of whenthen kept under the data root instead
+    of the code that is installed, so that an edit in progress in a checkout (an editable
+    install) cannot stop every job; ``whenthen clock install --pin`` again refreshes the copy.
     """
     if action not in ("status", "install", "remove"):
         raise core.JobError(
@@ -686,8 +697,10 @@ def clock(
         )
     if action != "status":
         core.refuse_inside_a_run("install or remove the clock")
+    if pin and action != "install":
+        raise core.JobError("--pin goes with install")
     if action == "install":
-        return _install_clock(clock, root)
+        return _install_clock(clock, root, pin=pin)
     if action == "remove" and clock is None:
         removed, warnings = _remove_clocks(root)
         done = {
