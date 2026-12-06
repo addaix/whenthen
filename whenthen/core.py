@@ -995,7 +995,9 @@ def _jitter(job: Mapping, key: str) -> float:
     spread = job["policy"].get("jitter_s") or 0
     if not spread:
         return 0.0
-    digest = hashlib.sha256(f"{socket.gethostname()}|{job['name']}|{key}".encode()).digest()
+    digest = hashlib.sha256(
+        f"{socket.gethostname()}|{job['name']}|{key}".encode()
+    ).digest()
     return spread * int.from_bytes(digest[:8], "big") / 2**64
 
 
