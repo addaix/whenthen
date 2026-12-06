@@ -1392,7 +1392,9 @@ def _fire(
 
     try:
         if attempt == 1:
-            _supersede_retries(name, but=key, root=root)  # inside the try: a failure is recorded
+            _supersede_retries(
+                name, but=key, root=root
+            )  # inside the try: a failure is recorded
         replacing = job["policy"].get("overlap") == "replace"
         if replacing:
             _stop_previous(name, root=root)
@@ -1519,9 +1521,7 @@ def _prune(name: str, *, keep: int, root) -> None:
     Of the records beyond ``keep``, the failed ones newer than the latest ok run stay,
     up to :data:`KEEP_TRIED_RUNS`.
     """
-    records = sorted(
-        runs_dir(name, root).glob("*.json"), key=_mtime
-    )
+    records = sorted(runs_dir(name, root).glob("*.json"), key=_mtime)
     beyond = records[: max(0, len(records) - keep)]
     spared: list[Path] = []
     for old in reversed(beyond):
@@ -1621,7 +1621,8 @@ def clock_heartbeat(
         "age_s": round(age),
         "stale": age > STALE_CLOCK_SECONDS,
         "tick_errors": [
-            e for e in _dicts(stamp.get("errors"))
+            e
+            for e in _dicts(stamp.get("errors"))
             if isinstance(e.get("job"), str) and isinstance(e.get("error"), str)
         ],
         "elsewhere": _strings(stamp.get("elsewhere")),
