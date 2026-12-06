@@ -29,7 +29,7 @@ from __future__ import annotations
 import calendar as calendar_module
 import re
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone, tzinfo
 from typing import Any, Callable, Iterable, Mapping
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -113,7 +113,7 @@ def parse_duration(text: str | int | float | timedelta) -> timedelta:
     return timedelta(seconds=seconds)
 
 
-def zone_of(tz: str | None):
+def zone_of(tz: str | None) -> tzinfo | None:
     """The ``tzinfo`` for an IANA name; ``None`` means this machine's own zone."""
     if tz is None:
         return None
@@ -220,7 +220,7 @@ def _clock_time(text: str) -> tuple[int, int]:
     return int(match[1]), int(match[2])
 
 
-def _as_list(value: str | Iterable | None) -> list[str]:
+def _as_list(value: str | Iterable[Any] | None) -> list[str]:
     if value is None:
         return []
     if isinstance(value, str):
@@ -229,7 +229,7 @@ def _as_list(value: str | Iterable | None) -> list[str]:
 
 
 def _expand(
-    spec: str | Iterable | None,
+    spec: str | Iterable[Any] | None,
     *,
     low: int,
     high: int,
@@ -298,7 +298,7 @@ def _ordinal(n: int) -> str:
     )
 
 
-def _nth_numbers(spec: str | Iterable | None) -> list[int] | None:
+def _nth_numbers(spec: str | Iterable[Any] | None) -> list[int] | None:
     """``1,3`` or ``last`` as occurrence numbers within a month: 1 to 5, and -1 for the last."""
     found = set()
     for token in _as_list(spec):
@@ -314,7 +314,7 @@ def _nth_numbers(spec: str | Iterable | None) -> list[int] | None:
     return sorted(found) or None
 
 
-def _except_days(spec: str | Iterable | None) -> list[str] | None:
+def _except_days(spec: str | Iterable[Any] | None) -> list[str] | None:
     """Days to skip: ``MM-DD`` (every year) or ``YYYY-MM-DD``, checked to be real days."""
     found = set()
     for token in _as_list(spec):
@@ -337,13 +337,13 @@ def calendar(
     *,
     times: str | Iterable[str],
     weekdays: str | Iterable[str] | None = None,
-    days: str | Iterable | None = None,
-    months: str | Iterable | None = None,
+    days: str | Iterable[Any] | None = None,
+    months: str | Iterable[Any] | None = None,
     tz: str | None = None,
-    nth: str | Iterable | None = None,
+    nth: str | Iterable[Any] | None = None,
     every_weeks: int | str | None = None,
     every_days: int | str | None = None,
-    except_days: str | Iterable | None = None,
+    except_days: str | Iterable[Any] | None = None,
     anchor: date | str | None = None,
 ) -> Trigger:
     """A calendar trigger from plain fields, validated.
@@ -515,17 +515,17 @@ def key_of(when: datetime) -> str:
 # ------------------------------------------------------------------------ evaluating
 
 
-def _at_next(trigger: Mapping, after: datetime) -> datetime | None:
+def _at_next(trigger: Mapping[str, Any], after: datetime) -> datetime | None:
     when = instant(trigger["at"])
     return when if when > after else None
 
 
-def _at_prev(trigger: Mapping, now: datetime) -> datetime | None:
+def _at_prev(trigger: Mapping[str, Any], now: datetime) -> datetime | None:
     when = instant(trigger["at"])
     return when if when <= now else None
 
 
-def _every_next(trigger: Mapping, after: datetime) -> datetime | None:
+def _every_next(trigger: Mapping[str, Any], after: datetime) -> datetime | None:
     anchor, step = instant(trigger["anchor"]), float(trigger["seconds"])
     if after < anchor:
         return anchor
@@ -533,7 +533,7 @@ def _every_next(trigger: Mapping, after: datetime) -> datetime | None:
     return anchor + timedelta(seconds=(int(elapsed // step) + 1) * step)
 
 
-def _every_prev(trigger: Mapping, now: datetime) -> datetime | None:
+def _every_prev(trigger: Mapping[str, Any], now: datetime) -> datetime | None:
     anchor, step = instant(trigger["anchor"]), float(trigger["seconds"])
     if now < anchor:
         return None
@@ -546,7 +546,7 @@ def _is_last_day(day: date) -> bool:
     return (day + timedelta(days=1)).month != day.month
 
 
-def _day_matches(trigger: Mapping, day: date) -> bool:
+def _day_matches(trigger: Mapping[str, Any], day: date) -> bool:
     if trigger.get("months") and day.month not in trigger["months"]:
         return False
     if trigger.get("days") or trigger.get("last_day"):
@@ -580,7 +580,7 @@ def _day_matches(trigger: Mapping, day: date) -> bool:
     return True
 
 
-def _day_instants(trigger: Mapping, day: date, zone) -> list[datetime]:
+def _day_instants(trigger: Mapping[str, Any], day: date, zone) -> list[datetime]:
     """The instants a calendar rule fires on ``day``, in order.
 
     A wall-clock time that does not exist that day (the hour skipped when clocks go
@@ -603,7 +603,7 @@ def _day_instants(trigger: Mapping, day: date, zone) -> list[datetime]:
     return sorted(found)
 
 
-def _calendar_next(trigger: Mapping, after: datetime) -> datetime | None:
+def _calendar_next(trigger: Mapping[str, Any], after: datetime) -> datetime | None:
     zone = zone_of(trigger.get("tz"))
     # Start a day early: an instant shifted by a clock change can belong to the
     # previous wall-clock day.
@@ -617,7 +617,7 @@ def _calendar_next(trigger: Mapping, after: datetime) -> datetime | None:
     return None
 
 
-def _calendar_prev(trigger: Mapping, now: datetime) -> datetime | None:
+def _calendar_prev(trigger: Mapping[str, Any], now: datetime) -> datetime | None:
     zone = zone_of(trigger.get("tz"))
     start = _local(now, zone).date() + timedelta(days=1)
     for offset in range(_SEARCH_DAYS):
@@ -642,10 +642,12 @@ class Due:
     key: str
     scheduled_for: datetime | None
     coalesced: bool
-    state: dict
+    state: dict[str, Any]
 
 
-def _keep_state(trigger: Mapping, state: Mapping, now: datetime) -> dict:
+def _keep_state(
+    trigger: Mapping[str, Any], state: Mapping[str, Any], now: datetime
+) -> dict[str, Any]:
     return dict(state)
 
 
@@ -671,21 +673,28 @@ class Kind:
     #: Whether another occurrence follows by itself. When false (a one-off, an event),
     #: an occurrence that could not run because the job was busy is not used up.
     recurring: bool = True
-    next_after: Callable[[Mapping, datetime], "datetime | None"] | None = None
-    previous: Callable[[Mapping, datetime], "datetime | None"] | None = None
+    next_after: Callable[[Mapping[str, Any], datetime], "datetime | None"] | None = None
+    previous: Callable[[Mapping[str, Any], datetime], "datetime | None"] | None = None
     cursor: Callable[..., datetime] | None = None  # (state, since, now=None) -> instant
-    skip_to: Callable[[Mapping, Mapping, datetime], dict] = _keep_state
+    skip_to: Callable[
+        [Mapping[str, Any], Mapping[str, Any], datetime], dict[str, Any]
+    ] = _keep_state
 
 
 def _stamp(when: datetime) -> str:
     return when.astimezone(timezone.utc).isoformat(timespec="seconds")
 
 
-def _timed(next_after: Callable, previous: Callable, *, recurring: bool = True) -> Kind:
+def _timed(
+    next_after: Callable[..., Any],
+    previous: Callable[..., Any],
+    *,
+    recurring: bool = True,
+) -> Kind:
     """A kind that fires at computable instants; missed ones coalesce into the latest."""
 
     def cursor(
-        state: Mapping, since: datetime, now: datetime | None = None
+        state: Mapping[str, Any], since: datetime, now: datetime | None = None
     ) -> datetime:
         """The instant up to which occurrences are handled.
 
@@ -699,9 +708,9 @@ def _timed(next_after: Callable, previous: Callable, *, recurring: bool = True) 
         return since if now is not None and last > now else last
 
     def due(
-        trigger: Mapping,
+        trigger: Mapping[str, Any],
         *,
-        state: Mapping,
+        state: Mapping[str, Any],
         since: datetime,
         now: datetime,
         all_missed: bool = False,
@@ -719,7 +728,9 @@ def _timed(next_after: Callable, previous: Callable, *, recurring: bool = True) 
             key_of(latest), latest, latest > first, {"last_occurrence": _stamp(latest)}
         )
 
-    def skip_to(trigger: Mapping, state: Mapping, now: datetime) -> dict:
+    def skip_to(
+        trigger: Mapping[str, Any], state: Mapping[str, Any], now: datetime
+    ) -> dict[str, Any]:
         # A one-off that has not run is not skipped: it is the whole job.
         return {"last_occurrence": _stamp(now)} if recurring else dict(state)
 
@@ -734,7 +745,12 @@ def _timed(next_after: Callable, previous: Callable, *, recurring: bool = True) 
 
 
 def _never_due(
-    trigger: Mapping, *, state: Mapping, since: datetime, now: datetime, **_
+    trigger: Mapping[str, Any],
+    *,
+    state: Mapping[str, Any],
+    since: datetime,
+    now: datetime,
+    **_,
 ) -> None:
     return None
 
@@ -751,7 +767,7 @@ KINDS: dict[str, Kind] = {
 }
 
 
-def kind_of(trigger: Mapping) -> Kind:
+def kind_of(trigger: Mapping[str, Any]) -> Kind:
     """The :class:`Kind` that evaluates ``trigger``; an unknown kind is an error that names it."""
     kind = trigger.get("kind")
     if kind not in KINDS:
@@ -762,12 +778,12 @@ def kind_of(trigger: Mapping) -> Kind:
     return KINDS[kind]
 
 
-def can_forecast(trigger: Mapping) -> bool:
+def can_forecast(trigger: Mapping[str, Any]) -> bool:
     """Whether the trigger's next fire time can be computed (false for an event)."""
     return kind_of(trigger).next_after is not None
 
 
-def next_fire(trigger: Mapping, after: datetime) -> datetime | None:
+def next_fire(trigger: Mapping[str, Any], after: datetime) -> datetime | None:
     """The first instant strictly after ``after`` at which ``trigger`` fires, if any.
 
     ``None`` also for a trigger that cannot be forecast; ask :func:`can_forecast`.
@@ -781,7 +797,7 @@ def next_fire(trigger: Mapping, after: datetime) -> datetime | None:
 
 
 def min_gap_seconds(
-    trigger: Mapping, *, after: datetime, look: int = 60
+    trigger: Mapping[str, Any], *, after: datetime, look: int = 60
 ) -> float | None:
     """The shortest time between two runs of the trigger, from its next ``look`` occurrences (``None``: fewer than two).
 
@@ -794,16 +810,16 @@ def min_gap_seconds(
     return min(gaps) if gaps else None
 
 
-def prev_fire(trigger: Mapping, now: datetime) -> datetime | None:
+def prev_fire(trigger: Mapping[str, Any], now: datetime) -> datetime | None:
     """The latest instant at or before ``now`` at which ``trigger`` fires, if any."""
     kind = kind_of(trigger)
     return kind.previous(trigger, now) if kind.previous else None
 
 
 def due(
-    trigger: Mapping,
+    trigger: Mapping[str, Any],
     *,
-    state: Mapping,
+    state: Mapping[str, Any],
     since: datetime,
     now: datetime,
     all_missed: bool = False,
@@ -830,7 +846,7 @@ def due(
     True
     """
     kind = kind_of(trigger)
-    extra: dict = (
+    extra: dict[str, Any] = (
         {"all_missed": True} if all_missed else {}
     )  # a kind that predates it is not asked
     if until:
@@ -839,7 +855,11 @@ def due(
 
 
 def first_unhandled(
-    trigger: Mapping, *, state: Mapping, since: datetime, now: datetime | None = None
+    trigger: Mapping[str, Any],
+    *,
+    state: Mapping[str, Any],
+    since: datetime,
+    now: datetime | None = None,
 ) -> datetime | None:
     """The first occurrence not yet handled; ``None`` if finished or not forecastable.
 
@@ -853,7 +873,11 @@ def first_unhandled(
 
 
 def finished(
-    trigger: Mapping, *, state: Mapping, since: datetime, now: datetime | None = None
+    trigger: Mapping[str, Any],
+    *,
+    state: Mapping[str, Any],
+    since: datetime,
+    now: datetime | None = None,
 ) -> bool:
     """Whether the trigger will never fire again. A trigger that cannot be forecast never finishes."""
     return (
@@ -862,12 +886,16 @@ def finished(
     )
 
 
-def skip_to(trigger: Mapping, state: Mapping, now: datetime) -> dict:
+def skip_to(
+    trigger: Mapping[str, Any], state: Mapping[str, Any], now: datetime
+) -> dict[str, Any]:
     """The state that forgets every occurrence before ``now``."""
     return kind_of(trigger).skip_to(trigger, state, now)
 
 
-def upcoming(trigger: Mapping, *, after: datetime, count: int = 3) -> list[datetime]:
+def upcoming(
+    trigger: Mapping[str, Any], *, after: datetime, count: int = 3
+) -> list[datetime]:
     """The next ``count`` instants ``trigger`` fires after ``after`` (fewer if it ends)."""
     found: list[datetime] = []
     cursor = after
@@ -903,7 +931,7 @@ def format_duration(seconds: float) -> str:
     return " ".join(parts[:2]) or "0s"
 
 
-def describe(trigger: Mapping) -> str:
+def describe(trigger: Mapping[str, Any]) -> str:
     """A trigger in plain words, for the line a person checks.
 
     >>> describe(calendar(times='07:00', weekdays='mon-fri', tz='Europe/Paris'))
@@ -974,14 +1002,14 @@ def build(
     cron: str | None = None,
     times: str | Iterable[str] | None = None,
     weekdays: str | Iterable[str] | None = None,
-    days: str | Iterable | None = None,
-    months: str | Iterable | None = None,
+    days: str | Iterable[Any] | None = None,
+    months: str | Iterable[Any] | None = None,
     tz: str | None = None,
     on_event: str | None = None,
-    nth: str | Iterable | None = None,
+    nth: str | Iterable[Any] | None = None,
     every_weeks: int | str | None = None,
     every_days: int | str | None = None,
-    except_days: str | Iterable | None = None,
+    except_days: str | Iterable[Any] | None = None,
     anchor: str | None = None,
 ) -> Trigger:
     """One trigger from the flat fields a command line carries; exactly one form.

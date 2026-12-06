@@ -35,6 +35,7 @@ tick tries again later), 2 when it was not started by whenthen.
 
 from __future__ import annotations
 
+from typing import Any
 import argparse
 import json
 import os
@@ -96,7 +97,7 @@ def visibility(repo: str, *, gh: Gh) -> str | None:
     return answer if answer in ("PUBLIC", "PRIVATE", "INTERNAL") else None
 
 
-def find_issue(repo: str, mark: str, *, gh: Gh) -> dict | None:
+def find_issue(repo: str, mark: str, *, gh: Gh) -> dict[str, Any] | None:
     """The open issue in ``repo`` whose body carries ``mark``, with its comments."""
     listed = json.loads(
         _ask(

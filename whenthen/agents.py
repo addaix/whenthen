@@ -139,7 +139,7 @@ def claude_argv(
     return argv
 
 
-def read_result(text: str) -> dict | None:
+def read_result(text: str) -> dict[str, Any] | None:
     """The result object a run printed: its message (cut), cost, turns, and how it ended."""
     for line in reversed(text.strip().splitlines()):
         line = line.strip()
@@ -170,7 +170,7 @@ class Runner:
     """One agent program: how its command is built, and how its output is read."""
 
     argv: Callable[..., list[str]]
-    result: Callable[[str], dict | None]
+    result: Callable[[str], dict[str, Any] | None]
 
 
 #: The agent programs a task can name, by the name stored in ``task["agent"]["runner"]``.
@@ -203,7 +203,7 @@ def build(
     return argv, {"runner": runner}
 
 
-def read_run(task: Mapping, log_text: str) -> dict | None:
+def read_run(task: Mapping[str, Any], log_text: str) -> dict[str, Any] | None:
     """The result of a finished agent run, read from its log; ``None`` for a task that is not an agent's."""
     marker = task.get("agent")
     if not marker or marker.get("runner") not in RUNNERS:
@@ -211,7 +211,7 @@ def read_run(task: Mapping, log_text: str) -> dict | None:
     return RUNNERS[marker["runner"]].result(log_text)
 
 
-def current(task: Mapping) -> Mapping:
+def current(task: Mapping[str, Any]) -> Mapping[str, Any]:
     """The task with its command rebuilt to today's safe defaults (a task that is not an agent's is returned as is).
 
     The prompt, tools, spend cap and model are read back from the command stored when the job
