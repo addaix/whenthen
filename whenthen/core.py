@@ -90,6 +90,7 @@ KEEP_TRIED_RUNS = 20
 #: The longest a job's start may be delayed after the tick finds it due.
 MAX_DELAY_SECONDS = 600
 
+CATCH_UP_POLICIES = ("latest", "all")
 OVERLAP_POLICIES = ("skip", "allow", "replace")
 
 #: Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).
@@ -296,6 +297,7 @@ def make_job(
     machine: str | None = None,
     until: str | None = None,
     count: int | None = None,
+    catch_up: str = "latest",
     retry: int | None = None,
     retry_after_s: float | None = None,
     no_retry_on: list[int] | None = None,
@@ -318,7 +320,9 @@ def make_job(
     job belongs to, for a report that goes to one (:mod:`whenthen.alerts`).
     ``subscription_only`` refuses to start an agent run while an API-key route exists
     (:mod:`whenthen.guards`); ``None`` turns it on when the program is ``claude``.
-    ``until`` (an ISO instant) and ``count`` end the job: no occurrence after the instant
+    ``catch_up`` says what a job does for occurrences missed while the machine slept:
+    ``latest`` runs the last one (default), ``all`` runs each, one per tick, oldest first
+    (``misfire_grace_s`` still drops the ones that are too late). ``until`` (an ISO instant) and ``count`` end the job: no occurrence after the instant
     runs, and no more than ``count`` do. ``retry`` is how many more attempts a failed run gets within the same occurrence,
     ``retry_after_s`` the wait before each, and ``no_retry_on`` the exit codes that mean
     a retry will not help. ``machine`` is the machine whose tick runs the job (default: this one; ``*`` for
@@ -361,6 +365,10 @@ def make_job(
         raise JobError(
             f"the failure streak is a number of failed runs in a row, at most {KEEP_TRIED_RUNS} (0: never report this job)"
         )
+    if catch_up not in CATCH_UP_POLICIES:
+        raise JobError(
+            f"catch_up must be one of {', '.join(CATCH_UP_POLICIES)}; got {catch_up!r}"
+        )
     if until is not None:
         if triggers.instant(until) <= now:
             raise JobError(f"--until {until} is already past")
@@ -393,6 +401,7 @@ def make_job(
             "on_failure_task": dict(on_failure_task) if on_failure_task else None,
             "owner_repo": owner_repo,
             "subscription_only": subscription_only,
+            "catch_up": catch_up,
             "until": until,
             "count": count,
             "retry": retry or 0,
@@ -720,7 +729,11 @@ def tick(
                 if _ended(job, before or {}):
                     continue
                 found = triggers.due(
-                    job["trigger"], state=before or {}, since=_since(job), now=now
+                    job["trigger"],
+                    state=before or {},
+                    since=_since(job),
+                    now=now,
+                    all_missed=job["policy"].get("catch_up") == "all",
                 )
                 if found is None:
                     continue
