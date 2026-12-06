@@ -680,6 +680,8 @@ def running(
             record = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
+        if not isinstance(record, dict):  # damaged: skipped, as everywhere a run file is read
+            continue
         if _in_flight(record, root=root) and record.get("pid") != not_pid:
             return record
     return None
