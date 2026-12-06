@@ -1,4 +1,4 @@
-> built 2026-12-06 22:18 UTC from 664ef87 (main) · whenthen 0.0.42. Details: build_info.json
+> built 2026-12-06 22:21 UTC from affc7ec (main) · whenthen 0.0.43. Details: build_info.json
 
 # index.html.md
 
@@ -362,21 +362,21 @@ A command that cannot be rebuilt (tools refused today) comes back with `refused`
 reason [`whenthen.core.fire()`](_autosummary/whenthen.core.html.md#whenthen.core.fire) records instead of running it.
 
 * **Return type:**
-  [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)
+  [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.agents.read_result(text)
 
 The result object a run printed: its message (cut), cost, turns, and how it ended.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.agents.read_run(task, log_text)
 
 The result of a finished agent run, read from its log; `None` for a task that is not an agent’s.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.agents.split_tools(text)
 
@@ -1673,7 +1673,7 @@ The event the report command was started for, read from `WHENTHEN_*`.
 The open issue in `repo` whose body carries `mark`, with its comments.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.github_issue.main(argv=None, \*, env=None, gh=<function run_gh>)
 
@@ -1844,7 +1844,7 @@ A file that is there but unreadable is a reason too: what it sets is unknown.
 never the job’s own program, which may be a script that does something else.
 
 * **Return type:**
-  [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)
+  [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.guards.is_agent(task)
 
@@ -2332,7 +2332,7 @@ it (words that follow the program; `()` means the program alone).
 * **Type:**
   Built-in rules
 
-### whenthen.risk.INLINE *= {'bun': ('-e', '--eval'), 'deno': ('eval',), 'lua': ('-e',), 'node': ('-e', '-p', '--eval'), 'nu': ('-c',), 'osascript': ('-e',), 'perl': ('-e', '-E'), 'php': ('-r',), 'pwsh': ('-c', '-command', '-encodedcommand'), 'python': ('-c',), 'python3': ('-c',), 'ruby': ('-e',)}*
+### whenthen.risk.INLINE *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]]* *= {'bun': ('-e', '--eval'), 'deno': ('eval',), 'lua': ('-e',), 'node': ('-e', '-p', '--eval'), 'nu': ('-c',), 'osascript': ('-e',), 'perl': ('-e', '-E'), 'php': ('-r',), 'pwsh': ('-c', '-command', '-encodedcommand'), 'python': ('-c',), 'python3': ('-c',), 'ruby': ('-e',)}*
 
 Interpreters, with the flags that give them code inline.
 
@@ -3307,7 +3307,7 @@ The latest instant at or before `now` at which `trigger` fires, if any.
 The state that forgets every occurrence before `now`.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.triggers.upcoming(trigger, , after, count=3)
 
@@ -3319,6 +3319,9 @@ The next `count` instants `trigger` fires after `after` (fewer if it ends).
 ### whenthen.triggers.zone_of(tz)
 
 The `tzinfo` for an IANA name; `None` means this machine’s own zone.
+
+* **Return type:**
+  [`tzinfo`](https://docs.python.org/3/library/datetime.html#datetime.tzinfo) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
 # _autosummary/whenthen.vocabulary.html.md
@@ -3470,7 +3473,7 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 22:18 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/664ef8743701ba805c92d4fc65439e2384560425"><code>664ef87</code></a> on branch <code>main</code>, for **whenthen 0.0.42** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 22:21 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/affc7ec3231d8c45824c3758d3af4b062f452049"><code>affc7ec</code></a> on branch <code>main</code>, for **whenthen 0.0.43** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3479,7 +3482,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/664ef8743701ba805c92d4fc65439e2384560425"><code>664ef8743701ba805c92d4fc65439e2384560425</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/affc7ec3231d8c45824c3758d3af4b062f452049"><code>affc7ec3231d8c45824c3758d3af4b062f452049</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3490,9 +3493,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47709131179">47709131179</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47709368196">47709368196</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>664ef8743701ba805c92d4fc65439e2384560425</code> (in the history of the built commit) |
+| Event commit | <code>affc7ec3231d8c45824c3758d3af4b062f452049</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3517,13 +3520,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.42/">0.0.42</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.43/">0.0.43</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 664ef8743701ba805c92d4fc65439e2384560425
+git checkout affc7ec3231d8c45824c3758d3af4b062f452049
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

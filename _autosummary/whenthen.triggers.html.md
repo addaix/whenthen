@@ -390,7 +390,7 @@ The latest instant at or before `now` at which `trigger` fires, if any.
 The state that forgets every occurrence before `now`.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.triggers.upcoming(trigger, , after, count=3)
 
@@ -402,3 +402,6 @@ The next `count` instants `trigger` fires after `after` (fewer if it ends).
 ### whenthen.triggers.zone_of(tz)
 
 The `tzinfo` for an IANA name; `None` means this machine’s own zone.
+
+* **Return type:**
+  [`tzinfo`](https://docs.python.org/3/library/datetime.html#datetime.tzinfo) | [`None`](https://docs.python.org/3/builtins/constants.html#None)

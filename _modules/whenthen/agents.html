@@ -326,7 +326,7 @@
 </span><span id="line-141">
 <div class="viewcode-block" id="read_result">
 <a class="viewcode-back" href="../../_autosummary/whenthen.agents.html#whenthen.agents.read_result">[docs]</a>
-</span><span id="line-142"><span class="k">def</span><span class="w"> </span><span class="nf">read_result</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-142"><span class="k">def</span><span class="w"> </span><span class="nf">read_result</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 </span><span id="line-143"><span class="w">    </span><span class="sd">"""The result object a run printed: its message (cut), cost, turns, and how it ended."""</span>
 </span><span id="line-144">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()):</span>
 </span><span id="line-145">        <span class="n">line</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
@@ -360,7 +360,7 @@
 </span><span id="line-170"><span class="w">    </span><span class="sd">"""One agent program: how its command is built, and how its output is read."""</span>
 </span><span id="line-171">
 </span><span id="line-172">    <span class="n">argv</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span>
-</span><span id="line-173">    <span class="n">result</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span></div>
+</span><span id="line-173">    <span class="n">result</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span></div>
 
 </span><span id="line-174">
 </span><span id="line-175">
@@ -399,7 +399,7 @@
 </span><span id="line-205">
 <div class="viewcode-block" id="read_run">
 <a class="viewcode-back" href="../../_autosummary/whenthen.agents.html#whenthen.agents.read_run">[docs]</a>
-</span><span id="line-206"><span class="k">def</span><span class="w"> </span><span class="nf">read_run</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">log_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-206"><span class="k">def</span><span class="w"> </span><span class="nf">read_run</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">log_text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 </span><span id="line-207"><span class="w">    </span><span class="sd">"""The result of a finished agent run, read from its log; ``None`` for a task that is not an agent's."""</span>
 </span><span id="line-208">    <span class="n">marker</span> <span class="o">=</span> <span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"agent"</span><span class="p">)</span>
 </span><span id="line-209">    <span class="k">if</span> <span class="ow">not</span> <span class="n">marker</span> <span class="ow">or</span> <span class="n">marker</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"runner"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">RUNNERS</span><span class="p">:</span>
@@ -410,7 +410,7 @@
 </span><span id="line-213">
 <div class="viewcode-block" id="current">
 <a class="viewcode-back" href="../../_autosummary/whenthen.agents.html#whenthen.agents.current">[docs]</a>
-</span><span id="line-214"><span class="k">def</span><span class="w"> </span><span class="nf">current</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">:</span>
+</span><span id="line-214"><span class="k">def</span><span class="w"> </span><span class="nf">current</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 </span><span id="line-215"><span class="w">    </span><span class="sd">"""The task with its command rebuilt to today's safe defaults (a task that is not an agent's is returned as is).</span>
 </span><span id="line-216">
 </span><span id="line-217"><span class="sd">    The prompt, tools, spend cap and model are read back from the command stored when the job</span>
@@ -455,7 +455,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=173d7b4c"></script>
+    <script src="../../_static/documentation_options.js?v=b345ff55"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

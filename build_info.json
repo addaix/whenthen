@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-06T22:18:55Z",
+  "built_at": "2026-12-06T22:21:09Z",
   "package": {
     "name": "whenthen",
-    "version": "0.0.42",
+    "version": "0.0.43",
     "display_name": "whenthen",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "664ef8743701ba805c92d4fc65439e2384560425",
-    "short_commit": "664ef87",
+    "commit": "affc7ec3231d8c45824c3758d3af4b062f452049",
+    "short_commit": "affc7ec",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/whenthen",
-    "commit_url": "https://github.com/addaix/whenthen/commit/664ef8743701ba805c92d4fc65439e2384560425",
+    "commit_url": "https://github.com/addaix/whenthen/commit/affc7ec3231d8c45824c3758d3af4b062f452049",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/whenthen",
-    "sha": "664ef8743701ba805c92d4fc65439e2384560425",
+    "sha": "affc7ec3231d8c45824c3758d3af4b062f452049",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47709131179",
-    "run_url": "https://github.com/addaix/whenthen/actions/runs/47709131179",
+    "run_id": "47709368196",
+    "run_url": "https://github.com/addaix/whenthen/actions/runs/47709368196",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,11 +60,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.42",
+    "latest": "0.0.43",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/whenthen && cd whenthen\ngit checkout 664ef8743701ba805c92d4fc65439e2384560425\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/whenthen && cd whenthen\ngit checkout affc7ec3231d8c45824c3758d3af4b062f452049\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

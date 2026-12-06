@@ -88,7 +88,7 @@ The event the report command was started for, read from `WHENTHEN_*`.
 The open issue in `repo` whose body carries `mark`, with its comments.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.github_issue.main(argv=None, \*, env=None, gh=<function run_gh>)
 

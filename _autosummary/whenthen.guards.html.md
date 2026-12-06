@@ -117,7 +117,7 @@ A file that is there but unreadable is a reason too: what it sets is unknown.
 never the job’s own program, which may be a script that does something else.
 
 * **Return type:**
-  [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)
+  [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.guards.is_agent(task)
 
