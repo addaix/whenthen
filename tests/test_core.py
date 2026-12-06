@@ -733,3 +733,95 @@ def test_status_says_when_no_job_belongs_to_this_machine(root, clock, monkeypatc
     report = tools.status(root=root, clock=clock)
     assert any("belongs to this machine" in p for p in report["problems"])
     assert report["jobs"]["on_other_machines"] == ["theirs"]
+
+
+def _tick(root, when):
+    """A tick at ``when`` whose runs also happen at ``when`` (the fire gets the same clock)."""
+
+    def spawn(occurrence, *, root):
+        return core.fire(
+            occurrence["job"], occurrence=occurrence["key"], scheduled_for=occurrence["scheduled_for"],
+            source="tick", coalesced=occurrence["coalesced"], attempt=occurrence.get("attempt", 1),
+            root=root, now=when,
+        )  # fmt: skip
+
+    return core.tick(root=root, now=when, spawn=spawn)
+
+
+def _retry_job(root, tmp_path, *, retry=2, no_retry_on=None, fail_times=1, code=1, after=120):
+    """A job that fails ``fail_times`` times (counted in a file), then succeeds."""
+    counter = tmp_path / "n"
+    counter.write_text("0")
+    script = (
+        f"import sys; p={str(counter)!r}; n=int(open(p).read())+1; open(p,'w').write(str(n)); "
+        f"sys.exit({code} if n <= {fail_times} else 0)"
+    )
+    task = core.command_task([sys.executable, "-c", script])
+    made = core.make_job(
+        "flaky", trigger=triggers.build(now=NOW, every="1h"), task=task, now=NOW,
+        retry=retry, retry_after_s=after, no_retry_on=no_retry_on,
+    )  # fmt: skip
+    core.put_job(made, root=root)
+    return counter
+
+
+def test_a_failed_run_is_retried_within_its_occurrence(root, tmp_path):
+    counter = _retry_job(root, tmp_path, fail_times=2)
+    t = NOW + timedelta(hours=1, seconds=5)
+    _tick(root, t)
+    (first,) = core.runs("flaky", root=root)
+    assert first["status"] == "retrying" and len(first["attempts"]) == 1
+    _tick(root, t + timedelta(seconds=60))  # too early
+    assert counter.read_text() == "1"
+    again = _tick(root, t + timedelta(seconds=130))
+    assert again["fired"][0].get("retry") == 2 and counter.read_text() == "2"
+    _tick(root, t + timedelta(seconds=270))
+    (final,) = core.runs("flaky", root=root)  # one record for the occurrence
+    assert final["status"] == "ok"
+    assert [a["status"] for a in final["attempts"]] == ["failed", "failed", "ok"]
+    assert core.failures_in_a_row([final]) == 0
+    assert "retry" not in (core.state_store(root).get("flaky") or {})
+    assert counter.read_text() == "3"
+
+
+def test_retries_end_when_they_run_out_and_the_record_says_so(root, tmp_path):
+    _retry_job(root, tmp_path, retry=1, fail_times=9)
+    t = NOW + timedelta(hours=1, seconds=5)
+    for seconds in (0, 130, 400):
+        _tick(root, t + timedelta(seconds=seconds))
+    (final,) = core.runs("flaky", root=root)
+    assert final["status"] == "failed" and len(final["attempts"]) == 2
+    assert "gave up after 2 attempts" in final["detail"]
+    assert core.failures_in_a_row([final]) == 1  # one occurrence, one failure
+
+
+def test_an_exit_code_that_means_do_not_retry_is_not_retried(root, tmp_path):
+    counter = _retry_job(root, tmp_path, no_retry_on=[2], fail_times=9, code=2)
+    t = NOW + timedelta(hours=1, seconds=5)
+    _tick(root, t)
+    (final,) = core.runs("flaky", root=root)
+    assert final["status"] == "failed"
+    assert "exit code 2 means a retry will not help" in final["detail"]
+    _tick(root, t + timedelta(seconds=200))
+    assert counter.read_text() == "1"
+
+
+def test_a_newer_occurrence_ends_the_retries_of_an_older_one(root, tmp_path):
+    _retry_job(root, tmp_path, fail_times=1, after=3 * 3600)
+    _tick(root, NOW + timedelta(hours=1, seconds=5))  # fails; its retry is 3 hours away
+    _tick(root, NOW + timedelta(hours=2, seconds=5))  # the next occurrence comes first
+    old, new = sorted(core.runs("flaky", root=root), key=lambda r: r["started_at"])
+    assert old["status"] == "failed" and "newer occurrence" in old["detail"]
+    assert new["status"] == "ok"
+    assert "retry" not in (core.state_store(root).get("flaky") or {})
+
+
+def test_retry_options_are_checked():
+    task = core.command_task([sys.executable, "-c", "pass"])
+    when = triggers.build(now=NOW, every="1h")
+    for bad in (
+        dict(retry=11), dict(retry_after_s=60), dict(no_retry_on=[2]),
+        dict(retry=1, no_retry_on=[0]), dict(retry=1, retry_after_s=-1),
+    ):  # fmt: skip
+        with pytest.raises(core.JobError):
+            core.make_job("x", trigger=when, task=task, now=NOW, **bad)

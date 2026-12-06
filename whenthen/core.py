@@ -43,7 +43,7 @@ import sys
 import threading
 import time
 from collections.abc import Iterator, Mapping, MutableMapping
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -97,6 +97,12 @@ ANY_MACHINE = "*"
 
 #: Run statuses that mean the task did not do its work.
 FAILED_STATUSES = ("failed", "timeout", "error", "interrupted")
+
+#: Seconds between a failed attempt and its retry when the job gives no ``retry_after``.
+DFLT_RETRY_AFTER_S = 60
+
+#: The most retries a job can ask for.
+MAX_RETRIES = 10
 
 #: A claimed occurrence whose run never started is started again at most this many times.
 MAX_RESPAWNS = 3
@@ -279,6 +285,9 @@ def make_job(
     owner_repo: str | None = None,
     subscription_only: bool | None = None,
     machine: str | None = None,
+    retry: int | None = None,
+    retry_after_s: float | None = None,
+    no_retry_on: list[int] | None = None,
     confirmed_by: str | None = None,
     review: list[str] | None = None,
     source: str | None = None,
@@ -298,7 +307,9 @@ def make_job(
     job belongs to, for a report that goes to one (:mod:`whenthen.alerts`).
     ``subscription_only`` refuses to start an agent run while an API-key route exists
     (:mod:`whenthen.guards`); ``None`` turns it on when the program is ``claude``.
-    ``machine`` is the machine whose tick runs the job (default: this one; ``*`` for
+    ``retry`` is how many more attempts a failed run gets within the same occurrence,
+    ``retry_after_s`` the wait before each, and ``no_retry_on`` the exit codes that mean
+    a retry will not help. ``machine`` is the machine whose tick runs the job (default: this one; ``*`` for
     whichever machine ticks, which is what a root that only one machine uses needs
     when its host name may change). ``confirmed_by`` is who saw the command and said yes,
     and ``review`` the reasons it was marked (:mod:`whenthen.risk`). ``source`` and
@@ -333,6 +344,16 @@ def make_job(
         raise JobError(
             f"the failure streak is a number of failed runs in a row, at most {KEEP_TRIED_RUNS} (0: never report this job)"
         )
+    if retry is not None and not 0 <= retry <= MAX_RETRIES:
+        raise JobError(f"retry is a number of extra attempts, from 0 to {MAX_RETRIES}")
+    if retry_after_s is not None and retry_after_s <= 0:
+        raise JobError("the wait before a retry must be a positive number of seconds")
+    if (retry_after_s is not None or no_retry_on) and not retry:
+        raise JobError("--retry-after and --no-retry-on go with --retry")
+    if no_retry_on is not None and not all(
+        isinstance(c, int) and 0 < c < 256 for c in no_retry_on
+    ):
+        raise JobError("--no-retry-on is a list of exit codes, 1 to 255")
     if owner_repo is not None and not _OWNER_REPO.fullmatch(owner_repo):
         raise JobError(f"a repository is written owner/name; got {owner_repo!r}")
     return {
@@ -347,6 +368,9 @@ def make_job(
             "on_failure_streak": on_failure_streak,
             "owner_repo": owner_repo,
             "subscription_only": subscription_only,
+            "retry": retry or 0,
+            "retry_after_s": retry_after_s,
+            "no_retry_on": sorted(set(no_retry_on or [])),
         },
         "paused": False,
         "created_at": iso(now),
@@ -543,6 +567,8 @@ def _spawn_fire(occurrence: Mapping, *, root) -> None:
         argv += ["--scheduled-for", occurrence["scheduled_for"]]
     if occurrence.get("coalesced"):
         argv.append("--coalesced")
+    if occurrence.get("attempt", 1) > 1:
+        argv += ["--attempt", str(occurrence["attempt"])]
     spawn_detached(argv, root=root)
 
 
@@ -624,6 +650,19 @@ def tick(
                             "respawned": True,
                         }
                     )
+                    continue
+                pending = (before or {}).get("retry")
+                if pending and triggers.instant(pending["at"]) <= now:
+                    claimed = pending.get("claimed_at")
+                    if not claimed or (now - triggers.instant(claimed)).total_seconds() > UNSTARTED_SECONDS:
+                        state[name] = {**before, "retry": {**pending, "claimed_at": iso(now)}}
+                        spawn({
+                            "job": name, "key": pending["key"], "attempt": pending["attempt"],
+                            "scheduled_for": pending.get("scheduled_for"), "coalesced": False,
+                        }, root=root)  # fmt: skip
+                        result["fired"].append(
+                            {"job": name, "occurrence": pending["key"], "retry": pending["attempt"]}
+                        )
                     continue
                 found = triggers.due(
                     job["trigger"], state=before or {}, since=_since(job), now=now
@@ -882,6 +921,54 @@ def _script_changed(task: Mapping) -> str | None:
     return None
 
 
+def _read_record(path: Path) -> dict | None:
+    try:
+        found = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return found if isinstance(found, dict) else None
+
+
+def _retry_after(
+    policy: Mapping, status: str, code: int | None, attempt: int
+) -> tuple[float | None, str]:
+    """Seconds to wait before the next attempt, or ``None`` when there is none, and why not."""
+    if status not in FAILED_STATUSES or status == "interrupted" or not policy.get("retry"):
+        return None, ""
+    if code in (policy.get("no_retry_on") or ()):
+        return None, f"exit code {code} means a retry will not help (the job says so)"
+    if attempt > policy["retry"]:
+        return None, f"gave up after {attempt} attempts"
+    return policy.get("retry_after_s") or DFLT_RETRY_AFTER_S, ""
+
+
+def _set_retry(name: str, pending: Mapping | None, *, root) -> None:
+    """Remember (or forget) the retry the tick must start for ``name``."""
+    states = state_store(root)
+    current = dict(states.get(name) or {})
+    if pending is None:
+        if "retry" not in current:
+            return
+        current.pop("retry")
+    else:
+        current["retry"] = dict(pending)
+    states[name] = current
+
+
+def _supersede_retries(name: str, *, but: str, root) -> None:
+    """A new occurrence ends the retries of an older one: its record says so, as failed."""
+    states = state_store(root)
+    if (states.get(name) or {}).get("retry", {}).get("key") not in (None, but):
+        _set_retry(name, None, root=root)
+    for record in runs(name, limit=5, root=root):
+        if record.get("status") == "retrying" and record.get("occurrence") != but:
+            last = (record.get("attempts") or [{}])[-1].get("status", "failed")
+            _write_record(name, record["occurrence"], {
+                **record, "status": last,
+                "detail": "a newer occurrence started before this one's retry ran",
+            }, root=root)  # fmt: skip
+
+
 def fire(
     name: str,
     *,
@@ -889,11 +976,15 @@ def fire(
     scheduled_for: str | None = None,
     source: str = "manual",
     coalesced: bool = False,
+    attempt: int = 1,
     root: str | os.PathLike | None = None,
     now: datetime | None = None,
     keep_runs: int = DFLT_KEEP_RUNS,
 ) -> dict:
     """Run job ``name`` once, for one occurrence, and return the run record.
+
+    ``attempt`` above 1 is the tick starting a retry of an occurrence whose run record
+    says ``retrying``; it is the only way a key already recorded runs again.
 
     ``occurrence`` is the key that makes the run happen at most once: the tick passes
     the scheduled instant, an event source passes the event's id (any non-empty
@@ -904,6 +995,7 @@ def fire(
     """
     job = get_job(name, root=root)
     started = now or utcnow()
+    began = time.monotonic()
     key = occurrence or f"manual-{triggers.key_of(started)}-{secrets.token_hex(3)}"
     if job.get("paused") and source != "manual":
         # Not recorded: the key is not used up, so the same event can be sent again after a resume.
@@ -934,13 +1026,26 @@ def fire(
         record["late_s"] = round(
             (started - triggers.instant(scheduled_for)).total_seconds()
         )
-    if not _claim(name, key, record, root=root):
+    if attempt > 1:
+        previous = _read_record(record_path)
+        if not previous or previous.get("status") != "retrying":
+            return {
+                "job": name,
+                "occurrence": key,
+                "status": "duplicate",
+                "detail": "this occurrence has no retry waiting",
+            }
+        record = {**previous, "status": "started", "pid": os.getpid(), "machine": socket.gethostname()}
+        _write_record(name, key, record, root=root)
+    elif not _claim(name, key, record, root=root):
         return {
             "job": name,
             "occurrence": key,
             "status": "duplicate",
             "detail": "this occurrence already has a run record",
         }
+    else:
+        _supersede_retries(name, but=key, root=root)
 
     def finish(status: str, **more: Any) -> dict:
         record.update(status=status, **more)
@@ -985,16 +1090,38 @@ def fire(
             if reason:
                 return finish("error", exit_code=None, detail=reason)
             env = guards.job_env(job, env)
+            attempt_began = iso(utcnow())
             status, code, detail = run_command(
                 job["task"], env, log_path, job["policy"].get("timeout_s")
             )
+            ended = started + timedelta(seconds=time.monotonic() - began)  # follows a given `now`
+            tried = [
+                *record.get("attempts", []),
+                {"attempt": attempt, "status": status, "exit_code": code,
+                 "started_at": attempt_began, "ended_at": iso(ended)},
+            ]  # fmt: skip
+            more: dict[str, Any] = {"attempts": tried} if len(tried) > 1 or job["policy"].get("retry") else {}
+            wait, why = _retry_after(job["policy"], status, code, attempt)
+            if why:
+                detail = f"{detail}; {why}" if detail else why
+            if wait is not None:
+                _set_retry(name, {
+                    "key": key, "attempt": attempt + 1, "scheduled_for": scheduled_for,
+                    "at": iso(ended + timedelta(seconds=wait)),
+                }, root=root)  # fmt: skip
+                more["retry_at"] = iso(ended + timedelta(seconds=wait))
+                status = "retrying"
+            else:
+                _set_retry(name, None, root=root)
+                record.pop("retry_at", None)
             return finish(
                 status,
                 exit_code=code,
                 detail=detail,
-                ended_at=iso(utcnow()),
+                ended_at=iso(ended),
                 duration_s=round(time.monotonic() - clock, 1),
                 last_line=tail(log_path),
+                **more,
             )
     except _Stopped:
         return finish(
