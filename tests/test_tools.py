@@ -302,7 +302,7 @@ def test_launchd_clock_writes_one_agent_and_loads_it(tmp_path):
     agent = plistlib.loads(clock.path.read_bytes())
     assert (
         agent["ProgramArguments"] == ["/py", "-m", "whenthen", "tick"]
-        and agent["StartInterval"] == 60
+        and agent["StartCalendarInterval"] == {}
     )
     assert agent["EnvironmentVariables"] == {
         "WHENTHEN_DATA_DIR": data
