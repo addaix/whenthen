@@ -23,6 +23,7 @@ whenthen.agents
       claude_argv
       read_result
       read_run
+      split_tools
    
    .. rubric:: Classes
 

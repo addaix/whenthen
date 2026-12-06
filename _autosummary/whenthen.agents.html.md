@@ -16,7 +16,18 @@ What a measured run does (Claude Code 2.1.x, one trivial prompt, 6 Dec 2026):
   `total_cost_usd` and, when it finished, `result` (the final message).
 - At the spend cap the run ends with `is_error: true`, `subtype:
   "error_max_budget_usd"` and exit status 1. The cap is checked after a turn, so a run
-  can spend more than it (0.27 USD against a cap of 0.01): it is a brake, not a limit.
+  can spend more than it (0.27 USD against a cap of 0.01, and 1.85 USD against a cap of 1 on another run): it is a brake, not a limit.
+- `--allowedTools` only *adds* permissions: with an allow rule such as `Bash(**)` in
+  the user’s settings, a run started with `--allowedTools Read` still ran a shell
+  command (measured). What restricts the run is `--tools` (the built-in tools that
+  exist at all) together with `--strict-mcp-config` (no connector servers): with both,
+  the agent reported it had no shell and only `Read`. So both are always passed.
+- `--allowedTools "Bash(git status)"` with `--tools Bash` still let a run use any
+  shell command while the user’s settings held `Bash(**)`: the pattern does not narrow
+  what a user rule allows. With `--setting-sources project` (user settings, their hooks
+  and their rules are not read) the same run was refused `ls` and the refusal is in
+  `permission_denials`. `--disable-slash-commands` drops skills. Settings of the
+  job’s own working folder still apply, as they do for the owner there.
 - A trivial prompt cost about 0.3 to 0.4 USD at list price, mostly the start-up context
   (on a subscription this is allowance, not a bill).
 
@@ -26,8 +37,10 @@ could be used.
 
 ```pycon
 >>> argv = claude_argv('summarise the inbox', tools=['Read'], budget_usd=0.5, program='claude')
->>> argv[:4], argv[argv.index('--allowedTools') + 1]
-(['claude', '-p', 'summarise the inbox', '--output-format'], 'Read')
+>>> argv[:4], argv[argv.index('--allowedTools') + 1], argv[argv.index('--tools') + 1]
+(['claude', '-p', 'summarise the inbox', '--output-format'], 'Read', 'Read')
+>>> '--strict-mcp-config' in argv
+True
 >>> read_result('noise\n{"type": "result", "is_error": false, "result": "done", "total_cost_usd": 0.1, "num_turns": 2}')['message']
 'done'
 ```
@@ -49,6 +62,7 @@ could be used.
 | [`claude_argv`](#whenthen.agents.claude_argv)(prompt, \*[, tools, budget_usd, ...]) | The `claude -p` command for `prompt`: JSON output, deny-by-default, an allowlist and a cap.      |
 | [`read_result`](#whenthen.agents.read_result)(text)                                 | The result object a run printed: its message (cut), cost, turns, and how it ended.               |
 | [`read_run`](#whenthen.agents.read_run)(task, log_text)                          | The result of a finished agent run, read from its log; `None` for a task that is not an agent's. |
+| [`split_tools`](#whenthen.agents.split_tools)(text)                                 | `Read,Bash(git log:*, x)` -> `['Read', 'Bash(git log:*, x)']`: commas inside parentheses stay.   |
 
 ### Classes
 
@@ -126,3 +140,10 @@ The result of a finished agent run, read from its log; `None` for a task that is
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.agents.split_tools(text)
+
+`Read,Bash(git log:*, x)` -> `['Read', 'Bash(git log:*, x)']`: commas inside parentheses stay.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]

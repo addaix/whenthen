@@ -142,7 +142,18 @@ builds (so the tick, the guards and the risk floor see what will run), marked wi
 <code class="docutils literal notranslate"><span class="pre">total_cost_usd</span></code> and, when it finished, <code class="docutils literal notranslate"><span class="pre">result</span></code> (the final message).</p></li>
 <li><p>At the spend cap the run ends with <code class="docutils literal notranslate"><span class="pre">is_error:</span> <span class="pre">true</span></code>, <code class="docutils literal notranslate"><span class="pre">subtype:</span>
 <span class="pre">"error_max_budget_usd"</span></code> and exit status 1. The cap is checked after a turn, so a run
-can spend more than it (0.27 USD against a cap of 0.01): it is a brake, not a limit.</p></li>
+can spend more than it (0.27 USD against a cap of 0.01, and 1.85 USD against a cap of 1 on another run): it is a brake, not a limit.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--allowedTools</span></code> only <em>adds</em> permissions: with an allow rule such as <code class="docutils literal notranslate"><span class="pre">Bash(**)</span></code> in
+the user’s settings, a run started with <code class="docutils literal notranslate"><span class="pre">--allowedTools</span> <span class="pre">Read</span></code> still ran a shell
+command (measured). What restricts the run is <code class="docutils literal notranslate"><span class="pre">--tools</span></code> (the built-in tools that
+exist at all) together with <code class="docutils literal notranslate"><span class="pre">--strict-mcp-config</span></code> (no connector servers): with both,
+the agent reported it had no shell and only <code class="docutils literal notranslate"><span class="pre">Read</span></code>. So both are always passed.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--allowedTools</span> <span class="pre">"Bash(git</span> <span class="pre">status)"</span></code> with <code class="docutils literal notranslate"><span class="pre">--tools</span> <span class="pre">Bash</span></code> still let a run use any
+shell command while the user’s settings held <code class="docutils literal notranslate"><span class="pre">Bash(**)</span></code>: the pattern does not narrow
+what a user rule allows. With <code class="docutils literal notranslate"><span class="pre">--setting-sources</span> <span class="pre">project</span></code> (user settings, their hooks
+and their rules are not read) the same run was refused <code class="docutils literal notranslate"><span class="pre">ls</span></code> and the refusal is in
+<code class="docutils literal notranslate"><span class="pre">permission_denials</span></code>. <code class="docutils literal notranslate"><span class="pre">--disable-slash-commands</span></code> drops skills. Settings of the
+job’s own working folder still apply, as they do for the owner there.</p></li>
 <li><p>A trivial prompt cost about 0.3 to 0.4 USD at list price, mostly the start-up context
 (on a subscription this is allowance, not a bill).</p></li>
 </ul>
@@ -150,10 +161,12 @@ can spend more than it (0.27 USD against a cap of 0.01): it is a brake, not a li
 (<a class="reference internal" href="whenthen.guards.html#module-whenthen.guards" title="whenthen.guards"><code class="xref py py-mod docutils literal notranslate"><span class="pre">whenthen.guards</span></code></a>) is on for every agent job and refuses to start while an API key
 could be used.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">argv</span> <span class="o">=</span> <span class="n">claude_argv</span><span class="p">(</span><span class="s1">'summarise the inbox'</span><span class="p">,</span> <span class="n">tools</span><span class="o">=</span><span class="p">[</span><span class="s1">'Read'</span><span class="p">],</span> <span class="n">budget_usd</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">program</span><span class="o">=</span><span class="s1">'claude'</span><span class="p">)</span>
-</span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="n">argv</span><span class="p">[:</span><span class="mi">4</span><span class="p">],</span> <span class="n">argv</span><span class="p">[</span><span class="n">argv</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s1">'--allowedTools'</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
-</span><span id="line-3"><span class="go">(['claude', '-p', 'summarise the inbox', '--output-format'], 'Read')</span>
-</span><span id="line-4"><span class="gp">&gt;&gt;&gt; </span><span class="n">read_result</span><span class="p">(</span><span class="s1">'noise</span><span class="se">\n</span><span class="s1">{"type": "result", "is_error": false, "result": "done", "total_cost_usd": 0.1, "num_turns": 2}'</span><span class="p">)[</span><span class="s1">'message'</span><span class="p">]</span>
-</span><span id="line-5"><span class="go">'done'</span>
+</span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="n">argv</span><span class="p">[:</span><span class="mi">4</span><span class="p">],</span> <span class="n">argv</span><span class="p">[</span><span class="n">argv</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s1">'--allowedTools'</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span> <span class="n">argv</span><span class="p">[</span><span class="n">argv</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s1">'--tools'</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+</span><span id="line-3"><span class="go">(['claude', '-p', 'summarise the inbox', '--output-format'], 'Read', 'Read')</span>
+</span><span id="line-4"><span class="gp">&gt;&gt;&gt; </span><span class="s1">'--strict-mcp-config'</span> <span class="ow">in</span> <span class="n">argv</span>
+</span><span id="line-5"><span class="go">True</span>
+</span><span id="line-6"><span class="gp">&gt;&gt;&gt; </span><span class="n">read_result</span><span class="p">(</span><span class="s1">'noise</span><span class="se">\n</span><span class="s1">{"type": "result", "is_error": false, "result": "done", "total_cost_usd": 0.1, "num_turns": 2}'</span><span class="p">)[</span><span class="s1">'message'</span><span class="p">]</span>
+</span><span id="line-7"><span class="go">'done'</span>
 </span></code></pre></div>
 </div>
 <p class="rubric">Module Attributes</p>
@@ -193,6 +206,9 @@ could be used.</p>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#whenthen.agents.read_run" title="whenthen.agents.read_run"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_run</span></code></a>(task, log_text)</p></td>
 <td><p>The result of a finished agent run, read from its log; <code class="docutils literal notranslate"><span class="pre">None</span></code> for a task that is not an agent's.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.agents.split_tools" title="whenthen.agents.split_tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_tools</span></code></a>(text)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Read,Bash(git</span> <span class="pre">log:*,</span> <span class="pre">x)</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">['Read',</span> <span class="pre">'Bash(git</span> <span class="pre">log:*,</span> <span class="pre">x)']</span></code>: commas inside parentheses stay.</p></td>
 </tr>
 </tbody>
 </table>
@@ -301,6 +317,16 @@ could be used.</p>
 </dd>
 </dl>
 </dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.agents.split_tools">
+<span class="sig-prename descclassname"><span class="pre">whenthen.agents.</span></span><span class="sig-name descname"><span class="pre">split_tools</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/agents.html#split_tools"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.agents.split_tools" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.agents.split_tools'">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">Read,Bash(git</span> <span class="pre">log:*,</span> <span class="pre">x)</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">['Read',</span> <span class="pre">'Bash(git</span> <span class="pre">log:*,</span> <span class="pre">x)']</span></code>: commas inside parentheses stay.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
 </section>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
@@ -317,6 +343,7 @@ could be used.</p>
 <li><a :data-current="activeSection === '#whenthen.agents.claude_argv'" class="reference internal" href="#whenthen.agents.claude_argv"><code class="docutils literal notranslate"><span class="pre">claude_argv()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.agents.read_result'" class="reference internal" href="#whenthen.agents.read_result"><code class="docutils literal notranslate"><span class="pre">read_result()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.agents.read_run'" class="reference internal" href="#whenthen.agents.read_run"><code class="docutils literal notranslate"><span class="pre">read_run()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.agents.split_tools'" class="reference internal" href="#whenthen.agents.split_tools"><code class="docutils literal notranslate"><span class="pre">split_tools()</span></code></a></li>
 </ul>
 </div>
 </aside>
@@ -330,7 +357,7 @@ could be used.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=2fd7553c"></script>
+<script src="../_static/documentation_options.js?v=056c92e6"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -1,4 +1,4 @@
-> built 2026-12-06 12:00 UTC from cefbf1d (main) · whenthen 0.0.19. Details: build_info.json
+> built 2026-12-06 12:05 UTC from b97722b (main) · whenthen 0.0.20. Details: build_info.json
 
 # index.html.md
 
@@ -137,7 +137,7 @@ This is a floor, not a verdict: an unmarked command is not thereby safe, and the
 
 ## Scheduling an agent
 
-`whenthen add digest --agent "Summarise yesterday's commits in this folder" --cwd ~/proj/x --times 07:00 --confirmed-by me` stores a headless `claude -p` run with defaults that are safe unattended: a permission mode that denies instead of asking, a read-only tool allowlist (`--agent-tools "Read,Grep,Bash(git log:*)"` changes it), a spend cap (`--agent-budget 2`, dollars at list price) and a 30-minute time limit (`--timeout`). `--agent-from prompt.md` reads the prompt from a file when the job is added, and `--agent-model` names a model. The final message, the cost, the turns and how the run ended go in the run record under `result`, and a run that reports an error counts as failed even when the exit status is 0. Measured on one trivial prompt: the budget cap ends a run with exit status 1 and `error_max_budget_usd`, it is checked after a turn (a cap of 0.01 USD let 0.27 through), and the start-up context alone cost about 0.3 USD at list price, so a cap below that stops every run. The runner is one entry in `whenthen.agents.RUNNERS`; another agent program adds one.
+`whenthen add digest --agent "Summarise yesterday's commits in this folder" --cwd ~/proj/x --times 07:00 --confirmed-by me` stores a headless `claude -p` run with defaults that are safe unattended: a permission mode that denies instead of asking, a read-only tool allowlist (`--agent-tools "Read,Grep,Bash(git log:*)"` changes it), a spend cap (`--agent-budget 2`, dollars at list price) and a 30-minute time limit (`--timeout`). `--agent-from prompt.md` reads the prompt from a file when the job is added, and `--agent-model` names a model. The final message, the cost, the turns and how the run ended go in the run record under `result`, and a run that reports an error counts as failed even when the exit status is 0. Measured on one trivial prompt: the budget cap ends a run with exit status 1 and `error_max_budget_usd`, it is checked after a turn (a cap of 0.01 USD let 0.27 through), and the start-up context alone cost about 0.3 USD at list price, so a cap below that stops every run. Tools are restricted with `--tools` plus `--strict-mcp-config` (no connectors), not only `--allowedTools`: measured, an allow rule in the user’s settings let a run started with `--allowedTools Read` run a shell command. The runner is one entry in `whenthen.agents.RUNNERS`; another agent program adds one.
 
 ## Agents on a subscription, never on an API key
 
@@ -236,7 +236,18 @@ What a measured run does (Claude Code 2.1.x, one trivial prompt, 6 Dec 2026):
   `total_cost_usd` and, when it finished, `result` (the final message).
 - At the spend cap the run ends with `is_error: true`, `subtype:
   "error_max_budget_usd"` and exit status 1. The cap is checked after a turn, so a run
-  can spend more than it (0.27 USD against a cap of 0.01): it is a brake, not a limit.
+  can spend more than it (0.27 USD against a cap of 0.01, and 1.85 USD against a cap of 1 on another run): it is a brake, not a limit.
+- `--allowedTools` only *adds* permissions: with an allow rule such as `Bash(**)` in
+  the user’s settings, a run started with `--allowedTools Read` still ran a shell
+  command (measured). What restricts the run is `--tools` (the built-in tools that
+  exist at all) together with `--strict-mcp-config` (no connector servers): with both,
+  the agent reported it had no shell and only `Read`. So both are always passed.
+- `--allowedTools "Bash(git status)"` with `--tools Bash` still let a run use any
+  shell command while the user’s settings held `Bash(**)`: the pattern does not narrow
+  what a user rule allows. With `--setting-sources project` (user settings, their hooks
+  and their rules are not read) the same run was refused `ls` and the refusal is in
+  `permission_denials`. `--disable-slash-commands` drops skills. Settings of the
+  job’s own working folder still apply, as they do for the owner there.
 - A trivial prompt cost about 0.3 to 0.4 USD at list price, mostly the start-up context
   (on a subscription this is allowance, not a bill).
 
@@ -246,8 +257,10 @@ could be used.
 
 ```pycon
 >>> argv = claude_argv('summarise the inbox', tools=['Read'], budget_usd=0.5, program='claude')
->>> argv[:4], argv[argv.index('--allowedTools') + 1]
-(['claude', '-p', 'summarise the inbox', '--output-format'], 'Read')
+>>> argv[:4], argv[argv.index('--allowedTools') + 1], argv[argv.index('--tools') + 1]
+(['claude', '-p', 'summarise the inbox', '--output-format'], 'Read', 'Read')
+>>> '--strict-mcp-config' in argv
+True
 >>> read_result('noise\n{"type": "result", "is_error": false, "result": "done", "total_cost_usd": 0.1, "num_turns": 2}')['message']
 'done'
 ```
@@ -269,6 +282,7 @@ could be used.
 | [`claude_argv`](_autosummary/whenthen.agents.html.md#whenthen.agents.claude_argv)(prompt, \*[, tools, budget_usd, ...]) | The `claude -p` command for `prompt`: JSON output, deny-by-default, an allowlist and a cap.      |
 | [`read_result`](_autosummary/whenthen.agents.html.md#whenthen.agents.read_result)(text)                                 | The result object a run printed: its message (cut), cost, turns, and how it ended.               |
 | [`read_run`](_autosummary/whenthen.agents.html.md#whenthen.agents.read_run)(task, log_text)                          | The result of a finished agent run, read from its log; `None` for a task that is not an agent's. |
+| [`split_tools`](_autosummary/whenthen.agents.html.md#whenthen.agents.split_tools)(text)                                 | `Read,Bash(git log:*, x)` -> `['Read', 'Bash(git log:*, x)']`: commas inside parentheses stay.   |
 
 ### Classes
 
@@ -346,6 +360,13 @@ The result of a finished agent run, read from its log; `None` for a task that is
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.agents.split_tools(text)
+
+`Read,Bash(git log:*, x)` -> `['Read', 'Bash(git log:*, x)']`: commas inside parentheses stay.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 
 # _autosummary/whenthen.alerts.html.md
@@ -3355,18 +3376,16 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 12:00 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/cefbf1d8a6d7bc0a68d98d06ca03cee51ab6b410"><code>cefbf1d</code></a> on branch <code>main</code>, for **whenthen 0.0.19** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 12:05 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/b97722b8a6075282a9fbdc1feb913c10cf6ca3f6"><code>b97722b</code></a> on branch <code>main</code>, for **whenthen 0.0.20** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.19) is behind the latest release on PyPI (0.0.20): `pip install whenthen` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/cefbf1d8a6d7bc0a68d98d06ca03cee51ab6b410"><code>cefbf1d8a6d7bc0a68d98d06ca03cee51ab6b410</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/b97722b8a6075282a9fbdc1feb913c10cf6ca3f6"><code>b97722b8a6075282a9fbdc1feb913c10cf6ca3f6</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3377,9 +3396,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47646669996">47646669996</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47647171368">47647171368</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>cefbf1d8a6d7bc0a68d98d06ca03cee51ab6b410</code> (in the history of the built commit) |
+| Event commit | <code>b97722b8a6075282a9fbdc1feb913c10cf6ca3f6</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3404,13 +3423,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.20/">0.0.20</a>, newer than the documented version (0.0.19).
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.20/">0.0.20</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout cefbf1d8a6d7bc0a68d98d06ca03cee51ab6b410
+git checkout b97722b8a6075282a9fbdc1feb913c10cf6ca3f6
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
