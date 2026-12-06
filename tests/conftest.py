@@ -57,7 +57,8 @@ def spawn_inline():
     def spawn(occurrence, *, root):
         return core.fire(
             occurrence["job"], occurrence=occurrence["key"], scheduled_for=occurrence["scheduled_for"],
-            source="tick", coalesced=occurrence["coalesced"], root=root,
+            source="tick", coalesced=occurrence["coalesced"],
+            attempt=occurrence.get("attempt", 1), root=root,
         )  # fmt: skip
 
     return spawn

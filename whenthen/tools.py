@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import re
 import shlex
 import subprocess
 import sys
@@ -265,6 +266,16 @@ def _check_call_where_it_runs(ref: str, task: dict) -> None:
         )
 
 
+def _exit_codes(text: str | None) -> list[int] | None:
+    """``2,3`` as exit codes."""
+    if not text:
+        return None
+    try:
+        return [int(c) for c in re.split(r"[,\s]+", str(text).strip()) if c]
+    except ValueError:
+        raise core.JobError(f"--no-retry-on is exit codes such as 2,3; got {text!r}") from None
+
+
 def _truth(value: bool | str | None, *, what: str) -> bool | None:
     """``True``/``False`` from a bool or from the text a command line gives (``false``, ``no``, ``0``...)."""
     if value is None or isinstance(value, bool):
@@ -311,6 +322,9 @@ def add(
     owner_repo: str | None = None,
     subscription_only: str | None = None,
     machine: str | None = None,
+    retry: int | None = None,
+    retry_after: str | None = None,
+    no_retry_on: str | None = None,
     confirmed_by: str | None = None,
     source: str | None = None,
     quote: str | None = None,
@@ -348,7 +362,10 @@ def add(
     that opens an issue uses. ``subscription_only`` refuses to start the job while an
     API-key route is reachable (on by default when the program is ``claude``; pass
     false to turn it off). ``machine`` is the machine whose tick runs the job (default:
-    this one; ``*``: whichever machine ticks). A command that deletes, publishes, sends,
+    this one; ``*``: whichever machine ticks). ``retry`` N gives a failed run N more
+    attempts within the same occurrence, ``retry_after`` (default 1m) apart, and
+    ``no_retry_on`` (``2,3``) lists exit codes that mean a retry will not help; the
+    run record keeps every attempt. A command that deletes, publishes, sends,
     spends or runs elsewhere, a stored script and an agent run are *marked*
     (:mod:`whenthen.risk`): ``add`` refuses them unless ``confirmed_by`` names who saw
     the exact command and agreed, and ``dry_run`` reports the mark (``review``) so that
@@ -403,6 +420,9 @@ def add(
         owner_repo=owner_repo,
         subscription_only=_truth(subscription_only, what="subscription_only"),
         machine=machine,
+        retry=retry,
+        retry_after_s=triggers.parse_duration(retry_after).total_seconds() if retry_after else None,
+        no_retry_on=_exit_codes(no_retry_on),
         confirmed_by=confirmed_by,
         review=reasons,
         source=source,
@@ -769,12 +789,14 @@ def fire(
     scheduled_for: str | None = None,
     source: str = "manual",
     coalesced: bool = False,
+    attempt: int = 1,
     root: str | None = None,
 ) -> dict:
     """Run a job for one occurrence. The entry point for the tick and for outside events.
 
     ``occurrence`` is a key that makes the run happen at most once: fire the same key
-    twice and the second call does nothing.
+    twice and the second call does nothing. ``attempt`` above 1 is the tick starting
+    a retry (see ``add --retry``).
     """
     setting = alerts.on_failure_setting(root)
     if setting:  # the previous run may have been killed before it could be looked at
@@ -785,6 +807,7 @@ def fire(
         scheduled_for=scheduled_for,
         source=source,
         coalesced=coalesced,
+        attempt=attempt,
         root=root,
     )
     if setting:
