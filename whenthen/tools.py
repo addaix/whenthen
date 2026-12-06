@@ -463,7 +463,11 @@ def add(
         owner_repo=owner_repo,
         subscription_only=_truth(subscription_only, what="subscription_only"),
         machine=machine,
-        until=triggers.parse_instant(until, now=now, tz=tz).isoformat(timespec="seconds") if until else None,
+        until=triggers.parse_instant(until, now=now, tz=tz).isoformat(
+            timespec="seconds"
+        )
+        if until
+        else None,
         count=count,
         retry=retry,
         retry_after_s=triggers.parse_duration(retry_after).total_seconds()

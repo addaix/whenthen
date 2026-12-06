@@ -738,7 +738,10 @@ def tick(
                     "scheduled_for": iso(when) if when else None,
                     "coalesced": found.coalesced,
                 }
-                state[name] = {**state[name], "fired": (before or {}).get("fired", 0) + 1}
+                state[name] = {
+                    **state[name],
+                    "fired": (before or {}).get("fired", 0) + 1,
+                }
                 try:
                     spawn(occurrence, root=root)
                 except (
