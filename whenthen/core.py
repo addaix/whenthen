@@ -826,10 +826,15 @@ def tick(
                             edge = min(edge, triggers.instant(job["policy"]["until"]))
                         newest_old = triggers.prev_fire(job["trigger"], edge)
                         if newest_old and (now - newest_old).total_seconds() <= grace:
-                            newest_old = None  # exactly at the grace counts as inside it
+                            newest_old = (
+                                None  # exactly at the grace counts as inside it
+                            )
                         if newest_old and newest_old > when:
                             dropped_to = newest_old
-                            state[name] = {**state[name], "last_occurrence": iso(newest_old)}
+                            state[name] = {
+                                **state[name],
+                                "last_occurrence": iso(newest_old),
+                            }
                     _write_record(name, key, {
                         "job": name, "occurrence": key, "status": "missed", "source": "tick",
                         "scheduled_for": iso(when), "late_s": round(late),

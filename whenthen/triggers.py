@@ -780,7 +780,9 @@ def next_fire(trigger: Mapping, after: datetime) -> datetime | None:
     return kind.next_after(trigger, after) if kind.next_after else None
 
 
-def min_gap_seconds(trigger: Mapping, *, after: datetime, look: int = 60) -> float | None:
+def min_gap_seconds(
+    trigger: Mapping, *, after: datetime, look: int = 60
+) -> float | None:
     """The shortest time between two runs of the trigger, from its next ``look`` occurrences (``None``: fewer than two).
 
     >>> t = {'kind': 'every', 'seconds': 3600, 'anchor': '2026-12-02T10:00:00+00:00'}
