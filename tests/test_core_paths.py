@@ -201,3 +201,104 @@ def test_running_skips_a_run_file_that_is_json_but_not_a_record(root):
     for i, text in enumerate(("[1]", '"x"', "3", "null")):
         (folder / f"bad{i}.json").write_text(text)
     assert core.running(name, root=root) is None
+
+
+# ---- damaged files (#76): each one is skipped or reported, none uses up an occurrence ----
+
+
+@pytest.mark.parametrize("damage", ['{"retry": null}', '"x"', "[1]", '{"retry": "x"}', '{"retry": [1]}'])
+def test_a_damaged_state_file_does_not_stop_the_job_running(root, damage):
+    name = _job(root)
+    path = core.data_dir(root) / "state" / f"{name}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(damage)
+    record = core.fire(name, occurrence="k1", root=root)
+    assert record["status"] == "ok", record
+
+
+def test_a_retrying_record_with_damaged_attempts_does_not_stop_the_next_run(root):
+    name = _job(root)
+    core._write_record(name, "old", {"job": name, "occurrence": "old", "status": "retrying", "started_at": core.iso(T0), "attempts": [1]}, root=root)
+    assert core.fire(name, occurrence="new", root=root)["status"] == "ok"
+    assert core._read_record(core._record_path(name, "old", root))["status"] == "failed"
+
+
+@pytest.mark.parametrize("damage", ["{}", '{"status": "ok"}', '{"status": 3, "occurrence": "x"}', '{"status": "failed", "occurrence": "x", "started_at": 5}'])
+def test_a_run_file_without_the_fields_readers_need_is_skipped(root, clock, damage):
+    name = _job(root)
+    folder = core.runs_dir(name, root)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "bad.json").write_text(damage)
+    core.fire(name, occurrence="good", root=root)
+    assert [r["occurrence"] for r in core.runs(name, root=root)] == ["good"]
+    assert core.running(name, root=root) is None
+    from whenthen import tools
+
+    assert tools.status(root=root, clock=clock)["jobs"]["total"] == 1  # the health check itself survives
+
+
+def test_a_damaged_heartbeat_reports_what_it_can(root):
+    path = core.heartbeat_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f'{{"last_tick": "{core.iso(core.utcnow())}", "errors": "boom", "elsewhere": [1, "a"]}}')
+    beat = core.clock_heartbeat(root=root)
+    assert beat["tick_errors"] == [] and beat["elsewhere"] == ["a"]
+    path.write_text(f'{{"last_tick": "{core.iso(core.utcnow())}", "errors": [{{"job": "j", "error": "e"}}, 3]}}')
+    assert core.clock_heartbeat(root=root)["tick_errors"] == [{"job": "j", "error": "e"}]
+
+
+@pytest.mark.parametrize("stamp", ["garbage", "2026-12-07T00:00:00"])
+def test_a_run_record_with_an_unreadable_start_is_skipped(root, clock, stamp):
+    from whenthen import tools
+
+    name = _job(root)
+    folder = core.runs_dir(name, root)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "bad.json").write_text(f'{{"status": "ok", "occurrence": "x", "started_at": "{stamp}"}}')
+    assert core.runs(name, root=root) == []
+    assert tools.status(root=root, clock=clock)["jobs"]["total"] == 1
+
+
+@pytest.mark.parametrize("beat", ['{"last_tick": 5}', '{"last_tick": null}', "[1]"])
+def test_a_heartbeat_that_is_not_one_reads_as_no_tick(root, beat):
+    path = core.heartbeat_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(beat)
+    assert core.clock_heartbeat(root=root)["last_tick"] is None
+
+
+def test_tick_errors_of_the_wrong_shape_do_not_reach_status(root, clock):
+    from whenthen import tools
+
+    path = core.heartbeat_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f'{{"last_tick": "{core.iso(core.utcnow())}", "errors": [{{"job": ["a"], "error": "x"}}, {{"job": "j", "error": "boom"}}]}}')
+    assert core.clock_heartbeat(root=root)["tick_errors"] == [{"job": "j", "error": "boom"}]
+    assert any("boom" in p for p in tools.status(root=root, clock=clock)["problems"])
+
+
+def test_a_damaged_retry_is_dropped_by_the_tick_and_the_job_runs_on(root, spawn_inline):
+    name = _job(root)
+    path = core.data_dir(root) / "state" / f"{name}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('{"retry": "x", "last_key": "20261207T000000Z"}')
+    done = core.tick(root=root, now=T0 + timedelta(hours=2, minutes=1), spawn=spawn_inline)
+    assert not done["errors"], done
+    assert done["fired"]
+    assert "retry" not in core.state_store(root)[name]
+
+
+def test_a_failure_while_ending_old_retries_is_recorded_not_left_started(root, monkeypatch):
+    name = _job(root)
+
+    def boom(*a, **k):
+        raise OSError("disk")
+
+    monkeypatch.setattr(core, "_supersede_retries", boom)
+    record = core.fire(name, occurrence="k", root=root)
+    assert record["status"] == "error" and "disk" in record["detail"]
+    assert core.runs(name, root=root)[0]["status"] == "error"
+
+
+def test_a_run_file_removed_during_a_listing_does_not_stop_the_run(tmp_path):
+    assert core._mtime(tmp_path / "gone.json") == 0.0

@@ -665,13 +665,48 @@ def _in_flight(record: Mapping, *, root) -> bool:
     )
 
 
+def _is_record(found: Any) -> bool:
+    """Whether what a run file held is a run record: the fields every reader relies on are there and text."""
+    return (
+        isinstance(found, dict)
+        and isinstance(found.get("status"), str)
+        and isinstance(found.get("occurrence"), str)
+        and _readable_instant(found.get("started_at", ""))
+    )
+
+
+def _readable_instant(text: Any) -> bool:
+    """Whether ``text`` is an instant as whenthen stores them (absent counts: ``""``)."""
+    if text == "":
+        return True
+    try:
+        triggers.instant(text)
+    except (ValueError, TypeError, AttributeError, triggers.TriggerError):
+        return False
+    return True
+
+
+def _mtime(path: Path) -> float:
+    """When a file was last changed; 0 for one that was removed meanwhile (a prune)."""
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def _state_of(states: Mapping, name: str) -> dict:
+    """A job's state, or an empty one when the file holds something else."""
+    found = states.get(name)
+    return dict(found) if isinstance(found, dict) else {}
+
+
 def running(
     name: str, *, root: str | os.PathLike | None = None, not_pid: int | None = None
 ) -> dict | None:
     """The record of a run of ``name`` that is going on right now, if there is one (not ``not_pid``'s)."""
     folder = runs_dir(name, root)
     paths = (
-        sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+        sorted(folder.glob("*.json"), key=_mtime, reverse=True)
         if folder.is_dir()
         else []
     )
@@ -680,7 +715,7 @@ def running(
             record = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if not isinstance(record, dict):  # damaged: skipped, as iter_runs does
+        if not _is_record(record):  # damaged: skipped, as iter_runs does
             continue
         if _in_flight(record, root=root) and record.get("pid") != not_pid:
             return record
@@ -786,7 +821,10 @@ def tick(
                         }
                     )
                     continue
-                pending = (before or {}).get("retry")
+                pending = before.get("retry") if isinstance(before, dict) else None
+                if pending is not None and not isinstance(pending, dict):
+                    _set_retry(name, None, root=root)  # damaged: it cannot run
+                    before, pending = state.get(name), None
                 if pending and _retry_ended(name, pending, root=root):
                     # it was skipped, refused, killed or stopped: its occurrence is over (#57)
                     _set_retry(name, None, root=root)
@@ -1183,7 +1221,7 @@ def _retry_ended(name: str, pending: Mapping, *, root) -> bool:
 def _set_retry(name: str, pending: Mapping | None, *, root) -> None:
     """Remember (or forget) the retry the tick must start for ``name``."""
     states = state_store(root)
-    current = dict(states.get(name) or {})
+    current = _state_of(states, name)
     if pending is None:
         if "retry" not in current:
             return
@@ -1196,11 +1234,17 @@ def _set_retry(name: str, pending: Mapping | None, *, root) -> None:
 def _supersede_retries(name: str, *, but: str, root) -> None:
     """A new occurrence ends the retries of an older one: its record says so, as failed."""
     states = state_store(root)
-    if (states.get(name) or {}).get("retry", {}).get("key") not in (None, but):
+    retry = _state_of(states, name).get("retry")
+    if isinstance(retry, dict) and retry.get("key") not in (None, but):
         _set_retry(name, None, root=root)
+    elif "retry" in _state_of(states, name) and not isinstance(retry, dict):
+        _set_retry(name, None, root=root)  # a retry that is not one cannot run: drop it
     for record in runs(name, limit=5, root=root):
         if record.get("status") == "retrying" and record.get("occurrence") != but:
-            last = (record.get("attempts") or [{}])[-1].get("status", "failed")
+            tried = record.get("attempts")
+            tried = tried[-1] if isinstance(tried, list) and tried else {}
+            last = tried.get("status") if isinstance(tried, dict) else None
+            last = last if isinstance(last, str) else "failed"
             _write_record(name, record["occurrence"], {
                 **record, "status": last,
                 "detail": "a newer occurrence started before this one's retry ran",
@@ -1340,8 +1384,6 @@ def _fire(
             "status": "duplicate",
             "detail": "this occurrence already has a run record",
         }
-    else:
-        _supersede_retries(name, but=key, root=root)
 
     def finish(status: str, **more: Any) -> dict:
         record.update(status=status, **more)
@@ -1349,6 +1391,8 @@ def _fire(
         return record
 
     try:
+        if attempt == 1:
+            _supersede_retries(name, but=key, root=root)  # inside the try: a failure is recorded
         replacing = job["policy"].get("overlap") == "replace"
         if replacing:
             _stop_previous(name, root=root)
@@ -1476,7 +1520,7 @@ def _prune(name: str, *, keep: int, root) -> None:
     up to :data:`KEEP_TRIED_RUNS`.
     """
     records = sorted(
-        runs_dir(name, root).glob("*.json"), key=lambda p: p.stat().st_mtime
+        runs_dir(name, root).glob("*.json"), key=_mtime
     )
     beyond = records[: max(0, len(records) - keep)]
     spared: list[Path] = []
@@ -1510,7 +1554,7 @@ def iter_runs(name: str, *, root: str | os.PathLike | None = None) -> Iterator[d
     """A job's run records, newest first, each read only when asked for."""
     folder = runs_dir(name, root)
     paths = (
-        sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+        sorted(folder.glob("*.json"), key=_mtime, reverse=True)
         if folder.is_dir()
         else []
     )
@@ -1519,7 +1563,7 @@ def iter_runs(name: str, *, root: str | os.PathLike | None = None) -> Iterator[d
             record = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if not isinstance(record, dict):
+        if not _is_record(record):
             continue
         if record.get("status") == "started" and not _in_flight(record, root=root):
             record["status"] = "interrupted"
@@ -1551,6 +1595,16 @@ def failures_in_a_row(records: list[Mapping], *, since: str | None = None) -> in
     return count
 
 
+def _dicts(found: Any) -> list[dict]:
+    """The entries of ``found`` that are mappings (a heartbeat file that was damaged may hold anything)."""
+    return [e for e in found if isinstance(e, dict)] if isinstance(found, list) else []
+
+
+def _strings(found: Any) -> list[str]:
+    """The entries of ``found`` that are text."""
+    return [e for e in found if isinstance(e, str)] if isinstance(found, list) else []
+
+
 def clock_heartbeat(
     *, root: str | os.PathLike | None = None, now: datetime | None = None
 ) -> dict:
@@ -1559,13 +1613,16 @@ def clock_heartbeat(
     try:
         stamp = json.loads(path.read_text(encoding="utf-8"))
         last = triggers.instant(stamp["last_tick"])
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return {"last_tick": None, "stale": True, "tick_errors": []}
     age = ((now or utcnow()) - last).total_seconds()
     return {
         "last_tick": iso(last),
         "age_s": round(age),
         "stale": age > STALE_CLOCK_SECONDS,
-        "tick_errors": stamp.get("errors") or [],
-        "elsewhere": stamp.get("elsewhere") or [],
+        "tick_errors": [
+            e for e in _dicts(stamp.get("errors"))
+            if isinstance(e.get("job"), str) and isinstance(e.get("error"), str)
+        ],
+        "elsewhere": _strings(stamp.get("elsewhere")),
     }
