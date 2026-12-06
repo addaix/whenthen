@@ -72,6 +72,8 @@ A job added with `--on-event` waits for a program that already knows the moment:
 
 End conditions: `--count 5` stops a job after five runs, `--until 2026-12-31T23:00` after that instant (`status` then shows it as `done`); a retry does not count as a run.
 
+Per-job ping: `--ping-url https://hc-ping.com/<id>` requests that URL after each run of that job that succeeds (a failed run sends nothing, and that silence is what the outside monitor notices). The URL is a credential: `show` and the echo line print only `https://host/…`.
+
 Jitter: `--jitter 5m` adds a wait between 0 and 5 minutes to each tick-started run, fixed for the machine, job and occurrence, so many jobs or machines do not start together.
 
 Retries: `--retry 3 --retry-after 10m` gives a failed run up to three more attempts within the same occurrence (the run record keeps each attempt, and `status` shows `retrying` until the last one), and `--no-retry-on 2,3` lists exit codes that mean a retry will not help. A retry is started by the tick, so it survives a reboot or a sleep; a newer occurrence ends the retries of an older one. One occurrence counts as one failure in a streak, however many attempts it took.

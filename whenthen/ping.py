@@ -77,6 +77,23 @@ def _open(url: str, timeout_s: float) -> None:
         response.read(1)
 
 
+def request(
+    url: str, *, now: datetime | None = None, opener: Opener | None = None
+) -> dict:
+    """Request ``url`` once; ``{"at", "ok", "error"}``, never raising (the error text hides the URL)."""
+    at = core.iso(now or core.utcnow())
+    try:
+        (opener or _open)(url, TIMEOUT_S)
+        return {"at": at, "ok": True, "error": None}
+    except Exception as e:  # nothing about a monitor may break a run
+        # the exception text can repeat the URL, which is the credential
+        return {
+            "at": at,
+            "ok": False,
+            "error": f"{type(e).__name__}: {str(e).replace(url, masked(url))}",
+        }
+
+
 def send(
     *,
     root: str | os.PathLike | None = None,
@@ -87,15 +104,6 @@ def send(
     url = setting(root)
     if not url:
         return None
-    try:
-        (opener or _open)(url, TIMEOUT_S)
-        outcome = {"at": core.iso(now or core.utcnow()), "ok": True, "error": None}
-    except Exception as e:  # nothing about a monitor may break the tick
-        outcome = {
-            "at": core.iso(now or core.utcnow()),
-            "ok": False,
-            # the exception text can repeat the URL, which is the credential
-            "error": f"{type(e).__name__}: {str(e).replace(url, masked(url))}",
-        }
+    outcome = request(url, now=now, opener=opener)
     write_atomic(last_path(root), json.dumps(outcome) + "\n")
     return outcome
