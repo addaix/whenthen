@@ -726,6 +726,10 @@ def tick(
                     )
                     continue
                 pending = (before or {}).get("retry")
+                if pending and _retry_ended(name, pending, root=root):
+                    # it was skipped, refused, killed or stopped: its occurrence is over (#57)
+                    _set_retry(name, None, root=root)
+                    before, pending = state.get(name), None
                 if pending and triggers.instant(pending["at"]) <= now:
                     claimed = pending.get("claimed_at")
                     if (
@@ -1086,6 +1090,12 @@ def _retry_after(
     if attempt > policy["retry"]:
         return None, f"gave up after {attempt} attempts"
     return policy.get("retry_after_s") or DFLT_RETRY_AFTER_S, ""
+
+
+def _retry_ended(name: str, pending: Mapping, *, root) -> bool:
+    """Whether a pending retry can no longer run: its record no longer says ``retrying`` and no run of it is going on."""
+    record = _read_record(_record_path(name, pending["key"], root)) or {}
+    return record.get("status") != "retrying" and not _in_flight(record)
 
 
 def _set_retry(name: str, pending: Mapping | None, *, root) -> None:

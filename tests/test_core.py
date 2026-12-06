@@ -978,3 +978,23 @@ def test_catch_up_all_runs_each_missed_occurrence_oldest_first(root, spawn_inlin
     assert keys("each")[-1] == keys("last")[-1]
     with pytest.raises(core.JobError, match="catch_up"):
         core.make_job("x", trigger=triggers.build(now=NOW, every="1h"), task=task, catch_up="some", now=NOW)
+
+
+def test_a_retry_that_could_not_run_does_not_block_the_job(root, spawn_inline):
+    """A retry skipped for overlap (or refused, killed, stopped) ends its occurrence's retries (#57)."""
+    from whenthen.store import file_lock
+
+    start = core.utcnow().replace(microsecond=0) + timedelta(days=1)  # after the real clock: a retry's time is real
+    core.put_job(core.make_job(
+        "j", trigger=triggers.build(now=start, every="10m"), task=core.command_task(["false"]),
+        retry=2, retry_after_s=60, now=start,
+    ), root=root)  # fmt: skip
+    now = start + timedelta(minutes=10)
+    core.tick(root=root, now=now, spawn=spawn_inline)  # fails: retrying
+    now += timedelta(minutes=1, seconds=5)
+    with file_lock(core.lock_path(root, "job.j")):  # another run holds the job
+        core.tick(root=root, now=now, spawn=spawn_inline)  # the retry is skipped for overlap
+    now += timedelta(minutes=10)
+    fired = core.tick(root=root, now=now, spawn=spawn_inline)["fired"]
+    assert [f.get("retry") for f in fired] == [None]  # the next occurrence, not the dead retry
+    assert core.runs("j", limit=1, root=root)[0]["occurrence"] == fired[0]["occurrence"]
