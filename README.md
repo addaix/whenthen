@@ -111,11 +111,11 @@ With an editable install the clock runs `python -m whenthen tick` from the worki
 
 A job that runs `claude -p` unwatched is billed per token if an API-key route is reachable: Claude Code tries it before the subscription login. A job whose program is `claude` (or any job added with `--subscription-only true`) therefore refuses to start, and records a failed run with the reason, while any of these exists:
 
-- a route variable in the job's environment: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_USE_BEDROCK`, `_VERTEX`, `_FOUNDRY`, or any `ANTHROPIC_*`, `CLAUDE_CODE_USE_*` or `*_API_KEY` name;
+- a route variable in the job's environment: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_USE_BEDROCK`, `_VERTEX`, `_FOUNDRY`, or any `ANTHROPIC_*` name with KEY, TOKEN, URL or BEARER in it, or any `CLAUDE_CODE_USE_*`;
 - `apiKeyHelper`, or such a variable under `env`, in the user, managed or project settings, or a stored console key (`primaryApiKey`) in `~/.claude.json`;
 - a login that `claude auth status --json`, run under the job's own environment, does not show as the subscription (`claude.ai` with a `subscriptionType`, or `oauth_token` from `CLAUDE_CODE_OAUTH_TOKEN`).
 
-The task also gets an allowlisted environment (`whenthen.guards.ALLOWED_ENV`): a variable not named there never reaches it. `--subscription-only false` turns the guard off for one job. A script that runs `claude` is not detected: add that job with `--subscription-only true`.
+The task also gets an allowlisted environment (`whenthen.guards.ALLOWED_ENV`, plus what the job's own `--env` and `--env-file` set, route variables excluded): any other variable never reaches it. `--subscription-only false` turns the guard off for one job. A command is taken for an agent when any part of it is named `claude` (`env claude -p`, `timeout 600 claude`). A script that runs `claude` is not detected: add that job with `--subscription-only true`; the login is then read with the `claude` found on the job's `PATH`.
 
 ## The vocabulary
 

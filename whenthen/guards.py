@@ -12,7 +12,7 @@ refuses to start while any such route exists, confirms the login with
 an allowlisted environment, so that a key variable invented tomorrow cannot slip
 through. It is on by default for a job whose program is ``claude``.
 
->>> check_env({'HOME': '/h', 'ANTHROPIC_API_KEY': 'x'})
+>>> check_env({'HOME': '/h', 'ANTHROPIC_API_KEY': 'x', 'OPENAI_API_KEY': 'y'})
 ['ANTHROPIC_API_KEY is set']
 >>> sorted(worker_env({'HOME': '/h', 'PATH': '/bin', 'FOO': '1', 'CLAUDE_CODE_OAUTH_TOKEN': 't'}))
 ['CLAUDE_CODE_OAUTH_TOKEN', 'HOME', 'PATH']
@@ -26,9 +26,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
-from functools import partial
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 
 #: Environment variables that make Claude Code bill an API key or another provider.
@@ -41,22 +41,23 @@ ROUTE_VARS = (
     "CLAUDE_CODE_USE_FOUNDRY",
 )
 
-#: A variable whose name looks like a provider route, whether or not it is listed above.
+#: A variable named like one Claude Code reads to reach a provider, listed above or not.
+#: Other keys (an MCP server's, another provider's) are not routes: the allowlist drops them.
 ROUTE_PATTERN = re.compile(
-    r"^(ANTHROPIC_.*|CLAUDE_CODE_USE_.*|AWS_BEARER_TOKEN_BEDROCK|.*_API_KEY|.*_ACCESS_KEY.*|GOOGLE_APPLICATION_CREDENTIALS)$"
+    r"^(ANTHROPIC_.*(KEY|TOKEN|URL|BEARER|FOUNDRY).*|CLAUDE_CODE_USE_.*|AWS_BEARER_TOKEN_BEDROCK)$"
 )
 
 #: What a guarded task is allowed to see; everything else is dropped.
 ALLOWED_ENV = (
     "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "TMPDIR", "PATH", "TERM",
-    "CLAUDE_CODE_OAUTH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN",
+    "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR", "GH_TOKEN", "GITHUB_TOKEN",
 )  # fmt: skip
 
 #: Allowed by prefix: whenthen's own variables and the XDG folders.
 ALLOWED_PREFIXES = ("WHENTHEN_", "XDG_")
 
-#: The program names that count as an agent, for the default.
-AGENT_PROGRAMS = ("claude",)
+#: The words that make a command an agent run, for the default: any of its parts named so.
+AGENT_PROGRAMS = ("claude", "claude-code")
 
 #: Seconds ``claude auth status`` may take.
 STATUS_TIMEOUT_S = 30
@@ -79,41 +80,77 @@ def check_env(env: Mapping[str, str]) -> list[str]:
     return [f"{name} is set" for name in sorted(env) if is_route(name) and env[name]]
 
 
-def worker_env(env: Mapping[str, str]) -> dict[str, str]:
-    """``env`` cut down to the allowlist: a variable not named there never reaches the task."""
+def worker_env(
+    env: Mapping[str, str], *, extra: Collection[str] = ()
+) -> dict[str, str]:
+    """``env`` cut down to the allowlist: a variable not named there never reaches the task.
+
+    ``extra`` names variables the job was configured with on purpose; a route is never
+    kept, whoever asked.
+    """
     return {
         k: v
         for k, v in env.items()
-        if k in ALLOWED_ENV or k.startswith(ALLOWED_PREFIXES)
+        if (k in ALLOWED_ENV or k.startswith(ALLOWED_PREFIXES) or k in extra)
+        and not is_route(k)
     }
 
 
-def _json(path: Path) -> Mapping:
+def _read(path: Path) -> tuple[Mapping, str | None]:
+    """A JSON file as a dict, and the problem with it (a file that is there but cannot be read)."""
     try:
-        found = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return found if isinstance(found, dict) else {}
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}, None
+    except OSError as e:
+        return {}, f"{path} cannot be read ({e.strerror or e}), so what it sets is unknown"
+    try:
+        found = json.loads(text)
+    except ValueError:
+        return {}, f"{path} is not valid JSON, so what it sets is unknown"
+    return (found, None) if isinstance(found, dict) else ({}, None)
 
 
-def check_files(env: Mapping[str, str], cwd: str | None) -> list[str]:
-    """Routes configured in Claude Code's own files: settings (user, managed, project) and the stored key."""
+def check_files(
+    env: Mapping[str, str],
+    cwd: str | None,
+    *,
+    managed: Collection[str] | None = None,
+) -> list[str]:
+    """Routes configured in Claude Code's own files: settings (user, managed, project) and the stored key.
+
+    The folder is ``CLAUDE_CONFIG_DIR`` when the job sets it, else ``~/.claude``; a
+    project is the job's folder, which is ``$HOME`` when it has none (as ``run_command``).
+    A file that is there but unreadable is a reason too: what it sets is unknown.
+    """
     home = Path(env.get("HOME") or os.path.expanduser("~"))
-    settings = [home / ".claude" / "settings.json", *map(Path, _MANAGED_SETTINGS)]
-    if cwd:
-        folder = Path(cwd) / ".claude"
-        settings += [folder / "settings.json", folder / "settings.local.json"]
+    config = Path(env.get("CLAUDE_CONFIG_DIR") or home / ".claude")
+    project = Path(cwd or home) / ".claude"
+    settings = [
+        config / "settings.json",
+        *map(Path, _MANAGED_SETTINGS if managed is None else managed),
+        project / "settings.json",
+        project / "settings.local.json",
+    ]
     reasons = []
     for path in settings:
-        data = _json(path)
+        data, problem = _read(path)
+        if problem:
+            reasons.append(problem)
         if data.get("apiKeyHelper"):
             reasons.append(f"apiKeyHelper is set in {path}")
+        if data.get("forceLoginMethod") == "console":
+            reasons.append(f"forceLoginMethod is console in {path}")
         configured = data.get("env")
         for name in sorted(configured if isinstance(configured, dict) else ()):
             if is_route(name):
                 reasons.append(f"{name} is set under env in {path}")
-    if _json(home / ".claude.json").get("primaryApiKey"):
-        reasons.append(f"a console key (primaryApiKey) is stored in {home}/.claude.json")
+    stored = config / ".claude.json" if env.get("CLAUDE_CONFIG_DIR") else home / ".claude.json"
+    data, problem = _read(stored)
+    if problem:
+        reasons.append(problem)
+    if data.get("primaryApiKey"):
+        reasons.append(f"a console key (primaryApiKey) is stored in {stored}")
     return reasons
 
 
@@ -137,9 +174,14 @@ def auth_verdict(status: Mapping, env: Mapping[str, str]) -> str | None:
 
 
 def claude_status(
-    env: Mapping[str, str], cwd: str | None, *, program: str = "claude"
+    env: Mapping[str, str], cwd: str | None, *, program: str | None = None
 ) -> Mapping:
-    """``claude auth status --json`` run under ``env``; ``{}`` when it cannot be read."""
+    """``claude auth status --json`` run under ``env``; ``{}`` when it cannot be read.
+
+    ``program`` is the ``claude`` to ask; by default the one on the job's ``PATH``. It is
+    never the job's own program, which may be a script that does something else.
+    """
+    program = program or shutil.which("claude", path=env.get("PATH")) or "claude"
     try:
         done = subprocess.run(
             [program, "auth", "status", "--json"],
@@ -153,43 +195,68 @@ def claude_status(
 
 
 def is_agent(task: Mapping) -> bool:
-    """Whether the task's program is an agent (what ``subscription_only`` defaults on for)."""
-    return os.path.basename(task["argv"][0]) in AGENT_PROGRAMS
+    """Whether the command runs an agent: any part of it is named ``claude`` (``env claude -p``, ``timeout 9 claude``)."""
+    return any(
+        os.path.basename(str(part)).casefold() in AGENT_PROGRAMS
+        for part in task["argv"]
+    )
 
 
 def wants_subscription_only(job: Mapping) -> bool:
-    """The job's ``subscription_only`` policy: its own value, else on for an agent program."""
+    """The job's ``subscription_only`` policy: its own value, else on for an agent."""
     explicit = job["policy"].get("subscription_only")
     return is_agent(job["task"]) if explicit is None else bool(explicit)
 
 
 def require_subscription(
-    env: Mapping[str, str], *, cwd: str | None = None, status: Status = claude_status
+    env: Mapping[str, str],
+    *,
+    cwd: str | None = None,
+    status: Status = claude_status,
+    managed: Collection[str] | None = None,
 ) -> str | None:
     """Why this ``env`` may not run an agent on the subscription, or ``None`` when it may.
 
-    ``status`` (default: run ``claude auth status --json``) is the seam for tests and for another agent's login check.
+    ``status`` (default: run ``claude auth status --json``) is the seam for tests and
+    for another agent's login check; ``managed`` the places managed settings live.
     """
-    reasons = check_env(env) or check_files(env, cwd)
+    reasons = check_env(env) or check_files(env, cwd, managed=managed)
     if reasons:
         return "; ".join(reasons)
-    return auth_verdict(status(worker_env(env), cwd), env)
+    return auth_verdict(status(dict(env), cwd), env)
 
 
-def refusal(
-    job: Mapping, env: Mapping[str, str], *, status: Status | None = None
-) -> tuple[str | None, dict[str, str]]:
-    """``(reason, env)``: the reason the job may not start (or ``None``), and the env it gets.
+def refusal(job: Mapping, env: Mapping[str, str], *, status: Status | None = None) -> str | None:
+    """The reason the job may not start, or ``None`` (also when the job has no such policy)."""
+    if not wants_subscription_only(job):
+        return None
+    reason = require_subscription(
+        env, cwd=job["task"].get("cwd"), status=status or claude_status
+    )
+    return f"subscription_only refused the run: {reason}" if reason else None
 
-    A job without the ``subscription_only`` policy gets its environment back as it was.
+
+def job_env(job: Mapping, env: Mapping[str, str]) -> dict[str, str]:
+    """The environment the job's task gets: ``env``, cut to the allowlist when the guard is on.
+
+    What the job was configured with on purpose (its ``env`` and ``env_file``) is kept.
     """
     if not wants_subscription_only(job):
-        return None, dict(env)
+        return dict(env)
     task = job["task"]
-    reason = require_subscription(
-        env,
-        cwd=task.get("cwd"),
-        status=status or partial(claude_status, program=task["argv"][0]),
-    )
-    kept = worker_env(env)
-    return (f"subscription_only refused the run: {reason}" if reason else None), kept
+    return worker_env(env, extra=set(task.get("env") or ()) | _file_names(task))
+
+
+def _file_names(task: Mapping) -> set[str]:
+    """The names an environment file sets (``NAME=value`` lines, ``export`` allowed)."""
+    if not task.get("env_file"):
+        return set()
+    try:
+        lines = Path(task["env_file"]).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return set()
+    return {
+        line.strip().removeprefix("export ").partition("=")[0].strip()
+        for line in lines
+        if "=" in line and not line.strip().startswith("#")
+    }

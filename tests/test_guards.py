@@ -13,18 +13,31 @@ NOW = datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc)
 SUBSCRIBED = {"authMethod": "claude.ai", "subscriptionType": "max"}
 
 
-@pytest.mark.parametrize("name", [*guards.ROUTE_VARS, "OPENAI_API_KEY", "FOO_API_KEY"])
+@pytest.fixture(autouse=True)
+def no_managed_settings(monkeypatch):
+    """This machine's own managed settings must not decide a test."""
+    monkeypatch.setattr(guards, "_MANAGED_SETTINGS", ())
+
+
+@pytest.mark.parametrize("name", [*guards.ROUTE_VARS, "ANTHROPIC_FOO_KEY", "AWS_BEARER_TOKEN_BEDROCK"])
 def test_a_route_variable_is_refused(name):
     assert guards.check_env({"HOME": "/h", name: "x"}) == [f"{name} is set"]
 
 
 def test_an_empty_or_ordinary_variable_is_not_a_route():
-    assert guards.check_env({"HOME": "/h", "ANTHROPIC_API_KEY": "", "FOO": "1"}) == []
+    env = {"HOME": "/h", "ANTHROPIC_API_KEY": "", "FOO": "1", "OPENAI_API_KEY": "k"}
+    assert guards.check_env({**env, "ANTHROPIC_MODEL": "m"}) == []
 
 
 def test_the_worker_env_is_an_allowlist():
     env = {"HOME": "/h", "PATH": "/b", "NEW_KEY_VARIABLE": "x", "WHENTHEN_JOB": "j"}
     assert guards.worker_env(env) == {"HOME": "/h", "PATH": "/b", "WHENTHEN_JOB": "j"}
+
+
+def test_the_allowlist_keeps_what_the_job_asked_for_but_never_a_route():
+    env = {"HOME": "/h", "SSH_AUTH_SOCK": "s", "OTHER": "o", "ANTHROPIC_API_KEY": "k"}
+    kept = guards.worker_env(env, extra={"SSH_AUTH_SOCK", "ANTHROPIC_API_KEY"})
+    assert kept == {"HOME": "/h", "SSH_AUTH_SOCK": "s"}
 
 
 def test_the_login_must_be_the_subscription():
@@ -53,6 +66,17 @@ def test_files_that_configure_a_route_are_found(tmp_path):
     assert any("ANTHROPIC_BASE_URL" in r for r in found)
     assert any("primaryApiKey" in r for r in found)
     assert guards.check_files({"HOME": str(tmp_path / "none")}, None) == []
+    # the job's own folder is $HOME when it has none, and CLAUDE_CONFIG_DIR moves the user's
+    (home / ".claude" / "settings.local.json").write_text(json.dumps({"apiKeyHelper": "y"}))
+    assert any("settings.local.json" in r for r in guards.check_files({"HOME": str(home)}, None))
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / ".claude.json").write_text(json.dumps({"primaryApiKey": "k"}))
+    (other / "settings.json").write_text("{not json")
+    found = guards.check_files({"HOME": str(home), "CLAUDE_CONFIG_DIR": str(other)}, str(tmp_path / "none"))
+    assert len(found) == 2 and any("not valid JSON" in r for r in found)
+    (home / ".claude" / "settings.json").write_text(json.dumps({"forceLoginMethod": "console"}))
+    assert any("forceLoginMethod" in r for r in guards.check_files({"HOME": str(home)}, str(project)))
 
 
 def fake_claude(tmp_path):
@@ -112,41 +136,42 @@ def test_a_subscribed_claude_job_runs_with_the_allowlisted_env(
     seen = {}
 
     def status(env, cwd, **kw):
-        seen.update(env=dict(env), program=kw.get("program"))
+        seen.update(env=dict(env))
         return SUBSCRIBED
 
     monkeypatch.setattr(guards, "claude_status", status)
-    agent_job(root, program, env={"SOME_NEW_VARIABLE": "1"})
+    agent_job(root, program, env={"ASKED_FOR": "1"})
+    monkeypatch.setenv("SHELL", "/bin/sh")
     record = core.fire("agent", root=root)
     assert record["status"] == "ok", record
-    assert "SOME_NEW_VARIABLE" not in json.loads(mark.read_text())
-    assert "SOME_NEW_VARIABLE" not in seen["env"] and seen["program"] == str(program)
+    assert "ASKED_FOR" in json.loads(mark.read_text())  # what the job asked for stays
+    assert "ASKED_FOR" in seen["env"]
 
 
 def test_the_guard_is_off_for_other_programs_and_when_asked(
     root, tmp_path, home, monkeypatch
 ):
     monkeypatch.setattr(guards, "claude_status", lambda *a, **k: pytest.fail("asked"))
-    task = core.command_task([sys.executable, "-c", "pass"], env={"FOO_API_KEY": "x"})
+    task = core.command_task([sys.executable, "-c", "pass"], env={"ANTHROPIC_API_KEY": "x"})
     other = core.make_job(
         "o", trigger=triggers.build(now=NOW, every="1h"), task=task, now=NOW
     )
     core.put_job(other, root=root)
     assert core.fire("o", root=root)["status"] == "ok"
     program, _ = fake_claude(tmp_path)
-    agent_job(root, program, env={"FOO_API_KEY": "x"}, subscription_only=False)
+    agent_job(root, program, env={"ANTHROPIC_API_KEY": "x"}, subscription_only=False)
     assert core.fire("agent", root=root)["status"] == "ok"
 
 
 def test_a_job_can_ask_for_the_guard_on_any_program(root, home, monkeypatch):
     monkeypatch.setattr(guards, "claude_status", lambda *a, **k: SUBSCRIBED)
-    task = core.command_task([sys.executable, "-c", "pass"], env={"FOO_API_KEY": "x"})
+    task = core.command_task([sys.executable, "-c", "pass"], env={"ANTHROPIC_API_KEY": "x"})
     made = core.make_job(
         "s", trigger=triggers.build(now=NOW, every="1h"), task=task, now=NOW,
         subscription_only=True,
     )  # fmt: skip
     core.put_job(made, root=root)
-    assert "FOO_API_KEY" in core.fire("s", root=root)["detail"]
+    assert "ANTHROPIC_API_KEY" in core.fire("s", root=root)["detail"]
 
 
 def test_the_option_reads_the_text_a_command_line_gives():
@@ -157,3 +182,55 @@ def test_the_option_reads_the_text_a_command_line_gives():
     ]  # fmt: skip
     with pytest.raises(core.JobError):
         tools._truth("maybe", what="x")
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [["claude", "-p"], ["/usr/bin/env", "claude", "-p"], ["timeout", "9", "Claude"],
+     ["/x/claude-code", "-p"]],
+)  # fmt: skip
+def test_an_agent_is_found_anywhere_in_the_command(argv):
+    assert guards.is_agent({"argv": argv})
+    assert not guards.is_agent({"argv": ["/usr/bin/python3", "-c", "pass"]})
+
+
+def test_the_status_check_never_runs_the_jobs_own_program(root, tmp_path, home, monkeypatch):
+    """A job that is a script, with the guard asked for, must not be run to find the login."""
+    ran = tmp_path / "script-ran"
+    script = tmp_path / "script.sh"
+    script.write_text(f"#!/bin/sh\ntouch {ran}\n")
+    script.chmod(0o755)
+    empty = tmp_path / "bin"
+    empty.mkdir()
+    task = core.command_task([str(script)], env={"PATH": str(empty)})
+    made = core.make_job(
+        "s", trigger=triggers.build(now=NOW, every="1h"), task=task, now=NOW,
+        subscription_only=True,
+    )  # fmt: skip
+    core.put_job(made, root=root)
+    record = core.fire("s", root=root)
+    assert record["status"] == "error" and not ran.exists()
+
+
+def status_program(tmp_path, body):
+    program = tmp_path / "bin" / "claude"
+    program.parent.mkdir(exist_ok=True)
+    program.write_text(f"#!{sys.executable}\n{body}\n")
+    program.chmod(0o755)
+    return str(program.parent)
+
+
+def test_claude_status_reads_json_and_fails_closed(tmp_path, home):
+    ok = status_program(tmp_path, "print('{\"authMethod\": \"claude.ai\"}')")
+    assert guards.claude_status({"PATH": ok}, None) == {"authMethod": "claude.ai"}
+    assert guards.claude_status({"PATH": str(tmp_path / "nothing")}, None) == {}
+    junk = status_program(tmp_path, "print('not json')")
+    assert guards.claude_status({"PATH": junk}, None) == {}
+    failing = status_program(tmp_path, "import sys; sys.exit(1)")
+    assert guards.claude_status({"PATH": failing}, None) == {}
+
+
+def test_claude_status_that_hangs_fails_closed(tmp_path, home, monkeypatch):
+    slow = status_program(tmp_path, "import time; time.sleep(30)")
+    monkeypatch.setattr(guards, "STATUS_TIMEOUT_S", 0.5)
+    assert guards.claude_status({"PATH": slow}, None) == {}

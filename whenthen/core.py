@@ -938,14 +938,15 @@ def fire(
                     exit_code=None,
                     detail=f"could not read the environment file: {getattr(e, 'strerror', None) or e}",
                 )
-            reason, env = guards.refusal(job, env)
-            if reason:
-                return finish("error", exit_code=None, detail=reason)
             delay = job["policy"].get("delay_s")
             if delay and source == "tick":
                 # Holding the job's lock, so the wait counts as the run for the overlap rule.
                 time.sleep(delay)
                 clock = time.monotonic()
+            reason = guards.refusal(job, env)  # as late as possible: after the wait
+            if reason:
+                return finish("error", exit_code=None, detail=reason)
+            env = guards.job_env(job, env)
             status, code, detail = run_command(
                 job["task"], env, log_path, job["policy"].get("timeout_s")
             )
