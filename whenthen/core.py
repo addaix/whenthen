@@ -90,7 +90,10 @@ KEEP_TRIED_RUNS = 20
 #: The longest a job's start may be delayed after the tick finds it due.
 MAX_DELAY_SECONDS = 600
 
-OVERLAP_POLICIES = ("skip", "allow")
+OVERLAP_POLICIES = ("skip", "allow", "replace")
+
+#: Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).
+REPLACE_WAIT_S = 20.0
 
 #: A job's ``machine`` that means "whichever machine ticks": the tick never skips it.
 ANY_MACHINE = "*"
@@ -304,8 +307,8 @@ def make_job(
 ) -> Job:
     """A checked job record, not yet stored.
 
-    ``overlap`` says what to do when the previous run is still going (``skip`` or
-    ``allow``); ``timeout_s`` stops a run that outlives it; ``misfire_grace_s`` is how
+    ``overlap`` says what to do when the previous run is still going (``skip``, ``allow`` or
+    ``replace``: stop the previous run, then start); ``timeout_s`` stops a run that outlives it; ``misfire_grace_s`` is how
     late an occurrence may start (``None``: however late, once); ``delay_s`` is how
     long a run the tick starts waits before its task begins, so that jobs falling due
     on the same tick do not all start in the same second. ``on_failure_streak`` is
@@ -569,8 +572,10 @@ def _in_flight(record: Mapping) -> bool:
     )
 
 
-def running(name: str, *, root: str | os.PathLike | None = None) -> dict | None:
-    """The record of a run of ``name`` that is going on right now, if there is one."""
+def running(
+    name: str, *, root: str | os.PathLike | None = None, not_pid: int | None = None
+) -> dict | None:
+    """The record of a run of ``name`` that is going on right now, if there is one (not ``not_pid``'s)."""
     folder = runs_dir(name, root)
     paths = (
         sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
@@ -582,7 +587,7 @@ def running(name: str, *, root: str | os.PathLike | None = None) -> dict | None:
             record = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if _in_flight(record):
+        if _in_flight(record) and record.get("pid") != not_pid:
             return record
     return None
 
@@ -867,6 +872,16 @@ def tail(path: Path, *, limit: int = 4096) -> str:
     return lines[-1].strip()[:300] if lines else ""
 
 
+def _stop_previous(name: str, *, root) -> None:
+    """Ask the run of ``name`` that is going on to end (SIGTERM: it stops its task and says so)."""
+    previous = running(name, root=root, not_pid=os.getpid())
+    if previous:
+        try:
+            os.kill(previous["pid"], signal.SIGTERM)
+        except OSError:
+            pass
+
+
 def _log_end(path: Path, limit: int) -> str:
     """The last ``limit`` bytes of a log, as text (empty when it cannot be read)."""
     try:
@@ -1144,8 +1159,16 @@ def fire(
         return record
 
     try:
-        with _stoppable(), file_lock(lock_path(root, f"job.{name}")) as free:
-            if not free and job["policy"].get("overlap", "skip") == "skip":
+        replacing = job["policy"].get("overlap") == "replace"
+        if replacing:
+            _stop_previous(name, root=root)
+        with (
+            _stoppable(),
+            file_lock(
+                lock_path(root, f"job.{name}"), wait=REPLACE_WAIT_S if replacing else 0.0
+            ) as free,
+        ):
+            if not free and job["policy"].get("overlap", "skip") != "allow":
                 if not triggers.kind_of(job["trigger"]).recurring:
                     # A one-off or an event is not skipped because the job was busy: give the
                     # key back, so the tick (or the event's sender) can fire it again.

@@ -879,3 +879,34 @@ def test_a_tick_run_waits_its_jitter(root, monkeypatch):
     waits.clear()
     core.fire("j", occurrence="m", root=root)  # by hand: no wait
     assert waits == []
+
+
+def test_overlap_replace_stops_the_previous_run_and_starts_the_new_one(root, tmp_path):
+    import subprocess
+
+    script = tmp_path / "slow.py"
+    marker = tmp_path / "done"
+    script.write_text(f"import time, pathlib\ntime.sleep(60)\npathlib.Path({str(marker)!r}).write_text('x')\n")
+    task = core.command_task([sys.executable, str(script)])
+    core.put_job(core.make_job("r", trigger=triggers.build(now=NOW, every="1h"), task=task, overlap="replace", now=NOW), root=root)
+    first = subprocess.Popen([sys.executable, "-m", "whenthen", "fire", "r", "--occurrence", "a"], cwd=os.getcwd(),
+                             env={**os.environ, "WHENTHEN_DATA_DIR": str(root), "PYTHONPATH": os.getcwd()})
+    for _ in range(100):
+        if core.running("r", root=root):
+            break
+        time.sleep(0.1)
+    assert core.running("r", root=root)
+    script.write_text("pass\n")  # the replacement finishes at once
+    second = core.fire("r", occurrence="b", root=root)
+    assert second["status"] == "ok", second
+    first.wait(timeout=30)
+    assert not marker.exists()  # the first run was stopped before it finished
+    assert {r["occurrence"] if "occurrence" in r else r.get("key") for r in core.runs("r", root=root)} >= {"b"}
+    assert all(r["status"] != "started" for r in core.runs("r", root=root))
+
+
+def test_overlap_replace_is_accepted_and_others_are_not(root):
+    task = core.command_task([sys.executable, "-c", "pass"])
+    core.make_job("x", trigger=triggers.build(now=NOW, every="1h"), task=task, overlap="replace", now=NOW)
+    with pytest.raises(core.JobError, match="overlap"):
+        core.make_job("x", trigger=triggers.build(now=NOW, every="1h"), task=task, overlap="kill", now=NOW)
