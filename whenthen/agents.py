@@ -209,3 +209,30 @@ def read_run(task: Mapping, log_text: str) -> dict | None:
     if not marker or marker.get("runner") not in RUNNERS:
         return None
     return RUNNERS[marker["runner"]].result(log_text)
+
+
+def current(task: Mapping) -> Mapping:
+    """The task with its command rebuilt to today's safe defaults (a task that is not an agent's is returned as is).
+
+    The prompt, tools, spend cap and model are read back from the command stored when the job
+    was added, so a fix to the defaults reaches jobs added before it. The program's path is kept.
+    """
+    marker = task.get("agent")
+    argv = list(task.get("argv") or [])
+    if not marker or marker.get("runner") != "claude" or "-p" not in argv:
+        return task
+
+    def after(flag: str) -> str | None:
+        return argv[argv.index(flag) + 1] if flag in argv[:-1] else None
+
+    try:
+        rebuilt = claude_argv(
+            argv[argv.index("-p") + 1],
+            tools=split_tools(after("--allowedTools") or "") or DFLT_TOOLS,
+            budget_usd=float(after("--max-budget-usd") or DFLT_BUDGET_USD),
+            model=after("--model"),
+            program=argv[0],
+        )
+    except (ValueError, AgentError):
+        return task  # a stored command that cannot be rebuilt runs as stored, and `status` shows it
+    return {**task, "argv": rebuilt}

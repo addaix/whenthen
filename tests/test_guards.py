@@ -322,3 +322,19 @@ def test_a_tool_entry_cannot_widen_the_run():
     assert agents.split_tools("Read, Bash(x --f=%h,%s), Grep") == ["Read", "Bash(x --f=%h,%s)", "Grep"]
     argv = agents.claude_argv("x", program="claude")
     assert argv[argv.index("--setting-sources") + 1] == "project" and "--disable-slash-commands" in argv
+
+
+def test_an_agent_job_added_with_old_flags_runs_with_todays(root, clock, fake_agent, tmp_path):
+    from whenthen import agents, tools
+
+    tools.add("old", agent="summarise", agent_tools="Read", agent_budget=0.5, every="1d", confirmed_by="owner", root=root, clock=clock)
+    job = core.get_job("old", root=root)
+    old = [a for a in job["task"]["argv"] if a not in ("--strict-mcp-config", "--disable-slash-commands")]
+    i = old.index("--setting-sources")
+    del old[i : i + 2], old[old.index("--tools") : old.index("--tools") + 2]
+    core.put_job({**job, "task": {**job["task"], "argv": old}}, replace=True, root=root)
+    now = agents.current(core.get_job("old", root=root)["task"])["argv"]
+    assert "--tools" in now and "--strict-mcp-config" in now and now[now.index("--setting-sources") + 1] == "project"
+    assert now[now.index("-p") + 1] == "summarise" and now[now.index("--max-budget-usd") + 1] == "0.5"
+    record = core.fire("old", occurrence="a", root=root)
+    assert "--strict-mcp-config" in record["argv"]
