@@ -134,6 +134,8 @@ The task with its command rebuilt to today’s safe defaults (a task that is not
 
 The prompt, tools, spend cap and model are read back from the command stored when the job
 was added, so a fix to the defaults reaches jobs added before it. The program’s path is kept.
+A command that cannot be rebuilt (tools refused today) comes back with `refused`, the
+reason [`whenthen.core.fire()`](whenthen.core.html.md#whenthen.core.fire) records instead of running it.
 
 * **Return type:**
   [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)

@@ -415,26 +415,32 @@
 </span><span id="line-216">
 </span><span id="line-217"><span class="sd">    The prompt, tools, spend cap and model are read back from the command stored when the job</span>
 </span><span id="line-218"><span class="sd">    was added, so a fix to the defaults reaches jobs added before it. The program's path is kept.</span>
-</span><span id="line-219"><span class="sd">    """</span>
-</span><span id="line-220">    <span class="n">marker</span> <span class="o">=</span> <span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"agent"</span><span class="p">)</span>
-</span><span id="line-221">    <span class="n">argv</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"argv"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[])</span>
-</span><span id="line-222">    <span class="k">if</span> <span class="ow">not</span> <span class="n">marker</span> <span class="ow">or</span> <span class="n">marker</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"runner"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"claude"</span> <span class="ow">or</span> <span class="s2">"-p"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">argv</span><span class="p">:</span>
-</span><span id="line-223">        <span class="k">return</span> <span class="n">task</span>
-</span><span id="line-224">
-</span><span id="line-225">    <span class="k">def</span><span class="w"> </span><span class="nf">after</span><span class="p">(</span><span class="n">flag</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-226">        <span class="k">return</span> <span class="n">argv</span><span class="p">[</span><span class="n">argv</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">flag</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">flag</span> <span class="ow">in</span> <span class="n">argv</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span id="line-227">
-</span><span id="line-228">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-229">        <span class="n">rebuilt</span> <span class="o">=</span> <span class="n">claude_argv</span><span class="p">(</span>
-</span><span id="line-230">            <span class="n">argv</span><span class="p">[</span><span class="n">argv</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"-p"</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span>
-</span><span id="line-231">            <span class="n">tools</span><span class="o">=</span><span class="n">split_tools</span><span class="p">(</span><span class="n">after</span><span class="p">(</span><span class="s2">"--allowedTools"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="n">DFLT_TOOLS</span><span class="p">,</span>
-</span><span id="line-232">            <span class="n">budget_usd</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">after</span><span class="p">(</span><span class="s2">"--max-budget-usd"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">DFLT_BUDGET_USD</span><span class="p">),</span>
-</span><span id="line-233">            <span class="n">model</span><span class="o">=</span><span class="n">after</span><span class="p">(</span><span class="s2">"--model"</span><span class="p">),</span>
-</span><span id="line-234">            <span class="n">program</span><span class="o">=</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
-</span><span id="line-235">        <span class="p">)</span>
-</span><span id="line-236">    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="n">AgentError</span><span class="p">):</span>
-</span><span id="line-237">        <span class="k">return</span> <span class="n">task</span>  <span class="c1"># a stored command that cannot be rebuilt runs as stored, and `status` shows it</span>
-</span><span id="line-238">    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">task</span><span class="p">,</span> <span class="s2">"argv"</span><span class="p">:</span> <span class="n">rebuilt</span><span class="p">}</span></div>
+</span><span id="line-219"><span class="sd">    A command that cannot be rebuilt (tools refused today) comes back with ``refused``, the</span>
+</span><span id="line-220"><span class="sd">    reason :func:`whenthen.core.fire` records instead of running it.</span>
+</span><span id="line-221"><span class="sd">    """</span>
+</span><span id="line-222">    <span class="n">marker</span> <span class="o">=</span> <span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"agent"</span><span class="p">)</span>
+</span><span id="line-223">    <span class="n">argv</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"argv"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[])</span>
+</span><span id="line-224">    <span class="k">if</span> <span class="ow">not</span> <span class="n">marker</span> <span class="ow">or</span> <span class="n">marker</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"runner"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"claude"</span> <span class="ow">or</span> <span class="s2">"-p"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">argv</span><span class="p">:</span>
+</span><span id="line-225">        <span class="k">return</span> <span class="n">task</span>
+</span><span id="line-226">
+</span><span id="line-227">    <span class="k">def</span><span class="w"> </span><span class="nf">after</span><span class="p">(</span><span class="n">flag</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-228">        <span class="k">return</span> <span class="n">argv</span><span class="p">[</span><span class="n">argv</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">flag</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">flag</span> <span class="ow">in</span> <span class="n">argv</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span id="line-229">
+</span><span id="line-230">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-231">        <span class="n">rebuilt</span> <span class="o">=</span> <span class="n">claude_argv</span><span class="p">(</span>
+</span><span id="line-232">            <span class="n">argv</span><span class="p">[</span><span class="n">argv</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"-p"</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">],</span>
+</span><span id="line-233">            <span class="n">tools</span><span class="o">=</span><span class="n">split_tools</span><span class="p">(</span><span class="n">after</span><span class="p">(</span><span class="s2">"--allowedTools"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="n">DFLT_TOOLS</span><span class="p">,</span>
+</span><span id="line-234">            <span class="n">budget_usd</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">after</span><span class="p">(</span><span class="s2">"--max-budget-usd"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">DFLT_BUDGET_USD</span><span class="p">),</span>
+</span><span id="line-235">            <span class="n">model</span><span class="o">=</span><span class="n">after</span><span class="p">(</span><span class="s2">"--model"</span><span class="p">),</span>
+</span><span id="line-236">            <span class="n">program</span><span class="o">=</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+</span><span id="line-237">        <span class="p">)</span>
+</span><span id="line-238">    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="n">AgentError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span id="line-239">        <span class="c1"># fail closed: the stored command lacks today's restrictions, so it does not run</span>
+</span><span id="line-240">        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">task</span><span class="p">,</span> <span class="s2">"refused"</span><span class="p">:</span> <span class="p">(</span>
+</span><span id="line-241">            <span class="sa">f</span><span class="s2">"the agent job's command could not be rebuilt with today's safe flags (</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">), "</span>
+</span><span id="line-242">            <span class="s2">"so it was not run: add the job again with tools that are allowed"</span>
+</span><span id="line-243">        <span class="p">)}</span>  <span class="c1"># fmt: skip</span>
+</span><span id="line-244">    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">task</span><span class="p">,</span> <span class="s2">"argv"</span><span class="p">:</span> <span class="n">rebuilt</span><span class="p">}</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -449,7 +455,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=6a9d8632"></script>
+    <script src="../../_static/documentation_options.js?v=cee5022b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
