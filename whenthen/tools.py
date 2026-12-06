@@ -841,16 +841,48 @@ def report(
     return alerts.deliver(name, root=root, alert=made)
 
 
-def intents(*, root: str | None = None) -> list[dict]:
-    """The vocabulary: each intent's key, the phrases people use for it, its command and parameters."""
+def _declared_note(spec: dict | None) -> str:
+    """``" (int, default 7)"`` for a declared parameter, nothing for a plain one."""
+    if not spec:
+        return ""
+    default = f", default {spec['default']}" if "default" in spec else ""
+    return f" ({spec['type']}{default})"
+
+
+def intents(*, discover: bool = False, root: str | None = None) -> list[dict]:
+    """The vocabulary: each intent's key, the phrases people use for it, its command and parameters.
+
+    With ``discover``, what the installed packages offer instead (each entry new, the
+    same as the stored one, or different), nothing stored: add one with
+    ``intent-add --discovered KEY``.
+    """
+    if discover:
+        return [
+            {k: v for k, v in row.items() if k != "record"}
+            | (
+                {
+                    "command": shlex.join(row["record"]["argv"]),
+                    "description": row["record"]["description"],
+                }
+                if "record" in row
+                else {}
+            )
+            for row in _intents.discover(root=root)
+        ]
     rows = []
     for record in _intents.intents_store(root).values():
-        takes = _intents.parameters(record["argv"])
+        takes = _intents.parameters(record["argv"], record.get("params"))
         rows.append({
             "key": record["key"],
             "phrases": record.get("phrases", []),
             "command": shlex.join(record["argv"]),
-            "params": {name: ("required" if required else "optional") for name, required in takes.items()},
+            "params": {
+                name: (
+                    ("required" if required else "optional")
+                    + _declared_note((record.get("params") or {}).get(name))
+                )
+                for name, required in takes.items()
+            },
             "description": record.get("description", ""),
             "contributed_by": record.get("contributed_by"),
         })  # fmt: skip
@@ -867,10 +899,14 @@ def intent_add(
     contributed_by: str | None = None,
     text: str | None = None,
     from_: str | None = None,
+    discovered: str | None = None,
     replace: bool = False,
     root: str | None = None,
 ) -> dict:
     """Add an intent to the vocabulary, from flags or from a JSON document.
+
+    ``discovered`` is the key of an entry an installed package offers (see
+    ``intents --discover``): adding it is the explicit act that puts it in the vocabulary.
 
     ``command`` is a template: ``{name}`` is a required parameter, an argument that is
     exactly ``{name?}`` an optional one, ``{python}`` the interpreter running whenthen.
@@ -878,7 +914,18 @@ def intent_add(
     read from ``from_``: a file, or ``-`` for standard input.
     """
     core.refuse_inside_a_run("change the vocabulary")
-    if text is not None or from_:
+    if discovered:
+        offered = [
+            row for row in _intents.discover(root=root) if row["key"] == discovered
+        ]
+        if len(offered) != 1:
+            raise _intents.IntentError(
+                f"no installed package offers exactly one intent {discovered!r}"
+                if not offered
+                else f"{len(offered)} installed packages offer {discovered!r}; add the one you mean with --from"
+            )
+        record = offered[0]["record"]
+    elif text is not None or from_:
         try:
             given = json.loads(_text_from(text, from_, what="the intent"))
         except ValueError as e:
@@ -892,6 +939,7 @@ def intent_add(
             description=given.get("description", ""),
             cwd=given.get("cwd"),
             contributed_by=given.get("contributed_by"),
+            params=given.get("params"),
         )
     else:
         if not key or not command:
