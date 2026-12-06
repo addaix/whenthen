@@ -67,8 +67,10 @@ def test_a_script_and_an_agent_are_always_marked():
 
 
 def test_a_symlink_to_a_marked_program_is_marked(tmp_path):
+    real = tmp_path / "rm"  # not the system's: on some systems rm is itself a link
+    real.write_text("#!/bin/sh\n")
     link = tmp_path / "del"
-    link.symlink_to("/bin/rm")
+    link.symlink_to(real)
     assert marked(str(link), "x")
 
 
