@@ -424,7 +424,9 @@ def add(
         },
     }
     if reasons and confirmed_by:
-        result["echo"] += f" Marked ({'; '.join(reasons)}); confirmed by {confirmed_by}, as stated by the caller."
+        result["echo"] += (
+            f" Marked ({'; '.join(reasons)}); confirmed by {confirmed_by}, as stated by the caller."
+        )
     if dry_run:
         return result
     core.put_job(job, replace=replace, root=root)

@@ -143,13 +143,18 @@ def _commands(argv: list[str]) -> Iterator[list[str]]:
     if program == "find":
         for i, word in enumerate(argv):
             if word in ("-exec", "-execdir", "-ok", "-okdir"):
-                end = next((j for j in range(i + 1, len(argv)) if argv[j] in (";", "+", "\;")), len(argv))
+                end = next(
+                    (j for j in range(i + 1, len(argv)) if argv[j] in (";", "+", "\;")),
+                    len(argv),
+                )
                 yield argv[i + 1 : end]
 
 
 def _phrase_at_start(words: list[str], phrase: str) -> bool:
     parts = phrase.split()
-    return any(words[i : i + len(parts)] == parts for i in range(min(3, len(words) + 1)))
+    return any(
+        words[i : i + len(parts)] == parts for i in range(min(3, len(words) + 1))
+    )
 
 
 def _matches(rule: str, argv: list[str]) -> bool:
@@ -168,13 +173,16 @@ def rules(root: str | os.PathLike | None = None) -> dict[str, list[str]]:
     except FileNotFoundError:
         return {"allow": [], "deny": []}
     except OSError as e:
-        raise RiskError(f"{path} cannot be read ({e.strerror or e}); fix or remove it") from e
+        raise RiskError(
+            f"{path} cannot be read ({e.strerror or e}); fix or remove it"
+        ) from e
     try:
         found = json.loads(text)
     except ValueError as e:
         raise RiskError(f"{path} is not valid JSON ({e}); fix or remove it") from e
     if not isinstance(found, dict) or not all(
-        isinstance(found.get(k, []), list) and all(isinstance(r, str) and r.split() for r in found.get(k, []))
+        isinstance(found.get(k, []), list)
+        and all(isinstance(r, str) and r.split() for r in found.get(k, []))
         for k in ("allow", "deny")
     ):
         raise RiskError(
@@ -196,7 +204,9 @@ def _builtin(argv: list[str]) -> list[str]:
             if not phrases or hit:
                 found.append(f"{reason} ({program}{' ' + hit if hit else ''})")
                 break
-    if program in ("rsync", "scp", "sftp") and any(_HOST_PATH.match(a) for a in argv[1:]):
+    if program in ("rsync", "scp", "sftp") and any(
+        _HOST_PATH.match(a) for a in argv[1:]
+    ):
         found.append(f"copies to or from another machine ({program})")
     if program in SHELLS and any(
         _SHORT_C.match(a) or not a.startswith("-") for a in argv[1:]
@@ -207,19 +217,30 @@ def _builtin(argv: list[str]) -> list[str]:
         found.append(f"runs inline code ({program} {inline})")
     if program in ("curl", "wget") and any(_WRITING_CURL.match(a) for a in argv[1:]):
         found.append(f"sends data ({program})")
-    if program in ("http", "https", "xh") and any(w.upper() in ("POST", "PUT", "PATCH", "DELETE") for w in words):
+    if program in ("http", "https", "xh") and any(
+        w.upper() in ("POST", "PUT", "PATCH", "DELETE") for w in words
+    ):
         found.append(f"sends data ({program})")
     if program == "find" and "-delete" in argv:
         found.append("deletes what it finds (find -delete)")
-    if program == "gh" and "api" in words and any(
-        re.match(r"^(-X|--method|-f|-F|--field|--raw-field|--input)", a) for a in argv[1:]
+    if (
+        program == "gh"
+        and "api" in words
+        and any(
+            re.match(r"^(-X|--method|-f|-F|--field|--raw-field|--input)", a)
+            for a in argv[1:]
+        )
     ):
         found.append("sends data (gh api)")
     if "-m" in argv[1:] and program.startswith("python"):
         module = argv[argv.index("-m") + 1 : argv.index("-m") + 2]
         if module and module[0] in ("twine",):
             found.append(f"publishes or sends (python -m {module[0]})")
-        if module and module[0] == "whenthen" and "call" in argv[argv.index("-m") + 2 : argv.index("-m") + 4]:
+        if (
+            module
+            and module[0] == "whenthen"
+            and "call" in argv[argv.index("-m") + 2 : argv.index("-m") + 4]
+        ):
             found.append("runs a Python function (--call), which can do anything")
     return found
 
