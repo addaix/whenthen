@@ -41,7 +41,7 @@ def _flaky_job(name, tmp_path, root, clock, **more):
     tools.add(
         name,
         command=f"{sys.executable} -c \"import os, sys; print('ran'); sys.exit(0 if os.path.exists({str(flag)!r}) else 3)\"",
-        every="1h", root=root, clock=clock, **more,
+        every="1h", root=root, clock=clock, confirmed_by="test", **more,
     )  # fmt: skip
     return flag
 
@@ -317,7 +317,7 @@ def test_a_job_that_runs_once_is_reported_at_its_first_failure(
 ):
     command, seen = _recorder(tmp_path)
     tools.on_failure(command=command, root=root)
-    tools.add("once", command=f"{sys.executable} -c 'raise SystemExit(4)'", in_="1h", root=root, clock=clock)  # fmt: skip
+    tools.add("once", command=f"{sys.executable} -c 'raise SystemExit(4)'", in_="1h", confirmed_by="test", root=root, clock=clock)  # fmt: skip
     tools.fire("once", root=root)
     assert tools.tick(root=root)["reports"] == ["once"]
     with pytest.raises(core.JobError, match="at most 20"):
@@ -390,7 +390,7 @@ def test_a_late_report_gives_the_whole_streak_and_skips_finished_one_offs(
     _flaky_job("long-bad", tmp_path, root, clock)
     for n in range(7):
         tools.fire("long-bad", root=root)
-    tools.add("ran-once", command=f"{sys.executable} -c 'raise SystemExit(4)'", in_="1h", root=root, clock=clock)  # fmt: skip
+    tools.add("ran-once", command=f"{sys.executable} -c 'raise SystemExit(4)'", in_="1h", confirmed_by="test", root=root, clock=clock)  # fmt: skip
     late = core.utcnow() + timedelta(hours=2)
     assert len(core.tick(root=root, now=late, spawn=spawn_inline)["fired"]) >= 1
     job = core.jobs_store(root)["ran-once"]

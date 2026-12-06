@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
-from . import alerts, core, triggers
+from . import alerts, core, risk, triggers
 from . import vocabulary as _intents
 from ._bundled import claude_homes, install_bundled
 from . import clocks
@@ -310,12 +310,14 @@ def add(
     owner_repo: str | None = None,
     subscription_only: str | None = None,
     machine: str | None = None,
+    confirmed_by: str | None = None,
     source: str | None = None,
     quote: str | None = None,
     replace: bool = False,
     dry_run: bool = False,
     root: str | None = None,
     clock: Any = None,
+    reviewer: Any = None,
 ) -> dict:
     """Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -345,7 +347,11 @@ def add(
     that opens an issue uses. ``subscription_only`` refuses to start the job while an
     API-key route is reachable (on by default when the program is ``claude``; pass
     false to turn it off). ``machine`` is the machine whose tick runs the job (default:
-    this one; ``*``: whichever machine ticks). ``source`` and ``quote`` record who asked, and in which
+    this one; ``*``: whichever machine ticks). A command that deletes, publishes, sends,
+    spends or runs elsewhere, a stored script and an agent run are *marked*
+    (:mod:`whenthen.risk`): ``add`` refuses them unless ``confirmed_by`` names who saw
+    the exact command and agreed, and ``dry_run`` reports the mark (``review``) so that
+    the agent knows to ask first. Unmarked does not mean safe. ``reviewer`` (Python only) adds reasons to the floor. ``source`` and ``quote`` record who asked, and in which
     words.
     """
     now = _now()
@@ -373,6 +379,15 @@ def add(
         nth=nth, every_weeks=every_weeks, every_days=every_days,
         except_days=except_days, anchor=anchor,
     )  # fmt: skip
+    confirmed_by = (confirmed_by or "").strip() or None
+    reasons = risk.review(task, root=root, reviewer=reviewer)
+    if reasons and not confirmed_by and not dry_run:
+        raise core.JobError(
+            "this job needs a person's yes before it is scheduled: "
+            + "; ".join(reasons)
+            + ". Show them the exact command (`whenthen add ... --dry-run`), and when they agree, "
+            "add it again with --confirmed-by <who>"
+        )
     job = core.make_job(
         name,
         trigger=trigger,
@@ -387,6 +402,8 @@ def add(
         owner_repo=owner_repo,
         subscription_only=_truth(subscription_only, what="subscription_only"),
         machine=machine,
+        confirmed_by=confirmed_by,
+        review=reasons,
         source=source,
         quote=quote,
         intent=intent,
@@ -399,7 +416,15 @@ def add(
         "next": [w.isoformat(timespec="seconds") for w in upcoming],
         "job": job,
         "warnings": _shell_warnings(shlex.split(command)) if command else [],
+        "review": {
+            "marked": bool(reasons),
+            "reasons": reasons,
+            "confirmed_by": confirmed_by,
+            "needs": "--confirmed-by <who>" if reasons and not confirmed_by else None,
+        },
     }
+    if reasons and confirmed_by:
+        result["echo"] += f" Marked ({'; '.join(reasons)}); confirmed by {confirmed_by}, as stated by the caller."
     if dry_run:
         return result
     core.put_job(job, replace=replace, root=root)

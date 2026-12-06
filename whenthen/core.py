@@ -279,6 +279,8 @@ def make_job(
     owner_repo: str | None = None,
     subscription_only: bool | None = None,
     machine: str | None = None,
+    confirmed_by: str | None = None,
+    review: list[str] | None = None,
     source: str | None = None,
     quote: str | None = None,
     intent: str | None = None,
@@ -298,8 +300,9 @@ def make_job(
     (:mod:`whenthen.guards`); ``None`` turns it on when the program is ``claude``.
     ``machine`` is the machine whose tick runs the job (default: this one; ``*`` for
     whichever machine ticks, which is what a root that only one machine uses needs
-    when its host name may change). ``source`` and ``quote`` record who asked and in
-    which words.
+    when its host name may change). ``confirmed_by`` is who saw the command and said yes,
+    and ``review`` the reasons it was marked (:mod:`whenthen.risk`). ``source`` and
+    ``quote`` record who asked and in which words.
     """
     now = now or utcnow()
     check_name(name, what="job name")
@@ -348,6 +351,8 @@ def make_job(
         "paused": False,
         "created_at": iso(now),
         "machine": machine or socket.gethostname(),
+        "confirmed_by": confirmed_by,
+        "review": review or [],
         "source": source,
         "quote": quote,
         "intent": intent,

@@ -668,6 +668,7 @@ def test_a_delay_spreads_the_runs_the_clock_starts(
         command=f"{sys.executable} -c \"print('late on purpose')\"",
         every="1m",
         delay="20s",
+        confirmed_by="test",
         root=root,
         clock=clock,
     )
