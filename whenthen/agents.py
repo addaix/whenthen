@@ -1,0 +1,152 @@
+"""Agent tasks: a headless agent run described by what matters, not by a hand-built command line.
+
+``whenthen add --agent "<prompt>"`` builds the command for one agent program (a *runner*,
+one entry in :data:`RUNNERS`; the first is ``claude -p``) with defaults that are safe
+unattended: a permission mode that denies instead of asking, an explicit read-only tool
+allowlist, a spend cap and a time limit. The task is stored as the ordinary command it
+builds (so the tick, the guards and the risk floor see what will run), marked with
+``task["agent"]`` so that a finished run's result is read into its run record.
+
+What a measured run does (Claude Code 2.1.x, one trivial prompt, 6 Dec 2026):
+
+- ``--output-format json`` prints one JSON object on standard output with ``type:
+  "result"``, ``is_error``, ``subtype``, ``terminal_reason``, ``num_turns``,
+  ``total_cost_usd`` and, when it finished, ``result`` (the final message).
+- At the spend cap the run ends with ``is_error: true``, ``subtype:
+  "error_max_budget_usd"`` and exit status 1. The cap is checked after a turn, so a run
+  can spend more than it (0.27 USD against a cap of 0.01): it is a brake, not a limit.
+- A trivial prompt cost about 0.3 to 0.4 USD at list price, mostly the start-up context
+  (on a subscription this is allowance, not a bill).
+
+Which credential pays is not a field of the task: the ``subscription_only`` guard
+(:mod:`whenthen.guards`) is on for every agent job and refuses to start while an API key
+could be used.
+
+>>> argv = claude_argv('summarise the inbox', tools=['Read'], budget_usd=0.5, program='claude')
+>>> argv[:4], argv[argv.index('--allowedTools') + 1]
+(['claude', '-p', 'summarise the inbox', '--output-format'], 'Read')
+>>> read_result('noise\\n{"type": "result", "is_error": false, "result": "done", "total_cost_usd": 0.1, "num_turns": 2}')['message']
+'done'
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from .errors import WhenthenError
+
+#: Tools an agent job may use unless the job names others: read-only ones.
+DFLT_TOOLS = ("Read", "Grep", "Glob")
+
+#: The spend cap of a job that names none, in dollars at list price.
+DFLT_BUDGET_USD = 2.0
+
+#: The time limit of an agent job that names none, in seconds.
+DFLT_TIMEOUT_S = 1800
+
+#: The longest final message kept in a run record, in characters.
+MAX_MESSAGE_CHARS = 4000
+
+#: ``--permission-mode`` values under which a tool that is not allowed is denied, not asked about.
+UNATTENDED_MODES = ("dontAsk",)
+
+
+class AgentError(WhenthenError, ValueError):
+    """An agent task cannot be built."""
+
+
+def claude_argv(
+    prompt: str,
+    *,
+    tools: Sequence[str] = DFLT_TOOLS,
+    budget_usd: float = DFLT_BUDGET_USD,
+    model: str | None = None,
+    program: str | None = None,
+) -> list[str]:
+    """The ``claude -p`` command for ``prompt``: JSON output, deny-by-default, an allowlist and a cap."""
+    program = program or shutil.which("claude")
+    if not program:
+        raise AgentError(
+            "`claude` was not found on the PATH; install Claude Code, or pass its full path as the program"
+        )
+    argv = [
+        program, "-p", prompt, "--output-format", "json",
+        "--permission-mode", UNATTENDED_MODES[0],
+        "--allowedTools", ",".join(tools),
+        "--max-budget-usd", f"{budget_usd:g}",
+    ]  # fmt: skip
+    if model:
+        argv += ["--model", model]
+    return argv
+
+
+def read_result(text: str) -> dict | None:
+    """The result object a run printed: its message (cut), cost, turns, and how it ended."""
+    for line in reversed(text.strip().splitlines()):
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            found = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(found, dict) and found.get("type") == "result":
+            message = found.get("result")
+            return {
+                "message": message[:MAX_MESSAGE_CHARS] if isinstance(message, str) else None,
+                "is_error": bool(found.get("is_error")),
+                "subtype": found.get("subtype"),
+                "terminal_reason": found.get("terminal_reason"),
+                "turns": found.get("num_turns"),
+                "cost_usd": found.get("total_cost_usd"),
+                "errors": found.get("errors") or [],
+            }
+    return None
+
+
+@dataclass(frozen=True)
+class Runner:
+    """One agent program: how its command is built, and how its output is read."""
+
+    argv: Callable[..., list[str]]
+    result: Callable[[str], dict | None]
+
+
+#: The agent programs a task can name, by the name stored in ``task["agent"]["runner"]``.
+RUNNERS: dict[str, Runner] = {"claude": Runner(claude_argv, read_result)}
+
+
+def build(
+    prompt: str,
+    *,
+    runner: str = "claude",
+    tools: Sequence[str] | None = None,
+    budget_usd: float | None = None,
+    model: str | None = None,
+) -> tuple[list[str], dict[str, Any]]:
+    """``(argv, marker)``: the command for a prompt, and what to put under ``task["agent"]``."""
+    if runner not in RUNNERS:
+        raise AgentError(f"no agent runner named {runner!r}; there is: {', '.join(RUNNERS)}")
+    if not prompt.strip():
+        raise AgentError("the agent's prompt is empty")
+    if budget_usd is not None and budget_usd <= 0:
+        raise AgentError("the spend cap is a positive number of dollars")
+    argv = RUNNERS[runner].argv(
+        prompt,
+        tools=tuple(tools) if tools else DFLT_TOOLS,
+        budget_usd=budget_usd or DFLT_BUDGET_USD,
+        model=model,
+    )
+    return argv, {"runner": runner}
+
+
+def read_run(task: Mapping, log_text: str) -> dict | None:
+    """The result of a finished agent run, read from its log; ``None`` for a task that is not an agent's."""
+    marker = task.get("agent")
+    if not marker or marker.get("runner") not in RUNNERS:
+        return None
+    return RUNNERS[marker["runner"]].result(log_text)

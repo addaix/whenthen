@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
-from . import alerts, core, risk, triggers
+from . import agents, alerts, core, risk, triggers
 from . import ping as _ping
 from . import vocabulary as _intents
 from ._bundled import claude_homes, install_bundled
@@ -323,6 +323,11 @@ def add(
     on_failure_streak: int | None = None,
     owner_repo: str | None = None,
     subscription_only: str | None = None,
+    agent: str | None = None,
+    agent_from: str | None = None,
+    agent_tools: str | None = None,
+    agent_budget: float | None = None,
+    agent_model: str | None = None,
     machine: str | None = None,
     retry: int | None = None,
     retry_after: str | None = None,
@@ -338,7 +343,11 @@ def add(
 ) -> dict:
     """Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
-    What (exactly one): ``command`` (one program with its arguments, no shell syntax),
+    What (exactly one): ``agent`` (a prompt for a headless agent run, or ``agent_from``,
+    a file holding it, with ``agent_tools`` (default read-only: Read, Grep, Glob),
+    ``agent_budget`` in dollars and ``agent_model``; the run is deny-by-default, capped
+    in spend and time, on the subscription only, and its final message and cost go in
+    the run record), ``command`` (one program with its arguments, no shell syntax),
     ``intent`` (a vocabulary key, with ``param`` NAME=value), ``script`` (a stored
     script's name, then its arguments), or ``call`` (a Python function as
     ``package.module:function``, with ``param`` as keyword arguments).
@@ -376,17 +385,39 @@ def add(
     """
     now = _now()
     params = _pairs(param, what="--param")
-    argv, intent_cwd, script_hash = _task_argv(
-        command=command,
-        intent=intent,
-        script=script,
-        call=call,
-        params=params,
-        root=root,
-    )
+    prompt = _text_from(None, agent_from, what="the prompt") if agent_from else agent
+    marker = None
+    if prompt:
+        if any((command, intent, script, call)):
+            raise core.JobError(
+                "say what to run with exactly one of: --command, --intent, --script, --call, --agent"
+            )
+        argv, marker = agents.build(
+            prompt,
+            tools=[t.strip() for t in agent_tools.split(",") if t.strip()]
+            if agent_tools
+            else None,
+            budget_usd=agent_budget,
+            model=agent_model,
+        )
+        intent_cwd = script_hash = None
+        timeout = timeout or f"{agents.DFLT_TIMEOUT_S}s"
+    else:
+        if any((agent_tools, agent_budget, agent_model)):
+            raise core.JobError("--agent-tools, --agent-budget and --agent-model go with --agent")
+        argv, intent_cwd, script_hash = _task_argv(
+            command=command,
+            intent=intent,
+            script=script,
+            call=call,
+            params=params,
+            root=root,
+        )
     task = core.command_task(
         argv, cwd=cwd or intent_cwd, env=_pairs(env, what="--env"), env_file=env_file
     )
+    if marker:
+        task["agent"] = marker
     if (
         script_hash
     ):  # the job runs this script and no other: fire() refuses a changed one

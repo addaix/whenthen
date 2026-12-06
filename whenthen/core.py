@@ -47,7 +47,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from . import guards, triggers
+from . import agents, guards, triggers
 from .errors import WhenthenError
 from .store import (
     JsonFiles,
@@ -97,6 +97,9 @@ ANY_MACHINE = "*"
 
 #: Run statuses that mean the task did not do its work.
 FAILED_STATUSES = ("failed", "timeout", "error", "interrupted")
+
+#: How much of the end of a run's log is read for an agent's result.
+AGENT_LOG_BYTES = 1_000_000
 
 #: Seconds between a failed attempt and its retry when the job gives no ``retry_after``.
 DFLT_RETRY_AFTER_S = 60
@@ -822,6 +825,17 @@ def tail(path: Path, *, limit: int = 4096) -> str:
     return lines[-1].strip()[:300] if lines else ""
 
 
+def _log_end(path: Path, limit: int) -> str:
+    """The last ``limit`` bytes of a log, as text (empty when it cannot be read)."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - limit))
+            return f.read().decode("utf-8", "replace")
+    except OSError:
+        return ""
+
+
 class _Stopped(BaseException):
     """whenthen itself was told to stop (SIGTERM) while a task ran."""
 
@@ -1127,6 +1141,13 @@ def fire(
                 if len(tried) > 1 or job["policy"].get("retry")
                 else {}
             )
+            if outcome := agents.read_run(
+                job["task"], _log_end(log_path, AGENT_LOG_BYTES)
+            ):
+                more["result"] = outcome
+                if outcome["is_error"] and status == "ok":
+                    status = "failed"
+                    detail = f"the agent reported an error ({outcome['subtype']})"
             wait, why = _retry_after(job["policy"], status, code, attempt)
             if why:
                 detail = f"{detail}; {why}" if detail else why
