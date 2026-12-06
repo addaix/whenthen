@@ -1227,6 +1227,8 @@ def fire(
                     "skipped_overlap", detail="the previous run is still going"
                 )
             clock = time.monotonic()
+            if job["task"].get("refused"):
+                return finish("error", exit_code=None, detail=job["task"]["refused"])
             changed = _script_changed(job["task"])
             if changed:
                 return finish("error", exit_code=None, detail=changed)

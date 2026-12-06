@@ -216,6 +216,8 @@ def current(task: Mapping) -> Mapping:
 
     The prompt, tools, spend cap and model are read back from the command stored when the job
     was added, so a fix to the defaults reaches jobs added before it. The program's path is kept.
+    A command that cannot be rebuilt (tools refused today) comes back with ``refused``, the
+    reason :func:`whenthen.core.fire` records instead of running it.
     """
     marker = task.get("agent")
     argv = list(task.get("argv") or [])
@@ -233,6 +235,10 @@ def current(task: Mapping) -> Mapping:
             model=after("--model"),
             program=argv[0],
         )
-    except (ValueError, AgentError):
-        return task  # a stored command that cannot be rebuilt runs as stored, and `status` shows it
+    except (ValueError, AgentError) as e:
+        # fail closed: the stored command lacks today's restrictions, so it does not run
+        return {**task, "refused": (
+            f"the agent job's command could not be rebuilt with today's safe flags ({e}), "
+            "so it was not run: add the job again with tools that are allowed"
+        )}  # fmt: skip
     return {**task, "argv": rebuilt}
