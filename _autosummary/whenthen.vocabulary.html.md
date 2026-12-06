@@ -75,7 +75,7 @@ Bases: [`WhenthenError`](whenthen.errors.html.md#whenthen.errors.WhenthenError),
 
 An intent could not be read, stored or expanded.
 
-### whenthen.vocabulary.PARAM_TYPES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]* *= {'bool': <function \_bool>, 'float': <class 'float'>, 'int': <class 'int'>, 'str': <class 'str'>}*
+### whenthen.vocabulary.PARAM_TYPES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]* *= {'bool': <function \_bool>, 'float': <function \_float>, 'int': <class 'int'>, 'str': <class 'str'>}*
 
 The types a parameter may declare, each the function that reads its text.
 

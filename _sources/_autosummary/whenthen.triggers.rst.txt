@@ -30,6 +30,7 @@ whenthen.triggers
       key_of
       kind_of
       local_zone_name
+      min_gap_seconds
       next_fire
       parse_cron
       parse_duration

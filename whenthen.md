@@ -1,4 +1,4 @@
-> built 2026-12-06 17:01 UTC from 5f2863f (main) · whenthen 0.0.32. Details: build_info.json
+> built 2026-12-06 17:07 UTC from 2e18e4c (main) · whenthen 0.0.33. Details: build_info.json
 
 # index.html.md
 
@@ -82,7 +82,7 @@ Per-job failure command: `add --on-failure-command "{python} -m mytool.alert"` s
 
 Per-job ping: `--ping-url https://hc-ping.com/<id>` requests that URL after each run of that job that succeeds (a failed run sends nothing, and that silence is what the outside monitor notices). The URL is a credential: `show` and the echo line print only `https://host/…`.
 
-Catch-up: when a machine sleeps through several occurrences a job runs the latest once. `--catch-up all` runs each missed one instead, oldest first, one per tick; `--grace` still drops the ones that are too late.
+Catch-up: when a machine sleeps through several occurrences a job runs the latest once. `--catch-up all` runs each missed one instead, oldest first, one per tick; `--grace` still drops the ones that are too late, all at once. A missed occurrence waits for the run in progress (it is not recorded as skipped), and because one is started per tick (and a job whose runs outlast its gap falls further behind, so give it a `--grace`), `--catch-up all` is refused for a job that runs more often than every 2 minutes.
 
 Jitter: `--jitter 5m` adds a wait between 0 and 5 minutes to each tick-started run, fixed for the machine, job and occurrence, so many jobs or machines do not start together.
 
@@ -1108,6 +1108,7 @@ that embeds the tick; default a detached process).
 | [`DFLT_KEEP_RUNS`](_autosummary/whenthen.core.html.md#whenthen.core.DFLT_KEEP_RUNS)      | Run records (and their logs) kept per job; older ones are dropped after each run.                                                                             |
 | [`KEEP_TRIED_RUNS`](_autosummary/whenthen.core.html.md#whenthen.core.KEEP_TRIED_RUNS)     | Beyond those, this many older failed runs of a streak that is still going are kept too, so that a job whose runs are mostly skipped still shows its failures. |
 | [`MAX_DELAY_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_DELAY_SECONDS)   | The longest a job's start may be delayed after the tick finds it due.                                                                                         |
+| [`MIN_CATCH_UP_GAP_S`](_autosummary/whenthen.core.html.md#whenthen.core.MIN_CATCH_UP_GAP_S)  | `catch_up=all` starts one occurrence per tick (a minute), so gaps must be at least two ticks.                                                                 |
 | [`REPLACE_WAIT_S`](_autosummary/whenthen.core.html.md#whenthen.core.REPLACE_WAIT_S)      | Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).                                                                |
 | [`ANY_MACHINE`](_autosummary/whenthen.core.html.md#whenthen.core.ANY_MACHINE)         | the tick never skips it.                                                                                                                                      |
 | [`FAILED_STATUSES`](_autosummary/whenthen.core.html.md#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                                                                                          |
@@ -1218,6 +1219,10 @@ A claimed occurrence whose run never started is started again at most this many 
 ### whenthen.core.MAX_RETRIES *= 10*
 
 The most retries a job can ask for.
+
+### whenthen.core.MIN_CATCH_UP_GAP_S *= 120.0*
+
+`catch_up=all` starts one occurrence per tick (a minute), so gaps must be at least two ticks.
 
 ### whenthen.core.REPLACE_WAIT_S *= 20.0*
 
@@ -2941,6 +2946,7 @@ can be read back to a person in plain words and checked.
 | [`key_of`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.key_of)(when)                                         | The occurrence key of a scheduled instant: UTC, to the second, safe in a file name.                                            |
 | [`kind_of`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.kind_of)(trigger)                                     | The [`Kind`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.Kind) that evaluates `trigger`; an unknown kind is an error that names it. |
 | [`local_zone_name`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.local_zone_name)()                                    | This machine's IANA zone name (`Europe/Paris`), or `None` if it cannot be told.                                                |
+| [`min_gap_seconds`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.min_gap_seconds)(trigger, \*, after[, look])          | The shortest time between two runs of the trigger, from its next `look` occurrences (`None`: fewer than two).                  |
 | [`next_fire`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.next_fire)(trigger, after)                            | The first instant strictly after `after` at which `trigger` fires, if any.                                                     |
 | [`parse_cron`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.parse_cron)(expression, \*[, tz])                     | A five-field cron expression as a calendar trigger (or an `every` hint refused).                                               |
 | [`parse_duration`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.parse_duration)(text)                                 | A duration such as `90s`, `20m`, `3h`, `2d`, `1w` or `1h30m`.                                                                  |
@@ -3192,6 +3198,19 @@ rule (started by cron, with another environment) reads the clock the same way.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+### whenthen.triggers.min_gap_seconds(trigger, , after, look=60)
+
+The shortest time between two runs of the trigger, from its next `look` occurrences (`None`: fewer than two).
+
+```pycon
+>>> t = {'kind': 'every', 'seconds': 3600, 'anchor': '2026-12-02T10:00:00+00:00'}
+>>> min_gap_seconds(t, after=datetime(2026, 12, 2, 10, 30, tzinfo=timezone.utc))
+3600.0
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### whenthen.triggers.next_fire(trigger, after)
 
 The first instant strictly after `after` at which `trigger` fires, if any.
@@ -3361,7 +3380,7 @@ Bases: [`WhenthenError`](_autosummary/whenthen.errors.html.md#whenthen.errors.Wh
 
 An intent could not be read, stored or expanded.
 
-### whenthen.vocabulary.PARAM_TYPES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]* *= {'bool': <function \_bool>, 'float': <class 'float'>, 'int': <class 'int'>, 'str': <class 'str'>}*
+### whenthen.vocabulary.PARAM_TYPES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[str](https://docs.python.org/3/builtins/stdtypes.html#str)], [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]* *= {'bool': <function \_bool>, 'float': <function \_float>, 'int': <class 'int'>, 'str': <class 'str'>}*
 
 The types a parameter may declare, each the function that reads its text.
 
@@ -3431,7 +3450,7 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 17:01 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/5f2863ff3389c89d6172dc6a634da4212f723666"><code>5f2863f</code></a> on branch <code>main</code>, for **whenthen 0.0.32** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 17:07 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/2e18e4cdd47173e7a0aee6385dee2bffd8e030f6"><code>2e18e4c</code></a> on branch <code>main</code>, for **whenthen 0.0.33** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3440,7 +3459,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/5f2863ff3389c89d6172dc6a634da4212f723666"><code>5f2863ff3389c89d6172dc6a634da4212f723666</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/2e18e4cdd47173e7a0aee6385dee2bffd8e030f6"><code>2e18e4cdd47173e7a0aee6385dee2bffd8e030f6</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3451,9 +3470,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47676436865">47676436865</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47677017575">47677017575</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>5f2863ff3389c89d6172dc6a634da4212f723666</code> (in the history of the built commit) |
+| Event commit | <code>8ad65402ba0a90fb316906f7886a6a1b8cc3ed71</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3478,13 +3497,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.32/">0.0.32</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.33/">0.0.33</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 5f2863ff3389c89d6172dc6a634da4212f723666
+git checkout 2e18e4cdd47173e7a0aee6385dee2bffd8e030f6
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

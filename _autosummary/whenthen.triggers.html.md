@@ -49,6 +49,7 @@ can be read back to a person in plain words and checked.
 | [`key_of`](#whenthen.triggers.key_of)(when)                                         | The occurrence key of a scheduled instant: UTC, to the second, safe in a file name.                                            |
 | [`kind_of`](#whenthen.triggers.kind_of)(trigger)                                     | The [`Kind`](#whenthen.triggers.Kind) that evaluates `trigger`; an unknown kind is an error that names it. |
 | [`local_zone_name`](#whenthen.triggers.local_zone_name)()                                    | This machine's IANA zone name (`Europe/Paris`), or `None` if it cannot be told.                                                |
+| [`min_gap_seconds`](#whenthen.triggers.min_gap_seconds)(trigger, \*, after[, look])          | The shortest time between two runs of the trigger, from its next `look` occurrences (`None`: fewer than two).                  |
 | [`next_fire`](#whenthen.triggers.next_fire)(trigger, after)                            | The first instant strictly after `after` at which `trigger` fires, if any.                                                     |
 | [`parse_cron`](#whenthen.triggers.parse_cron)(expression, \*[, tz])                     | A five-field cron expression as a calendar trigger (or an `every` hint refused).                                               |
 | [`parse_duration`](#whenthen.triggers.parse_duration)(text)                                 | A duration such as `90s`, `20m`, `3h`, `2d`, `1w` or `1h30m`.                                                                  |
@@ -299,6 +300,19 @@ rule (started by cron, with another environment) reads the clock the same way.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.triggers.min_gap_seconds(trigger, , after, look=60)
+
+The shortest time between two runs of the trigger, from its next `look` occurrences (`None`: fewer than two).
+
+```pycon
+>>> t = {'kind': 'every', 'seconds': 3600, 'anchor': '2026-12-02T10:00:00+00:00'}
+>>> min_gap_seconds(t, after=datetime(2026, 12, 2, 10, 30, tzinfo=timezone.utc))
+3600.0
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.triggers.next_fire(trigger, after)
 

@@ -37,6 +37,7 @@ that embeds the tick; default a detached process).
 | [`DFLT_KEEP_RUNS`](#whenthen.core.DFLT_KEEP_RUNS)      | Run records (and their logs) kept per job; older ones are dropped after each run.                                                                             |
 | [`KEEP_TRIED_RUNS`](#whenthen.core.KEEP_TRIED_RUNS)     | Beyond those, this many older failed runs of a streak that is still going are kept too, so that a job whose runs are mostly skipped still shows its failures. |
 | [`MAX_DELAY_SECONDS`](#whenthen.core.MAX_DELAY_SECONDS)   | The longest a job's start may be delayed after the tick finds it due.                                                                                         |
+| [`MIN_CATCH_UP_GAP_S`](#whenthen.core.MIN_CATCH_UP_GAP_S)  | `catch_up=all` starts one occurrence per tick (a minute), so gaps must be at least two ticks.                                                                 |
 | [`REPLACE_WAIT_S`](#whenthen.core.REPLACE_WAIT_S)      | Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).                                                                |
 | [`ANY_MACHINE`](#whenthen.core.ANY_MACHINE)         | the tick never skips it.                                                                                                                                      |
 | [`FAILED_STATUSES`](#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                                                                                          |
@@ -147,6 +148,10 @@ A claimed occurrence whose run never started is started again at most this many 
 ### whenthen.core.MAX_RETRIES *= 10*
 
 The most retries a job can ask for.
+
+### whenthen.core.MIN_CATCH_UP_GAP_S *= 120.0*
+
+`catch_up=all` starts one occurrence per tick (a minute), so gaps must be at least two ticks.
 
 ### whenthen.core.REPLACE_WAIT_S *= 20.0*
 
