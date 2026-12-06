@@ -92,6 +92,9 @@ MAX_DELAY_SECONDS = 600
 
 OVERLAP_POLICIES = ("skip", "allow")
 
+#: A job's ``machine`` that means "whichever machine ticks": the tick never skips it.
+ANY_MACHINE = "*"
+
 #: Run statuses that mean the task did not do its work.
 FAILED_STATUSES = ("failed", "timeout", "error", "interrupted")
 
@@ -103,6 +106,25 @@ _OWNER_REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9_.-]+")
 
 class JobError(WhenthenError, ValueError):
     """A job could not be made, found or run as asked."""
+
+
+def _host_key(name: str) -> str:
+    """A host name as compared: its first label, in lower case (``Mac.local`` is ``mac``)."""
+    return name.partition(".")[0].casefold()
+
+
+def belongs_here(job: Mapping) -> bool:
+    """Whether the tick of this machine runs the job: it was added here, or is for any machine.
+
+    A data root shared between machines holds every machine's jobs; each machine's
+    tick runs only its own. A job record without a machine (an old one) runs anywhere.
+    """
+    machine = job.get("machine")
+    return (
+        not machine
+        or machine == ANY_MACHINE
+        or _host_key(machine) == _host_key(socket.gethostname())
+    )
 
 
 def utcnow() -> datetime:
@@ -256,6 +278,7 @@ def make_job(
     on_failure_streak: int | None = None,
     owner_repo: str | None = None,
     subscription_only: bool | None = None,
+    machine: str | None = None,
     source: str | None = None,
     quote: str | None = None,
     intent: str | None = None,
@@ -273,8 +296,10 @@ def make_job(
     job belongs to, for a report that goes to one (:mod:`whenthen.alerts`).
     ``subscription_only`` refuses to start an agent run while an API-key route exists
     (:mod:`whenthen.guards`); ``None`` turns it on when the program is ``claude``.
-    ``source``
-    and ``quote`` record who asked and in which words.
+    ``machine`` is the machine whose tick runs the job (default: this one; ``*`` for
+    whichever machine ticks, which is what a root that only one machine uses needs
+    when its host name may change). ``source`` and ``quote`` record who asked and in
+    which words.
     """
     now = now or utcnow()
     check_name(name, what="job name")
@@ -322,7 +347,7 @@ def make_job(
         },
         "paused": False,
         "created_at": iso(now),
-        "machine": socket.gethostname(),
+        "machine": machine or socket.gethostname(),
         "source": source,
         "quote": quote,
         "intent": intent,
@@ -556,6 +581,7 @@ def tick(
         "fired": [],
         "missed": [],
         "errors": [],
+        "elsewhere": [],
     }
     with file_lock(lock_path(root, "tick")) as mine:
         if not mine:
@@ -565,6 +591,9 @@ def tick(
             try:
                 job = jobs[name]
                 if job.get("paused"):
+                    continue
+                if not belongs_here(job):  # another machine's job in a shared root
+                    result["elsewhere"].append(name)
                     continue
                 before = state.get(name)
                 lost = unstarted(job, root=root, now=now)
@@ -644,7 +673,11 @@ def tick(
                 result["errors"].append(
                     {"job": name, "error": f"{type(e).__name__}: {e}"}
                 )
-        stamp = {"last_tick": iso(now), "errors": result["errors"]}
+        stamp = {
+            "last_tick": iso(now),
+            "errors": result["errors"],
+            "elsewhere": result["elsewhere"],
+        }
         write_atomic(heartbeat_path(root), json.dumps(stamp) + "\n")
         _trim(clock_log_path(root))
     return result
@@ -1082,4 +1115,5 @@ def clock_heartbeat(
         "age_s": round(age),
         "stale": age > STALE_CLOCK_SECONDS,
         "tick_errors": stamp.get("errors") or [],
+        "elsewhere": stamp.get("elsewhere") or [],
     }
