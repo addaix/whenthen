@@ -17,8 +17,10 @@ The request has a short timeout and never breaks a tick; its outcome is remember
 
 from __future__ import annotations
 
+from typing import Any
 import json
 import os
+from pathlib import Path
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -51,18 +53,18 @@ def check_url(url: str) -> str:
     return url.strip()
 
 
-def setting(root: str | os.PathLike | None = None) -> str | None:
+def setting(root: str | os.PathLike[str] | None = None) -> str | None:
     """The ping URL, or ``None`` when there is none."""
     section = alerts.read_settings(root).get("ping")
     url = section.get("url") if isinstance(section, dict) else None
     return url if isinstance(url, str) and url else None
 
 
-def last_path(root: str | os.PathLike | None = None):
+def last_path(root: str | os.PathLike[str] | None = None) -> Path:
     return data_dir(root) / "ping.json"
 
 
-def last(root: str | os.PathLike | None = None) -> dict:
+def last(root: str | os.PathLike[str] | None = None) -> dict[str, Any]:
     """The outcome of the latest ping: ``{"at", "ok", "error"}`` (empty when none was sent)."""
     try:
         found = json.loads(last_path(root).read_text(encoding="utf-8"))
@@ -79,7 +81,7 @@ def _open(url: str, timeout_s: float) -> None:
 
 def request(
     url: str, *, now: datetime | None = None, opener: Opener | None = None
-) -> dict:
+) -> dict[str, Any]:
     """Request ``url`` once; ``{"at", "ok", "error"}``, never raising (the error text hides the URL)."""
     at = core.iso(now or core.utcnow())
     try:
@@ -96,10 +98,10 @@ def request(
 
 def send(
     *,
-    root: str | os.PathLike | None = None,
+    root: str | os.PathLike[str] | None = None,
     now: datetime | None = None,
     opener: Opener | None = None,
-) -> dict | None:
+) -> dict[str, Any] | None:
     """Request the ping URL if one is set; remember and return the outcome (``None``: none is set)."""
     url = setting(root)
     if not url:

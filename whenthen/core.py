@@ -155,7 +155,7 @@ def this_machine() -> str:
     return _local_host_name() or socket.gethostname()
 
 
-def belongs_here(job: Mapping) -> bool:
+def belongs_here(job: Mapping[str, Any]) -> bool:
     """Whether the tick of this machine runs the job: it was added here, or is for any machine.
 
     A data root shared between machines holds every machine's jobs; each machine's
@@ -183,22 +183,22 @@ def iso(when: datetime) -> str:
 # ----------------------------------------------------------------------------- stores
 
 
-def jobs_store(root: str | os.PathLike | None = None) -> MutableMapping:
+def jobs_store(root: str | os.PathLike[str] | None = None) -> MutableMapping[str, Any]:
     """Job definitions by name."""
     return JsonFiles(data_dir(root) / "jobs")
 
 
-def state_store(root: str | os.PathLike | None = None) -> MutableMapping:
+def state_store(root: str | os.PathLike[str] | None = None) -> MutableMapping[str, Any]:
     """Per job, the last occurrence the tick handled."""
     return JsonFiles(data_dir(root) / "state")
 
 
-def runs_dir(name: str, root: str | os.PathLike | None = None) -> Path:
+def runs_dir(name: str, root: str | os.PathLike[str] | None = None) -> Path:
     """The folder of one job's run records and logs."""
     return data_dir(root) / "runs" / check_name(name, what="job name")
 
 
-def get_job(name: str, *, root: str | os.PathLike | None = None) -> Job:
+def get_job(name: str, *, root: str | os.PathLike[str] | None = None) -> Job:
     """The job called ``name``; an error naming the jobs that exist when there is none."""
     jobs = jobs_store(root)
     try:
@@ -246,7 +246,7 @@ def command_task(
     cwd: str | None = None,
     env: Mapping[str, str] | None = None,
     env_file: str | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """A command task: one program and its arguments, run without a shell.
 
     The program is pinned to its absolute path and the ``PATH`` of the caller is kept
@@ -277,7 +277,7 @@ def command_task(
     }
 
 
-def describe_task(task: Mapping) -> str:
+def describe_task(task: Mapping[str, Any]) -> str:
     """A task as one line a person can read (and, for a command, paste into a shell)."""
     return shlex.join(task["argv"])
 
@@ -296,7 +296,9 @@ def _read_env_file(path: str) -> dict[str, str]:
     return found
 
 
-def task_environment(task: Mapping, *, name: str, occurrence: str) -> dict[str, str]:
+def task_environment(
+    task: Mapping[str, Any], *, name: str, occurrence: str
+) -> dict[str, str]:
     """The environment a task runs with: a small base, the task's own, the file's, ours."""
     env = {key: os.environ[key] for key in BASE_ENV if key in os.environ}
     env.update(task.get("env") or {})
@@ -312,8 +314,8 @@ def task_environment(task: Mapping, *, name: str, occurrence: str) -> dict[str, 
 def make_job(
     name: str,
     *,
-    trigger: Mapping,
-    task: Mapping,
+    trigger: Mapping[str, Any],
+    task: Mapping[str, Any],
     overlap: str = "skip",
     timeout_s: float | None = None,
     misfire_grace_s: float | None = None,
@@ -321,7 +323,7 @@ def make_job(
     jitter_s: float | None = None,
     on_failure_streak: int | None = None,
     ping_url: str | None = None,
-    on_failure_task: Mapping | None = None,
+    on_failure_task: Mapping[str, Any] | None = None,
     owner_repo: str | None = None,
     subscription_only: bool | None = None,
     machine: str | None = None,
@@ -489,13 +491,13 @@ def refuse_inside_a_run(what: str) -> None:
         )
 
 
-def file_sha256(path: str | os.PathLike) -> str:
+def file_sha256(path: str | os.PathLike[str]) -> str:
     """The SHA-256 of a file's bytes, as hex."""
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def put_job(
-    job: Job, *, replace: bool = False, root: str | os.PathLike | None = None
+    job: Job, *, replace: bool = False, root: str | os.PathLike[str] | None = None
 ) -> Job:
     """Store ``job``. Refuses a name that exists unless ``replace``; refuses inside a run."""
     refuse_inside_a_run("add or change jobs")
@@ -515,7 +517,7 @@ def _forget_state(name: str, root) -> None:
         del state_store(root)[name]
 
 
-def remove_job(name: str, *, root: str | os.PathLike | None = None) -> Path:
+def remove_job(name: str, *, root: str | os.PathLike[str] | None = None) -> Path:
     """Take a job out of the schedule. Its definition is kept under ``removed/``."""
     refuse_inside_a_run("remove jobs")
     job = get_job(name, root=root)
@@ -530,7 +532,7 @@ def set_paused(
     name: str,
     paused: bool,
     *,
-    root: str | os.PathLike | None = None,
+    root: str | os.PathLike[str] | None = None,
     now: datetime | None = None,
 ) -> Job:
     """Pause or resume a job. Resuming does not replay what was missed while paused."""
@@ -551,12 +553,15 @@ def set_paused(
     return job
 
 
-def _since(job: Mapping) -> datetime:
+def _since(job: Mapping[str, Any]) -> datetime:
     return triggers.instant(job["created_at"])
 
 
 def next_run(
-    job: Mapping, *, root: str | os.PathLike | None = None, now: datetime | None = None
+    job: Mapping[str, Any],
+    *,
+    root: str | os.PathLike[str] | None = None,
+    now: datetime | None = None,
 ) -> datetime | None:
     """The first occurrence not yet handled (``None`` if paused, finished, or not forecastable).
 
@@ -576,7 +581,7 @@ def next_run(
 
 
 def within_end(
-    job: Mapping, instants: Sequence[datetime], *, fired: int = 0
+    job: Mapping[str, Any], instants: Sequence[datetime], *, fired: int = 0
 ) -> list[datetime]:
     """The instants that fall inside the job's own end conditions (``until``, and ``count`` less ``fired``)."""
     policy = job.get("policy") or {}
@@ -588,7 +593,9 @@ def within_end(
     return found
 
 
-def _ended(job: Mapping, state: Mapping, *, when: datetime | None = None) -> bool:
+def _ended(
+    job: Mapping[str, Any], state: Mapping[str, Any], *, when: datetime | None = None
+) -> bool:
     """Whether the job's own end condition holds: ``count`` runs have been started, or ``when`` is past ``until``."""
     policy = job.get("policy") or {}
     if policy.get("count") and state.get("fired", 0) >= policy["count"]:
@@ -599,7 +606,10 @@ def _ended(job: Mapping, state: Mapping, *, when: datetime | None = None) -> boo
 
 
 def job_state(
-    job: Mapping, *, root: str | os.PathLike | None = None, now: datetime | None = None
+    job: Mapping[str, Any],
+    *,
+    root: str | os.PathLike[str] | None = None,
+    now: datetime | None = None,
 ) -> str:
     """``paused``, ``done`` (it will never fire again), ``waiting`` (for an event) or ``active``."""
     if job.get("paused"):
@@ -616,8 +626,11 @@ def job_state(
 
 
 def unstarted(
-    job: Mapping, *, root: str | os.PathLike | None = None, now: datetime | None = None
-) -> dict | None:
+    job: Mapping[str, Any],
+    *,
+    root: str | os.PathLike[str] | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any] | None:
     """The occurrence the tick claimed for ``job`` that never got a run record, if any.
 
     The tick claims an occurrence, then starts its run in another process. If that
@@ -648,7 +661,7 @@ def _alive(pid: Any) -> bool:
     return True
 
 
-def _in_flight(record: Mapping, *, root) -> bool:
+def _in_flight(record: Mapping[str, Any], *, root) -> bool:
     """Whether a run record marked ``started`` is a run still going on this machine.
 
     A live pid is not proof: a record stays ``started`` when its run died without
@@ -694,15 +707,15 @@ def _mtime(path: Path) -> float:
         return 0.0
 
 
-def _state_of(states: Mapping, name: str) -> dict:
+def _state_of(states: Mapping[str, Any], name: str) -> dict[str, Any]:
     """A job's state, or an empty one when the file holds something else."""
     found = states.get(name)
     return dict(found) if isinstance(found, dict) else {}
 
 
 def running(
-    name: str, *, root: str | os.PathLike | None = None, not_pid: int | None = None
-) -> dict | None:
+    name: str, *, root: str | os.PathLike[str] | None = None, not_pid: int | None = None
+) -> dict[str, Any] | None:
     """The record of a run of ``name`` that is going on right now, if there is one (not ``not_pid``'s)."""
     folder = runs_dir(name, root)
     paths = (
@@ -725,7 +738,7 @@ def running(
 # --------------------------------------------------------------------------- the tick
 
 
-def _spawn_fire(occurrence: Mapping, *, root) -> None:
+def _spawn_fire(occurrence: Mapping[str, Any], *, root) -> None:
     """Start ``whenthen fire`` detached, so a long run never holds up the next tick.
 
     ``occurrence`` has ``job``, ``key``, ``scheduled_for`` (an ISO instant or ``None``)
@@ -742,7 +755,7 @@ def _spawn_fire(occurrence: Mapping, *, root) -> None:
     spawn_detached(argv, root=root)
 
 
-def spawn_detached(argv: list[str], *, root) -> None:
+def spawn_detached(argv: list[str], *, root: str | os.PathLike[str] | None) -> None:
     """Start ``argv`` in a session of its own, pointed at ``root``; what it cannot say goes to the clock log."""
     env = dict(os.environ)
     if root is not None:
@@ -758,10 +771,10 @@ def spawn_detached(argv: list[str], *, root) -> None:
 
 def tick(
     *,
-    root: str | os.PathLike | None = None,
+    root: str | os.PathLike[str] | None = None,
     now: datetime | None = None,
     spawn: Callable[..., None] | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Fire every job that is due at ``now``; return what was done.
 
     The tick asks each job's trigger one question (:func:`whenthen.triggers.due`) and
@@ -1002,14 +1015,16 @@ def _record_path(name: str, occurrence: str, root) -> Path:
     return runs_dir(name, root) / f"{record_stem(occurrence)}.json"
 
 
-def _write_record(name: str, occurrence: str, record: Mapping, *, root) -> None:
+def _write_record(
+    name: str, occurrence: str, record: Mapping[str, Any], *, root
+) -> None:
     write_atomic(
         _record_path(name, occurrence, root),
         json.dumps(record, indent=2, sort_keys=True) + "\n",
     )
 
 
-def _claim(name: str, occurrence: str, record: Mapping, *, root) -> bool:
+def _claim(name: str, occurrence: str, record: Mapping[str, Any], *, root) -> bool:
     """Create the run record, failing if it exists: the dedupe by occurrence key."""
     path = _record_path(name, occurrence, root)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -1087,7 +1102,10 @@ def _stoppable():
 
 
 def run_command(
-    task: Mapping, env: Mapping[str, str], log_path: Path, timeout_s: float | None
+    task: Mapping[str, Any],
+    env: Mapping[str, str],
+    log_path: Path,
+    timeout_s: float | None,
 ) -> tuple[str, int | None, str]:
     """Run the task; return ``(status, exit_code, detail)``. Output goes to the log."""
     cwd = task.get("cwd") or env.get("HOME")
@@ -1154,7 +1172,7 @@ def _stop(process: subprocess.Popen, *, patience_s: float = 5.0) -> None:
     process.wait()
 
 
-def _script_changed(task: Mapping) -> str | None:
+def _script_changed(task: Mapping[str, Any]) -> str | None:
     """Why the task's script may not run: it is not the script the job was added with."""
     expected = task.get("script_sha256")
     if not expected:
@@ -1172,7 +1190,7 @@ def _script_changed(task: Mapping) -> str | None:
     return None
 
 
-def _jitter(job: Mapping, key: str) -> float:
+def _jitter(job: Mapping[str, Any], key: str) -> float:
     """A wait in ``[0, jitter_s)`` that depends only on the job and the occurrence.
 
     Many machines (or jobs) given the same ``jitter_s`` start at different seconds, and
@@ -1187,7 +1205,7 @@ def _jitter(job: Mapping, key: str) -> float:
     return spread * int.from_bytes(digest[:8], "big") / 2**64
 
 
-def _read_record(path: Path) -> dict | None:
+def _read_record(path: Path) -> dict[str, Any] | None:
     try:
         found = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -1196,7 +1214,7 @@ def _read_record(path: Path) -> dict | None:
 
 
 def _retry_after(
-    policy: Mapping, status: str, code: int | None, attempt: int
+    policy: Mapping[str, Any], status: str, code: int | None, attempt: int
 ) -> tuple[float | None, str]:
     """Seconds to wait before the next attempt, or ``None`` when there is none, and why not."""
     if (
@@ -1212,13 +1230,13 @@ def _retry_after(
     return policy.get("retry_after_s") or DFLT_RETRY_AFTER_S, ""
 
 
-def _retry_ended(name: str, pending: Mapping, *, root) -> bool:
+def _retry_ended(name: str, pending: Mapping[str, Any], *, root) -> bool:
     """Whether a pending retry can no longer run: its record no longer says ``retrying`` and no run of it is going on."""
     record = _read_record(_record_path(name, pending["key"], root)) or {}
     return record.get("status") != "retrying" and not _in_flight(record, root=root)
 
 
-def _set_retry(name: str, pending: Mapping | None, *, root) -> None:
+def _set_retry(name: str, pending: Mapping[str, Any] | None, *, root) -> None:
     """Remember (or forget) the retry the tick must start for ``name``."""
     states = state_store(root)
     current = _state_of(states, name)
@@ -1251,7 +1269,7 @@ def _supersede_retries(name: str, *, but: str, root) -> None:
             }, root=root)  # fmt: skip
 
 
-def run_lock_path(root, name: str, key: str) -> Path:
+def run_lock_path(root: str | os.PathLike[str] | None, name: str, key: str) -> Path:
     """The lock one run (a job's occurrence) holds from before its record is written until it ends.
 
     It is the proof that the run behind a ``started`` record is alive: a pid can be reused
@@ -1270,10 +1288,10 @@ def fire(
     source: str = "manual",
     coalesced: bool = False,
     attempt: int = 1,
-    root: str | os.PathLike | None = None,
+    root: str | os.PathLike[str] | None = None,
     now: datetime | None = None,
     keep_runs: int = DFLT_KEEP_RUNS,
-) -> dict:
+) -> dict[str, Any]:
     """Run job ``name`` once, for one occurrence, and return the run record (see :func:`_fire`).
 
     The run holds its own lock for as long as it lasts, so that a ``started`` record
@@ -1308,10 +1326,10 @@ def _fire(
     source: str = "manual",
     coalesced: bool = False,
     attempt: int = 1,
-    root: str | os.PathLike | None = None,
+    root: str | os.PathLike[str] | None = None,
     now: datetime | None = None,
     keep_runs: int = DFLT_KEEP_RUNS,
-) -> dict:
+) -> dict[str, Any]:
     """Run job ``name`` once, for one occurrence, and return the run record.
 
     ``attempt`` above 1 is the tick starting a retry of an occurrence whose run record
@@ -1385,7 +1403,7 @@ def _fire(
             "detail": "this occurrence already has a run record",
         }
 
-    def finish(status: str, **more: Any) -> dict:
+    def finish(status: str, **more: Any) -> dict[str, Any]:
         record.update(status=status, **more)
         _write_record(name, key, record, root=root)
         return record
@@ -1544,13 +1562,15 @@ def _prune(name: str, *, keep: int, root) -> None:
 
 
 def runs(
-    name: str, *, limit: int = 10, root: str | os.PathLike | None = None
-) -> list[dict]:
+    name: str, *, limit: int = 10, root: str | os.PathLike[str] | None = None
+) -> list[dict[str, Any]]:
     """A job's latest run records, newest first."""
     return list(itertools.islice(iter_runs(name, root=root), limit))
 
 
-def iter_runs(name: str, *, root: str | os.PathLike | None = None) -> Iterator[dict]:
+def iter_runs(
+    name: str, *, root: str | os.PathLike[str] | None = None
+) -> Iterator[dict[str, Any]]:
     """A job's run records, newest first, each read only when asked for."""
     folder = runs_dir(name, root)
     paths = (
@@ -1573,7 +1593,9 @@ def iter_runs(name: str, *, root: str | os.PathLike | None = None) -> Iterator[d
         yield record
 
 
-def failures_in_a_row(records: list[Mapping], *, since: str | None = None) -> int:
+def failures_in_a_row(
+    records: list[Mapping[str, Any]], *, since: str | None = None
+) -> int:
     """How many of the latest runs failed, counting back from the newest.
 
     ``since`` (an ISO instant: when the job was added or last replaced) leaves out the
@@ -1595,7 +1617,7 @@ def failures_in_a_row(records: list[Mapping], *, since: str | None = None) -> in
     return count
 
 
-def _dicts(found: Any) -> list[dict]:
+def _dicts(found: Any) -> list[dict[str, Any]]:
     """The entries of ``found`` that are mappings (a heartbeat file that was damaged may hold anything)."""
     return [e for e in found if isinstance(e, dict)] if isinstance(found, list) else []
 
@@ -1606,8 +1628,8 @@ def _strings(found: Any) -> list[str]:
 
 
 def clock_heartbeat(
-    *, root: str | os.PathLike | None = None, now: datetime | None = None
-) -> dict:
+    *, root: str | os.PathLike[str] | None = None, now: datetime | None = None
+) -> dict[str, Any]:
     """When the tick last ran, and whether that is too long ago."""
     path = heartbeat_path(root)
     try:

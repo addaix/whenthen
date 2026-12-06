@@ -44,28 +44,28 @@ DFLT_DATA_DIR = "~/.local/share/whenthen"
 _LOCK_POLL_S = 0.05
 
 
-def data_dir(root: str | os.PathLike | None = None) -> Path:
+def data_dir(root: str | os.PathLike[str] | None = None) -> Path:
     """The data root: ``root``, else ``$WHENTHEN_DATA_DIR``, else ``~/.local/share/whenthen``."""
     chosen = root or os.environ.get(DATA_DIR_ENV) or DFLT_DATA_DIR
     return Path(chosen).expanduser()
 
 
-def lock_path(root: str | os.PathLike | None, name: str) -> Path:
+def lock_path(root: str | os.PathLike[str] | None, name: str) -> Path:
     """The lock file called ``name`` (``tick``, or ``job.<job name>``)."""
     return data_dir(root) / "locks" / f"{name}.lock"
 
 
-def scripts_dir(root: str | os.PathLike | None = None) -> Path:
+def scripts_dir(root: str | os.PathLike[str] | None = None) -> Path:
     """Where stored scripts live."""
     return data_dir(root) / "scripts"
 
 
-def heartbeat_path(root: str | os.PathLike | None = None) -> Path:
+def heartbeat_path(root: str | os.PathLike[str] | None = None) -> Path:
     """Where the tick writes the time of its last run."""
     return data_dir(root) / "clock.json"
 
 
-def clock_log_path(root: str | os.PathLike | None = None) -> Path:
+def clock_log_path(root: str | os.PathLike[str] | None = None) -> Path:
     """Where a crash of the tick, or of a run it started, is appended."""
     return data_dir(root) / "clock.log"
 
@@ -111,7 +111,7 @@ class JsonFiles(MutableMapping):
     ({'x': 1}, ['a-job'], False)
     """
 
-    def __init__(self, rootdir: str | os.PathLike):
+    def __init__(self, rootdir: str | os.PathLike[str]) -> None:
         self.rootdir = Path(rootdir)
 
     def _path(self, key: str) -> Path:
@@ -160,7 +160,7 @@ class JsonFiles(MutableMapping):
         return sum(1 for _ in self)
 
 
-def lock_held(path: str | os.PathLike) -> bool:
+def lock_held(path: str | os.PathLike[str]) -> bool:
     """Whether someone holds the exclusive lock on ``path``, without taking it.
 
     Probes with a shared lock on a separate descriptor and lets go at once; the
@@ -191,7 +191,7 @@ def lock_held(path: str | os.PathLike) -> bool:
 
 
 @contextlib.contextmanager
-def file_lock(path: str | os.PathLike, *, wait: float = 0.0) -> Iterator[bool]:
+def file_lock(path: str | os.PathLike[str], *, wait: float = 0.0) -> Iterator[bool]:
     """Hold an exclusive lock on ``path`` for the block; yields ``False`` if it is taken.
 
     Waits at most ``wait`` seconds for a lock that is taken (by default, not at all).

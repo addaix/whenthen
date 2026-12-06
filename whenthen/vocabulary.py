@@ -90,13 +90,15 @@ class IntentError(WhenthenError, ValueError):
     """An intent could not be read, stored or expanded."""
 
 
-def intents_store(root: str | os.PathLike | None = None) -> MutableMapping:
+def intents_store(
+    root: str | os.PathLike[str] | None = None,
+) -> MutableMapping[str, Any]:
     """Intents by key."""
     return JsonFiles(data_dir(root) / "intents")
 
 
 def parameters(
-    argv: list[str], declared: Mapping[str, Mapping] | None = None
+    argv: list[str], declared: Mapping[str, Mapping[str, Any]] | None = None
 ) -> dict[str, bool]:
     """The parameters an argv template takes, each with whether it is required.
 
@@ -123,7 +125,7 @@ def make_intent(
     cwd: str | None = None,
     contributed_by: str | None = None,
     params: Mapping[str, Mapping[str, Any]] | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """A checked intent record. ``params`` declares types and defaults (see the module's docstring)."""
     check_name(key, what="intent key")
     if (
@@ -162,7 +164,9 @@ def make_intent(
     return record
 
 
-def _check_declared(key: str, argv: list[str], declared: Mapping) -> dict:
+def _check_declared(
+    key: str, argv: list[str], declared: Mapping[str, Any]
+) -> dict[str, Any]:
     """The declared parameters, checked: named in the template, a known type, a default of that type."""
     takes = parameters(list(argv))
     checked = {}
@@ -258,7 +262,9 @@ def expand(
     return argv
 
 
-def get_intent(key: str, *, root: str | os.PathLike | None = None) -> dict:
+def get_intent(
+    key: str, *, root: str | os.PathLike[str] | None = None
+) -> dict[str, Any]:
     """The intent stored under ``key``; an error naming the keys that exist otherwise."""
     store = intents_store(root)
     try:
@@ -295,8 +301,8 @@ def _offered_file(point: Any) -> Path:
 
 
 def discover(
-    *, root: str | os.PathLike | None = None, group: str = ENTRY_POINT_GROUP
-) -> list[dict]:
+    *, root: str | os.PathLike[str] | None = None, group: str = ENTRY_POINT_GROUP
+) -> list[dict[str, Any]]:
     """What installed packages offer: each entry, with whether it is new, the same, or differs.
 
     Reads the JSON file each entry point names (``package.folder:file.json``, inside the distribution) and
