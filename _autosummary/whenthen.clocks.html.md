@@ -43,7 +43,7 @@ to a log, the ordinary result is discarded.
 | [`find_line`](#whenthen.clocks.find_line)(crontab[, marker])       | The line marked `marker` in `crontab`, if it has one.                                     |
 | [`installed_names`](#whenthen.clocks.installed_names)([root])            | The names of the clocks installed for `root` now (normally one, or none).                 |
 | [`label_for`](#whenthen.clocks.label_for)([root])                  | The launchd label of one data root's agent: the plain one, or one with the root's digest. |
-| [`launchd_agent`](#whenthen.clocks.launchd_agent)(\*[, python, root])  | whenthen's launchd agent as the dict its file holds: the tick, every minute.              |
+| [`launchd_agent`](#whenthen.clocks.launchd_agent)(\*[, python, root])  | whenthen's launchd agent as the dict its file holds: the tick, on every minute.           |
 | [`marker_for`](#whenthen.clocks.marker_for)([root])                 | The comment that marks the crontab line of one data root.                                 |
 | [`tick_command`](#whenthen.clocks.tick_command)(\*[, python, root])   | The shell command the cron clock runs each minute.                                        |
 | [`tick_spec`](#whenthen.clocks.tick_spec)(\*[, python, root])      | What a clock must run each minute, in parts: `argv`, `env` and the `log` path.            |
@@ -242,7 +242,12 @@ True
 
 ### whenthen.clocks.launchd_agent(, python=None, root=None)
 
-whenthen’s launchd agent as the dict its file holds: the tick, every minute.
+whenthen’s launchd agent as the dict its file holds: the tick, on every minute.
+
+`StartCalendarInterval` with an empty dictionary (every field a wildcard) fires at
+second 0 of each minute, as cron does, and launchd runs it once on waking when a
+minute was missed. `StartInterval` counted from when the agent was loaded, so it
+drifted, and a job due at 05:00 could start up to a minute late.
 
 `AbandonProcessGroup` keeps launchd from ending the runs a tick started when the
 tick itself exits a moment later. `ProcessType` is `Interactive`: without it,
@@ -252,8 +257,8 @@ timeout (a courier that walks a few hundred session folders did, every minute).
 
 ```pycon
 >>> agent = launchd_agent(python='/usr/bin/python3', root='/data/wt')
->>> agent['ProgramArguments'], agent['StartInterval'], agent['EnvironmentVariables']
-(['/usr/bin/python3', '-m', 'whenthen', 'tick'], 60, {'WHENTHEN_DATA_DIR': '/data/wt'})
+>>> agent['ProgramArguments'], agent['StartCalendarInterval'], agent['EnvironmentVariables']
+(['/usr/bin/python3', '-m', 'whenthen', 'tick'], {}, {'WHENTHEN_DATA_DIR': '/data/wt'})
 >>> agent['ProcessType']
 'Interactive'
 ```
