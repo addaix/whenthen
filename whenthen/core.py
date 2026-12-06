@@ -671,8 +671,27 @@ def _is_record(found: Any) -> bool:
         isinstance(found, dict)
         and isinstance(found.get("status"), str)
         and isinstance(found.get("occurrence"), str)
-        and isinstance(found.get("started_at", ""), str)
+        and _readable_instant(found.get("started_at", ""))
     )
+
+
+def _readable_instant(text: Any) -> bool:
+    """Whether ``text`` is an instant as whenthen stores them (absent counts: ``""``)."""
+    if text == "":
+        return True
+    try:
+        triggers.instant(text)
+    except (ValueError, TypeError, AttributeError, triggers.TriggerError):
+        return False
+    return True
+
+
+def _mtime(path: Path) -> float:
+    """When a file was last changed; 0 for one that was removed meanwhile (a prune)."""
+    try:
+        return path.stat().st_mtime
+    except OSError:
+        return 0.0
 
 
 def _state_of(states: Mapping, name: str) -> dict:
@@ -687,7 +706,7 @@ def running(
     """The record of a run of ``name`` that is going on right now, if there is one (not ``not_pid``'s)."""
     folder = runs_dir(name, root)
     paths = (
-        sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+        sorted(folder.glob("*.json"), key=_mtime, reverse=True)
         if folder.is_dir()
         else []
     )
@@ -802,7 +821,10 @@ def tick(
                         }
                     )
                     continue
-                pending = (before or {}).get("retry")
+                pending = before.get("retry") if isinstance(before, dict) else None
+                if pending is not None and not isinstance(pending, dict):
+                    _set_retry(name, None, root=root)  # damaged: it cannot run
+                    before, pending = state.get(name), None
                 if pending and _retry_ended(name, pending, root=root):
                     # it was skipped, refused, killed or stopped: its occurrence is over (#57)
                     _set_retry(name, None, root=root)
@@ -1221,7 +1243,8 @@ def _supersede_retries(name: str, *, but: str, root) -> None:
         if record.get("status") == "retrying" and record.get("occurrence") != but:
             tried = record.get("attempts")
             tried = tried[-1] if isinstance(tried, list) and tried else {}
-            last = tried.get("status", "failed") if isinstance(tried, dict) else "failed"
+            last = tried.get("status") if isinstance(tried, dict) else None
+            last = last if isinstance(last, str) else "failed"
             _write_record(name, record["occurrence"], {
                 **record, "status": last,
                 "detail": "a newer occurrence started before this one's retry ran",
@@ -1361,8 +1384,6 @@ def _fire(
             "status": "duplicate",
             "detail": "this occurrence already has a run record",
         }
-    else:
-        _supersede_retries(name, but=key, root=root)
 
     def finish(status: str, **more: Any) -> dict:
         record.update(status=status, **more)
@@ -1370,6 +1391,8 @@ def _fire(
         return record
 
     try:
+        if attempt == 1:
+            _supersede_retries(name, but=key, root=root)  # inside the try: a failure is recorded
         replacing = job["policy"].get("overlap") == "replace"
         if replacing:
             _stop_previous(name, root=root)
@@ -1497,7 +1520,7 @@ def _prune(name: str, *, keep: int, root) -> None:
     up to :data:`KEEP_TRIED_RUNS`.
     """
     records = sorted(
-        runs_dir(name, root).glob("*.json"), key=lambda p: p.stat().st_mtime
+        runs_dir(name, root).glob("*.json"), key=_mtime
     )
     beyond = records[: max(0, len(records) - keep)]
     spared: list[Path] = []
@@ -1531,7 +1554,7 @@ def iter_runs(name: str, *, root: str | os.PathLike | None = None) -> Iterator[d
     """A job's run records, newest first, each read only when asked for."""
     folder = runs_dir(name, root)
     paths = (
-        sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+        sorted(folder.glob("*.json"), key=_mtime, reverse=True)
         if folder.is_dir()
         else []
     )
@@ -1590,13 +1613,16 @@ def clock_heartbeat(
     try:
         stamp = json.loads(path.read_text(encoding="utf-8"))
         last = triggers.instant(stamp["last_tick"])
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return {"last_tick": None, "stale": True, "tick_errors": []}
     age = ((now or utcnow()) - last).total_seconds()
     return {
         "last_tick": iso(last),
         "age_s": round(age),
         "stale": age > STALE_CLOCK_SECONDS,
-        "tick_errors": _dicts(stamp.get("errors")),
+        "tick_errors": [
+            e for e in _dicts(stamp.get("errors"))
+            if isinstance(e.get("job"), str) and isinstance(e.get("error"), str)
+        ],
         "elsewhere": _strings(stamp.get("elsewhere")),
     }
