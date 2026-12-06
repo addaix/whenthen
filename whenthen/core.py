@@ -91,6 +91,9 @@ KEEP_TRIED_RUNS = 20
 #: The longest a job's start may be delayed after the tick finds it due.
 MAX_DELAY_SECONDS = 600
 
+#: ``catch_up=all`` starts one occurrence per tick (a minute), so gaps must be at least two ticks.
+MIN_CATCH_UP_GAP_S = 120.0
+
 CATCH_UP_POLICIES = ("latest", "all")
 OVERLAP_POLICIES = ("skip", "allow", "replace")
 
@@ -391,6 +394,13 @@ def make_job(
         raise JobError(
             f"catch_up must be one of {', '.join(CATCH_UP_POLICIES)}; got {catch_up!r}"
         )
+    if catch_up == "all":
+        gap = triggers.min_gap_seconds(trigger, after=now)
+        if gap is not None and gap < MIN_CATCH_UP_GAP_S:
+            raise JobError(
+                f"--catch-up all runs one missed occurrence per tick (a minute), so it cannot work through a backlog "
+                f"for a job that runs every {triggers.format_duration(gap)}; it needs gaps of at least {triggers.format_duration(MIN_CATCH_UP_GAP_S)}"
+            )
     if until is not None:
         if triggers.instant(until) <= now:
             raise JobError(f"--until {until} is already past")
@@ -796,20 +806,35 @@ def tick(
                     continue
                 recurring = triggers.kind_of(job["trigger"]).recurring
                 if (
-                    not recurring
+                    (not recurring or job["policy"].get("catch_up") == "all")
                     and job["policy"].get("overlap", "skip") == "skip"
                     and running(name, root=root)
                 ):
-                    continue  # a one-off is the whole job: it waits for the run in progress, it is not skipped
+                    # a one-off is the whole job, and with `catch_up=all` each missed occurrence counts:
+                    # either waits for the run in progress, it is not skipped
+                    continue
                 key, when = found.key, found.scheduled_for
                 state[name] = {**found.state, "last_key": key, "claimed_at": iso(now)}
                 late = (now - when).total_seconds() if when else 0.0
                 grace = job["policy"].get("misfire_grace_s")
                 if grace is not None and late > grace:
+                    dropped_to = None
+                    if job["policy"].get("catch_up") == "all" and recurring:
+                        # every occurrence older than the grace is dropped at once, not one per tick
+                        edge = now - timedelta(seconds=grace)
+                        if job["policy"].get("until"):
+                            edge = min(edge, triggers.instant(job["policy"]["until"]))
+                        newest_old = triggers.prev_fire(job["trigger"], edge)
+                        if newest_old and (now - newest_old).total_seconds() <= grace:
+                            newest_old = None  # exactly at the grace counts as inside it
+                        if newest_old and newest_old > when:
+                            dropped_to = newest_old
+                            state[name] = {**state[name], "last_occurrence": iso(newest_old)}
                     _write_record(name, key, {
                         "job": name, "occurrence": key, "status": "missed", "source": "tick",
                         "scheduled_for": iso(when), "late_s": round(late),
-                        "detail": f"due {triggers.format_duration(late)} ago, beyond the job's grace of {triggers.format_duration(grace)}",
+                        "detail": f"due {triggers.format_duration(late)} ago, beyond the job's grace of {triggers.format_duration(grace)}"
+                        + (f"; so is every occurrence up to {iso(dropped_to)}, dropped with it" if dropped_to else ""),
                     }, root=root)  # fmt: skip
                     _prune(name, keep=DFLT_KEEP_RUNS, root=root)
                     result["missed"].append({"job": name, "occurrence": key})
