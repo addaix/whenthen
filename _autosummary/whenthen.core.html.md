@@ -80,6 +80,7 @@ that embeds the tick; default a detached process).
 | [`tick`](#whenthen.core.tick)(\*[, root, now, spawn])                      | Fire every job that is due at `now`; return what was done.                                         |
 | [`unstarted`](#whenthen.core.unstarted)(job, \*[, root, now])                   | The occurrence the tick claimed for `job` that never got a run record, if any.                     |
 | [`utcnow`](#whenthen.core.utcnow)()                                          | Now, in UTC.                                                                                       |
+| [`within_end`](#whenthen.core.within_end)(job, instants, \*[, fired])            | The instants that fall inside the job's own end conditions (`until`, and `count` less `fired`).    |
 
 ### Exceptions
 
@@ -467,3 +468,10 @@ Now, in UTC.
 
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)
+
+### whenthen.core.within_end(job, instants, , fired=0)
+
+The instants that fall inside the job’s own end conditions (`until`, and `count` less `fired`).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)]

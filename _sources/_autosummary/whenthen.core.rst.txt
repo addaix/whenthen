@@ -60,6 +60,7 @@ whenthen.core
       tick
       unstarted
       utcnow
+      within_end
    
    .. rubric:: Exceptions
 

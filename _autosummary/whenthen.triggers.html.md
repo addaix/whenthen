@@ -40,7 +40,7 @@ can be read back to a person in plain words and checked.
 | [`calendar`](#whenthen.triggers.calendar)(\*, times[, weekdays, days, months, ...])   | A calendar trigger from plain fields, validated.                                                                               |
 | [`can_forecast`](#whenthen.triggers.can_forecast)(trigger)                                | Whether the trigger's next fire time can be computed (false for an event).                                                     |
 | [`describe`](#whenthen.triggers.describe)(trigger)                                    | A trigger in plain words, for the line a person checks.                                                                        |
-| [`due`](#whenthen.triggers.due)(trigger, \*, state, since, now[, all_missed])    | The occurrence to fire now, or `None`.                                                                                         |
+| [`due`](#whenthen.triggers.due)(trigger, \*, state, since, now[, ...])           | The occurrence to fire now, or `None`.                                                                                         |
 | [`finished`](#whenthen.triggers.finished)(trigger, \*, state, since[, now])           | Whether the trigger will never fire again.                                                                                     |
 | [`first_unhandled`](#whenthen.triggers.first_unhandled)(trigger, \*, state, since[, now])    | The first occurrence not yet handled; `None` if finished or not forecastable.                                                  |
 | [`format_duration`](#whenthen.triggers.format_duration)(seconds)                             | Seconds as `2d 3h`, `9h 12m` or `45s`: the two largest units.                                                                  |
@@ -200,14 +200,15 @@ A trigger in plain words, for the line a person checks.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### whenthen.triggers.due(trigger, , state, since, now, all_missed=False)
+### whenthen.triggers.due(trigger, , state, since, now, all_missed=False, until=None)
 
 The occurrence to fire now, or `None`. What the tick calls, whatever the kind.
 
 For a kind on a timeline, occurrences missed since the last one handled (the
 machine was asleep) are coalesced: only the latest is returned, marked so. With
 `all_missed`, the earliest unhandled one is returned instead, and the next call
-returns the one after it.
+returns the one after it. With `until` (an ISO instant), “the latest” is the latest
+at or before it.
 
 ```pycon
 >>> t = {'kind': 'every', 'seconds': 3600, 'anchor': '2026-12-02T10:00:00+00:00'}

@@ -1,4 +1,4 @@
-> built 2026-12-06 16:56 UTC from 145ab12 (main) · whenthen 0.0.31. Details: build_info.json
+> built 2026-12-06 17:01 UTC from 5f2863f (main) · whenthen 0.0.32. Details: build_info.json
 
 # index.html.md
 
@@ -1151,6 +1151,7 @@ that embeds the tick; default a detached process).
 | [`tick`](_autosummary/whenthen.core.html.md#whenthen.core.tick)(\*[, root, now, spawn])                      | Fire every job that is due at `now`; return what was done.                                         |
 | [`unstarted`](_autosummary/whenthen.core.html.md#whenthen.core.unstarted)(job, \*[, root, now])                   | The occurrence the tick claimed for `job` that never got a run record, if any.                     |
 | [`utcnow`](_autosummary/whenthen.core.html.md#whenthen.core.utcnow)()                                          | Now, in UTC.                                                                                       |
+| [`within_end`](_autosummary/whenthen.core.html.md#whenthen.core.within_end)(job, instants, \*[, fired])            | The instants that fall inside the job's own end conditions (`until`, and `count` less `fired`).    |
 
 ### Exceptions
 
@@ -1538,6 +1539,13 @@ Now, in UTC.
 
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)
+
+### whenthen.core.within_end(job, instants, , fired=0)
+
+The instants that fall inside the job’s own end conditions (`until`, and `count` less `fired`).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)]
 
 
 # _autosummary/whenthen.errors.html.md
@@ -2924,7 +2932,7 @@ can be read back to a person in plain words and checked.
 | [`calendar`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.calendar)(\*, times[, weekdays, days, months, ...])   | A calendar trigger from plain fields, validated.                                                                               |
 | [`can_forecast`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.can_forecast)(trigger)                                | Whether the trigger's next fire time can be computed (false for an event).                                                     |
 | [`describe`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.describe)(trigger)                                    | A trigger in plain words, for the line a person checks.                                                                        |
-| [`due`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.due)(trigger, \*, state, since, now[, all_missed])    | The occurrence to fire now, or `None`.                                                                                         |
+| [`due`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.due)(trigger, \*, state, since, now[, ...])           | The occurrence to fire now, or `None`.                                                                                         |
 | [`finished`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.finished)(trigger, \*, state, since[, now])           | Whether the trigger will never fire again.                                                                                     |
 | [`first_unhandled`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.first_unhandled)(trigger, \*, state, since[, now])    | The first occurrence not yet handled; `None` if finished or not forecastable.                                                  |
 | [`format_duration`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.format_duration)(seconds)                             | Seconds as `2d 3h`, `9h 12m` or `45s`: the two largest units.                                                                  |
@@ -3084,14 +3092,15 @@ A trigger in plain words, for the line a person checks.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### whenthen.triggers.due(trigger, , state, since, now, all_missed=False)
+### whenthen.triggers.due(trigger, , state, since, now, all_missed=False, until=None)
 
 The occurrence to fire now, or `None`. What the tick calls, whatever the kind.
 
 For a kind on a timeline, occurrences missed since the last one handled (the
 machine was asleep) are coalesced: only the latest is returned, marked so. With
 `all_missed`, the earliest unhandled one is returned instead, and the next call
-returns the one after it.
+returns the one after it. With `until` (an ISO instant), “the latest” is the latest
+at or before it.
 
 ```pycon
 >>> t = {'kind': 'every', 'seconds': 3600, 'anchor': '2026-12-02T10:00:00+00:00'}
@@ -3422,18 +3431,16 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 16:56 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/145ab1220391a9239158eae74555325974d59a77"><code>145ab12</code></a> on branch <code>main</code>, for **whenthen 0.0.31** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 17:01 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/5f2863ff3389c89d6172dc6a634da4212f723666"><code>5f2863f</code></a> on branch <code>main</code>, for **whenthen 0.0.32** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.31) is behind the latest release on PyPI (0.0.32): `pip install whenthen` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/145ab1220391a9239158eae74555325974d59a77"><code>145ab1220391a9239158eae74555325974d59a77</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/5f2863ff3389c89d6172dc6a634da4212f723666"><code>5f2863ff3389c89d6172dc6a634da4212f723666</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3444,9 +3451,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47675881104">47675881104</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47676436865">47676436865</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>145ab1220391a9239158eae74555325974d59a77</code> (in the history of the built commit) |
+| Event commit | <code>5f2863ff3389c89d6172dc6a634da4212f723666</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3471,13 +3478,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.32/">0.0.32</a>, newer than the documented version (0.0.31).
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.32/">0.0.32</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 145ab1220391a9239158eae74555325974d59a77
+git checkout 5f2863ff3389c89d6172dc6a634da4212f723666
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
