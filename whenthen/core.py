@@ -288,6 +288,8 @@ def make_job(
     owner_repo: str | None = None,
     subscription_only: bool | None = None,
     machine: str | None = None,
+    until: str | None = None,
+    count: int | None = None,
     retry: int | None = None,
     retry_after_s: float | None = None,
     no_retry_on: list[int] | None = None,
@@ -310,7 +312,8 @@ def make_job(
     job belongs to, for a report that goes to one (:mod:`whenthen.alerts`).
     ``subscription_only`` refuses to start an agent run while an API-key route exists
     (:mod:`whenthen.guards`); ``None`` turns it on when the program is ``claude``.
-    ``retry`` is how many more attempts a failed run gets within the same occurrence,
+    ``until`` (an ISO instant) and ``count`` end the job: no occurrence after the instant
+    runs, and no more than ``count`` do. ``retry`` is how many more attempts a failed run gets within the same occurrence,
     ``retry_after_s`` the wait before each, and ``no_retry_on`` the exit codes that mean
     a retry will not help. ``machine`` is the machine whose tick runs the job (default: this one; ``*`` for
     whichever machine ticks, which is what a root that only one machine uses needs
@@ -347,6 +350,11 @@ def make_job(
         raise JobError(
             f"the failure streak is a number of failed runs in a row, at most {KEEP_TRIED_RUNS} (0: never report this job)"
         )
+    if until is not None:
+        if triggers.instant(until) <= now:
+            raise JobError(f"--until {until} is already past")
+    if count is not None and count < 1:
+        raise JobError("--count is a number of runs, 1 or more")
     if retry is not None and not 0 <= retry <= MAX_RETRIES:
         raise JobError(f"retry is a number of extra attempts, from 0 to {MAX_RETRIES}")
     if retry_after_s is not None and retry_after_s <= 0:
@@ -371,6 +379,8 @@ def make_job(
             "on_failure_streak": on_failure_streak,
             "owner_repo": owner_repo,
             "subscription_only": subscription_only,
+            "until": until,
+            "count": count,
             "retry": retry or 0,
             "retry_after_s": retry_after_s,
             "no_retry_on": sorted(set(no_retry_on or [])),
@@ -474,8 +484,20 @@ def next_run(
     if job.get("paused"):
         return None
     state = state_store(root).get(job["name"]) or {}
+    if _ended(job, state):
+        return None
     return triggers.first_unhandled(
         job["trigger"], state=state, since=_since(job), now=now
+    )
+
+
+def _ended(job: Mapping, state: Mapping, *, when: datetime | None = None) -> bool:
+    """Whether the job's own end condition holds: ``count`` runs have been started, or ``when`` is past ``until``."""
+    policy = job.get("policy") or {}
+    if policy.get("count") and state.get("fired", 0) >= policy["count"]:
+        return True
+    return bool(
+        policy.get("until") and when and when > triggers.instant(policy["until"])
     )
 
 
@@ -490,7 +512,8 @@ def job_state(
     state = state_store(root).get(job["name"]) or {}
     return (
         "done"
-        if triggers.finished(job["trigger"], state=state, since=_since(job), now=now)
+        if _ended(job, state, when=now or utcnow())
+        or triggers.finished(job["trigger"], state=state, since=_since(job), now=now)
         else "active"
     )
 
@@ -678,10 +701,16 @@ def tick(
                             }
                         )
                     continue
+                if _ended(job, before or {}):
+                    continue
                 found = triggers.due(
                     job["trigger"], state=before or {}, since=_since(job), now=now
                 )
                 if found is None:
+                    continue
+                if _ended(job, before or {}, when=found.scheduled_for or now):
+                    # past its `until`: the occurrence is used up, not run, and says so once
+                    state[name] = {**found.state, "last_key": found.key, "ended": True}
                     continue
                 recurring = triggers.kind_of(job["trigger"]).recurring
                 if (
@@ -709,6 +738,7 @@ def tick(
                     "scheduled_for": iso(when) if when else None,
                     "coalesced": found.coalesced,
                 }
+                state[name] = {**state[name], "fired": (before or {}).get("fired", 0) + 1}
                 try:
                     spawn(occurrence, root=root)
                 except (
