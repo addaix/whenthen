@@ -37,7 +37,7 @@ can be read back to a person in plain words and checked.
 
 | [`build`](#whenthen.triggers.build)(\*, now[, at, in_, every, cron, times, ...])   | One trigger from the flat fields a command line carries; exactly one form.                                                     |
 |-------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
-| [`calendar`](#whenthen.triggers.calendar)(\*, times[, weekdays, days, months, tz])    | A calendar trigger from plain fields, validated.                                                                               |
+| [`calendar`](#whenthen.triggers.calendar)(\*, times[, weekdays, days, months, ...])   | A calendar trigger from plain fields, validated.                                                                               |
 | [`can_forecast`](#whenthen.triggers.can_forecast)(trigger)                                | Whether the trigger's next fire time can be computed (false for an event).                                                     |
 | [`describe`](#whenthen.triggers.describe)(trigger)                                    | A trigger in plain words, for the line a person checks.                                                                        |
 | [`due`](#whenthen.triggers.due)(trigger, \*, state, since, now)                  | The occurrence to fire now, or `None`.                                                                                         |
@@ -136,7 +136,7 @@ Bases: [`WhenthenError`](whenthen.errors.html.md#whenthen.errors.WhenthenError),
 
 A trigger could not be read, or would never fire.
 
-### whenthen.triggers.build(, now, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None)
+### whenthen.triggers.build(, now, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None)
 
 One trigger from the flat fields a command line carries; exactly one form.
 
@@ -155,13 +155,25 @@ that runs only when something outside fires it.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.triggers.calendar(, times, weekdays=None, days=None, months=None, tz=None)
+### whenthen.triggers.calendar(, times, weekdays=None, days=None, months=None, tz=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None)
 
 A calendar trigger from plain fields, validated.
+
+`days` may include `last`, the last day of the month. `nth` (1 to 5, or
+`last`) with `weekdays` picks which of them in the month: `weekdays='fri',
+nth='last'` is the last Friday. `every_weeks` with `weekdays` keeps every Nth
+week, and `every_days` every Nth day, counting from `anchor` (default: today
+in `tz`). `except_days` skips `MM-DD` or `YYYY-MM-DD` days.
 
 ```pycon
 >>> calendar(times='07:00', weekdays='mon-fri')
 {'kind': 'calendar', 'times': ['07:00'], 'weekdays': ['mon', 'tue', 'wed', 'thu', 'fri'], 'days': None, 'months': None, 'tz': None}
+>>> describe(calendar(times='09:00', weekdays='fri', every_weeks=2, anchor='2026-12-07', tz='UTC'))
+'at 09:00 on fri, every 2nd week counting from the week of 2026-12-07 (UTC)'
+>>> describe(calendar(times='09:00', weekdays='mon', nth='1', tz='UTC'))
+'at 09:00 on mon, the 1st of the month (UTC)'
+>>> describe(calendar(times='23:00', days='last', except_days='12-31', tz='UTC'))
+'at 23:00 on the last day of the month, except 12-31 (UTC)'
 ```
 
 * **Return type:**

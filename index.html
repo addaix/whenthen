@@ -195,6 +195,18 @@
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--times</span> <span class="pre">07:00,19:00</span></code> with <code class="docutils literal notranslate"><span class="pre">--weekdays</span> <span class="pre">mon-fri</span></code>, <code class="docutils literal notranslate"><span class="pre">--days</span> <span class="pre">1,15</span></code>, <code class="docutils literal notranslate"><span class="pre">--months</span> <span class="pre">jun-aug</span></code></p></td>
 <td><p>on a calendar rule</p></td>
 </tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--days</span> <span class="pre">last</span></code>, or <code class="docutils literal notranslate"><span class="pre">--days</span> <span class="pre">1,last</span></code></p></td>
+<td><p>the last day of the month (leap years included)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--weekdays</span> <span class="pre">fri</span> <span class="pre">--nth</span> <span class="pre">1</span></code> / <code class="docutils literal notranslate"><span class="pre">--nth</span> <span class="pre">last</span></code> / <code class="docutils literal notranslate"><span class="pre">--nth</span> <span class="pre">2,4</span></code></p></td>
+<td><p>the first, the last, the second and fourth Friday of the month</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--weekdays</span> <span class="pre">fri</span> <span class="pre">--every-weeks</span> <span class="pre">2</span></code></p></td>
+<td><p>every other Friday; <code class="docutils literal notranslate"><span class="pre">--every-days</span> <span class="pre">3</span></code> is every third day. Counted from <code class="docutils literal notranslate"><span class="pre">--anchor</span> <span class="pre">2026-12-04</span></code> (default: today; for weeks, the week it falls in)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--except-days</span> <span class="pre">12-25,2026-12-31</span></code></p></td>
+<td><p>skip these days (<code class="docutils literal notranslate"><span class="pre">MM-DD</span></code> every year, or <code class="docutils literal notranslate"><span class="pre">YYYY-MM-DD</span></code>)</p></td>
+</tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--cron</span> <span class="pre">"0</span> <span class="pre">6</span> <span class="pre">*</span> <span class="pre">*</span> <span class="pre">1-6"</span></code></p></td>
 <td><p>a five-field cron expression, converted to the calendar form</p></td>
 </tr>
@@ -206,7 +218,7 @@
 </tr>
 </tbody>
 </table>
-<p>A rule whenthen cannot honour exactly is refused with the reason, not approximated. On the days clocks change, a daily job runs once and an hourly one runs every hour.</p>
+<p>A rule whenthen cannot honour exactly is refused with the reason, not approximated. “At 9 and again at 17 on Fridays” is two jobs. On the days clocks change, a daily job runs once and an hourly one runs every hour.</p>
 <p>A job added with <code class="docutils literal notranslate"><span class="pre">--on-event</span></code> waits for a program that already knows the moment: a build script, a git hook, a shortcut on a phone. That program calls <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">fire</span> <span class="pre">&lt;job&gt;</span> <span class="pre">--occurrence</span> <span class="pre">&lt;id&gt;</span></code>, with an id unique to the event; the same id never runs twice.</p>
 <p>Policy: <code class="docutils literal notranslate"><span class="pre">--timeout</span> <span class="pre">30m</span></code> stops a long run and everything it started; <code class="docutils literal notranslate"><span class="pre">--grace</span> <span class="pre">1h</span></code> skips an occurrence that would start later than that (default: run it once, however late); <code class="docutils literal notranslate"><span class="pre">--overlap</span> <span class="pre">allow</span></code> lets a run start while the previous one is going (default: skip and record it); <code class="docutils literal notranslate"><span class="pre">--delay</span> <span class="pre">20s</span></code> makes each run wait that long before it starts, so that several jobs due in the same minute do not all start in the same second.</p>
 </section>
@@ -337,7 +349,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 10:48 UTC from <a href="https://github.com/addaix/whenthen/commit/df8b67c0772b2f813e8b949432690635baf7ec68">df8b67c</a> (main) · whenthen 0.0.11 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 10:57 UTC from <a href="https://github.com/addaix/whenthen/commit/de94b0140207a169383906b0a4834ecf085be31b">de94b01</a> (main) · whenthen 0.0.12 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -368,7 +380,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=0c446633"></script>
+<script src="_static/documentation_options.js?v=3bbcec59"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

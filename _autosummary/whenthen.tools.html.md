@@ -66,7 +66,7 @@ Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 A verb’s result that also says how a command line should exit (`exit_status`).
 
-### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
+### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -78,7 +78,12 @@ script’s name, then its arguments), or `call` (a Python function as
 When (exactly one): `at` (an ISO date-time, or HH:MM), `in_` (`--in`; a duration
 from now: 10h, 1h30m), `every` (an interval: 30m, 1d), `cron` (five fields), or
 `times` (HH:MM, several with commas) with optional `weekdays`, `days`,
-`months`. `tz` is an IANA zone for wall-clock times; default this machine’s.
+`months`. `days` may include `last` (the last day of the month); `nth`
+(1 to 5, or `last`) with `weekdays` is the 1st Monday or the last Friday;
+`every_weeks` with `weekdays` is every other (2) or third (3) week of that
+weekday and `every_days` every Nth day, both counted from `anchor` (YYYY-MM-DD;
+default today); `except_days` skips MM-DD or YYYY-MM-DD days. `tz` is an IANA
+zone for wall-clock times; default this machine’s.
 Or `on_event` (a name): no time at all, the job runs only when something
 outside calls `whenthen fire <job> --occurrence <unique id>`.
 

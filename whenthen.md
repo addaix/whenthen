@@ -1,4 +1,4 @@
-> built 2026-12-06 10:48 UTC from df8b67c (main) · whenthen 0.0.11. Details: build_info.json
+> built 2026-12-06 10:57 UTC from de94b01 (main) · whenthen 0.0.12. Details: build_info.json
 
 # index.html.md
 
@@ -58,17 +58,21 @@ A job runs the script it was added with and no other: the script’s hash is sto
 
 ## When to run it
 
-| Flag                                                                               | Meaning                                                                                      |
-|------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
-| `--in 10h`                                                                         | once, a duration from now (`90s`, `20m`, `1h30m`, `2d`, `1w`)                                |
-| `--at 2026-12-03T07:00` or `--at 15:00`                                            | once, at that time (a bare time means the next time it is that time)                         |
-| `--every 90m`                                                                      | repeatedly, at any interval of a minute or more                                              |
-| `--times 07:00,19:00` with `--weekdays mon-fri`, `--days 1,15`, `--months jun-aug` | on a calendar rule                                                                           |
-| `--cron "0 6 * * 1-6"`                                                             | a five-field cron expression, converted to the calendar form                                 |
-| `--tz Europe/Paris`                                                                | the zone for wall-clock times (default: the machine’s, stored by name when the job is added) |
-| `--on-event build-finished`                                                        | no time: the job runs when another program says so (below)                                   |
+| Flag                                                                               | Meaning                                                                                                                                       |
+|------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
+| `--in 10h`                                                                         | once, a duration from now (`90s`, `20m`, `1h30m`, `2d`, `1w`)                                                                                 |
+| `--at 2026-12-03T07:00` or `--at 15:00`                                            | once, at that time (a bare time means the next time it is that time)                                                                          |
+| `--every 90m`                                                                      | repeatedly, at any interval of a minute or more                                                                                               |
+| `--times 07:00,19:00` with `--weekdays mon-fri`, `--days 1,15`, `--months jun-aug` | on a calendar rule                                                                                                                            |
+| `--days last`, or `--days 1,last`                                                  | the last day of the month (leap years included)                                                                                               |
+| `--weekdays fri --nth 1` / `--nth last` / `--nth 2,4`                              | the first, the last, the second and fourth Friday of the month                                                                                |
+| `--weekdays fri --every-weeks 2`                                                   | every other Friday; `--every-days 3` is every third day. Counted from `--anchor 2026-12-04` (default: today; for weeks, the week it falls in) |
+| `--except-days 12-25,2026-12-31`                                                   | skip these days (`MM-DD` every year, or `YYYY-MM-DD`)                                                                                         |
+| `--cron "0 6 * * 1-6"`                                                             | a five-field cron expression, converted to the calendar form                                                                                  |
+| `--tz Europe/Paris`                                                                | the zone for wall-clock times (default: the machine’s, stored by name when the job is added)                                                  |
+| `--on-event build-finished`                                                        | no time: the job runs when another program says so (below)                                                                                    |
 
-A rule whenthen cannot honour exactly is refused with the reason, not approximated. On the days clocks change, a daily job runs once and an hourly one runs every hour.
+A rule whenthen cannot honour exactly is refused with the reason, not approximated. “At 9 and again at 17 on Fridays” is two jobs. On the days clocks change, a daily job runs once and an hourly one runs every hour.
 
 A job added with `--on-event` waits for a program that already knows the moment: a build script, a git hook, a shortcut on a phone. That program calls `whenthen fire <job> --occurrence <id>`, with an id unique to the event; the same id never runs twice.
 
@@ -1701,7 +1705,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 What was asked cannot be done; the message says why and what to do.
 
-### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
+### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -1713,7 +1717,12 @@ script’s name, then its arguments), or `call` (a Python function as
 When (exactly one): `at` (an ISO date-time, or HH:MM), `in_` (`--in`; a duration
 from now: 10h, 1h30m), `every` (an interval: 30m, 1d), `cron` (five fields), or
 `times` (HH:MM, several with commas) with optional `weekdays`, `days`,
-`months`. `tz` is an IANA zone for wall-clock times; default this machine’s.
+`months`. `days` may include `last` (the last day of the month); `nth`
+(1 to 5, or `last`) with `weekdays` is the 1st Monday or the last Friday;
+`every_weeks` with `weekdays` is every other (2) or third (3) week of that
+weekday and `every_days` every Nth day, both counted from `anchor` (YYYY-MM-DD;
+default today); `except_days` skips MM-DD or YYYY-MM-DD days. `tz` is an IANA
+zone for wall-clock times; default this machine’s.
 Or `on_event` (a name): no time at all, the job runs only when something
 outside calls `whenthen fire <job> --occurrence <unique id>`.
 
@@ -2091,7 +2100,7 @@ Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 A verb’s result that also says how a command line should exit (`exit_status`).
 
-### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
+### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -2103,7 +2112,12 @@ script’s name, then its arguments), or `call` (a Python function as
 When (exactly one): `at` (an ISO date-time, or HH:MM), `in_` (`--in`; a duration
 from now: 10h, 1h30m), `every` (an interval: 30m, 1d), `cron` (five fields), or
 `times` (HH:MM, several with commas) with optional `weekdays`, `days`,
-`months`. `tz` is an IANA zone for wall-clock times; default this machine’s.
+`months`. `days` may include `last` (the last day of the month); `nth`
+(1 to 5, or `last`) with `weekdays` is the 1st Monday or the last Friday;
+`every_weeks` with `weekdays` is every other (2) or third (3) week of that
+weekday and `every_days` every Nth day, both counted from `anchor` (YYYY-MM-DD;
+default today); `except_days` skips MM-DD or YYYY-MM-DD days. `tz` is an IANA
+zone for wall-clock times; default this machine’s.
 Or `on_event` (a name): no time at all, the job runs only when something
 outside calls `whenthen fire <job> --occurrence <unique id>`.
 
@@ -2387,7 +2401,7 @@ can be read back to a person in plain words and checked.
 
 | [`build`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.build)(\*, now[, at, in_, every, cron, times, ...])   | One trigger from the flat fields a command line carries; exactly one form.                                                     |
 |-------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
-| [`calendar`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.calendar)(\*, times[, weekdays, days, months, tz])    | A calendar trigger from plain fields, validated.                                                                               |
+| [`calendar`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.calendar)(\*, times[, weekdays, days, months, ...])   | A calendar trigger from plain fields, validated.                                                                               |
 | [`can_forecast`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.can_forecast)(trigger)                                | Whether the trigger's next fire time can be computed (false for an event).                                                     |
 | [`describe`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.describe)(trigger)                                    | A trigger in plain words, for the line a person checks.                                                                        |
 | [`due`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.due)(trigger, \*, state, since, now)                  | The occurrence to fire now, or `None`.                                                                                         |
@@ -2486,7 +2500,7 @@ Bases: [`WhenthenError`](_autosummary/whenthen.errors.html.md#whenthen.errors.Wh
 
 A trigger could not be read, or would never fire.
 
-### whenthen.triggers.build(, now, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None)
+### whenthen.triggers.build(, now, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None)
 
 One trigger from the flat fields a command line carries; exactly one form.
 
@@ -2505,13 +2519,25 @@ that runs only when something outside fires it.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.triggers.calendar(, times, weekdays=None, days=None, months=None, tz=None)
+### whenthen.triggers.calendar(, times, weekdays=None, days=None, months=None, tz=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None)
 
 A calendar trigger from plain fields, validated.
+
+`days` may include `last`, the last day of the month. `nth` (1 to 5, or
+`last`) with `weekdays` picks which of them in the month: `weekdays='fri',
+nth='last'` is the last Friday. `every_weeks` with `weekdays` keeps every Nth
+week, and `every_days` every Nth day, counting from `anchor` (default: today
+in `tz`). `except_days` skips `MM-DD` or `YYYY-MM-DD` days.
 
 ```pycon
 >>> calendar(times='07:00', weekdays='mon-fri')
 {'kind': 'calendar', 'times': ['07:00'], 'weekdays': ['mon', 'tue', 'wed', 'thu', 'fri'], 'days': None, 'months': None, 'tz': None}
+>>> describe(calendar(times='09:00', weekdays='fri', every_weeks=2, anchor='2026-12-07', tz='UTC'))
+'at 09:00 on fri, every 2nd week counting from the week of 2026-12-07 (UTC)'
+>>> describe(calendar(times='09:00', weekdays='mon', nth='1', tz='UTC'))
+'at 09:00 on mon, the 1st of the month (UTC)'
+>>> describe(calendar(times='23:00', days='last', except_days='12-31', tz='UTC'))
+'at 23:00 on the last day of the month, except 12-31 (UTC)'
 ```
 
 * **Return type:**
@@ -2874,18 +2900,16 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 10:48 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/df8b67c0772b2f813e8b949432690635baf7ec68"><code>df8b67c</code></a> on branch <code>main</code>, for **whenthen 0.0.11** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 10:57 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/de94b0140207a169383906b0a4834ecf085be31b"><code>de94b01</code></a> on branch <code>main</code>, for **whenthen 0.0.12** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.11) is behind the latest release on PyPI (0.0.12): `pip install whenthen` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/df8b67c0772b2f813e8b949432690635baf7ec68"><code>df8b67c0772b2f813e8b949432690635baf7ec68</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/de94b0140207a169383906b0a4834ecf085be31b"><code>de94b0140207a169383906b0a4834ecf085be31b</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -2896,9 +2920,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47640327914">47640327914</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47641053948">47641053948</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>df8b67c0772b2f813e8b949432690635baf7ec68</code> (in the history of the built commit) |
+| Event commit | <code>de94b0140207a169383906b0a4834ecf085be31b</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2923,13 +2947,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.12/">0.0.12</a>, newer than the documented version (0.0.11).
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.12/">0.0.12</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout df8b67c0772b2f813e8b949432690635baf7ec68
+git checkout de94b0140207a169383906b0a4834ecf085be31b
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
