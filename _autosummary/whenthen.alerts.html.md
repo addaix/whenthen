@@ -47,29 +47,29 @@ streak itself is always counted afresh from the run records.
 
 ### Functions
 
-| [`alerts_store`](#whenthen.alerts.alerts_store)([root])                               | Per job, the report that is pending or the failure that is still open.                                        |
-|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
-| [`claim_due`](#whenthen.alerts.claim_due)(\*[, root, now])                         | The jobs whose report should be sent now; each is claimed, so two ticks send it once.                         |
-| [`deliver`](#whenthen.alerts.deliver)(name, \*[, root, alert, run])              | Run the report command for job `name`'s alert and record how it went.                                         |
-| [`deliver_due`](#whenthen.alerts.deliver_due)(\*[, root, now, spawn])                | Start the reports that are due; return the jobs they are for.                                                 |
-| [`health`](#whenthen.alerts.health)(records, \*[, since, enough])               | What a job's runs (newest first) say: `streak`, `since`, `recovered`.                                         |
-| [`installation_id`](#whenthen.alerts.installation_id)([root])                            | A random id for this installation, made the first time it is asked for.                                       |
-| [`installation_path`](#whenthen.alerts.installation_path)([root])                          | The file that holds this installation's random id.                                                            |
-| [`make_alert`](#whenthen.alerts.make_alert)(event, job, found, now)                 | The record of one thing to report about `job`: what happened, and what the report needs.                      |
-| [`mark_removed`](#whenthen.alerts.mark_removed)(\*[, root, now])                      | Turn the open alert of a job that no longer exists into a `removed` report.                                   |
-| [`on_failure_setting`](#whenthen.alerts.on_failure_setting)([root])                         | The `on_failure` section: `{"task", "streak", "timeout_s"}`, or `None` when unset.                            |
-| [`read_settings`](#whenthen.alerts.read_settings)([root])                              | The installation's settings (`{}` when there are none, or the file cannot be read).                           |
-| [`report_environment`](#whenthen.alerts.report_environment)(alert, task, \*[, root])        | The environment the report command runs with, for one alert.                                                  |
-| [`report_log_path`](#whenthen.alerts.report_log_path)(name[, root])                      | Where the output of the latest report command for one job is kept.                                            |
-| [`retry_seconds`](#whenthen.alerts.retry_seconds)(setting)                             | Seconds between two tries of a report: never sooner than its command can still be running.                    |
-| [`set_on_failure`](#whenthen.alerts.set_on_failure)(task, \*[, streak, timeout_s, ...]) | Store the report command (a command task), or remove it with `task=None`.                                     |
-| [`set_section`](#whenthen.alerts.set_section)(name, value, \*[, root])               | Store (or, with `None`, remove) one named section of the settings file.                                       |
-| [`settings_path`](#whenthen.alerts.settings_path)([root])                              | The installation's settings file.                                                                             |
-| [`spawn_report`](#whenthen.alerts.spawn_report)(name, \*[, root])                     | Start `whenthen report <name>` detached, so the tick does not wait for it.                                    |
-| [`threshold`](#whenthen.alerts.threshold)(job, setting)                            | Failed runs in a row before `job` is reported; `0` means never.                                               |
-| [`undelivered`](#whenthen.alerts.undelivered)([root])                                | Alerts whose report did not get through: what `status` shows as a problem.                                    |
-| [`watch`](#whenthen.alerts.watch)(name, \*[, root, now, setting])              | Raise or clear the alert of job `name` if its latest runs call for it.                                        |
-| [`watch_all`](#whenthen.alerts.watch_all)(\*[, root, now])                         | [`watch()`](#whenthen.alerts.watch) every job: for when the report command is first set. |
+| [`alerts_store`](#whenthen.alerts.alerts_store)([root])                            | Per job, the report that is pending or the failure that is still open.                                        |
+|--------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
+| [`claim_due`](#whenthen.alerts.claim_due)(\*[, root, now])                      | The jobs whose report should be sent now; each is claimed, so two ticks send it once.                         |
+| [`deliver`](#whenthen.alerts.deliver)(name, \*[, root, alert, run])           | Run the report command for job `name`'s alert and record how it went.                                         |
+| [`deliver_due`](#whenthen.alerts.deliver_due)(\*[, root, now, spawn])             | Start the reports that are due; return the jobs they are for.                                                 |
+| [`health`](#whenthen.alerts.health)(records, \*[, since, enough])            | What a job's runs (newest first) say: `streak`, `since`, `recovered`.                                         |
+| [`installation_id`](#whenthen.alerts.installation_id)([root])                         | A random id for this installation, made the first time it is asked for.                                       |
+| [`installation_path`](#whenthen.alerts.installation_path)([root])                       | The file that holds this installation's random id.                                                            |
+| [`make_alert`](#whenthen.alerts.make_alert)(event, job, found, now)              | The record of one thing to report about `job`: what happened, and what the report needs.                      |
+| [`mark_removed`](#whenthen.alerts.mark_removed)(\*[, root, now])                   | Turn the open alert of a job that no longer exists into a `removed` report.                                   |
+| [`on_failure_setting`](#whenthen.alerts.on_failure_setting)([root])                      | The `on_failure` section: `{"task", "streak", "timeout_s"}`, or `None` when unset.                            |
+| [`read_settings`](#whenthen.alerts.read_settings)([root])                           | The installation's settings (`{}` when there are none, or the file cannot be read).                           |
+| [`report_environment`](#whenthen.alerts.report_environment)(alert, task, \*[, root])     | The environment the report command runs with, for one alert.                                                  |
+| [`report_log_path`](#whenthen.alerts.report_log_path)(name[, root])                   | Where the output of the latest report command for one job is kept.                                            |
+| [`retry_seconds`](#whenthen.alerts.retry_seconds)(setting)                          | Seconds between two tries of a report: never sooner than its command can still be running.                    |
+| [`set_on_failure`](#whenthen.alerts.set_on_failure)(task, \*[, review, streak, ...]) | Store the report command (a command task), or remove it with `task=None`.                                     |
+| [`set_section`](#whenthen.alerts.set_section)(name, value, \*[, root])            | Store (or, with `None`, remove) one named section of the settings file.                                       |
+| [`settings_path`](#whenthen.alerts.settings_path)([root])                           | The installation's settings file.                                                                             |
+| [`spawn_report`](#whenthen.alerts.spawn_report)(name, \*[, root])                  | Start `whenthen report <name>` detached, so the tick does not wait for it.                                    |
+| [`threshold`](#whenthen.alerts.threshold)(job, setting)                         | Failed runs in a row before `job` is reported; `0` means never.                                               |
+| [`undelivered`](#whenthen.alerts.undelivered)([root])                             | Alerts whose report did not get through: what `status` shows as a problem.                                    |
+| [`watch`](#whenthen.alerts.watch)(name, \*[, root, now, setting])           | Raise or clear the alert of job `name` if its latest runs call for it.                                        |
+| [`watch_all`](#whenthen.alerts.watch_all)(\*[, root, now])                      | [`watch()`](#whenthen.alerts.watch) every job: for when the report command is first set. |
 
 ### whenthen.alerts.DFLT_REPORT_TIMEOUT_S *= 120.0*
 
@@ -228,7 +228,7 @@ Seconds between two tries of a report: never sooner than its command can still b
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
-### whenthen.alerts.set_on_failure(task, , streak=3, timeout_s=120.0, root=None, now=None)
+### whenthen.alerts.set_on_failure(task, , review=None, streak=3, timeout_s=120.0, root=None, now=None)
 
 Store the report command (a command task), or remove it with `task=None`.
 

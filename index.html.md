@@ -74,7 +74,7 @@ A job added with `--on-event` waits for a program that already knows the moment:
 
 End conditions: `--count 5` stops a job after five runs, `--until 2026-12-31T23:00` after that instant (`status` then shows it as `done`); a retry does not count as a run.
 
-Per-job failure command: `add --on-failure-command "{python} -m mytool.alert"` sends that job’s failure and recovery reports to its own command instead of the installation’s (which must still be set: it holds the streak and the time limit). It is reviewed with the job, so `--confirmed-by` covers both. A report for a job that was removed goes to the installation’s command.
+Per-job failure command: `add --on-failure-command "{python} -m mytool.alert"` sends that job’s failure and recovery reports to its own command instead of the installation’s (which must still be set: it holds the streak and the time limit). It is reviewed with the job, so `--confirmed-by` covers both. `on-failure --command` goes through the same risk floor: a marked command is refused without `--confirmed-by <who>`, which is kept with the setting. A report for a job that was removed goes to the installation’s command.
 
 Per-job ping: `--ping-url https://hc-ping.com/<id>` requests that URL after each run of that job that succeeds (a failed run sends nothing, and that silence is what the outside monitor notices). The URL is a credential: `show` and the echo line print only `https://host/…`.
 
@@ -108,7 +108,7 @@ Set one command for the installation, and whenthen runs it once when a job has f
 
 ```bash
 whenthen on-failure --command "notify-send 'a scheduled job is failing'"   # any program
-whenthen on-failure --command "{python} -m whenthen.github_issue"          # one issue per failing job
+whenthen on-failure --command "{python} -m whenthen.github_issue" --confirmed-by me          # one issue per failing job
 whenthen on-failure                 # what is set, and the reports that are open
 whenthen on-failure --off
 ```

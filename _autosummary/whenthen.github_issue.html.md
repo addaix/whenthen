@@ -5,7 +5,7 @@ A report command: one GitHub issue per failing job, closed when the job works ag
 Set it as the installation’s `on-failure` command:
 
 ```default
-whenthen on-failure --command "{python} -m whenthen.github_issue"
+whenthen on-failure --command "{python} -m whenthen.github_issue" --confirmed-by me
 ```
 
 It reads what happened from the environment [`whenthen.alerts`](whenthen.alerts.html.md#module-whenthen.alerts) gives it and talks

@@ -224,7 +224,7 @@ remove an OS entry, run arbitrary importable code, or write into a Claude home.
 * **Type:**
   Plumbing for the machine whenthen runs on. Command line only
 
-### whenthen.tools.on_failure(, command=None, streak=None, timeout=None, cwd=None, env=None, env_file=None, off=False, root=None)
+### whenthen.tools.on_failure(, command=None, streak=None, timeout=None, cwd=None, env=None, env_file=None, off=False, confirmed_by=None, reviewer=None, root=None)
 
 Set, show or remove the command run when a job keeps failing, and when it works again.
 
@@ -238,7 +238,9 @@ reads what happened from its environment (`WHENTHEN_EVENT`, `WHENTHEN_JOB`,
 `WHENTHEN_STATUS`, `WHENTHEN_STREAK`, `WHENTHEN_SINCE`,
 `WHENTHEN_LAST_LINE`, `WHENTHEN_WHEN`, `WHENTHEN_OWNER_REPO`). `timeout`
 (default 2m) stops a report that hangs. `env` and `env_file` are as for
-`add`: secrets go in the file. `off` removes the command; jobs then fail
+`add`: secrets go in the file. A command the risk floor marks (it deletes, sends,
+spends, runs inline code or an agent) is refused unless `confirmed_by` says who
+agreed to it, as for `add`; the confirmation is kept with the setting. `off` removes the command; jobs then fail
 without a report, as before.
 
 Setting the command looks at every job at once, so one already failing is

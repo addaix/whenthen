@@ -418,63 +418,65 @@
 </span><span id="line-236">        <span class="n">module</span> <span class="o">=</span> <span class="n">argv</span><span class="p">[</span><span class="n">argv</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"-m"</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:</span> <span class="n">argv</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"-m"</span><span class="p">)</span> <span class="o">+</span> <span class="mi">2</span><span class="p">]</span>
 </span><span id="line-237">        <span class="k">if</span> <span class="n">module</span> <span class="ow">and</span> <span class="n">module</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"twine"</span><span class="p">,):</span>
 </span><span id="line-238">            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"publishes or sends (python -m </span><span class="si">{</span><span class="n">module</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
-</span><span id="line-239">        <span class="k">if</span> <span class="p">(</span>
-</span><span id="line-240">            <span class="n">module</span>
-</span><span id="line-241">            <span class="ow">and</span> <span class="n">module</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"whenthen"</span>
-</span><span id="line-242">            <span class="ow">and</span> <span class="s2">"call"</span> <span class="ow">in</span> <span class="n">argv</span><span class="p">[</span><span class="n">argv</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"-m"</span><span class="p">)</span> <span class="o">+</span> <span class="mi">2</span> <span class="p">:</span> <span class="n">argv</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"-m"</span><span class="p">)</span> <span class="o">+</span> <span class="mi">4</span><span class="p">]</span>
-</span><span id="line-243">        <span class="p">):</span>
-</span><span id="line-244">            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"runs a Python function (--call), which can do anything"</span><span class="p">)</span>
-</span><span id="line-245">    <span class="k">return</span> <span class="n">found</span>
-</span><span id="line-246">
-</span><span id="line-247">
+</span><span id="line-239">        <span class="k">if</span> <span class="n">module</span> <span class="ow">and</span> <span class="n">module</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"whenthen.github_issue"</span><span class="p">:</span>
+</span><span id="line-240">            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"sends (opens and closes GitHub issues)"</span><span class="p">)</span>
+</span><span id="line-241">        <span class="k">if</span> <span class="p">(</span>
+</span><span id="line-242">            <span class="n">module</span>
+</span><span id="line-243">            <span class="ow">and</span> <span class="n">module</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"whenthen"</span>
+</span><span id="line-244">            <span class="ow">and</span> <span class="s2">"call"</span> <span class="ow">in</span> <span class="n">argv</span><span class="p">[</span><span class="n">argv</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"-m"</span><span class="p">)</span> <span class="o">+</span> <span class="mi">2</span> <span class="p">:</span> <span class="n">argv</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s2">"-m"</span><span class="p">)</span> <span class="o">+</span> <span class="mi">4</span><span class="p">]</span>
+</span><span id="line-245">        <span class="p">):</span>
+</span><span id="line-246">            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"runs a Python function (--call), which can do anything"</span><span class="p">)</span>
+</span><span id="line-247">    <span class="k">return</span> <span class="n">found</span>
+</span><span id="line-248">
+</span><span id="line-249">
 <div class="viewcode-block" id="classify">
 <a class="viewcode-back" href="../../_autosummary/whenthen.risk.html#whenthen.risk.classify">[docs]</a>
-</span><span id="line-248"><span class="k">def</span><span class="w"> </span><span class="nf">classify</span><span class="p">(</span>
-</span><span id="line-249">    <span class="n">task</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">rules_</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-250"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span id="line-251"><span class="w">    </span><span class="sd">"""Why this task needs a person's confirmation: a list of reasons, empty when it is unmarked.</span>
-</span><span id="line-252">
-</span><span id="line-253"><span class="sd">    Marked: a command, or one it wraps (``env``, ``timeout``, ``sudo``, ``xargs``,</span>
-</span><span id="line-254"><span class="sd">    ``find -exec``...), that deletes, publishes, sends, spends, runs code inline or runs</span>
-</span><span id="line-255"><span class="sd">    elsewhere; a stored script; a ``--call``; an agent run. ``rules_`` is the person's</span>
-</span><span id="line-256"><span class="sd">    ``allow``/``deny`` (see :func:`rules`).</span>
-</span><span id="line-257"><span class="sd">    """</span>
-</span><span id="line-258">    <span class="n">given</span> <span class="o">=</span> <span class="n">rules_</span> <span class="ow">or</span> <span class="p">{}</span>
-</span><span id="line-259">    <span class="n">allow</span><span class="p">,</span> <span class="n">deny</span> <span class="o">=</span> <span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"allow"</span><span class="p">,</span> <span class="p">[]),</span> <span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"deny"</span><span class="p">,</span> <span class="p">[])</span>
-</span><span id="line-260">    <span class="n">reasons</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-261">    <span class="k">for</span> <span class="n">argv</span> <span class="ow">in</span> <span class="n">_commands</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">task</span><span class="p">[</span><span class="s2">"argv"</span><span class="p">])):</span>
-</span><span id="line-262">        <span class="k">if</span> <span class="ow">not</span> <span class="n">argv</span><span class="p">:</span>
-</span><span id="line-263">            <span class="k">continue</span>
-</span><span id="line-264">        <span class="n">reasons</span> <span class="o">+=</span> <span class="p">[</span>
-</span><span id="line-265">            <span class="sa">f</span><span class="s2">"denied by your </span><span class="si">{</span><span class="n">RULES_FILE</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">r</span><span class="si">}</span><span class="s2">)"</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">deny</span> <span class="k">if</span> <span class="n">_matches</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">argv</span><span class="p">)</span>
-</span><span id="line-266">        <span class="p">]</span>
-</span><span id="line-267">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">_matches</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">argv</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">allow</span><span class="p">):</span>
-</span><span id="line-268">            <span class="n">reasons</span> <span class="o">+=</span> <span class="n">_builtin</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
-</span><span id="line-269">    <span class="k">if</span> <span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"script_sha256"</span><span class="p">):</span>
-</span><span id="line-270">        <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"runs a stored script, which can do anything"</span><span class="p">)</span>
-</span><span id="line-271">    <span class="k">if</span> <span class="n">guards</span><span class="o">.</span><span class="n">is_agent</span><span class="p">(</span><span class="n">task</span><span class="p">):</span>
-</span><span id="line-272">        <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"runs an agent"</span><span class="p">)</span>
-</span><span id="line-273">    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">reasons</span><span class="p">))</span></div>
+</span><span id="line-250"><span class="k">def</span><span class="w"> </span><span class="nf">classify</span><span class="p">(</span>
+</span><span id="line-251">    <span class="n">task</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">rules_</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-252"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-253"><span class="w">    </span><span class="sd">"""Why this task needs a person's confirmation: a list of reasons, empty when it is unmarked.</span>
+</span><span id="line-254">
+</span><span id="line-255"><span class="sd">    Marked: a command, or one it wraps (``env``, ``timeout``, ``sudo``, ``xargs``,</span>
+</span><span id="line-256"><span class="sd">    ``find -exec``...), that deletes, publishes, sends, spends, runs code inline or runs</span>
+</span><span id="line-257"><span class="sd">    elsewhere; a stored script; a ``--call``; an agent run. ``rules_`` is the person's</span>
+</span><span id="line-258"><span class="sd">    ``allow``/``deny`` (see :func:`rules`).</span>
+</span><span id="line-259"><span class="sd">    """</span>
+</span><span id="line-260">    <span class="n">given</span> <span class="o">=</span> <span class="n">rules_</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span id="line-261">    <span class="n">allow</span><span class="p">,</span> <span class="n">deny</span> <span class="o">=</span> <span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"allow"</span><span class="p">,</span> <span class="p">[]),</span> <span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"deny"</span><span class="p">,</span> <span class="p">[])</span>
+</span><span id="line-262">    <span class="n">reasons</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-263">    <span class="k">for</span> <span class="n">argv</span> <span class="ow">in</span> <span class="n">_commands</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">task</span><span class="p">[</span><span class="s2">"argv"</span><span class="p">])):</span>
+</span><span id="line-264">        <span class="k">if</span> <span class="ow">not</span> <span class="n">argv</span><span class="p">:</span>
+</span><span id="line-265">            <span class="k">continue</span>
+</span><span id="line-266">        <span class="n">reasons</span> <span class="o">+=</span> <span class="p">[</span>
+</span><span id="line-267">            <span class="sa">f</span><span class="s2">"denied by your </span><span class="si">{</span><span class="n">RULES_FILE</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">r</span><span class="si">}</span><span class="s2">)"</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">deny</span> <span class="k">if</span> <span class="n">_matches</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">argv</span><span class="p">)</span>
+</span><span id="line-268">        <span class="p">]</span>
+</span><span id="line-269">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">_matches</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">argv</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">allow</span><span class="p">):</span>
+</span><span id="line-270">            <span class="n">reasons</span> <span class="o">+=</span> <span class="n">_builtin</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
+</span><span id="line-271">    <span class="k">if</span> <span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"script_sha256"</span><span class="p">):</span>
+</span><span id="line-272">        <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"runs a stored script, which can do anything"</span><span class="p">)</span>
+</span><span id="line-273">    <span class="k">if</span> <span class="n">guards</span><span class="o">.</span><span class="n">is_agent</span><span class="p">(</span><span class="n">task</span><span class="p">):</span>
+</span><span id="line-274">        <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"runs an agent"</span><span class="p">)</span>
+</span><span id="line-275">    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">reasons</span><span class="p">))</span></div>
 
-</span><span id="line-274">
-</span><span id="line-275">
+</span><span id="line-276">
+</span><span id="line-277">
 <div class="viewcode-block" id="review">
 <a class="viewcode-back" href="../../_autosummary/whenthen.risk.html#whenthen.risk.review">[docs]</a>
-</span><span id="line-276"><span class="k">def</span><span class="w"> </span><span class="nf">review</span><span class="p">(</span>
-</span><span id="line-277">    <span class="n">task</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
-</span><span id="line-278">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-279">    <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-280">    <span class="n">reviewer</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-281"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span id="line-282"><span class="w">    </span><span class="sd">"""The reasons for ``task``: the floor under the person's rules, plus ``reviewer``'s.</span>
-</span><span id="line-283">
-</span><span id="line-284"><span class="sd">    ``reviewer`` (a function from the task to more reasons: the seam for a stronger,</span>
-</span><span id="line-285"><span class="sd">    model-backed review) is added to the floor and cannot take any of it away.</span>
-</span><span id="line-286"><span class="sd">    """</span>
-</span><span id="line-287">    <span class="n">reasons</span> <span class="o">=</span> <span class="n">classify</span><span class="p">(</span><span class="n">task</span><span class="p">,</span> <span class="n">rules_</span><span class="o">=</span><span class="n">rules</span><span class="p">(</span><span class="n">root</span><span class="p">))</span>
-</span><span id="line-288">    <span class="k">if</span> <span class="n">reviewer</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-289">        <span class="n">reasons</span> <span class="o">+=</span> <span class="nb">list</span><span class="p">(</span><span class="n">reviewer</span><span class="p">(</span><span class="n">task</span><span class="p">))</span>
-</span><span id="line-290">    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">reasons</span><span class="p">))</span></div>
+</span><span id="line-278"><span class="k">def</span><span class="w"> </span><span class="nf">review</span><span class="p">(</span>
+</span><span id="line-279">    <span class="n">task</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+</span><span id="line-280">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-281">    <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-282">    <span class="n">reviewer</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-283"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-284"><span class="w">    </span><span class="sd">"""The reasons for ``task``: the floor under the person's rules, plus ``reviewer``'s.</span>
+</span><span id="line-285">
+</span><span id="line-286"><span class="sd">    ``reviewer`` (a function from the task to more reasons: the seam for a stronger,</span>
+</span><span id="line-287"><span class="sd">    model-backed review) is added to the floor and cannot take any of it away.</span>
+</span><span id="line-288"><span class="sd">    """</span>
+</span><span id="line-289">    <span class="n">reasons</span> <span class="o">=</span> <span class="n">classify</span><span class="p">(</span><span class="n">task</span><span class="p">,</span> <span class="n">rules_</span><span class="o">=</span><span class="n">rules</span><span class="p">(</span><span class="n">root</span><span class="p">))</span>
+</span><span id="line-290">    <span class="k">if</span> <span class="n">reviewer</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-291">        <span class="n">reasons</span> <span class="o">+=</span> <span class="nb">list</span><span class="p">(</span><span class="n">reviewer</span><span class="p">(</span><span class="n">task</span><span class="p">))</span>
+</span><span id="line-292">    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">reasons</span><span class="p">))</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -489,7 +491,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=61a342a2"></script>
+    <script src="../../_static/documentation_options.js?v=c5dbc6bb"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -1189,366 +1189,381 @@
 </span><span id="line-966">    <span class="n">env</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span id="line-967">    <span class="n">env_file</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 </span><span id="line-968">    <span class="n">off</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="line-969">    <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-970"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-971"><span class="w">    </span><span class="sd">"""Set, show or remove the command run when a job keeps failing, and when it works again.</span>
-</span><span id="line-972">
-</span><span id="line-973"><span class="sd">    With no option: what is set, and the reports that are open. ``command`` is one</span>
-</span><span id="line-974"><span class="sd">    program with its arguments (no shell syntax; ``{python}`` stands for the</span>
-</span><span id="line-975"><span class="sd">    interpreter whenthen runs in), run once when a job has failed</span>
-</span><span id="line-976"><span class="sd">    ``streak`` runs in a row (default 3; a job's own ``--on-failure-streak`` wins,</span>
-</span><span id="line-977"><span class="sd">    and a job that runs once is reported at its first failure),</span>
-</span><span id="line-978"><span class="sd">    once when that job next succeeds, and once if it is removed while failing. It</span>
-</span><span id="line-979"><span class="sd">    reads what happened from its environment (``WHENTHEN_EVENT``, ``WHENTHEN_JOB``,</span>
-</span><span id="line-980"><span class="sd">    ``WHENTHEN_STATUS``, ``WHENTHEN_STREAK``, ``WHENTHEN_SINCE``,</span>
-</span><span id="line-981"><span class="sd">    ``WHENTHEN_LAST_LINE``, ``WHENTHEN_WHEN``, ``WHENTHEN_OWNER_REPO``). ``timeout``</span>
-</span><span id="line-982"><span class="sd">    (default 2m) stops a report that hangs. ``env`` and ``env_file`` are as for</span>
-</span><span id="line-983"><span class="sd">    ``add``: secrets go in the file. ``off`` removes the command; jobs then fail</span>
-</span><span id="line-984"><span class="sd">    without a report, as before.</span>
-</span><span id="line-985">
-</span><span id="line-986"><span class="sd">    Setting the command looks at every job at once, so one already failing is</span>
-</span><span id="line-987"><span class="sd">    reported within a minute.</span>
-</span><span id="line-988"><span class="sd">    """</span>
-</span><span id="line-989">    <span class="n">given</span> <span class="o">=</span> <span class="p">[</span><span class="n">command</span><span class="p">,</span> <span class="n">streak</span><span class="p">,</span> <span class="n">timeout</span><span class="p">,</span> <span class="n">cwd</span><span class="p">,</span> <span class="n">env</span><span class="p">,</span> <span class="n">env_file</span><span class="p">]</span>
-</span><span id="line-990">    <span class="k">if</span> <span class="n">off</span><span class="p">:</span>
-</span><span id="line-991">        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">given</span><span class="p">):</span>
-</span><span id="line-992">            <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span><span class="s2">"--off removes the command; give nothing else with it"</span><span class="p">)</span>
-</span><span id="line-993">        <span class="n">alerts</span><span class="o">.</span><span class="n">set_on_failure</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
-</span><span id="line-994">    <span class="k">elif</span> <span class="n">command</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-995">        <span class="c1"># `{python}` is the interpreter whenthen itself runs in, as in a vocabulary entry</span>
-</span><span id="line-996">        <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span> <span class="k">if</span> <span class="n">a</span> <span class="o">==</span> <span class="s2">"</span><span class="si">{python}</span><span class="s2">"</span> <span class="k">else</span> <span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">command</span><span class="p">)]</span>
-</span><span id="line-997">        <span class="n">task</span> <span class="o">=</span> <span class="n">core</span><span class="o">.</span><span class="n">command_task</span><span class="p">(</span>
-</span><span id="line-998">            <span class="n">argv</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="n">_pairs</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">what</span><span class="o">=</span><span class="s2">"--env"</span><span class="p">),</span> <span class="n">env_file</span><span class="o">=</span><span class="n">env_file</span>
-</span><span id="line-999">        <span class="p">)</span>
-</span><span id="line-1000">        <span class="n">alerts</span><span class="o">.</span><span class="n">set_on_failure</span><span class="p">(</span>
-</span><span id="line-1001">            <span class="n">task</span><span class="p">,</span>
-</span><span id="line-1002">            <span class="n">streak</span><span class="o">=</span><span class="n">alerts</span><span class="o">.</span><span class="n">DFLT_STREAK</span> <span class="k">if</span> <span class="n">streak</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">streak</span><span class="p">,</span>
-</span><span id="line-1003">            <span class="n">timeout_s</span><span class="o">=</span><span class="n">triggers</span><span class="o">.</span><span class="n">parse_duration</span><span class="p">(</span><span class="n">timeout</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span>
-</span><span id="line-1004">            <span class="k">if</span> <span class="n">timeout</span>
-</span><span id="line-1005">            <span class="k">else</span> <span class="n">alerts</span><span class="o">.</span><span class="n">DFLT_REPORT_TIMEOUT_S</span><span class="p">,</span>
-</span><span id="line-1006">            <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">,</span>
-</span><span id="line-1007">        <span class="p">)</span>
-</span><span id="line-1008">        <span class="n">alerts</span><span class="o">.</span><span class="n">watch_all</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
-</span><span id="line-1009">    <span class="k">elif</span> <span class="nb">any</span><span class="p">(</span><span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">given</span><span class="p">):</span>
-</span><span id="line-1010">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span>
-</span><span id="line-1011">            <span class="s2">"say what to run with --command (the other options go with it)"</span>
-</span><span id="line-1012">        <span class="p">)</span>
-</span><span id="line-1013">    <span class="n">setting</span> <span class="o">=</span> <span class="n">alerts</span><span class="o">.</span><span class="n">on_failure_setting</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
-</span><span id="line-1014">    <span class="n">store</span> <span class="o">=</span> <span class="n">alerts</span><span class="o">.</span><span class="n">alerts_store</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
-</span><span id="line-1015">    <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="line-1016">        <span class="s2">"set"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">setting</span><span class="p">),</span>
-</span><span id="line-1017">        <span class="s2">"command"</span><span class="p">:</span> <span class="n">core</span><span class="o">.</span><span class="n">describe_task</span><span class="p">(</span><span class="n">setting</span><span class="p">[</span><span class="s2">"task"</span><span class="p">])</span> <span class="k">if</span> <span class="n">setting</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1018">        <span class="s2">"streak"</span><span class="p">:</span> <span class="n">setting</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"streak"</span><span class="p">)</span> <span class="k">if</span> <span class="n">setting</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1019">        <span class="s2">"timeout_s"</span><span class="p">:</span> <span class="n">setting</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"timeout_s"</span><span class="p">)</span> <span class="k">if</span> <span class="n">setting</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1020">        <span class="s2">"alerts"</span><span class="p">:</span> <span class="p">[</span><span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">store</span> <span class="k">if</span> <span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)],</span>
-</span><span id="line-1021">    <span class="p">}</span>
-</span><span id="line-1022">    <span class="k">if</span> <span class="n">command</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-1023">        <span class="n">result</span><span class="p">[</span><span class="s2">"warnings"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_shell_warnings</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">command</span><span class="p">))</span>
-</span><span id="line-1024">    <span class="k">return</span> <span class="n">result</span></div>
+</span><span id="line-969">    <span class="n">confirmed_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-970">    <span class="n">reviewer</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-971">    <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-972"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span id="line-973"><span class="w">    </span><span class="sd">"""Set, show or remove the command run when a job keeps failing, and when it works again.</span>
+</span><span id="line-974">
+</span><span id="line-975"><span class="sd">    With no option: what is set, and the reports that are open. ``command`` is one</span>
+</span><span id="line-976"><span class="sd">    program with its arguments (no shell syntax; ``{python}`` stands for the</span>
+</span><span id="line-977"><span class="sd">    interpreter whenthen runs in), run once when a job has failed</span>
+</span><span id="line-978"><span class="sd">    ``streak`` runs in a row (default 3; a job's own ``--on-failure-streak`` wins,</span>
+</span><span id="line-979"><span class="sd">    and a job that runs once is reported at its first failure),</span>
+</span><span id="line-980"><span class="sd">    once when that job next succeeds, and once if it is removed while failing. It</span>
+</span><span id="line-981"><span class="sd">    reads what happened from its environment (``WHENTHEN_EVENT``, ``WHENTHEN_JOB``,</span>
+</span><span id="line-982"><span class="sd">    ``WHENTHEN_STATUS``, ``WHENTHEN_STREAK``, ``WHENTHEN_SINCE``,</span>
+</span><span id="line-983"><span class="sd">    ``WHENTHEN_LAST_LINE``, ``WHENTHEN_WHEN``, ``WHENTHEN_OWNER_REPO``). ``timeout``</span>
+</span><span id="line-984"><span class="sd">    (default 2m) stops a report that hangs. ``env`` and ``env_file`` are as for</span>
+</span><span id="line-985"><span class="sd">    ``add``: secrets go in the file. A command the risk floor marks (it deletes, sends,</span>
+</span><span id="line-986"><span class="sd">    spends, runs inline code or an agent) is refused unless ``confirmed_by`` says who</span>
+</span><span id="line-987"><span class="sd">    agreed to it, as for ``add``; the confirmation is kept with the setting. ``off`` removes the command; jobs then fail</span>
+</span><span id="line-988"><span class="sd">    without a report, as before.</span>
+</span><span id="line-989">
+</span><span id="line-990"><span class="sd">    Setting the command looks at every job at once, so one already failing is</span>
+</span><span id="line-991"><span class="sd">    reported within a minute.</span>
+</span><span id="line-992"><span class="sd">    """</span>
+</span><span id="line-993">    <span class="n">given</span> <span class="o">=</span> <span class="p">[</span><span class="n">command</span><span class="p">,</span> <span class="n">streak</span><span class="p">,</span> <span class="n">timeout</span><span class="p">,</span> <span class="n">cwd</span><span class="p">,</span> <span class="n">env</span><span class="p">,</span> <span class="n">env_file</span><span class="p">]</span>
+</span><span id="line-994">    <span class="k">if</span> <span class="n">off</span><span class="p">:</span>
+</span><span id="line-995">        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">given</span><span class="p">):</span>
+</span><span id="line-996">            <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span><span class="s2">"--off removes the command; give nothing else with it"</span><span class="p">)</span>
+</span><span id="line-997">        <span class="n">alerts</span><span class="o">.</span><span class="n">set_on_failure</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
+</span><span id="line-998">    <span class="k">elif</span> <span class="n">command</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-999">        <span class="c1"># `{python}` is the interpreter whenthen itself runs in, as in a vocabulary entry</span>
+</span><span id="line-1000">        <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span> <span class="k">if</span> <span class="n">a</span> <span class="o">==</span> <span class="s2">"</span><span class="si">{python}</span><span class="s2">"</span> <span class="k">else</span> <span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">command</span><span class="p">)]</span>
+</span><span id="line-1001">        <span class="n">task</span> <span class="o">=</span> <span class="n">core</span><span class="o">.</span><span class="n">command_task</span><span class="p">(</span>
+</span><span id="line-1002">            <span class="n">argv</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="n">_pairs</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">what</span><span class="o">=</span><span class="s2">"--env"</span><span class="p">),</span> <span class="n">env_file</span><span class="o">=</span><span class="n">env_file</span>
+</span><span id="line-1003">        <span class="p">)</span>
+</span><span id="line-1004">        <span class="n">reasons</span> <span class="o">=</span> <span class="n">risk</span><span class="o">.</span><span class="n">review</span><span class="p">(</span><span class="n">task</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">reviewer</span><span class="o">=</span><span class="n">reviewer</span><span class="p">)</span>
+</span><span id="line-1005">        <span class="n">confirmed_by</span> <span class="o">=</span> <span class="p">(</span><span class="n">confirmed_by</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="kc">None</span>
+</span><span id="line-1006">        <span class="k">if</span> <span class="n">reasons</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">confirmed_by</span><span class="p">:</span>
+</span><span id="line-1007">            <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span>
+</span><span id="line-1008">                <span class="s2">"this failure command needs a person's yes before it is stored: "</span>
+</span><span id="line-1009">                <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">reasons</span><span class="p">)</span>
+</span><span id="line-1010">                <span class="o">+</span> <span class="s2">". Show them the exact command, and when they agree, set it again with --confirmed-by &lt;who&gt;"</span>
+</span><span id="line-1011">            <span class="p">)</span>
+</span><span id="line-1012">        <span class="n">alerts</span><span class="o">.</span><span class="n">set_on_failure</span><span class="p">(</span>
+</span><span id="line-1013">            <span class="n">task</span><span class="p">,</span>
+</span><span id="line-1014">            <span class="n">review</span><span class="o">=</span><span class="p">{</span><span class="s2">"reasons"</span><span class="p">:</span> <span class="n">reasons</span><span class="p">,</span> <span class="s2">"confirmed_by"</span><span class="p">:</span> <span class="n">confirmed_by</span><span class="p">}</span> <span class="k">if</span> <span class="n">reasons</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1015">            <span class="n">streak</span><span class="o">=</span><span class="n">alerts</span><span class="o">.</span><span class="n">DFLT_STREAK</span> <span class="k">if</span> <span class="n">streak</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">streak</span><span class="p">,</span>
+</span><span id="line-1016">            <span class="n">timeout_s</span><span class="o">=</span><span class="n">triggers</span><span class="o">.</span><span class="n">parse_duration</span><span class="p">(</span><span class="n">timeout</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span>
+</span><span id="line-1017">            <span class="k">if</span> <span class="n">timeout</span>
+</span><span id="line-1018">            <span class="k">else</span> <span class="n">alerts</span><span class="o">.</span><span class="n">DFLT_REPORT_TIMEOUT_S</span><span class="p">,</span>
+</span><span id="line-1019">            <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">,</span>
+</span><span id="line-1020">        <span class="p">)</span>
+</span><span id="line-1021">        <span class="n">alerts</span><span class="o">.</span><span class="n">watch_all</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
+</span><span id="line-1022">    <span class="k">elif</span> <span class="nb">any</span><span class="p">(</span><span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">given</span><span class="p">):</span>
+</span><span id="line-1023">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span>
+</span><span id="line-1024">            <span class="s2">"say what to run with --command (the other options go with it)"</span>
+</span><span id="line-1025">        <span class="p">)</span>
+</span><span id="line-1026">    <span class="n">setting</span> <span class="o">=</span> <span class="n">alerts</span><span class="o">.</span><span class="n">on_failure_setting</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
+</span><span id="line-1027">    <span class="n">store</span> <span class="o">=</span> <span class="n">alerts</span><span class="o">.</span><span class="n">alerts_store</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
+</span><span id="line-1028">    <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-1029">        <span class="s2">"set"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">setting</span><span class="p">),</span>
+</span><span id="line-1030">        <span class="s2">"command"</span><span class="p">:</span> <span class="n">core</span><span class="o">.</span><span class="n">describe_task</span><span class="p">(</span><span class="n">setting</span><span class="p">[</span><span class="s2">"task"</span><span class="p">])</span> <span class="k">if</span> <span class="n">setting</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1031">        <span class="s2">"streak"</span><span class="p">:</span> <span class="n">setting</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"streak"</span><span class="p">)</span> <span class="k">if</span> <span class="n">setting</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1032">        <span class="s2">"timeout_s"</span><span class="p">:</span> <span class="n">setting</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"timeout_s"</span><span class="p">)</span> <span class="k">if</span> <span class="n">setting</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1033">        <span class="s2">"alerts"</span><span class="p">:</span> <span class="p">[</span><span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">store</span> <span class="k">if</span> <span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)],</span>
+</span><span id="line-1034">    <span class="p">}</span>
+</span><span id="line-1035">    <span class="k">if</span> <span class="n">setting</span> <span class="ow">and</span> <span class="n">setting</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"review"</span><span class="p">):</span>
+</span><span id="line-1036">        <span class="n">result</span><span class="p">[</span><span class="s2">"review"</span><span class="p">]</span> <span class="o">=</span> <span class="n">setting</span><span class="p">[</span><span class="s2">"review"</span><span class="p">]</span>  <span class="c1"># who agreed to a marked command</span>
+</span><span id="line-1037">    <span class="k">if</span> <span class="n">command</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-1038">        <span class="n">result</span><span class="p">[</span><span class="s2">"warnings"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_shell_warnings</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">command</span><span class="p">))</span>
+</span><span id="line-1039">    <span class="k">return</span> <span class="n">result</span></div>
 
-</span><span id="line-1025">
-</span><span id="line-1026">
+</span><span id="line-1040">
+</span><span id="line-1041">
 <div class="viewcode-block" id="report">
 <a class="viewcode-back" href="../../_autosummary/whenthen.tools.html#whenthen.report">[docs]</a>
-</span><span id="line-1027"><span class="k">def</span><span class="w"> </span><span class="nf">report</span><span class="p">(</span>
-</span><span id="line-1028">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-1029">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-1030">    <span class="n">event</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1031">    <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1032"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-1033"><span class="w">    </span><span class="sd">"""Send the report that is waiting for a job now. The tick does this by itself.</span>
-</span><span id="line-1034">
-</span><span id="line-1035"><span class="sd">    ``event`` (failing, recovered, removed) runs the ``on-failure`` command for a</span>
-</span><span id="line-1036"><span class="sd">    report made up from the job's latest runs, and records nothing: a trial by hand.</span>
-</span><span id="line-1037"><span class="sd">    The command is told it is a trial (``WHENTHEN_TRIAL=1``); the shipped GitHub</span>
-</span><span id="line-1038"><span class="sd">    command then only says what it would do. A command of your own that ignores the</span>
-</span><span id="line-1039"><span class="sd">    variable acts for real.</span>
-</span><span id="line-1040"><span class="sd">    """</span>
-</span><span id="line-1041">    <span class="k">if</span> <span class="n">event</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-1042">        <span class="k">return</span> <span class="n">alerts</span><span class="o">.</span><span class="n">deliver</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
-</span><span id="line-1043">    <span class="k">if</span> <span class="n">event</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">alerts</span><span class="o">.</span><span class="n">EVENTS</span><span class="p">:</span>
-</span><span id="line-1044">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span>
-</span><span id="line-1045">            <span class="sa">f</span><span class="s2">"an event is one of </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">alerts</span><span class="o">.</span><span class="n">EVENTS</span><span class="p">)</span><span class="si">}</span><span class="s2">; got </span><span class="si">{</span><span class="n">event</span><span class="si">!r}</span><span class="s2">"</span>
-</span><span id="line-1046">        <span class="p">)</span>
-</span><span id="line-1047">    <span class="n">job</span> <span class="o">=</span> <span class="n">core</span><span class="o">.</span><span class="n">get_job</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
-</span><span id="line-1048">    <span class="n">found</span> <span class="o">=</span> <span class="n">alerts</span><span class="o">.</span><span class="n">health</span><span class="p">(</span>
-</span><span id="line-1049">        <span class="n">core</span><span class="o">.</span><span class="n">iter_runs</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">),</span>
-</span><span id="line-1050">        <span class="n">since</span><span class="o">=</span><span class="n">job</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created_at"</span><span class="p">),</span>
-</span><span id="line-1051">        <span class="n">enough</span><span class="o">=</span><span class="n">core</span><span class="o">.</span><span class="n">KEEP_TRIED_RUNS</span><span class="p">,</span>
-</span><span id="line-1052">    <span class="p">)</span>
-</span><span id="line-1053">    <span class="n">made</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">alerts</span><span class="o">.</span><span class="n">make_alert</span><span class="p">(</span><span class="n">event</span><span class="p">,</span> <span class="n">job</span><span class="p">,</span> <span class="n">found</span><span class="p">,</span> <span class="n">_now</span><span class="p">()),</span> <span class="s2">"trial"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
-</span><span id="line-1054">    <span class="k">return</span> <span class="n">alerts</span><span class="o">.</span><span class="n">deliver</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">alert</span><span class="o">=</span><span class="n">made</span><span class="p">)</span></div>
+</span><span id="line-1042"><span class="k">def</span><span class="w"> </span><span class="nf">report</span><span class="p">(</span>
+</span><span id="line-1043">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-1044">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-1045">    <span class="n">event</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1046">    <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1047"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span id="line-1048"><span class="w">    </span><span class="sd">"""Send the report that is waiting for a job now. The tick does this by itself.</span>
+</span><span id="line-1049">
+</span><span id="line-1050"><span class="sd">    ``event`` (failing, recovered, removed) runs the ``on-failure`` command for a</span>
+</span><span id="line-1051"><span class="sd">    report made up from the job's latest runs, and records nothing: a trial by hand.</span>
+</span><span id="line-1052"><span class="sd">    The command is told it is a trial (``WHENTHEN_TRIAL=1``); the shipped GitHub</span>
+</span><span id="line-1053"><span class="sd">    command then only says what it would do. A command of your own that ignores the</span>
+</span><span id="line-1054"><span class="sd">    variable acts for real.</span>
+</span><span id="line-1055"><span class="sd">    """</span>
+</span><span id="line-1056">    <span class="k">if</span> <span class="n">event</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-1057">        <span class="k">return</span> <span class="n">alerts</span><span class="o">.</span><span class="n">deliver</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
+</span><span id="line-1058">    <span class="k">if</span> <span class="n">event</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">alerts</span><span class="o">.</span><span class="n">EVENTS</span><span class="p">:</span>
+</span><span id="line-1059">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span>
+</span><span id="line-1060">            <span class="sa">f</span><span class="s2">"an event is one of </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">alerts</span><span class="o">.</span><span class="n">EVENTS</span><span class="p">)</span><span class="si">}</span><span class="s2">; got </span><span class="si">{</span><span class="n">event</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span id="line-1061">        <span class="p">)</span>
+</span><span id="line-1062">    <span class="n">job</span> <span class="o">=</span> <span class="n">core</span><span class="o">.</span><span class="n">get_job</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
+</span><span id="line-1063">    <span class="n">found</span> <span class="o">=</span> <span class="n">alerts</span><span class="o">.</span><span class="n">health</span><span class="p">(</span>
+</span><span id="line-1064">        <span class="n">core</span><span class="o">.</span><span class="n">iter_runs</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">),</span>
+</span><span id="line-1065">        <span class="n">since</span><span class="o">=</span><span class="n">job</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created_at"</span><span class="p">),</span>
+</span><span id="line-1066">        <span class="n">enough</span><span class="o">=</span><span class="n">core</span><span class="o">.</span><span class="n">KEEP_TRIED_RUNS</span><span class="p">,</span>
+</span><span id="line-1067">    <span class="p">)</span>
+</span><span id="line-1068">    <span class="n">made</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">alerts</span><span class="o">.</span><span class="n">make_alert</span><span class="p">(</span><span class="n">event</span><span class="p">,</span> <span class="n">job</span><span class="p">,</span> <span class="n">found</span><span class="p">,</span> <span class="n">_now</span><span class="p">()),</span> <span class="s2">"trial"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
+</span><span id="line-1069">    <span class="k">return</span> <span class="n">alerts</span><span class="o">.</span><span class="n">deliver</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">alert</span><span class="o">=</span><span class="n">made</span><span class="p">)</span></div>
 
-</span><span id="line-1055">
-</span><span id="line-1056">
-</span><span id="line-1057"><span class="k">def</span><span class="w"> </span><span class="nf">_declared_note</span><span class="p">(</span><span class="n">spec</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-1058"><span class="w">    </span><span class="sd">"""``" (int, default 7)"`` for a declared parameter, nothing for a plain one."""</span>
-</span><span id="line-1059">    <span class="k">if</span> <span class="ow">not</span> <span class="n">spec</span><span class="p">:</span>
-</span><span id="line-1060">        <span class="k">return</span> <span class="s2">""</span>
-</span><span id="line-1061">    <span class="n">default</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">", default </span><span class="si">{</span><span class="n">spec</span><span class="p">[</span><span class="s1">'default'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="s2">"default"</span> <span class="ow">in</span> <span class="n">spec</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span id="line-1062">    <span class="k">return</span> <span class="sa">f</span><span class="s2">" (</span><span class="si">{</span><span class="n">spec</span><span class="p">[</span><span class="s1">'type'</span><span class="p">]</span><span class="si">}{</span><span class="n">default</span><span class="si">}</span><span class="s2">)"</span>
-</span><span id="line-1063">
-</span><span id="line-1064">
+</span><span id="line-1070">
+</span><span id="line-1071">
+</span><span id="line-1072"><span class="k">def</span><span class="w"> </span><span class="nf">_declared_note</span><span class="p">(</span><span class="n">spec</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-1073"><span class="w">    </span><span class="sd">"""``" (int, default 7)"`` for a declared parameter, nothing for a plain one."""</span>
+</span><span id="line-1074">    <span class="k">if</span> <span class="ow">not</span> <span class="n">spec</span><span class="p">:</span>
+</span><span id="line-1075">        <span class="k">return</span> <span class="s2">""</span>
+</span><span id="line-1076">    <span class="n">default</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">", default </span><span class="si">{</span><span class="n">spec</span><span class="p">[</span><span class="s1">'default'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="s2">"default"</span> <span class="ow">in</span> <span class="n">spec</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span id="line-1077">    <span class="k">return</span> <span class="sa">f</span><span class="s2">" (</span><span class="si">{</span><span class="n">spec</span><span class="p">[</span><span class="s1">'type'</span><span class="p">]</span><span class="si">}{</span><span class="n">default</span><span class="si">}</span><span class="s2">)"</span>
+</span><span id="line-1078">
+</span><span id="line-1079">
 <div class="viewcode-block" id="intents">
 <a class="viewcode-back" href="../../_autosummary/whenthen.tools.html#whenthen.intents">[docs]</a>
-</span><span id="line-1065"><span class="k">def</span><span class="w"> </span><span class="nf">intents</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">discover</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span id="line-1066"><span class="w">    </span><span class="sd">"""The vocabulary: each intent's key, the phrases people use for it, its command and parameters.</span>
-</span><span id="line-1067">
-</span><span id="line-1068"><span class="sd">    With ``discover``, what the installed packages offer instead (each entry new, the</span>
-</span><span id="line-1069"><span class="sd">    same as the stored one, or different), nothing stored: add one with</span>
-</span><span id="line-1070"><span class="sd">    ``intent-add --discovered KEY``.</span>
-</span><span id="line-1071"><span class="sd">    """</span>
-</span><span id="line-1072">    <span class="k">if</span> <span class="n">discover</span><span class="p">:</span>
-</span><span id="line-1073">        <span class="k">return</span> <span class="p">[</span>
-</span><span id="line-1074">            <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">"record"</span><span class="p">}</span>
-</span><span id="line-1075">            <span class="o">|</span> <span class="p">(</span>
-</span><span id="line-1076">                <span class="p">{</span>
-</span><span id="line-1077">                    <span class="s2">"command"</span><span class="p">:</span> <span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"record"</span><span class="p">][</span><span class="s2">"argv"</span><span class="p">]),</span>
-</span><span id="line-1078">                    <span class="s2">"description"</span><span class="p">:</span> <span class="n">row</span><span class="p">[</span><span class="s2">"record"</span><span class="p">][</span><span class="s2">"description"</span><span class="p">],</span>
-</span><span id="line-1079">                <span class="p">}</span>
-</span><span id="line-1080">                <span class="k">if</span> <span class="s2">"record"</span> <span class="ow">in</span> <span class="n">row</span>
-</span><span id="line-1081">                <span class="k">else</span> <span class="p">{}</span>
-</span><span id="line-1082">            <span class="p">)</span>
-</span><span id="line-1083">            <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">_intents</span><span class="o">.</span><span class="n">discover</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
-</span><span id="line-1084">        <span class="p">]</span>
-</span><span id="line-1085">    <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-1086">    <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">_intents</span><span class="o">.</span><span class="n">intents_store</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
-</span><span id="line-1087">        <span class="n">takes</span> <span class="o">=</span> <span class="n">_intents</span><span class="o">.</span><span class="n">parameters</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"argv"</span><span class="p">],</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"params"</span><span class="p">))</span>
-</span><span id="line-1088">        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
-</span><span id="line-1089">            <span class="s2">"key"</span><span class="p">:</span> <span class="n">record</span><span class="p">[</span><span class="s2">"key"</span><span class="p">],</span>
-</span><span id="line-1090">            <span class="s2">"phrases"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"phrases"</span><span class="p">,</span> <span class="p">[]),</span>
-</span><span id="line-1091">            <span class="s2">"command"</span><span class="p">:</span> <span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"argv"</span><span class="p">]),</span>
-</span><span id="line-1092">            <span class="s2">"params"</span><span class="p">:</span> <span class="p">{</span>
-</span><span id="line-1093">                <span class="n">name</span><span class="p">:</span> <span class="p">(</span>
-</span><span id="line-1094">                    <span class="p">(</span><span class="s2">"required"</span> <span class="k">if</span> <span class="n">required</span> <span class="k">else</span> <span class="s2">"optional"</span><span class="p">)</span>
-</span><span id="line-1095">                    <span class="o">+</span> <span class="n">_declared_note</span><span class="p">((</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"params"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
-</span><span id="line-1096">                <span class="p">)</span>
-</span><span id="line-1097">                <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">required</span> <span class="ow">in</span> <span class="n">takes</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-</span><span id="line-1098">            <span class="p">},</span>
-</span><span id="line-1099">            <span class="s2">"description"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
-</span><span id="line-1100">            <span class="s2">"contributed_by"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"contributed_by"</span><span class="p">),</span>
-</span><span id="line-1101">        <span class="p">})</span>  <span class="c1"># fmt: skip</span>
-</span><span id="line-1102">    <span class="k">return</span> <span class="n">rows</span></div>
+</span><span id="line-1080"><span class="k">def</span><span class="w"> </span><span class="nf">intents</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">discover</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span id="line-1081"><span class="w">    </span><span class="sd">"""The vocabulary: each intent's key, the phrases people use for it, its command and parameters.</span>
+</span><span id="line-1082">
+</span><span id="line-1083"><span class="sd">    With ``discover``, what the installed packages offer instead (each entry new, the</span>
+</span><span id="line-1084"><span class="sd">    same as the stored one, or different), nothing stored: add one with</span>
+</span><span id="line-1085"><span class="sd">    ``intent-add --discovered KEY``.</span>
+</span><span id="line-1086"><span class="sd">    """</span>
+</span><span id="line-1087">    <span class="k">if</span> <span class="n">discover</span><span class="p">:</span>
+</span><span id="line-1088">        <span class="k">return</span> <span class="p">[</span>
+</span><span id="line-1089">            <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">"record"</span><span class="p">}</span>
+</span><span id="line-1090">            <span class="o">|</span> <span class="p">(</span>
+</span><span id="line-1091">                <span class="p">{</span>
+</span><span id="line-1092">                    <span class="s2">"command"</span><span class="p">:</span> <span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"record"</span><span class="p">][</span><span class="s2">"argv"</span><span class="p">]),</span>
+</span><span id="line-1093">                    <span class="s2">"description"</span><span class="p">:</span> <span class="n">row</span><span class="p">[</span><span class="s2">"record"</span><span class="p">][</span><span class="s2">"description"</span><span class="p">],</span>
+</span><span id="line-1094">                <span class="p">}</span>
+</span><span id="line-1095">                <span class="k">if</span> <span class="s2">"record"</span> <span class="ow">in</span> <span class="n">row</span>
+</span><span id="line-1096">                <span class="k">else</span> <span class="p">{}</span>
+</span><span id="line-1097">            <span class="p">)</span>
+</span><span id="line-1098">            <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">_intents</span><span class="o">.</span><span class="n">discover</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
+</span><span id="line-1099">        <span class="p">]</span>
+</span><span id="line-1100">    <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-1101">    <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">_intents</span><span class="o">.</span><span class="n">intents_store</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+</span><span id="line-1102">        <span class="n">takes</span> <span class="o">=</span> <span class="n">_intents</span><span class="o">.</span><span class="n">parameters</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"argv"</span><span class="p">],</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"params"</span><span class="p">))</span>
+</span><span id="line-1103">        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+</span><span id="line-1104">            <span class="s2">"key"</span><span class="p">:</span> <span class="n">record</span><span class="p">[</span><span class="s2">"key"</span><span class="p">],</span>
+</span><span id="line-1105">            <span class="s2">"phrases"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"phrases"</span><span class="p">,</span> <span class="p">[]),</span>
+</span><span id="line-1106">            <span class="s2">"command"</span><span class="p">:</span> <span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"argv"</span><span class="p">]),</span>
+</span><span id="line-1107">            <span class="s2">"params"</span><span class="p">:</span> <span class="p">{</span>
+</span><span id="line-1108">                <span class="n">name</span><span class="p">:</span> <span class="p">(</span>
+</span><span id="line-1109">                    <span class="p">(</span><span class="s2">"required"</span> <span class="k">if</span> <span class="n">required</span> <span class="k">else</span> <span class="s2">"optional"</span><span class="p">)</span>
+</span><span id="line-1110">                    <span class="o">+</span> <span class="n">_declared_note</span><span class="p">((</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"params"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">))</span>
+</span><span id="line-1111">                <span class="p">)</span>
+</span><span id="line-1112">                <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">required</span> <span class="ow">in</span> <span class="n">takes</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+</span><span id="line-1113">            <span class="p">},</span>
+</span><span id="line-1114">            <span class="s2">"description"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+</span><span id="line-1115">            <span class="s2">"contributed_by"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"contributed_by"</span><span class="p">),</span>
+</span><span id="line-1116">        <span class="p">})</span>  <span class="c1"># fmt: skip</span>
+</span><span id="line-1117">    <span class="k">return</span> <span class="n">rows</span></div>
 
-</span><span id="line-1103">
-</span><span id="line-1104">
+</span><span id="line-1118">
+</span><span id="line-1119">
 <div class="viewcode-block" id="intent_add">
 <a class="viewcode-back" href="../../_autosummary/whenthen.tools.html#whenthen.intent_add">[docs]</a>
-</span><span id="line-1105"><span class="k">def</span><span class="w"> </span><span class="nf">intent_add</span><span class="p">(</span>
-</span><span id="line-1106">    <span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1107">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-1108">    <span class="n">command</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1109">    <span class="n">phrase</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1110">    <span class="n">description</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span id="line-1111">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1112">    <span class="n">contributed_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1113">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1114">    <span class="n">from_</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1115">    <span class="n">discovered</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1116">    <span class="n">replace</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="line-1117">    <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1118"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-1119"><span class="w">    </span><span class="sd">"""Add an intent to the vocabulary, from flags or from a JSON document.</span>
-</span><span id="line-1120">
-</span><span id="line-1121"><span class="sd">    ``discovered`` is the key of an entry an installed package offers (see</span>
-</span><span id="line-1122"><span class="sd">    ``intents --discover``): adding it is the explicit act that puts it in the vocabulary.</span>
-</span><span id="line-1123">
-</span><span id="line-1124"><span class="sd">    ``command`` is a template: ``{name}`` is a required parameter, an argument that is</span>
-</span><span id="line-1125"><span class="sd">    exactly ``{name?}`` an optional one, ``{python}`` the interpreter running whenthen.</span>
-</span><span id="line-1126"><span class="sd">    The JSON document (how a package contributes its entry) is given as ``text``, or</span>
-</span><span id="line-1127"><span class="sd">    read from ``from_``: a file, or ``-`` for standard input.</span>
-</span><span id="line-1128"><span class="sd">    """</span>
-</span><span id="line-1129">    <span class="n">core</span><span class="o">.</span><span class="n">refuse_inside_a_run</span><span class="p">(</span><span class="s2">"change the vocabulary"</span><span class="p">)</span>
-</span><span id="line-1130">    <span class="k">if</span> <span class="n">discovered</span><span class="p">:</span>
-</span><span id="line-1131">        <span class="n">offered</span> <span class="o">=</span> <span class="p">[</span>
-</span><span id="line-1132">            <span class="n">row</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">_intents</span><span class="o">.</span><span class="n">discover</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span> <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span> <span class="o">==</span> <span class="n">discovered</span>
-</span><span id="line-1133">        <span class="p">]</span>
-</span><span id="line-1134">        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">offered</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
-</span><span id="line-1135">            <span class="k">raise</span> <span class="n">_intents</span><span class="o">.</span><span class="n">IntentError</span><span class="p">(</span>
-</span><span id="line-1136">                <span class="sa">f</span><span class="s2">"no installed package offers exactly one intent </span><span class="si">{</span><span class="n">discovered</span><span class="si">!r}</span><span class="s2">"</span>
-</span><span id="line-1137">                <span class="k">if</span> <span class="ow">not</span> <span class="n">offered</span>
-</span><span id="line-1138">                <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">offered</span><span class="p">)</span><span class="si">}</span><span class="s2"> installed packages offer </span><span class="si">{</span><span class="n">discovered</span><span class="si">!r}</span><span class="s2">; add the one you mean with --from"</span>
-</span><span id="line-1139">            <span class="p">)</span>
-</span><span id="line-1140">        <span class="n">record</span> <span class="o">=</span> <span class="n">offered</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"record"</span><span class="p">]</span>
-</span><span id="line-1141">    <span class="k">elif</span> <span class="n">text</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">from_</span><span class="p">:</span>
-</span><span id="line-1142">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-1143">            <span class="n">given</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">_text_from</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">from_</span><span class="p">,</span> <span class="n">what</span><span class="o">=</span><span class="s2">"the intent"</span><span class="p">))</span>
-</span><span id="line-1144">        <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-</span><span id="line-1145">            <span class="k">raise</span> <span class="n">_intents</span><span class="o">.</span><span class="n">IntentError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the intent is not a JSON document: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
-</span><span id="line-1146">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">given</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-</span><span id="line-1147">            <span class="k">raise</span> <span class="n">_intents</span><span class="o">.</span><span class="n">IntentError</span><span class="p">(</span><span class="s2">"the intent document must be a JSON object"</span><span class="p">)</span>
-</span><span id="line-1148">        <span class="n">record</span> <span class="o">=</span> <span class="n">_intents</span><span class="o">.</span><span class="n">make_intent</span><span class="p">(</span>
-</span><span id="line-1149">            <span class="n">key</span> <span class="ow">or</span> <span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"key"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
-</span><span id="line-1150">            <span class="n">argv</span><span class="o">=</span><span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"argv"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"command"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)),</span>
-</span><span id="line-1151">            <span class="n">phrases</span><span class="o">=</span><span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"phrases"</span><span class="p">),</span>
-</span><span id="line-1152">            <span class="n">description</span><span class="o">=</span><span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
-</span><span id="line-1153">            <span class="n">cwd</span><span class="o">=</span><span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">),</span>
-</span><span id="line-1154">            <span class="n">contributed_by</span><span class="o">=</span><span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"contributed_by"</span><span class="p">),</span>
-</span><span id="line-1155">            <span class="n">params</span><span class="o">=</span><span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"params"</span><span class="p">),</span>
-</span><span id="line-1156">        <span class="p">)</span>
-</span><span id="line-1157">    <span class="k">else</span><span class="p">:</span>
-</span><span id="line-1158">        <span class="k">if</span> <span class="ow">not</span> <span class="n">key</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">command</span><span class="p">:</span>
-</span><span id="line-1159">            <span class="k">raise</span> <span class="n">_intents</span><span class="o">.</span><span class="n">IntentError</span><span class="p">(</span>
-</span><span id="line-1160">                <span class="s2">"an intent needs a key and a --command (or --from a JSON document)"</span>
-</span><span id="line-1161">            <span class="p">)</span>
-</span><span id="line-1162">        <span class="n">record</span> <span class="o">=</span> <span class="n">_intents</span><span class="o">.</span><span class="n">make_intent</span><span class="p">(</span>
-</span><span id="line-1163">            <span class="n">key</span><span class="p">,</span>
-</span><span id="line-1164">            <span class="n">argv</span><span class="o">=</span><span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">command</span><span class="p">),</span>
-</span><span id="line-1165">            <span class="n">phrases</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">phrase</span> <span class="ow">or</span> <span class="p">()),</span>
-</span><span id="line-1166">            <span class="n">description</span><span class="o">=</span><span class="n">description</span><span class="p">,</span>
-</span><span id="line-1167">            <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span>
-</span><span id="line-1168">            <span class="n">contributed_by</span><span class="o">=</span><span class="n">contributed_by</span><span class="p">,</span>
-</span><span id="line-1169">        <span class="p">)</span>
-</span><span id="line-1170">    <span class="n">store</span> <span class="o">=</span> <span class="n">_intents</span><span class="o">.</span><span class="n">intents_store</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
-</span><span id="line-1171">    <span class="k">if</span> <span class="n">record</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">store</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">replace</span><span class="p">:</span>
-</span><span id="line-1172">        <span class="k">raise</span> <span class="n">_intents</span><span class="o">.</span><span class="n">IntentError</span><span class="p">(</span>
-</span><span id="line-1173">            <span class="sa">f</span><span class="s2">"an intent with the key </span><span class="si">{</span><span class="n">record</span><span class="p">[</span><span class="s1">'key'</span><span class="p">]</span><span class="si">!r}</span><span class="s2"> exists; pass --replace to change it"</span>
-</span><span id="line-1174">        <span class="p">)</span>
-</span><span id="line-1175">    <span class="n">store</span><span class="p">[</span><span class="n">record</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">record</span>
-</span><span id="line-1176">    <span class="k">return</span> <span class="n">record</span></div>
+</span><span id="line-1120"><span class="k">def</span><span class="w"> </span><span class="nf">intent_add</span><span class="p">(</span>
+</span><span id="line-1121">    <span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1122">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-1123">    <span class="n">command</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1124">    <span class="n">phrase</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1125">    <span class="n">description</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span id="line-1126">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1127">    <span class="n">contributed_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1128">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1129">    <span class="n">from_</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1130">    <span class="n">discovered</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1131">    <span class="n">replace</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="line-1132">    <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1133"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span id="line-1134"><span class="w">    </span><span class="sd">"""Add an intent to the vocabulary, from flags or from a JSON document.</span>
+</span><span id="line-1135">
+</span><span id="line-1136"><span class="sd">    ``discovered`` is the key of an entry an installed package offers (see</span>
+</span><span id="line-1137"><span class="sd">    ``intents --discover``): adding it is the explicit act that puts it in the vocabulary.</span>
+</span><span id="line-1138">
+</span><span id="line-1139"><span class="sd">    ``command`` is a template: ``{name}`` is a required parameter, an argument that is</span>
+</span><span id="line-1140"><span class="sd">    exactly ``{name?}`` an optional one, ``{python}`` the interpreter running whenthen.</span>
+</span><span id="line-1141"><span class="sd">    The JSON document (how a package contributes its entry) is given as ``text``, or</span>
+</span><span id="line-1142"><span class="sd">    read from ``from_``: a file, or ``-`` for standard input.</span>
+</span><span id="line-1143"><span class="sd">    """</span>
+</span><span id="line-1144">    <span class="n">core</span><span class="o">.</span><span class="n">refuse_inside_a_run</span><span class="p">(</span><span class="s2">"change the vocabulary"</span><span class="p">)</span>
+</span><span id="line-1145">    <span class="k">if</span> <span class="n">discovered</span><span class="p">:</span>
+</span><span id="line-1146">        <span class="n">offered</span> <span class="o">=</span> <span class="p">[</span>
+</span><span id="line-1147">            <span class="n">row</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">_intents</span><span class="o">.</span><span class="n">discover</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span> <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span> <span class="o">==</span> <span class="n">discovered</span>
+</span><span id="line-1148">        <span class="p">]</span>
+</span><span id="line-1149">        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">offered</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+</span><span id="line-1150">            <span class="k">raise</span> <span class="n">_intents</span><span class="o">.</span><span class="n">IntentError</span><span class="p">(</span>
+</span><span id="line-1151">                <span class="sa">f</span><span class="s2">"no installed package offers exactly one intent </span><span class="si">{</span><span class="n">discovered</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span id="line-1152">                <span class="k">if</span> <span class="ow">not</span> <span class="n">offered</span>
+</span><span id="line-1153">                <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">offered</span><span class="p">)</span><span class="si">}</span><span class="s2"> installed packages offer </span><span class="si">{</span><span class="n">discovered</span><span class="si">!r}</span><span class="s2">; add the one you mean with --from"</span>
+</span><span id="line-1154">            <span class="p">)</span>
+</span><span id="line-1155">        <span class="n">record</span> <span class="o">=</span> <span class="n">offered</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"record"</span><span class="p">]</span>
+</span><span id="line-1156">    <span class="k">elif</span> <span class="n">text</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">from_</span><span class="p">:</span>
+</span><span id="line-1157">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-1158">            <span class="n">given</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">_text_from</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">from_</span><span class="p">,</span> <span class="n">what</span><span class="o">=</span><span class="s2">"the intent"</span><span class="p">))</span>
+</span><span id="line-1159">        <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span id="line-1160">            <span class="k">raise</span> <span class="n">_intents</span><span class="o">.</span><span class="n">IntentError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the intent is not a JSON document: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
+</span><span id="line-1161">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">given</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+</span><span id="line-1162">            <span class="k">raise</span> <span class="n">_intents</span><span class="o">.</span><span class="n">IntentError</span><span class="p">(</span><span class="s2">"the intent document must be a JSON object"</span><span class="p">)</span>
+</span><span id="line-1163">        <span class="n">record</span> <span class="o">=</span> <span class="n">_intents</span><span class="o">.</span><span class="n">make_intent</span><span class="p">(</span>
+</span><span id="line-1164">            <span class="n">key</span> <span class="ow">or</span> <span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"key"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+</span><span id="line-1165">            <span class="n">argv</span><span class="o">=</span><span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"argv"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"command"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)),</span>
+</span><span id="line-1166">            <span class="n">phrases</span><span class="o">=</span><span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"phrases"</span><span class="p">),</span>
+</span><span id="line-1167">            <span class="n">description</span><span class="o">=</span><span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+</span><span id="line-1168">            <span class="n">cwd</span><span class="o">=</span><span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">),</span>
+</span><span id="line-1169">            <span class="n">contributed_by</span><span class="o">=</span><span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"contributed_by"</span><span class="p">),</span>
+</span><span id="line-1170">            <span class="n">params</span><span class="o">=</span><span class="n">given</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"params"</span><span class="p">),</span>
+</span><span id="line-1171">        <span class="p">)</span>
+</span><span id="line-1172">    <span class="k">else</span><span class="p">:</span>
+</span><span id="line-1173">        <span class="k">if</span> <span class="ow">not</span> <span class="n">key</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">command</span><span class="p">:</span>
+</span><span id="line-1174">            <span class="k">raise</span> <span class="n">_intents</span><span class="o">.</span><span class="n">IntentError</span><span class="p">(</span>
+</span><span id="line-1175">                <span class="s2">"an intent needs a key and a --command (or --from a JSON document)"</span>
+</span><span id="line-1176">            <span class="p">)</span>
+</span><span id="line-1177">        <span class="n">record</span> <span class="o">=</span> <span class="n">_intents</span><span class="o">.</span><span class="n">make_intent</span><span class="p">(</span>
+</span><span id="line-1178">            <span class="n">key</span><span class="p">,</span>
+</span><span id="line-1179">            <span class="n">argv</span><span class="o">=</span><span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">command</span><span class="p">),</span>
+</span><span id="line-1180">            <span class="n">phrases</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">phrase</span> <span class="ow">or</span> <span class="p">()),</span>
+</span><span id="line-1181">            <span class="n">description</span><span class="o">=</span><span class="n">description</span><span class="p">,</span>
+</span><span id="line-1182">            <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span>
+</span><span id="line-1183">            <span class="n">contributed_by</span><span class="o">=</span><span class="n">contributed_by</span><span class="p">,</span>
+</span><span id="line-1184">        <span class="p">)</span>
+</span><span id="line-1185">    <span class="n">store</span> <span class="o">=</span> <span class="n">_intents</span><span class="o">.</span><span class="n">intents_store</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
+</span><span id="line-1186">    <span class="k">if</span> <span class="n">record</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">store</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">replace</span><span class="p">:</span>
+</span><span id="line-1187">        <span class="k">raise</span> <span class="n">_intents</span><span class="o">.</span><span class="n">IntentError</span><span class="p">(</span>
+</span><span id="line-1188">            <span class="sa">f</span><span class="s2">"an intent with the key </span><span class="si">{</span><span class="n">record</span><span class="p">[</span><span class="s1">'key'</span><span class="p">]</span><span class="si">!r}</span><span class="s2"> exists; pass --replace to change it"</span>
+</span><span id="line-1189">        <span class="p">)</span>
+</span><span id="line-1190">    <span class="n">store</span><span class="p">[</span><span class="n">record</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]]</span> <span class="o">=</span> <span class="n">record</span>
+</span><span id="line-1191">    <span class="k">return</span> <span class="n">record</span></div>
 
-</span><span id="line-1177">
-</span><span id="line-1178">
+</span><span id="line-1192">
+</span><span id="line-1193">
 <div class="viewcode-block" id="intent_rm">
 <a class="viewcode-back" href="../../_autosummary/whenthen.tools.html#whenthen.intent_rm">[docs]</a>
-</span><span id="line-1179"><span class="k">def</span><span class="w"> </span><span class="nf">intent_rm</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-1180"><span class="w">    </span><span class="sd">"""Remove an intent from the vocabulary. Jobs already made from it keep their command."""</span>
-</span><span id="line-1181">    <span class="n">core</span><span class="o">.</span><span class="n">refuse_inside_a_run</span><span class="p">(</span><span class="s2">"change the vocabulary"</span><span class="p">)</span>
-</span><span id="line-1182">    <span class="n">_intents</span><span class="o">.</span><span class="n">get_intent</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
-</span><span id="line-1183">    <span class="k">del</span> <span class="n">_intents</span><span class="o">.</span><span class="n">intents_store</span><span class="p">(</span><span class="n">root</span><span class="p">)[</span><span class="n">key</span><span class="p">]</span>
-</span><span id="line-1184">    <span class="k">return</span> <span class="p">{</span><span class="s2">"removed"</span><span class="p">:</span> <span class="n">key</span><span class="p">}</span></div>
+</span><span id="line-1194"><span class="k">def</span><span class="w"> </span><span class="nf">intent_rm</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span id="line-1195"><span class="w">    </span><span class="sd">"""Remove an intent from the vocabulary. Jobs already made from it keep their command."""</span>
+</span><span id="line-1196">    <span class="n">core</span><span class="o">.</span><span class="n">refuse_inside_a_run</span><span class="p">(</span><span class="s2">"change the vocabulary"</span><span class="p">)</span>
+</span><span id="line-1197">    <span class="n">_intents</span><span class="o">.</span><span class="n">get_intent</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
+</span><span id="line-1198">    <span class="k">del</span> <span class="n">_intents</span><span class="o">.</span><span class="n">intents_store</span><span class="p">(</span><span class="n">root</span><span class="p">)[</span><span class="n">key</span><span class="p">]</span>
+</span><span id="line-1199">    <span class="k">return</span> <span class="p">{</span><span class="s2">"removed"</span><span class="p">:</span> <span class="n">key</span><span class="p">}</span></div>
 
-</span><span id="line-1185">
-</span><span id="line-1186">
+</span><span id="line-1200">
+</span><span id="line-1201">
 <div class="viewcode-block" id="script_put">
 <a class="viewcode-back" href="../../_autosummary/whenthen.tools.html#whenthen.script_put">[docs]</a>
-</span><span id="line-1187"><span class="k">def</span><span class="w"> </span><span class="nf">script_put</span><span class="p">(</span>
-</span><span id="line-1188">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-1189">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-1190">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1191">    <span class="n">from_</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1192">    <span class="n">replace</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="line-1193">    <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-1194"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-1195"><span class="w">    </span><span class="sd">"""Store a script under the data root so a job can point at it.</span>
-</span><span id="line-1196">
-</span><span id="line-1197"><span class="sd">    The script is given as ``text``, or read from ``from_``: a file, or ``-`` (the</span>
-</span><span id="line-1198"><span class="sd">    default) for standard input.</span>
-</span><span id="line-1199">
-</span><span id="line-1200"><span class="sd">    For work that is more than one program with arguments: several steps, a pipe, a</span>
-</span><span id="line-1201"><span class="sd">    condition. The script must start with a ``#!`` line. It is stored executable and</span>
-</span><span id="line-1202"><span class="sd">    readable by its owner only.</span>
-</span><span id="line-1203">
-</span><span id="line-1204"><span class="sd">    A job runs the script it was added with and no other. Changing a stored script</span>
-</span><span id="line-1205"><span class="sd">    needs ``replace``, and every job that used the old one then refuses to run until</span>
-</span><span id="line-1206"><span class="sd">    it is added again (``needs_re_adding`` lists them).</span>
-</span><span id="line-1207"><span class="sd">    """</span>
-</span><span id="line-1208">    <span class="n">core</span><span class="o">.</span><span class="n">refuse_inside_a_run</span><span class="p">(</span><span class="s2">"store or change scripts"</span><span class="p">)</span>
-</span><span id="line-1209">    <span class="n">text</span> <span class="o">=</span> <span class="n">_text_from</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">from_</span><span class="p">,</span> <span class="n">what</span><span class="o">=</span><span class="s2">"the script"</span><span class="p">)</span>
-</span><span id="line-1210">    <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"#!"</span><span class="p">):</span>
-</span><span id="line-1211">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span>
-</span><span id="line-1212">            <span class="s2">"a script must start with a #! line (for example #!/bin/sh) so it can be run directly"</span>
-</span><span id="line-1213">        <span class="p">)</span>
-</span><span id="line-1214">    <span class="n">path</span> <span class="o">=</span> <span class="n">scripts_dir</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">/</span> <span class="n">check_name</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">what</span><span class="o">=</span><span class="s2">"script name"</span><span class="p">)</span>
-</span><span id="line-1215">    <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">replace</span><span class="p">:</span>
-</span><span id="line-1216">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span>
-</span><span id="line-1217">            <span class="sa">f</span><span class="s2">"a script named </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> exists; pass --replace to change it (jobs using it must then be added again)"</span>
-</span><span id="line-1218">        <span class="p">)</span>
-</span><span id="line-1219">    <span class="n">jobs</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_read_jobs</span><span class="p">(</span>
-</span><span id="line-1220">        <span class="n">root</span>
-</span><span id="line-1221">    <span class="p">)</span>  <span class="c1"># read before writing: a damaged record must not stop half-way</span>
-</span><span id="line-1222">    <span class="n">write_atomic</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">text</span> <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span> <span class="k">else</span> <span class="n">text</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="mo">0o700</span><span class="p">)</span>
-</span><span id="line-1223">    <span class="n">digest</span> <span class="o">=</span> <span class="n">core</span><span class="o">.</span><span class="n">file_sha256</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span id="line-1224">    <span class="n">stale</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
-</span><span id="line-1225">        <span class="n">job</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>
-</span><span id="line-1226">        <span class="k">for</span> <span class="n">job</span> <span class="ow">in</span> <span class="n">jobs</span>
-</span><span id="line-1227">        <span class="k">if</span> <span class="n">job</span><span class="p">[</span><span class="s2">"task"</span><span class="p">][</span><span class="s2">"argv"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span id="line-1228">        <span class="ow">and</span> <span class="n">job</span><span class="p">[</span><span class="s2">"task"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"script_sha256"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">digest</span>
-</span><span id="line-1229">    <span class="p">)</span>
-</span><span id="line-1230">    <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-1231">        <span class="s2">"script"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span id="line-1232">        <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">),</span>
-</span><span id="line-1233">        <span class="s2">"sha256"</span><span class="p">:</span> <span class="n">digest</span><span class="p">,</span>
-</span><span id="line-1234">        <span class="s2">"needs_re_adding"</span><span class="p">:</span> <span class="n">stale</span><span class="p">,</span>
-</span><span id="line-1235">        <span class="s2">"use"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"whenthen add &lt;job&gt; --script </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> ..."</span><span class="p">,</span>
-</span><span id="line-1236">    <span class="p">}</span></div>
+</span><span id="line-1202"><span class="k">def</span><span class="w"> </span><span class="nf">script_put</span><span class="p">(</span>
+</span><span id="line-1203">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-1204">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-1205">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1206">    <span class="n">from_</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1207">    <span class="n">replace</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="line-1208">    <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-1209"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span id="line-1210"><span class="w">    </span><span class="sd">"""Store a script under the data root so a job can point at it.</span>
+</span><span id="line-1211">
+</span><span id="line-1212"><span class="sd">    The script is given as ``text``, or read from ``from_``: a file, or ``-`` (the</span>
+</span><span id="line-1213"><span class="sd">    default) for standard input.</span>
+</span><span id="line-1214">
+</span><span id="line-1215"><span class="sd">    For work that is more than one program with arguments: several steps, a pipe, a</span>
+</span><span id="line-1216"><span class="sd">    condition. The script must start with a ``#!`` line. It is stored executable and</span>
+</span><span id="line-1217"><span class="sd">    readable by its owner only.</span>
+</span><span id="line-1218">
+</span><span id="line-1219"><span class="sd">    A job runs the script it was added with and no other. Changing a stored script</span>
+</span><span id="line-1220"><span class="sd">    needs ``replace``, and every job that used the old one then refuses to run until</span>
+</span><span id="line-1221"><span class="sd">    it is added again (``needs_re_adding`` lists them).</span>
+</span><span id="line-1222"><span class="sd">    """</span>
+</span><span id="line-1223">    <span class="n">core</span><span class="o">.</span><span class="n">refuse_inside_a_run</span><span class="p">(</span><span class="s2">"store or change scripts"</span><span class="p">)</span>
+</span><span id="line-1224">    <span class="n">text</span> <span class="o">=</span> <span class="n">_text_from</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">from_</span><span class="p">,</span> <span class="n">what</span><span class="o">=</span><span class="s2">"the script"</span><span class="p">)</span>
+</span><span id="line-1225">    <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"#!"</span><span class="p">):</span>
+</span><span id="line-1226">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span>
+</span><span id="line-1227">            <span class="s2">"a script must start with a #! line (for example #!/bin/sh) so it can be run directly"</span>
+</span><span id="line-1228">        <span class="p">)</span>
+</span><span id="line-1229">    <span class="n">path</span> <span class="o">=</span> <span class="n">scripts_dir</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">/</span> <span class="n">check_name</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">what</span><span class="o">=</span><span class="s2">"script name"</span><span class="p">)</span>
+</span><span id="line-1230">    <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">replace</span><span class="p">:</span>
+</span><span id="line-1231">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span>
+</span><span id="line-1232">            <span class="sa">f</span><span class="s2">"a script named </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> exists; pass --replace to change it (jobs using it must then be added again)"</span>
+</span><span id="line-1233">        <span class="p">)</span>
+</span><span id="line-1234">    <span class="n">jobs</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_read_jobs</span><span class="p">(</span>
+</span><span id="line-1235">        <span class="n">root</span>
+</span><span id="line-1236">    <span class="p">)</span>  <span class="c1"># read before writing: a damaged record must not stop half-way</span>
+</span><span id="line-1237">    <span class="n">write_atomic</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">text</span> <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span> <span class="k">else</span> <span class="n">text</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="mo">0o700</span><span class="p">)</span>
+</span><span id="line-1238">    <span class="n">digest</span> <span class="o">=</span> <span class="n">core</span><span class="o">.</span><span class="n">file_sha256</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span id="line-1239">    <span class="n">stale</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+</span><span id="line-1240">        <span class="n">job</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span>
+</span><span id="line-1241">        <span class="k">for</span> <span class="n">job</span> <span class="ow">in</span> <span class="n">jobs</span>
+</span><span id="line-1242">        <span class="k">if</span> <span class="n">job</span><span class="p">[</span><span class="s2">"task"</span><span class="p">][</span><span class="s2">"argv"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span id="line-1243">        <span class="ow">and</span> <span class="n">job</span><span class="p">[</span><span class="s2">"task"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"script_sha256"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">digest</span>
+</span><span id="line-1244">    <span class="p">)</span>
+</span><span id="line-1245">    <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-1246">        <span class="s2">"script"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span id="line-1247">        <span class="s2">"path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">),</span>
+</span><span id="line-1248">        <span class="s2">"sha256"</span><span class="p">:</span> <span class="n">digest</span><span class="p">,</span>
+</span><span id="line-1249">        <span class="s2">"needs_re_adding"</span><span class="p">:</span> <span class="n">stale</span><span class="p">,</span>
+</span><span id="line-1250">        <span class="s2">"use"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"whenthen add &lt;job&gt; --script </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> ..."</span><span class="p">,</span>
+</span><span id="line-1251">    <span class="p">}</span></div>
 
-</span><span id="line-1237">
-</span><span id="line-1238">
-</span><span id="line-1239"><span class="k">def</span><span class="w"> </span><span class="nf">_resolve</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
-</span><span id="line-1240">    <span class="n">module_name</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">attr</span> <span class="o">=</span> <span class="n">ref</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)</span>
-</span><span id="line-1241">    <span class="k">if</span> <span class="ow">not</span> <span class="n">module_name</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">attr</span><span class="p">:</span>
-</span><span id="line-1242">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span>
-</span><span id="line-1243">            <span class="sa">f</span><span class="s2">"a function is written package.module:function; got </span><span class="si">{</span><span class="n">ref</span><span class="si">!r}</span><span class="s2">"</span>
-</span><span id="line-1244">        <span class="p">)</span>
-</span><span id="line-1245">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-1246">        <span class="n">target</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">importlib</span><span class="o">.</span><span class="n">import_module</span><span class="p">(</span><span class="n">module_name</span><span class="p">)</span>
-</span><span id="line-1247">        <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">attr</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">):</span>
-</span><span id="line-1248">            <span class="n">target</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">part</span><span class="p">)</span>
-</span><span id="line-1249">    <span class="k">except</span> <span class="p">(</span><span class="ne">ImportError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-</span><span id="line-1250">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cannot find </span><span class="si">{</span><span class="n">ref</span><span class="si">!r}</span><span class="s2"> from </span><span class="si">{</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
-</span><span id="line-1251">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">target</span><span class="p">):</span>
-</span><span id="line-1252">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ref</span><span class="si">!r}</span><span class="s2"> is not callable"</span><span class="p">)</span>
-</span><span id="line-1253">    <span class="k">return</span> <span class="n">target</span>
-</span><span id="line-1254">
-</span><span id="line-1255">
+</span><span id="line-1252">
+</span><span id="line-1253">
+</span><span id="line-1254"><span class="k">def</span><span class="w"> </span><span class="nf">_resolve</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+</span><span id="line-1255">    <span class="n">module_name</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">attr</span> <span class="o">=</span> <span class="n">ref</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)</span>
+</span><span id="line-1256">    <span class="k">if</span> <span class="ow">not</span> <span class="n">module_name</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">attr</span><span class="p">:</span>
+</span><span id="line-1257">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span>
+</span><span id="line-1258">            <span class="sa">f</span><span class="s2">"a function is written package.module:function; got </span><span class="si">{</span><span class="n">ref</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span id="line-1259">        <span class="p">)</span>
+</span><span id="line-1260">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-1261">        <span class="n">target</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="n">importlib</span><span class="o">.</span><span class="n">import_module</span><span class="p">(</span><span class="n">module_name</span><span class="p">)</span>
+</span><span id="line-1262">        <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">attr</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">):</span>
+</span><span id="line-1263">            <span class="n">target</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">part</span><span class="p">)</span>
+</span><span id="line-1264">    <span class="k">except</span> <span class="p">(</span><span class="ne">ImportError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span id="line-1265">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cannot find </span><span class="si">{</span><span class="n">ref</span><span class="si">!r}</span><span class="s2"> from </span><span class="si">{</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
+</span><span id="line-1266">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">callable</span><span class="p">(</span><span class="n">target</span><span class="p">):</span>
+</span><span id="line-1267">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ref</span><span class="si">!r}</span><span class="s2"> is not callable"</span><span class="p">)</span>
+</span><span id="line-1268">    <span class="k">return</span> <span class="n">target</span>
+</span><span id="line-1269">
+</span><span id="line-1270">
 <div class="viewcode-block" id="call">
 <a class="viewcode-back" href="../../_autosummary/whenthen.tools.html#whenthen.call">[docs]</a>
-</span><span id="line-1256"><span class="k">def</span><span class="w"> </span><span class="nf">call</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">check</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-</span><span id="line-1257"><span class="w">    </span><span class="sd">"""Call a Python function (``package.module:function``) with JSON keyword arguments.</span>
-</span><span id="line-1258">
-</span><span id="line-1259"><span class="sd">    What a job made with ``--call`` runs. An exception is the run's failure.</span>
-</span><span id="line-1260"><span class="sd">    ``check`` only finds the function and calls nothing.</span>
-</span><span id="line-1261"><span class="sd">    """</span>
-</span><span id="line-1262">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-1263">        <span class="n">given</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span> <span class="k">if</span> <span class="n">kwargs</span> <span class="k">else</span> <span class="p">{}</span>
-</span><span id="line-1264">    <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-</span><span id="line-1265">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--kwargs is not JSON: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
-</span><span id="line-1266">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">given</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-</span><span id="line-1267">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span><span class="s2">"--kwargs must be a JSON object of keyword arguments"</span><span class="p">)</span>
-</span><span id="line-1268">    <span class="n">target</span> <span class="o">=</span> <span class="n">_resolve</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
-</span><span id="line-1269">    <span class="k">if</span> <span class="n">check</span><span class="p">:</span>
-</span><span id="line-1270">        <span class="k">return</span> <span class="p">{</span><span class="s2">"found"</span><span class="p">:</span> <span class="n">ref</span><span class="p">}</span>
-</span><span id="line-1271">    <span class="n">result</span> <span class="o">=</span> <span class="n">target</span><span class="p">(</span><span class="o">**</span><span class="n">given</span><span class="p">)</span>
-</span><span id="line-1272">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-1273">        <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
-</span><span id="line-1274">    <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
-</span><span id="line-1275">        <span class="k">return</span> <span class="nb">repr</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
-</span><span id="line-1276">    <span class="k">return</span> <span class="n">result</span></div>
+</span><span id="line-1271"><span class="k">def</span><span class="w"> </span><span class="nf">call</span><span class="p">(</span><span class="n">ref</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">check</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+</span><span id="line-1272"><span class="w">    </span><span class="sd">"""Call a Python function (``package.module:function``) with JSON keyword arguments.</span>
+</span><span id="line-1273">
+</span><span id="line-1274"><span class="sd">    What a job made with ``--call`` runs. An exception is the run's failure.</span>
+</span><span id="line-1275"><span class="sd">    ``check`` only finds the function and calls nothing.</span>
+</span><span id="line-1276"><span class="sd">    """</span>
+</span><span id="line-1277">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-1278">        <span class="n">given</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span> <span class="k">if</span> <span class="n">kwargs</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span id="line-1279">    <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span id="line-1280">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--kwargs is not JSON: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
+</span><span id="line-1281">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">given</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+</span><span id="line-1282">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span><span class="s2">"--kwargs must be a JSON object of keyword arguments"</span><span class="p">)</span>
+</span><span id="line-1283">    <span class="n">target</span> <span class="o">=</span> <span class="n">_resolve</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
+</span><span id="line-1284">    <span class="k">if</span> <span class="n">check</span><span class="p">:</span>
+</span><span id="line-1285">        <span class="k">return</span> <span class="p">{</span><span class="s2">"found"</span><span class="p">:</span> <span class="n">ref</span><span class="p">}</span>
+</span><span id="line-1286">    <span class="n">result</span> <span class="o">=</span> <span class="n">target</span><span class="p">(</span><span class="o">**</span><span class="n">given</span><span class="p">)</span>
+</span><span id="line-1287">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-1288">        <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+</span><span id="line-1289">    <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
+</span><span id="line-1290">        <span class="k">return</span> <span class="nb">repr</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+</span><span id="line-1291">    <span class="k">return</span> <span class="n">result</span></div>
 
-</span><span id="line-1277">
-</span><span id="line-1278">
+</span><span id="line-1292">
+</span><span id="line-1293">
 <div class="viewcode-block" id="install_skills">
 <a class="viewcode-back" href="../../_autosummary/whenthen.tools.html#whenthen.install_skills">[docs]</a>
-</span><span id="line-1279"><span class="k">def</span><span class="w"> </span><span class="nf">install_skills</span><span class="p">(</span>
-</span><span id="line-1280">    <span class="o">*</span><span class="p">,</span> <span class="n">home</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">force</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
-</span><span id="line-1281"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span id="line-1282"><span class="w">    </span><span class="sd">"""Link the bundled skill and agent into Claude Code homes. Idempotent.</span>
-</span><span id="line-1283">
-</span><span id="line-1284"><span class="sd">    ``home`` names one or more homes; by default every home on this machine</span>
-</span><span id="line-1285"><span class="sd">    (``~/.claude``, any ``~/.claude-*`` that has skills, ``$CLAUDE_CONFIG_DIR``).</span>
-</span><span id="line-1286"><span class="sd">    Something else already at a name is reported as ``conflict`` and left alone</span>
-</span><span id="line-1287"><span class="sd">    unless ``force``.</span>
-</span><span id="line-1288"><span class="sd">    """</span>
-</span><span id="line-1289">    <span class="n">homes</span> <span class="o">=</span> <span class="p">[</span><span class="n">home</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">home</span> <span class="ow">or</span> <span class="p">())</span>
-</span><span id="line-1290">    <span class="k">return</span> <span class="n">install_bundled</span><span class="p">(</span>
-</span><span id="line-1291">        <span class="n">DATA</span><span class="p">,</span> <span class="n">homes</span><span class="o">=</span><span class="n">homes</span> <span class="ow">or</span> <span class="n">claude_homes</span><span class="p">(),</span> <span class="n">force</span><span class="o">=</span><span class="n">force</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span>
-</span><span id="line-1292">    <span class="p">)</span></div>
+</span><span id="line-1294"><span class="k">def</span><span class="w"> </span><span class="nf">install_skills</span><span class="p">(</span>
+</span><span id="line-1295">    <span class="o">*</span><span class="p">,</span> <span class="n">home</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">force</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span id="line-1296"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span id="line-1297"><span class="w">    </span><span class="sd">"""Link the bundled skill and agent into Claude Code homes. Idempotent.</span>
+</span><span id="line-1298">
+</span><span id="line-1299"><span class="sd">    ``home`` names one or more homes; by default every home on this machine</span>
+</span><span id="line-1300"><span class="sd">    (``~/.claude``, any ``~/.claude-*`` that has skills, ``$CLAUDE_CONFIG_DIR``).</span>
+</span><span id="line-1301"><span class="sd">    Something else already at a name is reported as ``conflict`` and left alone</span>
+</span><span id="line-1302"><span class="sd">    unless ``force``.</span>
+</span><span id="line-1303"><span class="sd">    """</span>
+</span><span id="line-1304">    <span class="n">homes</span> <span class="o">=</span> <span class="p">[</span><span class="n">home</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">home</span> <span class="ow">or</span> <span class="p">())</span>
+</span><span id="line-1305">    <span class="k">return</span> <span class="n">install_bundled</span><span class="p">(</span>
+</span><span id="line-1306">        <span class="n">DATA</span><span class="p">,</span> <span class="n">homes</span><span class="o">=</span><span class="n">homes</span> <span class="ow">or</span> <span class="n">claude_homes</span><span class="p">(),</span> <span class="n">force</span><span class="o">=</span><span class="n">force</span><span class="p">,</span> <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span>
+</span><span id="line-1307">    <span class="p">)</span></div>
 
-</span><span id="line-1293">
-</span><span id="line-1294">
-</span><span id="line-1295"><span class="c1">#: What whenthen does, as functions any surface may expose (a command line, an MCP</span>
-</span><span id="line-1296"><span class="c1">#: server, an HTTP service): the single list they are generated from.</span>
-</span><span id="line-1297"><span class="n">verbs</span> <span class="o">=</span> <span class="p">[</span>
-</span><span id="line-1298">    <span class="n">add</span><span class="p">,</span> <span class="n">ls</span><span class="p">,</span> <span class="n">show</span><span class="p">,</span> <span class="n">rm</span><span class="p">,</span> <span class="n">pause</span><span class="p">,</span> <span class="n">resume</span><span class="p">,</span> <span class="n">run</span><span class="p">,</span> <span class="n">runs</span><span class="p">,</span> <span class="n">log</span><span class="p">,</span> <span class="n">status</span><span class="p">,</span>
-</span><span id="line-1299">    <span class="n">intents</span><span class="p">,</span> <span class="n">intent_add</span><span class="p">,</span> <span class="n">intent_rm</span><span class="p">,</span> <span class="n">script_put</span><span class="p">,</span> <span class="n">fire</span><span class="p">,</span>
-</span><span id="line-1300"><span class="p">]</span>  <span class="c1"># fmt: skip</span>
-</span><span id="line-1301">
-</span><span id="line-1302"><span class="c1">#: Plumbing for the machine whenthen runs on. Command line only: these install or</span>
-</span><span id="line-1303"><span class="c1">#: remove an OS entry, run arbitrary importable code, or write into a Claude home.</span>
-</span><span id="line-1304"><span class="n">machine_verbs</span> <span class="o">=</span> <span class="p">[</span><span class="n">clock</span><span class="p">,</span> <span class="n">tick</span><span class="p">,</span> <span class="n">call</span><span class="p">,</span> <span class="n">install_skills</span><span class="p">,</span> <span class="n">on_failure</span><span class="p">,</span> <span class="n">report</span><span class="p">,</span> <span class="n">ping</span><span class="p">]</span>
-</span><span id="line-1305">
-</span><span id="line-1306"><span class="n">_dispatch_funcs</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">verbs</span><span class="p">,</span> <span class="o">*</span><span class="n">machine_verbs</span><span class="p">]</span>
+</span><span id="line-1308">
+</span><span id="line-1309">
+</span><span id="line-1310"><span class="c1">#: What whenthen does, as functions any surface may expose (a command line, an MCP</span>
+</span><span id="line-1311"><span class="c1">#: server, an HTTP service): the single list they are generated from.</span>
+</span><span id="line-1312"><span class="n">verbs</span> <span class="o">=</span> <span class="p">[</span>
+</span><span id="line-1313">    <span class="n">add</span><span class="p">,</span> <span class="n">ls</span><span class="p">,</span> <span class="n">show</span><span class="p">,</span> <span class="n">rm</span><span class="p">,</span> <span class="n">pause</span><span class="p">,</span> <span class="n">resume</span><span class="p">,</span> <span class="n">run</span><span class="p">,</span> <span class="n">runs</span><span class="p">,</span> <span class="n">log</span><span class="p">,</span> <span class="n">status</span><span class="p">,</span>
+</span><span id="line-1314">    <span class="n">intents</span><span class="p">,</span> <span class="n">intent_add</span><span class="p">,</span> <span class="n">intent_rm</span><span class="p">,</span> <span class="n">script_put</span><span class="p">,</span> <span class="n">fire</span><span class="p">,</span>
+</span><span id="line-1315"><span class="p">]</span>  <span class="c1"># fmt: skip</span>
+</span><span id="line-1316">
+</span><span id="line-1317"><span class="c1">#: Plumbing for the machine whenthen runs on. Command line only: these install or</span>
+</span><span id="line-1318"><span class="c1">#: remove an OS entry, run arbitrary importable code, or write into a Claude home.</span>
+</span><span id="line-1319"><span class="n">machine_verbs</span> <span class="o">=</span> <span class="p">[</span><span class="n">clock</span><span class="p">,</span> <span class="n">tick</span><span class="p">,</span> <span class="n">call</span><span class="p">,</span> <span class="n">install_skills</span><span class="p">,</span> <span class="n">on_failure</span><span class="p">,</span> <span class="n">report</span><span class="p">,</span> <span class="n">ping</span><span class="p">]</span>
+</span><span id="line-1320">
+</span><span id="line-1321"><span class="n">_dispatch_funcs</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">verbs</span><span class="p">,</span> <span class="o">*</span><span class="n">machine_verbs</span><span class="p">]</span>
 </span></code></pre></div>
     </div></div>
           </main>
@@ -1562,7 +1577,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=61a342a2"></script>
+    <script src="../../_static/documentation_options.js?v=c5dbc6bb"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -130,7 +130,7 @@
 <span id="whenthen-github-issue"></span><h1>whenthen.github_issue<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#module-whenthen.github_issue">¶</a></h1>
 <p>A report command: one GitHub issue per failing job, closed when the job works again.</p>
 <p>Set it as the installation’s <code class="docutils literal notranslate"><span class="pre">on-failure</span></code> command:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="n">whenthen</span> <span class="n">on</span><span class="o">-</span><span class="n">failure</span> <span class="o">--</span><span class="n">command</span> <span class="s2">"</span><span class="si">{python}</span><span class="s2"> -m whenthen.github_issue"</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="n">whenthen</span> <span class="n">on</span><span class="o">-</span><span class="n">failure</span> <span class="o">--</span><span class="n">command</span> <span class="s2">"</span><span class="si">{python}</span><span class="s2"> -m whenthen.github_issue"</span> <span class="o">--</span><span class="n">confirmed</span><span class="o">-</span><span class="n">by</span> <span class="n">me</span>
 </span></code></pre></div>
 </div>
 <p>It reads what happened from the environment <a class="reference internal" href="whenthen.alerts.html#module-whenthen.alerts" title="whenthen.alerts"><code class="xref py py-mod docutils literal notranslate"><span class="pre">whenthen.alerts</span></code></a> gives it and talks
@@ -335,7 +335,7 @@ says what would be.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=61a342a2"></script>
+<script src="../_static/documentation_options.js?v=c5dbc6bb"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

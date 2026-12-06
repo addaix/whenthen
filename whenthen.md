@@ -1,4 +1,4 @@
-> built 2026-12-06 16:45 UTC from dc2aa35 (main) · whenthen 0.0.30. Details: build_info.json
+> built 2026-12-06 16:56 UTC from 145ab12 (main) · whenthen 0.0.31. Details: build_info.json
 
 # index.html.md
 
@@ -78,7 +78,7 @@ A job added with `--on-event` waits for a program that already knows the moment:
 
 End conditions: `--count 5` stops a job after five runs, `--until 2026-12-31T23:00` after that instant (`status` then shows it as `done`); a retry does not count as a run.
 
-Per-job failure command: `add --on-failure-command "{python} -m mytool.alert"` sends that job’s failure and recovery reports to its own command instead of the installation’s (which must still be set: it holds the streak and the time limit). It is reviewed with the job, so `--confirmed-by` covers both. A report for a job that was removed goes to the installation’s command.
+Per-job failure command: `add --on-failure-command "{python} -m mytool.alert"` sends that job’s failure and recovery reports to its own command instead of the installation’s (which must still be set: it holds the streak and the time limit). It is reviewed with the job, so `--confirmed-by` covers both. `on-failure --command` goes through the same risk floor: a marked command is refused without `--confirmed-by <who>`, which is kept with the setting. A report for a job that was removed goes to the installation’s command.
 
 Per-job ping: `--ping-url https://hc-ping.com/<id>` requests that URL after each run of that job that succeeds (a failed run sends nothing, and that silence is what the outside monitor notices). The URL is a credential: `show` and the echo line print only `https://host/…`.
 
@@ -112,7 +112,7 @@ Set one command for the installation, and whenthen runs it once when a job has f
 
 ```bash
 whenthen on-failure --command "notify-send 'a scheduled job is failing'"   # any program
-whenthen on-failure --command "{python} -m whenthen.github_issue"          # one issue per failing job
+whenthen on-failure --command "{python} -m whenthen.github_issue" --confirmed-by me          # one issue per failing job
 whenthen on-failure                 # what is set, and the reports that are open
 whenthen on-failure --off
 ```
@@ -437,29 +437,29 @@ streak itself is always counted afresh from the run records.
 
 ### Functions
 
-| [`alerts_store`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.alerts_store)([root])                               | Per job, the report that is pending or the failure that is still open.                                        |
-|-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
-| [`claim_due`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.claim_due)(\*[, root, now])                         | The jobs whose report should be sent now; each is claimed, so two ticks send it once.                         |
-| [`deliver`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.deliver)(name, \*[, root, alert, run])              | Run the report command for job `name`'s alert and record how it went.                                         |
-| [`deliver_due`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.deliver_due)(\*[, root, now, spawn])                | Start the reports that are due; return the jobs they are for.                                                 |
-| [`health`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.health)(records, \*[, since, enough])               | What a job's runs (newest first) say: `streak`, `since`, `recovered`.                                         |
-| [`installation_id`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.installation_id)([root])                            | A random id for this installation, made the first time it is asked for.                                       |
-| [`installation_path`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.installation_path)([root])                          | The file that holds this installation's random id.                                                            |
-| [`make_alert`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.make_alert)(event, job, found, now)                 | The record of one thing to report about `job`: what happened, and what the report needs.                      |
-| [`mark_removed`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.mark_removed)(\*[, root, now])                      | Turn the open alert of a job that no longer exists into a `removed` report.                                   |
-| [`on_failure_setting`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.on_failure_setting)([root])                         | The `on_failure` section: `{"task", "streak", "timeout_s"}`, or `None` when unset.                            |
-| [`read_settings`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.read_settings)([root])                              | The installation's settings (`{}` when there are none, or the file cannot be read).                           |
-| [`report_environment`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.report_environment)(alert, task, \*[, root])        | The environment the report command runs with, for one alert.                                                  |
-| [`report_log_path`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.report_log_path)(name[, root])                      | Where the output of the latest report command for one job is kept.                                            |
-| [`retry_seconds`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.retry_seconds)(setting)                             | Seconds between two tries of a report: never sooner than its command can still be running.                    |
-| [`set_on_failure`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.set_on_failure)(task, \*[, streak, timeout_s, ...]) | Store the report command (a command task), or remove it with `task=None`.                                     |
-| [`set_section`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.set_section)(name, value, \*[, root])               | Store (or, with `None`, remove) one named section of the settings file.                                       |
-| [`settings_path`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.settings_path)([root])                              | The installation's settings file.                                                                             |
-| [`spawn_report`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.spawn_report)(name, \*[, root])                     | Start `whenthen report <name>` detached, so the tick does not wait for it.                                    |
-| [`threshold`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.threshold)(job, setting)                            | Failed runs in a row before `job` is reported; `0` means never.                                               |
-| [`undelivered`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.undelivered)([root])                                | Alerts whose report did not get through: what `status` shows as a problem.                                    |
-| [`watch`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.watch)(name, \*[, root, now, setting])              | Raise or clear the alert of job `name` if its latest runs call for it.                                        |
-| [`watch_all`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.watch_all)(\*[, root, now])                         | [`watch()`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.watch) every job: for when the report command is first set. |
+| [`alerts_store`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.alerts_store)([root])                            | Per job, the report that is pending or the failure that is still open.                                        |
+|--------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
+| [`claim_due`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.claim_due)(\*[, root, now])                      | The jobs whose report should be sent now; each is claimed, so two ticks send it once.                         |
+| [`deliver`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.deliver)(name, \*[, root, alert, run])           | Run the report command for job `name`'s alert and record how it went.                                         |
+| [`deliver_due`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.deliver_due)(\*[, root, now, spawn])             | Start the reports that are due; return the jobs they are for.                                                 |
+| [`health`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.health)(records, \*[, since, enough])            | What a job's runs (newest first) say: `streak`, `since`, `recovered`.                                         |
+| [`installation_id`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.installation_id)([root])                         | A random id for this installation, made the first time it is asked for.                                       |
+| [`installation_path`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.installation_path)([root])                       | The file that holds this installation's random id.                                                            |
+| [`make_alert`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.make_alert)(event, job, found, now)              | The record of one thing to report about `job`: what happened, and what the report needs.                      |
+| [`mark_removed`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.mark_removed)(\*[, root, now])                   | Turn the open alert of a job that no longer exists into a `removed` report.                                   |
+| [`on_failure_setting`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.on_failure_setting)([root])                      | The `on_failure` section: `{"task", "streak", "timeout_s"}`, or `None` when unset.                            |
+| [`read_settings`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.read_settings)([root])                           | The installation's settings (`{}` when there are none, or the file cannot be read).                           |
+| [`report_environment`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.report_environment)(alert, task, \*[, root])     | The environment the report command runs with, for one alert.                                                  |
+| [`report_log_path`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.report_log_path)(name[, root])                   | Where the output of the latest report command for one job is kept.                                            |
+| [`retry_seconds`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.retry_seconds)(setting)                          | Seconds between two tries of a report: never sooner than its command can still be running.                    |
+| [`set_on_failure`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.set_on_failure)(task, \*[, review, streak, ...]) | Store the report command (a command task), or remove it with `task=None`.                                     |
+| [`set_section`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.set_section)(name, value, \*[, root])            | Store (or, with `None`, remove) one named section of the settings file.                                       |
+| [`settings_path`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.settings_path)([root])                           | The installation's settings file.                                                                             |
+| [`spawn_report`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.spawn_report)(name, \*[, root])                  | Start `whenthen report <name>` detached, so the tick does not wait for it.                                    |
+| [`threshold`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.threshold)(job, setting)                         | Failed runs in a row before `job` is reported; `0` means never.                                               |
+| [`undelivered`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.undelivered)([root])                             | Alerts whose report did not get through: what `status` shows as a problem.                                    |
+| [`watch`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.watch)(name, \*[, root, now, setting])           | Raise or clear the alert of job `name` if its latest runs call for it.                                        |
+| [`watch_all`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.watch_all)(\*[, root, now])                      | [`watch()`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.watch) every job: for when the report command is first set. |
 
 ### whenthen.alerts.DFLT_REPORT_TIMEOUT_S *= 120.0*
 
@@ -618,7 +618,7 @@ Seconds between two tries of a report: never sooner than its command can still b
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
-### whenthen.alerts.set_on_failure(task, , streak=3, timeout_s=120.0, root=None, now=None)
+### whenthen.alerts.set_on_failure(task, , review=None, streak=3, timeout_s=120.0, root=None, now=None)
 
 Store the report command (a command task), or remove it with `task=None`.
 
@@ -1570,7 +1570,7 @@ A report command: one GitHub issue per failing job, closed when the job works ag
 Set it as the installation’s `on-failure` command:
 
 ```default
-whenthen on-failure --command "{python} -m whenthen.github_issue"
+whenthen on-failure --command "{python} -m whenthen.github_issue" --confirmed-by me
 ```
 
 It reads what happened from the environment [`whenthen.alerts`](_autosummary/whenthen.alerts.html.md#module-whenthen.alerts) gives it and talks
@@ -2742,7 +2742,7 @@ remove an OS entry, run arbitrary importable code, or write into a Claude home.
 * **Type:**
   Plumbing for the machine whenthen runs on. Command line only
 
-### whenthen.tools.on_failure(, command=None, streak=None, timeout=None, cwd=None, env=None, env_file=None, off=False, root=None)
+### whenthen.tools.on_failure(, command=None, streak=None, timeout=None, cwd=None, env=None, env_file=None, off=False, confirmed_by=None, reviewer=None, root=None)
 
 Set, show or remove the command run when a job keeps failing, and when it works again.
 
@@ -2756,7 +2756,9 @@ reads what happened from its environment (`WHENTHEN_EVENT`, `WHENTHEN_JOB`,
 `WHENTHEN_STATUS`, `WHENTHEN_STREAK`, `WHENTHEN_SINCE`,
 `WHENTHEN_LAST_LINE`, `WHENTHEN_WHEN`, `WHENTHEN_OWNER_REPO`). `timeout`
 (default 2m) stops a report that hangs. `env` and `env_file` are as for
-`add`: secrets go in the file. `off` removes the command; jobs then fail
+`add`: secrets go in the file. A command the risk floor marks (it deletes, sends,
+spends, runs inline code or an agent) is refused unless `confirmed_by` says who
+agreed to it, as for `add`; the confirmation is kept with the setting. `off` removes the command; jobs then fail
 without a report, as before.
 
 Setting the command looks at every job at once, so one already failing is
@@ -3420,16 +3422,18 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 16:45 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/dc2aa3540343b3ee663cc945c6dd537c3a5ee680"><code>dc2aa35</code></a> on branch <code>main</code>, for **whenthen 0.0.30** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 16:56 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/145ab1220391a9239158eae74555325974d59a77"><code>145ab12</code></a> on branch <code>main</code>, for **whenthen 0.0.31** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.31) is behind the latest release on PyPI (0.0.32): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/dc2aa3540343b3ee663cc945c6dd537c3a5ee680"><code>dc2aa3540343b3ee663cc945c6dd537c3a5ee680</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/145ab1220391a9239158eae74555325974d59a77"><code>145ab1220391a9239158eae74555325974d59a77</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3440,9 +3444,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47674838792">47674838792</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47675881104">47675881104</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>dc2aa3540343b3ee663cc945c6dd537c3a5ee680</code> (in the history of the built commit) |
+| Event commit | <code>145ab1220391a9239158eae74555325974d59a77</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3467,13 +3471,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.30/">0.0.30</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.32/">0.0.32</a>, newer than the documented version (0.0.31).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout dc2aa3540343b3ee663cc945c6dd537c3a5ee680
+git checkout 145ab1220391a9239158eae74555325974d59a77
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
