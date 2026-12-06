@@ -77,10 +77,17 @@ def _check_tools(tools: Sequence[str]) -> None:
     """Refuse a tool entry that would widen the run: ``default``, ``*``, an empty name, a connector tool."""
     for tool in tools:
         name = tool.split("(")[0].strip()
-        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", name) or name.lower() == "default":
-            raise AgentError(f"{tool!r} is not a tool name an unattended run may be given")
+        if (
+            not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", name)
+            or name.lower() == "default"
+        ):
+            raise AgentError(
+                f"{tool!r} is not a tool name an unattended run may be given"
+            )
         if name.startswith("mcp__"):
-            raise AgentError(f"{tool!r}: an agent job has no connectors (--strict-mcp-config)")
+            raise AgentError(
+                f"{tool!r}: an agent job has no connectors (--strict-mcp-config)"
+            )
 
 
 def split_tools(text: str) -> list[str]:

@@ -413,9 +413,7 @@ def add(
             )
         argv, marker = agents.build(
             prompt,
-            tools=agents.split_tools(agent_tools)
-            if agent_tools
-            else None,
+            tools=agents.split_tools(agent_tools) if agent_tools else None,
             budget_usd=agent_budget,
             model=agent_model,
         )
