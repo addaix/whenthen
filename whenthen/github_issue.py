@@ -2,7 +2,7 @@
 
 Set it as the installation's ``on-failure`` command::
 
-    whenthen on-failure --command "{python} -m whenthen.github_issue"
+    whenthen on-failure --command "{python} -m whenthen.github_issue" --confirmed-by me
 
 It reads what happened from the environment :mod:`whenthen.alerts` gives it and talks
 to GitHub through the ``gh`` command, which must be signed in for the user the clock

@@ -106,7 +106,7 @@ Set one command for the installation, and whenthen runs it once when a job has f
 
 ```bash
 whenthen on-failure --command "notify-send 'a scheduled job is failing'"   # any program
-whenthen on-failure --command "{python} -m whenthen.github_issue"          # one issue per failing job
+whenthen on-failure --command "{python} -m whenthen.github_issue" --confirmed-by me          # one issue per failing job
 whenthen on-failure                 # what is set, and the reports that are open
 whenthen on-failure --off
 ```

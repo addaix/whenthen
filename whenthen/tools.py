@@ -967,6 +967,7 @@ def on_failure(
     env_file: str | None = None,
     off: bool = False,
     confirmed_by: str | None = None,
+    reviewer: Any = None,
     root: str | None = None,
 ) -> dict:
     """Set, show or remove the command run when a job keeps failing, and when it works again.
@@ -1000,7 +1001,7 @@ def on_failure(
         task = core.command_task(
             argv, cwd=cwd, env=_pairs(env, what="--env"), env_file=env_file
         )
-        reasons = risk.review(task, root=root)
+        reasons = risk.review(task, root=root, reviewer=reviewer)
         confirmed_by = (confirmed_by or "").strip() or None
         if reasons and not confirmed_by:
             raise core.JobError(
@@ -1031,6 +1032,8 @@ def on_failure(
         "timeout_s": setting.get("timeout_s") if setting else None,
         "alerts": [store.get(name) for name in store if store.get(name)],
     }
+    if setting and setting.get("review"):
+        result["review"] = setting["review"]  # who agreed to a marked command
     if command is not None:
         result["warnings"] = _shell_warnings(shlex.split(command))
     return result

@@ -625,7 +625,7 @@ def test_the_tick_really_starts_the_report_process(root, clock, tmp_path, monkey
 
 
 def test_python_placeholder_and_the_installation_id(root, tmp_path):
-    shown = tools.on_failure(command="{python} -m whenthen.github_issue --repo octo/tool", root=root)  # fmt: skip
+    shown = tools.on_failure(command="{python} -m whenthen.github_issue --repo octo/tool", confirmed_by="test", root=root)  # fmt: skip
     assert shown["command"].startswith(f"{sys.executable} -m whenthen.github_issue")
     first = alerts.installation_id(root)
     assert len(first) == 12 and alerts.installation_id(root) == first
@@ -835,7 +835,7 @@ def test_nothing_about_the_machine_is_in_what_is_written(
         captured.update(env)
         return ("ok" if github_issue.main([], env=env, gh=gh) == 0 else "failed"), 0, ""
 
-    tools.on_failure(command="{python} -m whenthen.github_issue", streak=1, root=root)
+    tools.on_failure(command="{python} -m whenthen.github_issue", confirmed_by="test", streak=1, root=root)
     _flaky_job("leaky", tmp_path, root, clock, owner_repo="octo/tool")
     tools.fire("leaky", root=root)
     alerts.claim_due(root=root)
