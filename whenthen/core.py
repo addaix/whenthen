@@ -57,6 +57,7 @@ from .store import (
     data_dir,
     file_lock,
     heartbeat_path,
+    lock_held,
     lock_path,
     write_atomic,
 )
@@ -378,14 +379,14 @@ def make_job(
     ):
         if value is not None and value <= 0:
             raise JobError(f"the {label} must be a positive number of seconds")
-    if (delay_s or jitter_s) and overlap == "skip":  # only a skipped overlap loses runs
+    if (delay_s or jitter_s) and overlap != "allow":  # skip drops the next runs, replace stops this one
         gap = triggers.min_gap_seconds(trigger, after=now, look=10)
         wait = (delay_s or 0) + (jitter_s or 0)
         if gap is not None and wait * 2 > gap:
             # the wait holds the job's lock, so the next occurrences would find it taken and be skipped
             raise JobError(
                 f"a delay of {triggers.format_duration(delay_s or 0)} plus a jitter of {triggers.format_duration(jitter_s or 0)} "
-                f"must be at most half of the {triggers.format_duration(gap)} between runs (the run itself needs the rest), or runs would be skipped as overlapping; `--overlap allow` lifts this"
+                f"must be at most half of the {triggers.format_duration(gap)} between runs (the run itself needs the rest), or runs would be skipped as overlapping (or, with `replace`, stopped by the next one); `--overlap allow` lifts this"
             )
     if jitter_s is not None and jitter_s > MAX_DELAY_SECONDS:
         raise JobError(
@@ -641,12 +642,18 @@ def _alive(pid: Any) -> bool:
     return True
 
 
-def _in_flight(record: Mapping) -> bool:
-    """Whether a run record marked ``started`` is a run still going on this machine."""
+def _in_flight(record: Mapping, *, root=None) -> bool:
+    """Whether a run record marked ``started`` is a run still going on this machine.
+
+    A live pid is not proof: a record stays ``started`` when its run died without
+    writing its end, and the pid can then be any process. The proof is that someone
+    holds the job's lock, which the run holds from its start to its end.
+    """
     return (
         record.get("status") == "started"
         and record.get("machine") == socket.gethostname()
         and _alive(record.get("pid"))
+        and lock_held(lock_path(root, f"job.{record.get('job')}"))
     )
 
 
@@ -665,7 +672,7 @@ def running(
             record = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if _in_flight(record) and record.get("pid") != not_pid:
+        if _in_flight(record, root=root) and record.get("pid") != not_pid:
             return record
     return None
 
@@ -1160,7 +1167,7 @@ def _retry_after(
 def _retry_ended(name: str, pending: Mapping, *, root) -> bool:
     """Whether a pending retry can no longer run: its record no longer says ``retrying`` and no run of it is going on."""
     record = _read_record(_record_path(name, pending["key"], root)) or {}
-    return record.get("status") != "retrying" and not _in_flight(record)
+    return record.get("status") != "retrying" and not _in_flight(record, root=root)
 
 
 def _set_retry(name: str, pending: Mapping | None, *, root) -> None:
@@ -1455,7 +1462,7 @@ def iter_runs(name: str, *, root: str | os.PathLike | None = None) -> Iterator[d
             continue
         if not isinstance(record, dict):
             continue
-        if record.get("status") == "started" and not _in_flight(record):
+        if record.get("status") == "started" and not _in_flight(record, root=root):
             record["status"] = "interrupted"
             record["detail"] = (
                 "the run started and left no result: it was killed, or the machine went down"

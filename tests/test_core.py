@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from whenthen import core, tools, triggers
+from whenthen.store import file_lock, lock_path
 
 UTC = timezone.utc
 
@@ -464,8 +465,9 @@ def test_a_one_off_is_not_used_up_while_the_job_is_busy(root, spawn_inline):
     core._claim(
         "once", "manual-x", busy, root=root
     )  # a run of this job, by this very process, is going
-    assert core.running("once", root=root)["occurrence"] == "manual-x"
-    assert core.tick(root=root, now=due, spawn=spawn_inline)["fired"] == []
+    with file_lock(lock_path(root, "job.once")):  # a run holds its job's lock
+        assert core.running("once", root=root)["occurrence"] == "manual-x"
+        assert core.tick(root=root, now=due, spawn=spawn_inline)["fired"] == []
     assert (
         core.next_run(core.get_job("once", root=root), root=root) is not None
     )  # still to come
@@ -952,7 +954,7 @@ def test_overlap_replace_signals_nothing_for_a_record_a_dead_run_left(root, tmp_
             "job": "r", "occurrence": "a", "status": "started", "started_at": core.iso(NOW),
             "machine": socket.gethostname(), "pid": bystander.pid,
         }, root=root)  # fmt: skip
-        assert core.running("r", root=root)  # it looks like a run going on
+        assert not core.running("r", root=root)  # its pid is alive, but nobody holds the job's lock (#69)
         assert core.fire("r", occurrence="b", root=root)["status"] == "ok"
         assert bystander.poll() is None  # and it was not signalled
     finally:
@@ -1096,3 +1098,63 @@ def test_a_delay_and_jitter_must_be_shorter_than_the_gap_between_runs(root):
     core.make_job("c2", trigger=every("1m"), task=task, jitter_s=600, overlap="allow", now=t0)
     core.make_job("d", trigger=every("1h"), task=task, jitter_s=600, now=t0)
     core.make_job("e", trigger=triggers.build(now=t0, at="2026-12-08T10:00"), task=task, jitter_s=600, now=t0)  # one run: no gap
+
+
+def _stale_started(root, name, key, pid):
+    import socket
+
+    core._write_record(name, key, {
+        "job": name, "occurrence": key, "status": "started", "started_at": core.iso(NOW),
+        "machine": socket.gethostname(), "pid": pid,
+    }, root=root)  # fmt: skip
+
+
+def test_a_stale_started_record_with_a_reused_pid_does_not_stop_a_catch_up_all_job(root):
+    """#69: a record a dead run left names a pid that is alive; the job must still be claimed."""
+    import subprocess
+
+    bystander = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+    try:
+        t0 = datetime(2026, 12, 7, tzinfo=timezone.utc)
+        core.put_job(core.make_job("h", trigger=triggers.build(now=t0, every="1h"),
+                     task=core.command_task(["true"]), catch_up="all", now=t0), root=root)  # fmt: skip
+        _stale_started(root, "h", "stale", bystander.pid)
+        fired = []
+        now = t0 + timedelta(hours=3, minutes=5)
+        for _ in range(3):
+            fired += core.tick(root=root, now=now, spawn=lambda o, *, root: fired.append(o["key"]) or None)["fired"]
+            now += timedelta(hours=1)
+        assert fired, "the job never ran again"
+    finally:
+        bystander.kill()
+        bystander.wait()
+
+
+def test_a_retry_whose_attempt_died_is_dropped_even_when_its_pid_is_reused(root):
+    """#69 part 2: the retry's record says started with a live, unrelated pid and no lock is held."""
+    import subprocess
+
+    bystander = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+    try:
+        t0 = datetime(2026, 12, 7, tzinfo=timezone.utc)
+        core.put_job(core.make_job("h", trigger=triggers.build(now=t0, every="1h"),
+                     task=core.command_task(["true"]), now=t0), root=root)  # fmt: skip
+        _stale_started(root, "h", "k", bystander.pid)
+        assert core._retry_ended("h", {"key": "k"}, root=root)
+        with file_lock(lock_path(root, "job.h")):  # but while the lock is held, the attempt is alive
+            assert not core._retry_ended("h", {"key": "k"}, root=root)
+    finally:
+        bystander.kill()
+        bystander.wait()
+
+
+def test_a_delay_and_jitter_must_also_be_shorter_than_the_gap_with_overlap_replace(root):
+    """#70: with replace the next occurrence stops a run that is still waiting."""
+    t0 = datetime(2026, 12, 7, tzinfo=timezone.utc)
+    task = core.command_task(["true"])
+    every = triggers.build(now=t0, every="1m")
+    for kw in ({"jitter_s": 600}, {"delay_s": 90}):
+        with pytest.raises(core.JobError, match="at most half"):
+            core.make_job("x", trigger=every, task=task, overlap="replace", now=t0, **kw)
+    core.make_job("ok", trigger=every, task=task, overlap="replace", delay_s=20, now=t0)
+    core.make_job("ok2", trigger=every, task=task, overlap="allow", jitter_s=600, now=t0)

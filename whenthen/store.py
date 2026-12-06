@@ -160,6 +160,27 @@ class JsonFiles(MutableMapping):
         return sum(1 for _ in self)
 
 
+def lock_held(path: str | os.PathLike) -> bool:
+    """Whether someone holds the exclusive lock on ``path``, without taking it.
+
+    Probes with a shared lock on a separate descriptor and lets go at once; the
+    window in which a run starting at the same instant could find the file taken
+    is a few microseconds.
+    """
+    import fcntl
+
+    path = Path(path)
+    if not path.exists():
+        return False
+    with open(path, "a") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        fcntl.flock(handle, fcntl.LOCK_UN)
+    return False
+
+
 @contextlib.contextmanager
 def file_lock(path: str | os.PathLike, *, wait: float = 0.0) -> Iterator[bool]:
     """Hold an exclusive lock on ``path`` for the block; yields ``False`` if it is taken.
