@@ -1,6 +1,7 @@
 """The dead-man ping: set, sent after each tick, never leaking its URL, never breaking a tick."""
 
 import json
+import sys
 
 import pytest
 
@@ -63,3 +64,24 @@ def test_a_scheduled_run_cannot_change_the_ping(root, monkeypatch):
     monkeypatch.setenv(core.FIRE_ENV, "1")
     with pytest.raises(core.JobError):
         tools.ping(url=URL, root=root)
+
+
+def test_a_job_pings_its_own_url_only_after_a_success(root, clock, monkeypatch, tmp_path):
+    from whenthen import core, tools
+
+    ok, bad = tmp_path / "ok.py", tmp_path / "bad.py"
+    ok.write_text("pass\n")
+    bad.write_text("raise SystemExit(1)\n")
+    sent = []
+    monkeypatch.setattr(ping, "_open", lambda url, timeout: sent.append(url))
+    secret = "https://hc-ping.com/abc-secret"
+    added = tools.add("p", command=f"{sys.executable} {ok}", every="1d", ping_url=secret, root=root, clock=clock)
+    assert secret not in json.dumps(added) and "hc-ping.com/…" in added["echo"]
+    assert secret not in json.dumps(tools.show("p", root=root))
+    assert tools.fire("p", occurrence="a", root=root)["ping"]["ok"] is True
+    assert sent == [secret]
+    tools.add("q", command=f"{sys.executable} {bad}", every="1d", ping_url=secret, root=root, clock=clock)
+    assert "ping" not in tools.fire("q", occurrence="a", root=root)
+    assert sent == [secret]  # a failed run sends nothing: that silence is the signal
+    with pytest.raises(core.JobError, match="http"):
+        tools.add("r", command="echo a", every="1d", ping_url="ftp://x", root=root, clock=clock)

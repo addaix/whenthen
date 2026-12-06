@@ -167,6 +167,8 @@ def _echo(job: dict, upcoming: list[datetime], now: datetime) -> str:
     if job["trigger"].get("kind") == "at":
         return text + f"once, {_when_text(upcoming[0], now)}."
     text += triggers.describe(job["trigger"])
+    if job["policy"].get("ping_url"):
+        text += f", pinging {_ping.masked(job['policy']['ping_url'])} after each success"
     if job["policy"].get("jitter_s"):
         text += f", each run starting up to {triggers.format_duration(job['policy']['jitter_s'])} late"
     if job["policy"].get("delay_s"):
@@ -329,6 +331,7 @@ def add(
     jitter: str | None = None,
     overlap: str = "skip",
     on_failure_streak: int | None = None,
+    ping_url: str | None = None,
     owner_repo: str | None = None,
     subscription_only: str | None = None,
     agent: str | None = None,
@@ -378,6 +381,8 @@ def add(
     ``delay`` are durations; ``jitter`` (5m) adds a wait between 0 and that, fixed for each
     occurrence and machine, so many jobs or machines do not start together; ``delay`` (20s, 2m) makes each run the clock starts wait
     that long first, which keeps jobs that fall due together from starting together.
+    ``ping_url`` is requested (a plain GET) after each run of this job that succeeds, so
+    an outside monitor notices when it stops succeeding; it is a credential, shown masked.
     ``on_failure_streak`` is how many failed runs in a row get this job reported by
     the ``on-failure`` command (default: that command's own number; 0: never), and
     ``owner_repo`` (``owner/name``) the repository the job belongs to, which a report
@@ -465,6 +470,7 @@ def add(
         delay_s=triggers.parse_duration(delay).total_seconds() if delay else None,
         jitter_s=triggers.parse_duration(jitter).total_seconds() if jitter else None,
         on_failure_streak=on_failure_streak,
+        ping_url=_ping.check_url(ping_url) if ping_url else None,
         owner_repo=owner_repo,
         subscription_only=_truth(subscription_only, what="subscription_only"),
         machine=machine,
@@ -491,7 +497,7 @@ def add(
         "registered": False,
         "echo": _echo(job, upcoming, now),
         "next": [w.isoformat(timespec="seconds") for w in upcoming],
-        "job": job,
+        "job": _without_secrets(job),
         "warnings": _shell_warnings(shlex.split(command)) if command else [],
         "review": {
             "marked": bool(reasons),
@@ -557,6 +563,14 @@ def _summary(job: dict, *, root, now: datetime) -> dict:
     }
 
 
+def _without_secrets(job: dict) -> dict:
+    """The job as shown to a reader: a ping URL is a credential, so only where it goes is kept."""
+    url = (job.get("policy") or {}).get("ping_url")
+    if not url:
+        return job
+    return {**job, "policy": {**job["policy"], "ping_url": _ping.masked(url)}}
+
+
 def ls(*, all: bool = False, root: str | None = None) -> list[dict]:
     """The jobs: name, state, when, next fire, last run, command. ``all`` includes finished one-offs."""
     now = _now()
@@ -578,7 +592,7 @@ def show(name: str, *, root: str | None = None) -> dict:
     return {
         **_summary(job, root=root, now=now),
         "echo": _echo(job, upcoming, now),
-        "job": job,
+        "job": _without_secrets(job),
         "runs": core.runs(name, limit=3, root=root),
     }
 
@@ -868,6 +882,11 @@ def fire(
     )
     if setting:
         alerts.watch(name, root=root, setting=setting)
+    if result.get("status") == "ok":
+        job = core.jobs_store(root).get(name) or {}
+        url = (job.get("policy") or {}).get("ping_url")
+        if url:  # the job's own dead-man ping: only a run that succeeded sends it
+            result["ping"] = _ping.request(url)
     return result
 
 
