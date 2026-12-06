@@ -25,6 +25,7 @@ to a log, the ordinary result is discarded.
 
 from __future__ import annotations
 
+from typing import Any
 import contextlib
 import hashlib
 import os
@@ -82,9 +83,9 @@ class ClockError(WhenthenError, RuntimeError):
 def tick_spec(
     *,
     python: str | None = None,
-    root: str | os.PathLike | None = None,
-    pythonpath: str | os.PathLike | None = None,
-) -> dict:
+    root: str | os.PathLike[str] | None = None,
+    pythonpath: str | os.PathLike[str] | None = None,
+) -> dict[str, Any]:
     """What a clock must run each minute, in parts: ``argv``, ``env`` and the ``log`` path.
 
     A crontab line joins them into one shell command; a launchd agent or a systemd
@@ -110,12 +111,12 @@ def tick_spec(
     return spec
 
 
-def pinned_dir(root: str | os.PathLike | None = None) -> Path:
+def pinned_dir(root: str | os.PathLike[str] | None = None) -> Path:
     """The folder under the data root that holds the pinned copies of the package."""
     return data_dir(root) / PINNED_FOLDER
 
 
-def pin_package(root: str | os.PathLike | None = None) -> str:
+def pin_package(root: str | os.PathLike[str] | None = None) -> str:
     """Copy the running package under the data root; return the folder to put on ``PYTHONPATH``.
 
     A clock that runs the tick from an editable install runs whatever the working tree
@@ -150,7 +151,7 @@ def pin_package(root: str | os.PathLike | None = None) -> str:
 
 
 def installed_pin(
-    env: dict | None, root: str | os.PathLike | None = None
+    env: dict[str, Any] | None, root: str | os.PathLike[str] | None = None
 ) -> str | None:
     """The pinned folder an installed clock's environment names, when it is one of ours."""
     found = (env or {}).get(PYTHONPATH_ENV)
@@ -162,8 +163,8 @@ def installed_pin(
 def tick_command(
     *,
     python: str | None = None,
-    root: str | os.PathLike | None = None,
-    pythonpath: str | os.PathLike | None = None,
+    root: str | os.PathLike[str] | None = None,
+    pythonpath: str | os.PathLike[str] | None = None,
 ) -> str:
     """The shell command the cron clock runs each minute.
 
@@ -179,7 +180,7 @@ def tick_command(
     )
 
 
-def marker_for(root: str | os.PathLike | None = None) -> str:
+def marker_for(root: str | os.PathLike[str] | None = None) -> str:
     """The comment that marks the crontab line of one data root.
 
     The default data root has the plain marker. A root that was pinned (given, or
@@ -199,8 +200,8 @@ def marker_for(root: str | os.PathLike | None = None) -> str:
 def cron_line(
     *,
     python: str | None = None,
-    root: str | os.PathLike | None = None,
-    pythonpath: str | os.PathLike | None = None,
+    root: str | os.PathLike[str] | None = None,
+    pythonpath: str | os.PathLike[str] | None = None,
 ) -> str:
     """whenthen's crontab line: every minute, the tick command, the marker.
 
@@ -275,13 +276,13 @@ class CronClock:
         self,
         *,
         python: str | None = None,
-        root: str | os.PathLike | None = None,
-        pythonpath: str | os.PathLike | None = None,
-    ):
-        self.python = python or sys.executable
+        root: str | os.PathLike[str] | None = None,
+        pythonpath: str | os.PathLike[str] | None = None,
+    ) -> None:
+        self.python: str = python or sys.executable
         self.root = root
         self.pythonpath = pythonpath
-        self.marker = marker_for(root)
+        self.marker: str = marker_for(root)
 
     # The two methods below are the whole contact with the OS; a test replaces them.
     def read(self) -> str:
@@ -309,13 +310,13 @@ class CronClock:
         ):
             raise ClockError(f"could not write the crontab: {done.stderr.strip()}")
 
-    def line(self, *, pythonpath: str | os.PathLike | None = None) -> str:
+    def line(self, *, pythonpath: str | os.PathLike[str] | None = None) -> str:
         """The line this clock would install (``pythonpath``: the pinned copy it runs)."""
         return cron_line(
             python=self.python, root=self.root, pythonpath=pythonpath or self.pythonpath
         )
 
-    def status(self) -> dict:
+    def status(self) -> dict[str, Any]:
         """Whether the line is installed, and what it is."""
         try:
             found = find_line(self.read(), self.marker)
@@ -335,7 +336,7 @@ class CronClock:
             )
         return status
 
-    def install(self) -> dict:
+    def install(self) -> dict[str, Any]:
         """Add or refresh the line. Idempotent; every other crontab line is kept."""
         current = self.read()
         wanted = self.line()
@@ -346,7 +347,7 @@ class CronClock:
             self.write(with_line(current, wanted, self.marker))
         return {"clock": self.name, "installed": True, "line": wanted, "action": action}
 
-    def remove(self) -> dict:
+    def remove(self) -> dict[str, Any]:
         """Remove the line. Idempotent; every other crontab line is kept."""
         current = self.read()
         had = find_line(current, self.marker) is not None
@@ -359,7 +360,7 @@ class CronClock:
         }
 
 
-def label_for(root: str | os.PathLike | None = None) -> str:
+def label_for(root: str | os.PathLike[str] | None = None) -> str:
     """The launchd label of one data root's agent: the plain one, or one with the root's digest.
 
     >>> label_for('/data/wt') == label_for('/data/wt') != label_for('/data/other')
@@ -372,9 +373,9 @@ def label_for(root: str | os.PathLike | None = None) -> str:
 def launchd_agent(
     *,
     python: str | None = None,
-    root: str | os.PathLike | None = None,
-    pythonpath: str | os.PathLike | None = None,
-) -> dict:
+    root: str | os.PathLike[str] | None = None,
+    pythonpath: str | os.PathLike[str] | None = None,
+) -> dict[str, Any]:
     """whenthen's launchd agent as the dict its file holds: the tick, on every minute.
 
     ``StartCalendarInterval`` with an empty dictionary (every field a wildcard) fires at
@@ -423,20 +424,20 @@ class LaunchdClock:
         self,
         *,
         python: str | None = None,
-        root: str | os.PathLike | None = None,
-        agents_dir: str | os.PathLike | None = None,
-        pythonpath: str | os.PathLike | None = None,
-    ):
-        self.python = python or sys.executable
+        root: str | os.PathLike[str] | None = None,
+        agents_dir: str | os.PathLike[str] | None = None,
+        pythonpath: str | os.PathLike[str] | None = None,
+    ) -> None:
+        self.python: str = python or sys.executable
         self.root = root
         self.pythonpath = pythonpath
-        self.label = label_for(root)
-        self.path = (
+        self.label: str = label_for(root)
+        self.path: Path = (
             Path(agents_dir or DFLT_AGENTS_DIR).expanduser() / f"{self.label}.plist"
         )
 
     # The method below is the whole contact with launchd; a test replaces it.
-    def launchctl(self, *args: str) -> subprocess.CompletedProcess:
+    def launchctl(self, *args: str) -> subprocess.CompletedProcess[str]:
         """Run ``launchctl`` with ``args``."""
         return _run(["launchctl", *args])
 
@@ -449,13 +450,15 @@ class LaunchdClock:
     def _domain(self) -> str:
         return f"gui/{os.getuid()}"
 
-    def agent(self, *, pythonpath: str | os.PathLike | None = None) -> dict:
+    def agent(
+        self, *, pythonpath: str | os.PathLike[str] | None = None
+    ) -> dict[str, Any]:
         """The agent this clock would install (``pythonpath``: the pinned copy it runs)."""
         return launchd_agent(
             python=self.python, root=self.root, pythonpath=pythonpath or self.pythonpath
         )
 
-    def _on_disk(self) -> dict | None:
+    def _on_disk(self) -> dict[str, Any] | None:
         """What the agent file holds now (``None``: no file, or not a readable one)."""
         try:
             return plistlib.loads(self.path.read_bytes())
@@ -481,7 +484,7 @@ class LaunchdClock:
             time.sleep(0.1)
         return True
 
-    def status(self) -> dict:
+    def status(self) -> dict[str, Any]:
         """Whether launchd has the agent loaded, and whether its file is there."""
         has_file, loaded = self.path.exists(), self._loaded()
         status = {
@@ -505,7 +508,7 @@ class LaunchdClock:
             )
         return status
 
-    def install(self) -> dict:
+    def install(self) -> dict[str, Any]:
         """Write the agent file and have launchd load it. Idempotent."""
         probe = self.launchctl("print", self.target)
         if probe.returncode == _NO_SUCH_TOOL:
@@ -541,7 +544,7 @@ class LaunchdClock:
             )
         return {**done, "action": "installed"}
 
-    def remove(self) -> dict:
+    def remove(self) -> dict[str, Any]:
         """Have launchd let go of the agent and remove its file. Idempotent."""
         had_file, loaded = self.path.exists(), self._loaded()
         if loaded and not self._unload():
@@ -558,7 +561,9 @@ class LaunchdClock:
         }
 
 
-def _run(argv: list[str], *, stdin: str | None = None) -> subprocess.CompletedProcess:
+def _run(
+    argv: list[str], *, stdin: str | None = None
+) -> subprocess.CompletedProcess[str]:
     """Run ``argv`` capturing text; a missing tool is exit 127 and a hung one 124, not an exception."""
     if shutil.which(argv[0]) is None:
         return subprocess.CompletedProcess(
@@ -587,7 +592,10 @@ def _run(argv: list[str], *, stdin: str | None = None) -> subprocess.CompletedPr
 
 
 #: name -> clock class. Each takes ``root=`` and has ``install()``, ``remove()``, ``status()``.
-CLOCKS = {CronClock.name: CronClock, LaunchdClock.name: LaunchdClock}
+CLOCKS: dict[str, type[CronClock] | type[LaunchdClock]] = {
+    CronClock.name: CronClock,
+    LaunchdClock.name: LaunchdClock,
+}
 
 
 def default_name() -> str:
@@ -602,7 +610,7 @@ def default_name() -> str:
     return LaunchdClock.name if session.returncode == 0 else CronClock.name
 
 
-def installed_names(root: str | os.PathLike | None = None) -> list[str]:
+def installed_names(root: str | os.PathLike[str] | None = None) -> list[str]:
     """The names of the clocks installed for ``root`` now (normally one, or none)."""
     names = []
     for name, make in CLOCKS.items():
