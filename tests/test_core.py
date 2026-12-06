@@ -1088,10 +1088,11 @@ def test_a_delay_and_jitter_must_be_shorter_than_the_gap_between_runs(root):
     t0 = datetime(2026, 12, 7, tzinfo=timezone.utc)
     task = core.command_task(["true"])
     every = lambda e: triggers.build(now=t0, every=e)  # noqa: E731
-    with pytest.raises(core.JobError, match="shorter than"):
+    with pytest.raises(core.JobError, match="at most half"):
         core.make_job("a", trigger=every("1m"), task=task, jitter_s=600, now=t0)
-    with pytest.raises(core.JobError, match="shorter than"):
-        core.make_job("b", trigger=every("1m"), task=task, delay_s=30, jitter_s=30, now=t0)
-    core.make_job("c", trigger=every("1m"), task=task, delay_s=22, jitter_s=30, now=t0)
+    with pytest.raises(core.JobError, match="at most half"):
+        core.make_job("b", trigger=every("1m"), task=task, delay_s=20, jitter_s=20, now=t0)
+    core.make_job("c", trigger=every("1m"), task=task, delay_s=22, jitter_s=5, now=t0)
+    core.make_job("c2", trigger=every("1m"), task=task, jitter_s=600, overlap="allow", now=t0)
     core.make_job("d", trigger=every("1h"), task=task, jitter_s=600, now=t0)
     core.make_job("e", trigger=triggers.build(now=t0, at="2026-12-08T10:00"), task=task, jitter_s=600, now=t0)  # one run: no gap
