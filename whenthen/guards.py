@@ -103,7 +103,10 @@ def _read(path: Path) -> tuple[Mapping, str | None]:
     except FileNotFoundError:
         return {}, None
     except OSError as e:
-        return {}, f"{path} cannot be read ({e.strerror or e}), so what it sets is unknown"
+        return (
+            {},
+            f"{path} cannot be read ({e.strerror or e}), so what it sets is unknown",
+        )
     try:
         found = json.loads(text)
     except ValueError:
@@ -145,7 +148,11 @@ def check_files(
         for name in sorted(configured if isinstance(configured, dict) else ()):
             if is_route(name):
                 reasons.append(f"{name} is set under env in {path}")
-    stored = config / ".claude.json" if env.get("CLAUDE_CONFIG_DIR") else home / ".claude.json"
+    stored = (
+        config / ".claude.json"
+        if env.get("CLAUDE_CONFIG_DIR")
+        else home / ".claude.json"
+    )
     data, problem = _read(stored)
     if problem:
         reasons.append(problem)
@@ -226,7 +233,9 @@ def require_subscription(
     return auth_verdict(status(dict(env), cwd), env)
 
 
-def refusal(job: Mapping, env: Mapping[str, str], *, status: Status | None = None) -> str | None:
+def refusal(
+    job: Mapping, env: Mapping[str, str], *, status: Status | None = None
+) -> str | None:
     """The reason the job may not start, or ``None`` (also when the job has no such policy)."""
     if not wants_subscription_only(job):
         return None
