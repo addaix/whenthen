@@ -89,6 +89,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.errors.html">whenthen.errors</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.github_issue.html">whenthen.github_issue</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.guards.html">whenthen.guards</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.ping.html">whenthen.ping</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.risk.html">whenthen.risk</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.store.html">whenthen.store</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.tools.html">whenthen.tools</a></li>
@@ -348,14 +349,14 @@
 <li><p>Two data roots on one machine each get their own clock entry.</p></li>
 <li><p>The guards (a run cannot reschedule; a job is bound to its script) protect against accidents and careless agents. They are not a security boundary: anything running as the same user can edit the records.</p></li>
 <li><p>The clock is launchd on macOS and cron on Linux. The cron clock also works on macOS (<code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">clock</span> <span class="pre">install</span> <span class="pre">--clock</span> <span class="pre">cron</span></code>), but a job it starts there cannot read the login Keychain, so <code class="docutils literal notranslate"><span class="pre">gh</span></code> and other tools that keep a token in it fail; that is why it is not the default. Installing one clock removes the other.</p></li>
-<li><p>A failure is reported unasked only once an <code class="docutils literal notranslate"><span class="pre">on-failure</span></code> command is set, and only while the clock ticks: a clock that stopped can report nothing, so something outside has to notice that (<code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">status</span> <span class="pre">--exit-code</span></code> from another machine’s check is one way).</p></li>
+<li><p>A failure is reported unasked only once an <code class="docutils literal notranslate"><span class="pre">on-failure</span></code> command is set, and only while the clock ticks: a clock that stopped can report nothing, so something outside has to notice that: <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">ping</span> <span class="pre">--url</span> <span class="pre">&lt;address&gt;</span></code> makes the tick request that address after each run, for a monitor that alerts when the requests stop (the address is the monitor’s credential: it is kept with the settings and only its host is ever shown; <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">ping</span> <span class="pre">--test</span></code> sends one now, <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">status</span></code> says when a request failed). <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">status</span> <span class="pre">--exit-code</span></code> from another machine’s check is another way.</p></li>
 <li><p>Requires Python 3.10 or later. One dependency: <a class="reference external" href="https://pypi.org/project/cw/" rel="nofollow noopener"><code class="docutils literal notranslate"><span class="pre">cw</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, which generates the command line.</p></li>
 </ul>
 <p class="epythet-aggregates">This documentation as a single file: <a href="whenthen.md">whenthen.md</a> (Markdown, for agents).</p>
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 11:04 UTC from <a href="https://github.com/addaix/whenthen/commit/a8fceac852fa9e2096baf630571cee009da33906">a8fceac</a> (main) · whenthen 0.0.13 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 11:10 UTC from <a href="https://github.com/addaix/whenthen/commit/7a5dcc22aa3f1e34058573db5426bd7848b5a4f6">7a5dcc2</a> (main) · whenthen 0.0.14 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -387,7 +388,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=9fc46840"></script>
+<script src="_static/documentation_options.js?v=544df88d"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

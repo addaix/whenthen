@@ -37,6 +37,7 @@ command line hides both, except `--clock` on the `clock` verb.
 | [`ls`](#whenthen.tools.ls)(\*[, all, root])                                | The jobs: name, state, when, next fire, last run, command.                                    |
 | [`on_failure`](#whenthen.tools.on_failure)(\*[, command, streak, timeout, ...])    | Set, show or remove the command run when a job keeps failing, and when it works again.        |
 | [`pause`](#whenthen.tools.pause)(name, \*[, root])                            | Stop a job from firing until it is resumed.                                                   |
+| [`ping`](#whenthen.tools.ping)(\*[, url, off, test, root])                   | Set, show or remove the dead-man ping: a URL the tick requests after each run.                |
 | [`report`](#whenthen.tools.report)(name, \*[, event, root])                    | Send the report that is waiting for a job now.                                                |
 | [`resume`](#whenthen.tools.resume)(name, \*[, root])                           | Let a paused job fire again.                                                                  |
 | [`rm`](#whenthen.tools.rm)(name, \*[, root])                               | Remove a job from the schedule.                                                               |
@@ -199,7 +200,7 @@ The jobs: name, state, when, next fire, last run, command. `all` includes finish
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### whenthen.tools.machine_verbs *= [<function clock>, <function tick>, <function call>, <function install_skills>, <function on_failure>, <function report>]*
+### whenthen.tools.machine_verbs *= [<function clock>, <function tick>, <function call>, <function install_skills>, <function on_failure>, <function report>, <function ping>]*
 
 these install or
 remove an OS entry, run arbitrary importable code, or write into a Claude home.
@@ -233,6 +234,19 @@ reported within a minute.
 ### whenthen.tools.pause(name, , root=None)
 
 Stop a job from firing until it is resumed.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.tools.ping(, url=None, off=False, test=False, root=None)
+
+Set, show or remove the dead-man ping: a URL the tick requests after each run.
+
+An outside monitor that alerts when the request stops arriving is the only thing
+that can report a clock that stopped. `url` is an http(s) address (it is the
+credential of the monitor, so it is stored with the settings and only its host is
+ever shown); `off` removes it; `test` sends one request now. With no option:
+what is set and how the latest request went.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

@@ -234,6 +234,7 @@ when `ok` is false, so another program can check health with one call.
 | [`errors`](whenthen.errors.html.md#module-whenthen.errors)             | The one base class of every error whenthen raises on purpose.                             |
 | [`github_issue`](whenthen.github_issue.html.md#module-whenthen.github_issue) | A report command: one GitHub issue per failing job, closed when the job works again.      |
 | [`guards`](whenthen.guards.html.md#module-whenthen.guards)             | Guards: checks a job must pass before its task starts, failing closed.                    |
+| [`ping`](whenthen.ping.html.md#module-whenthen.ping)                 | A dead-man ping: the one thing that can report a clock that stopped.                      |
 | [`risk`](whenthen.risk.html.md#module-whenthen.risk)                 | A risk floor: mark the commands that change things, so that no job is added unasked.      |
 | [`store`](whenthen.store.html.md#module-whenthen.store)               | Where whenthen keeps its records: JSON files behind a mapping, and file locks.            |
 | [`tools`](whenthen.tools.html.md#module-whenthen.tools)               | The verbs: plain functions, JSON-ready values in and out.                                 |

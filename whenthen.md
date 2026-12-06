@@ -1,4 +1,4 @@
-> built 2026-12-06 11:04 UTC from a8fceac (main) · whenthen 0.0.13. Details: build_info.json
+> built 2026-12-06 11:10 UTC from 7a5dcc2 (main) · whenthen 0.0.14. Details: build_info.json
 
 # index.html.md
 
@@ -198,7 +198,7 @@ A package that installs its own launchd agent, systemd timer or crontab line can
 - Two data roots on one machine each get their own clock entry.
 - The guards (a run cannot reschedule; a job is bound to its script) protect against accidents and careless agents. They are not a security boundary: anything running as the same user can edit the records.
 - The clock is launchd on macOS and cron on Linux. The cron clock also works on macOS (`whenthen clock install --clock cron`), but a job it starts there cannot read the login Keychain, so `gh` and other tools that keep a token in it fail; that is why it is not the default. Installing one clock removes the other.
-- A failure is reported unasked only once an `on-failure` command is set, and only while the clock ticks: a clock that stopped can report nothing, so something outside has to notice that (`whenthen status --exit-code` from another machine’s check is one way).
+- A failure is reported unasked only once an `on-failure` command is set, and only while the clock ticks: a clock that stopped can report nothing, so something outside has to notice that: `whenthen ping --url <address>` makes the tick request that address after each run, for a monitor that alerts when the requests stop (the address is the monitor’s credential: it is kept with the settings and only its host is ever shown; `whenthen ping --test` sends one now, `whenthen status` says when a request failed). `whenthen status --exit-code` from another machine’s check is another way.
 - Requires Python 3.10 or later. One dependency: [`cw`](https://pypi.org/project/cw/), which generates the command line.
 
 <p class="epythet-aggregates">This documentation as a single file: <a href="whenthen.md">whenthen.md</a> (Markdown, for agents).</p>
@@ -271,6 +271,7 @@ streak itself is always counted afresh from the run records.
 | [`report_log_path`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.report_log_path)(name[, root])                      | Where the output of the latest report command for one job is kept.                                            |
 | [`retry_seconds`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.retry_seconds)(setting)                             | Seconds between two tries of a report: never sooner than its command can still be running.                    |
 | [`set_on_failure`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.set_on_failure)(task, \*[, streak, timeout_s, ...]) | Store the report command (a command task), or remove it with `task=None`.                                     |
+| [`set_section`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.set_section)(name, value, \*[, root])               | Store (or, with `None`, remove) one named section of the settings file.                                       |
 | [`settings_path`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.settings_path)([root])                              | The installation's settings file.                                                                             |
 | [`spawn_report`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.spawn_report)(name, \*[, root])                     | Start `whenthen report <name>` detached, so the tick does not wait for it.                                    |
 | [`threshold`](_autosummary/whenthen.alerts.html.md#whenthen.alerts.threshold)(job, setting)                            | Failed runs in a row before `job` is reported; `0` means never.                                               |
@@ -443,6 +444,15 @@ Refuses to write over a settings file it cannot read.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.alerts.set_section(name, value, , root=None)
+
+Store (or, with `None`, remove) one named section of the settings file.
+
+Refuses to write over a settings file it cannot read, and is refused inside a run.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.alerts.settings_path(root=None)
 
@@ -1892,11 +1902,99 @@ when `ok` is false, so another program can check health with one call.
 | [`errors`](_autosummary/whenthen.errors.html.md#module-whenthen.errors)             | The one base class of every error whenthen raises on purpose.                             |
 | [`github_issue`](_autosummary/whenthen.github_issue.html.md#module-whenthen.github_issue) | A report command: one GitHub issue per failing job, closed when the job works again.      |
 | [`guards`](_autosummary/whenthen.guards.html.md#module-whenthen.guards)             | Guards: checks a job must pass before its task starts, failing closed.                    |
+| [`ping`](_autosummary/whenthen.ping.html.md#module-whenthen.ping)                 | A dead-man ping: the one thing that can report a clock that stopped.                      |
 | [`risk`](_autosummary/whenthen.risk.html.md#module-whenthen.risk)                 | A risk floor: mark the commands that change things, so that no job is added unasked.      |
 | [`store`](_autosummary/whenthen.store.html.md#module-whenthen.store)               | Where whenthen keeps its records: JSON files behind a mapping, and file locks.            |
 | [`tools`](_autosummary/whenthen.tools.html.md#module-whenthen.tools)               | The verbs: plain functions, JSON-ready values in and out.                                 |
 | [`triggers`](_autosummary/whenthen.triggers.html.md#module-whenthen.triggers)         | Triggers: the "when" of a job, as plain data, and the maths that says when it is due.     |
 | [`vocabulary`](_autosummary/whenthen.vocabulary.html.md#module-whenthen.vocabulary)     | The vocabulary: names for tasks that come back, each one a command template.              |
+
+
+# _autosummary/whenthen.ping.html.md
+
+# whenthen.ping
+
+A dead-man ping: the one thing that can report a clock that stopped.
+
+Everything else whenthen says about a failure is said by the tick, so a tick that no
+longer runs says nothing. The ping inverts that: after each tick, whenthen requests a
+URL, and an outside monitor (any service that alerts when a request does not arrive in
+time) notices the silence. Nothing about the jobs is sent: it is a plain `GET` with
+no query and no body.
+
+The URL is a secret of its own (a monitor’s URL is usually its only credential), so it
+is kept in the installation’s settings file and shown only as `scheme://host/…`.
+The request has a short timeout and never breaks a tick; its outcome is remembered in
+`ping.json` in the data root and read by `whenthen status`.
+
+```pycon
+>>> masked('https://hc-ping.com/0a1b2c3d-secret')
+'https://hc-ping.com/…'
+```
+
+### Module Attributes
+
+| [`TIMEOUT_S`](_autosummary/whenthen.ping.html.md#whenthen.ping.TIMEOUT_S)   | Seconds the request may take; a monitor that is slow must not slow the tick.   |
+|--------------------------------------------------------------|--------------------------------------------------------------------------------|
+| [`Opener`](_autosummary/whenthen.ping.html.md#whenthen.ping.Opener)      | `(url, timeout_s) -> None`, raising on failure.                                |
+
+### Functions
+
+| [`check_url`](_autosummary/whenthen.ping.html.md#whenthen.ping.check_url)(url)                | The URL when it is an http(s) address with a host; an error that says so otherwise.        |
+|--------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| [`last`](_autosummary/whenthen.ping.html.md#whenthen.ping.last)([root])                  | The outcome of the latest ping: `{"at", "ok", "error"}` (empty when none was sent).        |
+| `last_path`([root])                                                            |                                                                                            |
+| [`masked`](_autosummary/whenthen.ping.html.md#whenthen.ping.masked)(url)                   | `scheme://host/…`: where the ping goes, without the part that is the credential.           |
+| [`send`](_autosummary/whenthen.ping.html.md#whenthen.ping.send)(\*[, root, now, opener]) | Request the ping URL if one is set; remember and return the outcome (`None`: none is set). |
+| [`setting`](_autosummary/whenthen.ping.html.md#whenthen.ping.setting)([root])               | The ping URL, or `None` when there is none.                                                |
+
+### whenthen.ping.Opener
+
+`(url, timeout_s) -> None`, raising on failure.
+
+* **Type:**
+  How the request is made (a seam for tests)
+
+alias of [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]
+
+### whenthen.ping.TIMEOUT_S *= 5.0*
+
+Seconds the request may take; a monitor that is slow must not slow the tick.
+
+### whenthen.ping.check_url(url)
+
+The URL when it is an http(s) address with a host; an error that says so otherwise.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### whenthen.ping.last(root=None)
+
+The outcome of the latest ping: `{"at", "ok", "error"}` (empty when none was sent).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.ping.masked(url)
+
+`scheme://host/…`: where the ping goes, without the part that is the credential.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### whenthen.ping.send(, root=None, now=None, opener=None)
+
+Request the ping URL if one is set; remember and return the outcome (`None`: none is set).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.ping.setting(root=None)
+
+The ping URL, or `None` when there is none.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
 # _autosummary/whenthen.risk.html.md
@@ -2212,6 +2310,7 @@ command line hides both, except `--clock` on the `clock` verb.
 | [`ls`](_autosummary/whenthen.tools.html.md#whenthen.tools.ls)(\*[, all, root])                                | The jobs: name, state, when, next fire, last run, command.                                    |
 | [`on_failure`](_autosummary/whenthen.tools.html.md#whenthen.tools.on_failure)(\*[, command, streak, timeout, ...])    | Set, show or remove the command run when a job keeps failing, and when it works again.        |
 | [`pause`](_autosummary/whenthen.tools.html.md#whenthen.tools.pause)(name, \*[, root])                            | Stop a job from firing until it is resumed.                                                   |
+| [`ping`](_autosummary/whenthen.tools.html.md#whenthen.tools.ping)(\*[, url, off, test, root])                   | Set, show or remove the dead-man ping: a URL the tick requests after each run.                |
 | [`report`](_autosummary/whenthen.tools.html.md#whenthen.tools.report)(name, \*[, event, root])                    | Send the report that is waiting for a job now.                                                |
 | [`resume`](_autosummary/whenthen.tools.html.md#whenthen.tools.resume)(name, \*[, root])                           | Let a paused job fire again.                                                                  |
 | [`rm`](_autosummary/whenthen.tools.html.md#whenthen.tools.rm)(name, \*[, root])                               | Remove a job from the schedule.                                                               |
@@ -2374,7 +2473,7 @@ The jobs: name, state, when, next fire, last run, command. `all` includes finish
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### whenthen.tools.machine_verbs *= [<function clock>, <function tick>, <function call>, <function install_skills>, <function on_failure>, <function report>]*
+### whenthen.tools.machine_verbs *= [<function clock>, <function tick>, <function call>, <function install_skills>, <function on_failure>, <function report>, <function ping>]*
 
 these install or
 remove an OS entry, run arbitrary importable code, or write into a Claude home.
@@ -2408,6 +2507,19 @@ reported within a minute.
 ### whenthen.tools.pause(name, , root=None)
 
 Stop a job from firing until it is resumed.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### whenthen.tools.ping(, url=None, off=False, test=False, root=None)
+
+Set, show or remove the dead-man ping: a URL the tick requests after each run.
+
+An outside monitor that alerts when the request stops arriving is the only thing
+that can report a clock that stopped. `url` is an http(s) address (it is the
+credential of the monitor, so it is stored with the settings and only its host is
+ever shown); `off` removes it; `test` sends one request now. With no option:
+what is set and how the latest request went.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -3045,16 +3157,18 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 11:04 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/a8fceac852fa9e2096baf630571cee009da33906"><code>a8fceac</code></a> on branch <code>main</code>, for **whenthen 0.0.13** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 11:10 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/7a5dcc22aa3f1e34058573db5426bd7848b5a4f6"><code>7a5dcc2</code></a> on branch <code>main</code>, for **whenthen 0.0.14** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.14) is behind the latest release on PyPI (0.0.15): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/a8fceac852fa9e2096baf630571cee009da33906"><code>a8fceac852fa9e2096baf630571cee009da33906</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/7a5dcc22aa3f1e34058573db5426bd7848b5a4f6"><code>7a5dcc22aa3f1e34058573db5426bd7848b5a4f6</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3065,9 +3179,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47641691360">47641691360</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47642289151">47642289151</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>a8fceac852fa9e2096baf630571cee009da33906</code> (in the history of the built commit) |
+| Event commit | <code>7a5dcc22aa3f1e34058573db5426bd7848b5a4f6</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3092,13 +3206,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.13/">0.0.13</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.15/">0.0.15</a>, newer than the documented version (0.0.14).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout a8fceac852fa9e2096baf630571cee009da33906
+git checkout 7a5dcc22aa3f1e34058573db5426bd7848b5a4f6
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

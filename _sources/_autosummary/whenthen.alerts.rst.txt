@@ -35,6 +35,7 @@ whenthen.alerts
       report_log_path
       retry_seconds
       set_on_failure
+      set_section
       settings_path
       spawn_report
       threshold

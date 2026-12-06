@@ -90,6 +90,7 @@
 <li class="toctree-l3"><a class="reference internal" href="whenthen.errors.html">whenthen.errors</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.github_issue.html">whenthen.github_issue</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.guards.html">whenthen.guards</a></li>
+<li class="toctree-l3"><a class="reference internal" href="whenthen.ping.html">whenthen.ping</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.risk.html">whenthen.risk</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.store.html">whenthen.store</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.tools.html">whenthen.tools</a></li>
@@ -434,19 +435,22 @@ when <code class="docutils literal notranslate"><span class="pre">ok</span></cod
 <tr class="row-even"><td><p><a class="reference internal" href="whenthen.guards.html#module-whenthen.guards" title="whenthen.guards"><code class="xref py py-obj docutils literal notranslate"><span class="pre">guards</span></code></a></p></td>
 <td><p>Guards: checks a job must pass before its task starts, failing closed.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="whenthen.risk.html#module-whenthen.risk" title="whenthen.risk"><code class="xref py py-obj docutils literal notranslate"><span class="pre">risk</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="whenthen.ping.html#module-whenthen.ping" title="whenthen.ping"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ping</span></code></a></p></td>
+<td><p>A dead-man ping: the one thing that can report a clock that stopped.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="whenthen.risk.html#module-whenthen.risk" title="whenthen.risk"><code class="xref py py-obj docutils literal notranslate"><span class="pre">risk</span></code></a></p></td>
 <td><p>A risk floor: mark the commands that change things, so that no job is added unasked.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="whenthen.store.html#module-whenthen.store" title="whenthen.store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">store</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="whenthen.store.html#module-whenthen.store" title="whenthen.store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">store</span></code></a></p></td>
 <td><p>Where whenthen keeps its records: JSON files behind a mapping, and file locks.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="whenthen.tools.html#module-whenthen.tools" title="whenthen.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="whenthen.tools.html#module-whenthen.tools" title="whenthen.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
 <td><p>The verbs: plain functions, JSON-ready values in and out.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="whenthen.triggers.html#module-whenthen.triggers" title="whenthen.triggers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">triggers</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="whenthen.triggers.html#module-whenthen.triggers" title="whenthen.triggers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">triggers</span></code></a></p></td>
 <td><p>Triggers: the "when" of a job, as plain data, and the maths that says when it is due.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="whenthen.vocabulary.html#module-whenthen.vocabulary" title="whenthen.vocabulary"><code class="xref py py-obj docutils literal notranslate"><span class="pre">vocabulary</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="whenthen.vocabulary.html#module-whenthen.vocabulary" title="whenthen.vocabulary"><code class="xref py py-obj docutils literal notranslate"><span class="pre">vocabulary</span></code></a></p></td>
 <td><p>The vocabulary: names for tasks that come back, each one a command template.</p></td>
 </tr>
 </tbody>
@@ -484,7 +488,7 @@ when <code class="docutils literal notranslate"><span class="pre">ok</span></cod
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=9fc46840"></script>
+<script src="../_static/documentation_options.js?v=544df88d"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

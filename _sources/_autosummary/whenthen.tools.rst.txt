@@ -29,6 +29,7 @@ whenthen.tools
       ls
       on_failure
       pause
+      ping
       report
       resume
       rm

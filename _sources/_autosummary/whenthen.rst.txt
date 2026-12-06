@@ -42,6 +42,7 @@
    errors
    github_issue
    guards
+   ping
    risk
    store
    tools

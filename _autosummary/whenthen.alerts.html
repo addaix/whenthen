@@ -90,6 +90,7 @@
 <li class="toctree-l3"><a class="reference internal" href="whenthen.errors.html">whenthen.errors</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.github_issue.html">whenthen.github_issue</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.guards.html">whenthen.guards</a></li>
+<li class="toctree-l3"><a class="reference internal" href="whenthen.ping.html">whenthen.ping</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.risk.html">whenthen.risk</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.store.html">whenthen.store</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.tools.html">whenthen.tools</a></li>
@@ -229,22 +230,25 @@ streak itself is always counted afresh from the run records.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.set_on_failure" title="whenthen.alerts.set_on_failure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_on_failure</span></code></a>(task, *[, streak, timeout_s, ...])</p></td>
 <td><p>Store the report command (a command task), or remove it with <code class="docutils literal notranslate"><span class="pre">task=None</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.settings_path" title="whenthen.alerts.settings_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settings_path</span></code></a>([root])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.set_section" title="whenthen.alerts.set_section"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_section</span></code></a>(name, value, *[, root])</p></td>
+<td><p>Store (or, with <code class="docutils literal notranslate"><span class="pre">None</span></code>, remove) one named section of the settings file.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.settings_path" title="whenthen.alerts.settings_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settings_path</span></code></a>([root])</p></td>
 <td><p>The installation's settings file.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.spawn_report" title="whenthen.alerts.spawn_report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spawn_report</span></code></a>(name, *[, root])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.spawn_report" title="whenthen.alerts.spawn_report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spawn_report</span></code></a>(name, *[, root])</p></td>
 <td><p>Start <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">report</span> <span class="pre">&lt;name&gt;</span></code> detached, so the tick does not wait for it.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.threshold" title="whenthen.alerts.threshold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">threshold</span></code></a>(job, setting)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.threshold" title="whenthen.alerts.threshold"><code class="xref py py-obj docutils literal notranslate"><span class="pre">threshold</span></code></a>(job, setting)</p></td>
 <td><p>Failed runs in a row before <code class="docutils literal notranslate"><span class="pre">job</span></code> is reported; <code class="docutils literal notranslate"><span class="pre">0</span></code> means never.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.undelivered" title="whenthen.alerts.undelivered"><code class="xref py py-obj docutils literal notranslate"><span class="pre">undelivered</span></code></a>([root])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.undelivered" title="whenthen.alerts.undelivered"><code class="xref py py-obj docutils literal notranslate"><span class="pre">undelivered</span></code></a>([root])</p></td>
 <td><p>Alerts whose report did not get through: what <code class="docutils literal notranslate"><span class="pre">status</span></code> shows as a problem.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.watch" title="whenthen.alerts.watch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watch</span></code></a>(name, *[, root, now, setting])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.watch" title="whenthen.alerts.watch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watch</span></code></a>(name, *[, root, now, setting])</p></td>
 <td><p>Raise or clear the alert of job <code class="docutils literal notranslate"><span class="pre">name</span></code> if its latest runs call for it.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.alerts.watch_all" title="whenthen.alerts.watch_all"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watch_all</span></code></a>(*[, root, now])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.alerts.watch_all" title="whenthen.alerts.watch_all"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watch_all</span></code></a>(*[, root, now])</p></td>
 <td><p><a class="reference internal" href="#whenthen.alerts.watch" title="whenthen.alerts.watch"><code class="xref py py-func docutils literal notranslate"><span class="pre">watch()</span></code></a> every job: for when the report command is first set.</p></td>
 </tr>
 </tbody>
@@ -461,6 +465,17 @@ change it and two processes asking at once get the same answer.</p>
 </dl>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="whenthen.alerts.set_section">
+<span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">set_section</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#set_section"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.set_section" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.set_section'">¶</a></dt>
+<dd><p>Store (or, with <code class="docutils literal notranslate"><span class="pre">None</span></code>, remove) one named section of the settings file.</p>
+<p>Refuses to write over a settings file it cannot read, and is refused inside a run.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="whenthen.alerts.settings_path">
 <span class="sig-prename descclassname"><span class="pre">whenthen.alerts.</span></span><span class="sig-name descname"><span class="pre">settings_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/alerts.html#settings_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.alerts.settings_path" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.alerts.settings_path'">¶</a></dt>
 <dd><p>The installation’s settings file.</p>
@@ -557,6 +572,7 @@ failure could be reported, but nothing would ever close the report.</p>
 <li><a :data-current="activeSection === '#whenthen.alerts.report_log_path'" class="reference internal" href="#whenthen.alerts.report_log_path"><code class="docutils literal notranslate"><span class="pre">report_log_path()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.alerts.retry_seconds'" class="reference internal" href="#whenthen.alerts.retry_seconds"><code class="docutils literal notranslate"><span class="pre">retry_seconds()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.alerts.set_on_failure'" class="reference internal" href="#whenthen.alerts.set_on_failure"><code class="docutils literal notranslate"><span class="pre">set_on_failure()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.alerts.set_section'" class="reference internal" href="#whenthen.alerts.set_section"><code class="docutils literal notranslate"><span class="pre">set_section()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.alerts.settings_path'" class="reference internal" href="#whenthen.alerts.settings_path"><code class="docutils literal notranslate"><span class="pre">settings_path()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.alerts.spawn_report'" class="reference internal" href="#whenthen.alerts.spawn_report"><code class="docutils literal notranslate"><span class="pre">spawn_report()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.alerts.threshold'" class="reference internal" href="#whenthen.alerts.threshold"><code class="docutils literal notranslate"><span class="pre">threshold()</span></code></a></li>
@@ -576,7 +592,7 @@ failure could be reported, but nothing would ever close the report.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=9fc46840"></script>
+<script src="../_static/documentation_options.js?v=544df88d"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

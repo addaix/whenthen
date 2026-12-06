@@ -1,0 +1,24 @@
+whenthen.ping
+=============
+
+.. automodule:: whenthen.ping
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      TIMEOUT_S
+      Opener
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      check_url
+      last
+      last_path
+      masked
+      send
+      setting
+   

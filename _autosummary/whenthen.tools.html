@@ -90,6 +90,7 @@
 <li class="toctree-l3"><a class="reference internal" href="whenthen.errors.html">whenthen.errors</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.github_issue.html">whenthen.github_issue</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.guards.html">whenthen.guards</a></li>
+<li class="toctree-l3"><a class="reference internal" href="whenthen.ping.html">whenthen.ping</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.risk.html">whenthen.risk</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.store.html">whenthen.store</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">whenthen.tools</a></li>
@@ -193,31 +194,34 @@ command line hides both, except <code class="docutils literal notranslate"><span
 <tr class="row-even"><td><p><a class="reference internal" href="#whenthen.tools.pause" title="whenthen.tools.pause"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pause</span></code></a>(name, *[, root])</p></td>
 <td><p>Stop a job from firing until it is resumed.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.tools.report" title="whenthen.tools.report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">report</span></code></a>(name, *[, event, root])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.tools.ping" title="whenthen.tools.ping"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ping</span></code></a>(*[, url, off, test, root])</p></td>
+<td><p>Set, show or remove the dead-man ping: a URL the tick requests after each run.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.tools.report" title="whenthen.tools.report"><code class="xref py py-obj docutils literal notranslate"><span class="pre">report</span></code></a>(name, *[, event, root])</p></td>
 <td><p>Send the report that is waiting for a job now.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.tools.resume" title="whenthen.tools.resume"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resume</span></code></a>(name, *[, root])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.tools.resume" title="whenthen.tools.resume"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resume</span></code></a>(name, *[, root])</p></td>
 <td><p>Let a paused job fire again.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.tools.rm" title="whenthen.tools.rm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rm</span></code></a>(name, *[, root])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.tools.rm" title="whenthen.tools.rm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">rm</span></code></a>(name, *[, root])</p></td>
 <td><p>Remove a job from the schedule.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.tools.run" title="whenthen.tools.run"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run</span></code></a>(name, *[, root])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.tools.run" title="whenthen.tools.run"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run</span></code></a>(name, *[, root])</p></td>
 <td><p>Run a job now, once, exactly as the clock would, and return the run record.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.tools.runs" title="whenthen.tools.runs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">runs</span></code></a>(name, *[, limit, root])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.tools.runs" title="whenthen.tools.runs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">runs</span></code></a>(name, *[, limit, root])</p></td>
 <td><p>A job's latest runs, newest first: status, exit code, times, the log's last line.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.tools.script_put" title="whenthen.tools.script_put"><code class="xref py py-obj docutils literal notranslate"><span class="pre">script_put</span></code></a>(name, *[, text, from_, replace, root])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.tools.script_put" title="whenthen.tools.script_put"><code class="xref py py-obj docutils literal notranslate"><span class="pre">script_put</span></code></a>(name, *[, text, from_, replace, root])</p></td>
 <td><p>Store a script under the data root so a job can point at it.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.tools.show" title="whenthen.tools.show"><code class="xref py py-obj docutils literal notranslate"><span class="pre">show</span></code></a>(name, *[, root])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.tools.show" title="whenthen.tools.show"><code class="xref py py-obj docutils literal notranslate"><span class="pre">show</span></code></a>(name, *[, root])</p></td>
 <td><p>One job in full: its record, its echo line, its next fire times and its latest runs.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.tools.status" title="whenthen.tools.status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">status</span></code></a>(*[, exit_code, root, clock])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.tools.status" title="whenthen.tools.status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">status</span></code></a>(*[, exit_code, root, clock])</p></td>
 <td><p>Is everything running? The clock's heartbeat, and each job that is failing or overdue.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.tools.tick" title="whenthen.tools.tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick</span></code></a>(*[, root])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.tools.tick" title="whenthen.tools.tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick</span></code></a>(*[, root])</p></td>
 <td><p>Fire whatever is due.</p></td>
 </tr>
 </tbody>
@@ -401,7 +405,7 @@ same as the stored one, or different), nothing stored: add one with
 </dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="whenthen.tools.machine_verbs">
-<span class="sig-prename descclassname"><span class="pre">whenthen.tools.</span></span><span class="sig-name descname"><span class="pre">machine_verbs</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">[&lt;function</span> <span class="pre">clock&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">tick&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">call&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">install_skills&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">on_failure&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">report&gt;]</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.tools.machine_verbs" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.tools.machine_verbs'">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">whenthen.tools.</span></span><span class="sig-name descname"><span class="pre">machine_verbs</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">[&lt;function</span> <span class="pre">clock&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">tick&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">call&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">install_skills&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">on_failure&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">report&gt;,</span> <span class="pre">&lt;function</span> <span class="pre">ping&gt;]</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.tools.machine_verbs" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.tools.machine_verbs'">¶</a></dt>
 <dd><p>these install or
 remove an OS entry, run arbitrary importable code, or write into a Claude home.</p>
 <dl class="field-list simple">
@@ -438,6 +442,21 @@ reported within a minute.</p>
 <dt class="sig sig-object py" id="whenthen.tools.pause">
 <span class="sig-prename descclassname"><span class="pre">whenthen.tools.</span></span><span class="sig-name descname"><span class="pre">pause</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/tools.html#pause"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.tools.pause" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.tools.pause'">¶</a></dt>
 <dd><p>Stop a job from firing until it is resumed.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.tools.ping">
+<span class="sig-prename descclassname"><span class="pre">whenthen.tools.</span></span><span class="sig-name descname"><span class="pre">ping</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">off</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">test</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/tools.html#ping"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.tools.ping" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.tools.ping'">¶</a></dt>
+<dd><p>Set, show or remove the dead-man ping: a URL the tick requests after each run.</p>
+<p>An outside monitor that alerts when the request stops arriving is the only thing
+that can report a clock that stopped. <code class="docutils literal notranslate"><span class="pre">url</span></code> is an http(s) address (it is the
+credential of the monitor, so it is stored with the settings and only its host is
+ever shown); <code class="docutils literal notranslate"><span class="pre">off</span></code> removes it; <code class="docutils literal notranslate"><span class="pre">test</span></code> sends one request now. With no option:
+what is set and how the latest request went.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
@@ -578,6 +597,7 @@ server, an HTTP service): the single list they are generated from.</p>
 <li><a :data-current="activeSection === '#whenthen.tools.machine_verbs'" class="reference internal" href="#whenthen.tools.machine_verbs"><code class="docutils literal notranslate"><span class="pre">machine_verbs</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.tools.on_failure'" class="reference internal" href="#whenthen.tools.on_failure"><code class="docutils literal notranslate"><span class="pre">on_failure()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.tools.pause'" class="reference internal" href="#whenthen.tools.pause"><code class="docutils literal notranslate"><span class="pre">pause()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.tools.ping'" class="reference internal" href="#whenthen.tools.ping"><code class="docutils literal notranslate"><span class="pre">ping()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.tools.report'" class="reference internal" href="#whenthen.tools.report"><code class="docutils literal notranslate"><span class="pre">report()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.tools.resume'" class="reference internal" href="#whenthen.tools.resume"><code class="docutils literal notranslate"><span class="pre">resume()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.tools.rm'" class="reference internal" href="#whenthen.tools.rm"><code class="docutils literal notranslate"><span class="pre">rm()</span></code></a></li>
@@ -601,7 +621,7 @@ server, an HTTP service): the single list they are generated from.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=9fc46840"></script>
+<script src="../_static/documentation_options.js?v=544df88d"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

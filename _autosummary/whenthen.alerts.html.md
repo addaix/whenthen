@@ -63,6 +63,7 @@ streak itself is always counted afresh from the run records.
 | [`report_log_path`](#whenthen.alerts.report_log_path)(name[, root])                      | Where the output of the latest report command for one job is kept.                                            |
 | [`retry_seconds`](#whenthen.alerts.retry_seconds)(setting)                             | Seconds between two tries of a report: never sooner than its command can still be running.                    |
 | [`set_on_failure`](#whenthen.alerts.set_on_failure)(task, \*[, streak, timeout_s, ...]) | Store the report command (a command task), or remove it with `task=None`.                                     |
+| [`set_section`](#whenthen.alerts.set_section)(name, value, \*[, root])               | Store (or, with `None`, remove) one named section of the settings file.                                       |
 | [`settings_path`](#whenthen.alerts.settings_path)([root])                              | The installation's settings file.                                                                             |
 | [`spawn_report`](#whenthen.alerts.spawn_report)(name, \*[, root])                     | Start `whenthen report <name>` detached, so the tick does not wait for it.                                    |
 | [`threshold`](#whenthen.alerts.threshold)(job, setting)                            | Failed runs in a row before `job` is reported; `0` means never.                                               |
@@ -235,6 +236,15 @@ Refuses to write over a settings file it cannot read.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.alerts.set_section(name, value, , root=None)
+
+Store (or, with `None`, remove) one named section of the settings file.
+
+Refuses to write over a settings file it cannot read, and is refused inside a run.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.alerts.settings_path(root=None)
 

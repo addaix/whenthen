@@ -14,13 +14,14 @@
 - [whenthen.errors](_autosummary/whenthen.errors.html.md): The one base class of every error whenthen raises on purpose.
 - [whenthen.github_issue](_autosummary/whenthen.github_issue.html.md): A report command: one GitHub issue per failing job, closed when the job works again.
 - [whenthen.guards](_autosummary/whenthen.guards.html.md): Guards: checks a job must pass before its task starts, failing closed.
+- [whenthen.ping](_autosummary/whenthen.ping.html.md): A dead-man ping: the one thing that can report a clock that stopped.
 - [whenthen.risk](_autosummary/whenthen.risk.html.md): A risk floor: mark the commands that change things, so that no job is added unasked.
 - [whenthen.store](_autosummary/whenthen.store.html.md): Where whenthen keeps its records: JSON files behind a mapping, and file locks.
 - [whenthen.tools](_autosummary/whenthen.tools.html.md): The verbs: plain functions, JSON-ready values in and out. The lists every surface reads.
 - [whenthen.triggers](_autosummary/whenthen.triggers.html.md): Triggers: the “when” of a job, as plain data, and the maths that says when it is due.
 - [whenthen.vocabulary](_autosummary/whenthen.vocabulary.html.md): The vocabulary: names for tasks that come back, each one a command template.
 - [For AI agents](ai-agents.html.md): &#96;whenthen&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-06 11:04 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-06 11:10 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

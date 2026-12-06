@@ -120,6 +120,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.errors.html">whenthen.errors</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.github_issue.html">whenthen.github_issue</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.guards.html">whenthen.guards</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.ping.html">whenthen.ping</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.risk.html">whenthen.risk</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.store.html">whenthen.store</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.tools.html">whenthen.tools</a></li>
@@ -235,12 +236,14 @@
 </li>
       <li><a href="_autosummary/whenthen.store.html#whenthen.store.check_name">check_name() (in module whenthen.store)</a>
 </li>
-      <li><a href="_autosummary/whenthen.alerts.html#whenthen.alerts.claim_due">claim_due() (in module whenthen.alerts)</a>
+      <li><a href="_autosummary/whenthen.ping.html#whenthen.ping.check_url">check_url() (in module whenthen.ping)</a>
 </li>
-      <li><a href="_autosummary/whenthen.risk.html#whenthen.risk.classify">classify() (in module whenthen.risk)</a>
+      <li><a href="_autosummary/whenthen.alerts.html#whenthen.alerts.claim_due">claim_due() (in module whenthen.alerts)</a>
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/whenthen.risk.html#whenthen.risk.classify">classify() (in module whenthen.risk)</a>
+</li>
       <li><a href="_autosummary/whenthen.guards.html#whenthen.guards.claude_status">claude_status() (in module whenthen.guards)</a>
 </li>
       <li><a href="_autosummary/whenthen.tools.html#whenthen.tools.clock">clock() (in module whenthen.tools)</a>
@@ -488,6 +491,8 @@
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.label_for">label_for() (in module whenthen.clocks)</a>
 </li>
+      <li><a href="_autosummary/whenthen.ping.html#whenthen.ping.last">last() (in module whenthen.ping)</a>
+</li>
       <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.LaunchdClock.launchctl">launchctl() (whenthen.clocks.LaunchdClock method)</a>
 </li>
       <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.launchd_agent">launchd_agent() (in module whenthen.clocks)</a>
@@ -543,6 +548,8 @@
 </li>
       <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.marker_for">marker_for() (in module whenthen.clocks)</a>
 </li>
+      <li><a href="_autosummary/whenthen.ping.html#whenthen.ping.masked">masked() (in module whenthen.ping)</a>
+</li>
       <li><a href="_autosummary/whenthen.core.html#whenthen.core.MAX_CLOCK_LOG_BYTES">MAX_CLOCK_LOG_BYTES (in module whenthen.core)</a>
 </li>
       <li><a href="_autosummary/whenthen.core.html#whenthen.core.MAX_DELAY_SECONDS">MAX_DELAY_SECONDS (in module whenthen.core)</a>
@@ -579,6 +586,8 @@
 </li>
         <li><a href="_autosummary/whenthen.guards.html#module-whenthen.guards">whenthen.guards</a>
 </li>
+        <li><a href="_autosummary/whenthen.ping.html#module-whenthen.ping">whenthen.ping</a>
+</li>
         <li><a href="_autosummary/whenthen.risk.html#module-whenthen.risk">whenthen.risk</a>
 </li>
         <li><a href="_autosummary/whenthen.store.html#module-whenthen.store">whenthen.store</a>
@@ -612,9 +621,11 @@
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/whenthen.tools.html#whenthen.tools.on_failure">on_failure() (in module whenthen.tools)</a>
 </li>
+      <li><a href="_autosummary/whenthen.alerts.html#whenthen.alerts.on_failure_setting">on_failure_setting() (in module whenthen.alerts)</a>
+</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
-      <li><a href="_autosummary/whenthen.alerts.html#whenthen.alerts.on_failure_setting">on_failure_setting() (in module whenthen.alerts)</a>
+      <li><a href="_autosummary/whenthen.ping.html#whenthen.ping.Opener">Opener (in module whenthen.ping)</a>
 </li>
       <li><a href="_autosummary/whenthen.tools.html#whenthen.tools.OVERDUE_SECONDS">OVERDUE_SECONDS (in module whenthen.tools)</a>
 </li>
@@ -644,6 +655,8 @@
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.pin_package">pin_package() (in module whenthen.clocks)</a>
+</li>
+      <li><a href="_autosummary/whenthen.tools.html#whenthen.tools.ping">ping() (in module whenthen.tools)</a>
 </li>
       <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.pinned_dir">pinned_dir() (in module whenthen.clocks)</a>
 </li>
@@ -771,9 +784,15 @@
       </ul></li>
       <li><a href="_autosummary/whenthen.store.html#whenthen.store.scripts_dir">scripts_dir() (in module whenthen.store)</a>
 </li>
+      <li><a href="_autosummary/whenthen.ping.html#whenthen.ping.send">send() (in module whenthen.ping)</a>
+</li>
       <li><a href="_autosummary/whenthen.alerts.html#whenthen.alerts.set_on_failure">set_on_failure() (in module whenthen.alerts)</a>
 </li>
       <li><a href="_autosummary/whenthen.core.html#whenthen.core.set_paused">set_paused() (in module whenthen.core)</a>
+</li>
+      <li><a href="_autosummary/whenthen.alerts.html#whenthen.alerts.set_section">set_section() (in module whenthen.alerts)</a>
+</li>
+      <li><a href="_autosummary/whenthen.ping.html#whenthen.ping.setting">setting() (in module whenthen.ping)</a>
 </li>
       <li><a href="_autosummary/whenthen.alerts.html#whenthen.alerts.settings_path">settings_path() (in module whenthen.alerts)</a>
 </li>
@@ -785,10 +804,10 @@
         <li><a href="_autosummary/whenthen.tools.html#whenthen.tools.show">(in module whenthen.tools)</a>
 </li>
       </ul></li>
-      <li><a href="_autosummary/whenthen.triggers.html#whenthen.triggers.skip_to">skip_to() (in module whenthen.triggers)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/whenthen.triggers.html#whenthen.triggers.skip_to">skip_to() (in module whenthen.triggers)</a>
+</li>
       <li><a href="_autosummary/whenthen.core.html#whenthen.core.spawn_detached">spawn_detached() (in module whenthen.core)</a>
 </li>
       <li><a href="_autosummary/whenthen.alerts.html#whenthen.alerts.spawn_report">spawn_report() (in module whenthen.alerts)</a>
@@ -839,6 +858,8 @@
       <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.TICK_SECONDS">TICK_SECONDS (in module whenthen.clocks)</a>
 </li>
       <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.tick_spec">tick_spec() (in module whenthen.clocks)</a>
+</li>
+      <li><a href="_autosummary/whenthen.ping.html#whenthen.ping.TIMEOUT_S">TIMEOUT_S (in module whenthen.ping)</a>
 </li>
       <li><a href="_autosummary/whenthen.triggers.html#whenthen.triggers.TriggerError">TriggerError</a>
 </li>
@@ -938,6 +959,13 @@
         <li><a href="_autosummary/whenthen.guards.html#module-whenthen.guards">module</a>
 </li>
       </ul></li>
+      <li>
+    whenthen.ping
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/whenthen.ping.html#module-whenthen.ping">module</a>
+</li>
+      </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li>
@@ -1020,7 +1048,7 @@
 </footer>
     </div>
     
-    <script src="_static/documentation_options.js?v=9fc46840"></script>
+    <script src="_static/documentation_options.js?v=544df88d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
