@@ -201,3 +201,47 @@ def test_running_skips_a_run_file_that_is_json_but_not_a_record(root):
     for i, text in enumerate(("[1]", '"x"', "3", "null")):
         (folder / f"bad{i}.json").write_text(text)
     assert core.running(name, root=root) is None
+
+
+# ---- damaged files (#76): each one is skipped or reported, none uses up an occurrence ----
+
+
+@pytest.mark.parametrize("damage", ['{"retry": null}', '"x"', "[1]", '{"retry": "x"}', '{"retry": [1]}'])
+def test_a_damaged_state_file_does_not_stop_the_job_running(root, damage):
+    name = _job(root)
+    path = core.data_dir(root) / "state" / f"{name}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(damage)
+    record = core.fire(name, occurrence="k1", root=root)
+    assert record["status"] == "ok", record
+
+
+def test_a_retrying_record_with_damaged_attempts_does_not_stop_the_next_run(root):
+    name = _job(root)
+    core._write_record(name, "old", {"job": name, "occurrence": "old", "status": "retrying", "started_at": core.iso(T0), "attempts": [1]}, root=root)
+    assert core.fire(name, occurrence="new", root=root)["status"] == "ok"
+    assert core._read_record(core._record_path(name, "old", root))["status"] == "failed"
+
+
+@pytest.mark.parametrize("damage", ["{}", '{"status": "ok"}', '{"status": 3, "occurrence": "x"}', '{"status": "failed", "occurrence": "x", "started_at": 5}'])
+def test_a_run_file_without_the_fields_readers_need_is_skipped(root, clock, damage):
+    name = _job(root)
+    folder = core.runs_dir(name, root)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "bad.json").write_text(damage)
+    core.fire(name, occurrence="good", root=root)
+    assert [r["occurrence"] for r in core.runs(name, root=root)] == ["good"]
+    assert core.running(name, root=root) is None
+    from whenthen import tools
+
+    assert tools.status(root=root, clock=clock)["jobs"]["total"] == 1  # the health check itself survives
+
+
+def test_a_damaged_heartbeat_reports_what_it_can(root):
+    path = core.heartbeat_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f'{{"last_tick": "{core.iso(core.utcnow())}", "errors": "boom", "elsewhere": [1, "a"]}}')
+    beat = core.clock_heartbeat(root=root)
+    assert beat["tick_errors"] == [] and beat["elsewhere"] == ["a"]
+    path.write_text(f'{{"last_tick": "{core.iso(core.utcnow())}", "errors": [{{"job": "j"}}, 3]}}')
+    assert core.clock_heartbeat(root=root)["tick_errors"] == [{"job": "j"}]

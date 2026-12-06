@@ -665,6 +665,22 @@ def _in_flight(record: Mapping, *, root) -> bool:
     )
 
 
+def _is_record(found: Any) -> bool:
+    """Whether what a run file held is a run record: the fields every reader relies on are there and text."""
+    return (
+        isinstance(found, dict)
+        and isinstance(found.get("status"), str)
+        and isinstance(found.get("occurrence"), str)
+        and isinstance(found.get("started_at", ""), str)
+    )
+
+
+def _state_of(states: Mapping, name: str) -> dict:
+    """A job's state, or an empty one when the file holds something else."""
+    found = states.get(name)
+    return dict(found) if isinstance(found, dict) else {}
+
+
 def running(
     name: str, *, root: str | os.PathLike | None = None, not_pid: int | None = None
 ) -> dict | None:
@@ -680,7 +696,7 @@ def running(
             record = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if not isinstance(record, dict):  # damaged: skipped, as iter_runs does
+        if not _is_record(record):  # damaged: skipped, as iter_runs does
             continue
         if _in_flight(record, root=root) and record.get("pid") != not_pid:
             return record
@@ -1183,7 +1199,7 @@ def _retry_ended(name: str, pending: Mapping, *, root) -> bool:
 def _set_retry(name: str, pending: Mapping | None, *, root) -> None:
     """Remember (or forget) the retry the tick must start for ``name``."""
     states = state_store(root)
-    current = dict(states.get(name) or {})
+    current = _state_of(states, name)
     if pending is None:
         if "retry" not in current:
             return
@@ -1196,11 +1212,16 @@ def _set_retry(name: str, pending: Mapping | None, *, root) -> None:
 def _supersede_retries(name: str, *, but: str, root) -> None:
     """A new occurrence ends the retries of an older one: its record says so, as failed."""
     states = state_store(root)
-    if (states.get(name) or {}).get("retry", {}).get("key") not in (None, but):
+    retry = _state_of(states, name).get("retry")
+    if isinstance(retry, dict) and retry.get("key") not in (None, but):
         _set_retry(name, None, root=root)
+    elif "retry" in _state_of(states, name) and not isinstance(retry, dict):
+        _set_retry(name, None, root=root)  # a retry that is not one cannot run: drop it
     for record in runs(name, limit=5, root=root):
         if record.get("status") == "retrying" and record.get("occurrence") != but:
-            last = (record.get("attempts") or [{}])[-1].get("status", "failed")
+            tried = record.get("attempts")
+            tried = tried[-1] if isinstance(tried, list) and tried else {}
+            last = tried.get("status", "failed") if isinstance(tried, dict) else "failed"
             _write_record(name, record["occurrence"], {
                 **record, "status": last,
                 "detail": "a newer occurrence started before this one's retry ran",
@@ -1519,7 +1540,7 @@ def iter_runs(name: str, *, root: str | os.PathLike | None = None) -> Iterator[d
             record = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if not isinstance(record, dict):
+        if not _is_record(record):
             continue
         if record.get("status") == "started" and not _in_flight(record, root=root):
             record["status"] = "interrupted"
@@ -1551,6 +1572,16 @@ def failures_in_a_row(records: list[Mapping], *, since: str | None = None) -> in
     return count
 
 
+def _dicts(found: Any) -> list[dict]:
+    """The entries of ``found`` that are mappings (a heartbeat file that was damaged may hold anything)."""
+    return [e for e in found if isinstance(e, dict)] if isinstance(found, list) else []
+
+
+def _strings(found: Any) -> list[str]:
+    """The entries of ``found`` that are text."""
+    return [e for e in found if isinstance(e, str)] if isinstance(found, list) else []
+
+
 def clock_heartbeat(
     *, root: str | os.PathLike | None = None, now: datetime | None = None
 ) -> dict:
@@ -1566,6 +1597,6 @@ def clock_heartbeat(
         "last_tick": iso(last),
         "age_s": round(age),
         "stale": age > STALE_CLOCK_SECONDS,
-        "tick_errors": stamp.get("errors") or [],
-        "elsewhere": stamp.get("elsewhere") or [],
+        "tick_errors": _dicts(stamp.get("errors")),
+        "elsewhere": _strings(stamp.get("elsewhere")),
     }
