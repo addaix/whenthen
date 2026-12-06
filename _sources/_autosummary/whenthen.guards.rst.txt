@@ -1,0 +1,33 @@
+whenthen.guards
+===============
+
+.. automodule:: whenthen.guards
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      ROUTE_VARS
+      ROUTE_PATTERN
+      ALLOWED_ENV
+      ALLOWED_PREFIXES
+      AGENT_PROGRAMS
+      STATUS_TIMEOUT_S
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      auth_verdict
+      check_env
+      check_files
+      claude_status
+      is_agent
+      is_route
+      job_env
+      refusal
+      require_subscription
+      wants_subscription_only
+      worker_env
+   

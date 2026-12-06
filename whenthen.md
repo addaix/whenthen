@@ -1,4 +1,4 @@
-> built 2026-12-06 10:33 UTC from 63a0f4b (main) · whenthen 0.0.8. Details: build_info.json
+> built 2026-12-06 10:38 UTC from bb4be76 (main) · whenthen 0.0.9. Details: build_info.json
 
 # index.html.md
 
@@ -112,6 +112,16 @@ A job record and the JSON these commands print hold the machine’s name, absolu
 ## Changing whenthen itself
 
 With an editable install the clock runs `python -m whenthen tick` from the working tree, so a half-edited checkout stops every job on the machine until it is whole again. Two ways to avoid it: change whenthen in a git worktree, never in the checkout the clock runs from; or run `whenthen clock install --pin`, which makes the clock run a copy of the package kept under the data root. The copy changes only when `whenthen clock install --pin` is run again, and `whenthen clock status` shows it as `pinned`. A plain `whenthen clock install` goes back to the installed code.
+
+## Agents on a subscription, never on an API key
+
+A job that runs `claude -p` unwatched is billed per token if an API-key route is reachable: Claude Code tries it before the subscription login. A job whose program is `claude` (or any job added with `--subscription-only true`) therefore refuses to start, and records a failed run with the reason, while any of these exists:
+
+- a route variable in the job’s environment: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_USE_BEDROCK`, `_VERTEX`, `_FOUNDRY`, or any `ANTHROPIC_*` name with KEY, TOKEN, URL or BEARER in it, or any `CLAUDE_CODE_USE_*`;
+- `apiKeyHelper`, or such a variable under `env`, in the user, managed or project settings, or a stored console key (`primaryApiKey`) in `~/.claude.json`;
+- a login that `claude auth status --json`, run under the job’s own environment, does not show as the subscription (`claude.ai` with a `subscriptionType`, or `oauth_token` from `CLAUDE_CODE_OAUTH_TOKEN`).
+
+The task also gets an allowlisted environment (`whenthen.guards.ALLOWED_ENV`, plus what the job’s own `--env` and `--env-file` set, route variables excluded): any other variable never reaches it. `--subscription-only false` turns the guard off for one job. A command is taken for an agent when any part of it is named `claude` (`env claude -p`, `timeout 600 claude`). A script that runs `claude` is not detected: add that job with `--subscription-only true`; the login is then read with the `claude` found on the job’s `PATH`.
 
 ## The vocabulary
 
@@ -1066,7 +1076,7 @@ Job definitions by name.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
-### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, on_failure_streak=None, owner_repo=None, source=None, quote=None, intent=None, now=None)
+### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, on_failure_streak=None, owner_repo=None, subscription_only=None, source=None, quote=None, intent=None, now=None)
 
 A checked job record, not yet stored.
 
@@ -1077,7 +1087,10 @@ long a run the tick starts waits before its task begins, so that jobs falling du
 on the same tick do not all start in the same second. `on_failure_streak` is
 how many failed runs in a row get the job reported (`None`: the installation’s
 number; `0`: never), and `owner_repo` (`owner/name`) is the repository the
-job belongs to, for a report that goes to one ([`whenthen.alerts`](_autosummary/whenthen.alerts.html.md#module-whenthen.alerts)). `source`
+job belongs to, for a report that goes to one ([`whenthen.alerts`](_autosummary/whenthen.alerts.html.md#module-whenthen.alerts)).
+`subscription_only` refuses to start an agent run while an API-key route exists
+([`whenthen.guards`](_autosummary/whenthen.guards.html.md#module-whenthen.guards)); `None` turns it on when the program is `claude`.
+`source`
 and `quote` record who asked and in which words.
 
 * **Return type:**
@@ -1413,6 +1426,187 @@ The hidden line that marks what was written about one streak of failures.
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
+# _autosummary/whenthen.guards.html.md
+
+# whenthen.guards
+
+Guards: checks a job must pass before its task starts, failing closed.
+
+A guard looks at the job and the environment the task would get, and returns the
+reason the run must not start (or `None`). `fire()` records a refusal as a
+failed run with that reason and starts nothing, so a refused run spends nothing.
+
+The one guard today is `subscription_only`, for jobs that run an agent
+(`claude -p`) unwatched. Claude Code uses an API-key route, when one is reachable,
+before the subscription login, and each run is then billed per token. The guard
+refuses to start while any such route exists, confirms the login with
+`claude auth status --json` run under the job’s own environment, and hands the task
+an allowlisted environment, so that a key variable invented tomorrow cannot slip
+through. It is on by default for a job whose program is `claude`.
+
+```pycon
+>>> check_env({'HOME': '/h', 'ANTHROPIC_API_KEY': 'x', 'OPENAI_API_KEY': 'y'})
+['ANTHROPIC_API_KEY is set']
+>>> sorted(worker_env({'HOME': '/h', 'PATH': '/bin', 'FOO': '1', 'CLAUDE_CODE_OAUTH_TOKEN': 't'}))
+['CLAUDE_CODE_OAUTH_TOKEN', 'HOME', 'PATH']
+>>> auth_verdict({'authMethod': 'claude.ai', 'subscriptionType': 'max'}, {})
+>>> auth_verdict({'authMethod': 'oauth_token'}, {})
+'the login is a token (oauth_token) but CLAUDE_CODE_OAUTH_TOKEN is not set: it is not the subscription'
+```
+
+### Module Attributes
+
+| [`ROUTE_VARS`](_autosummary/whenthen.guards.html.md#whenthen.guards.ROUTE_VARS)       | Environment variables that make Claude Code bill an API key or another provider.      |
+|-------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`ROUTE_PATTERN`](_autosummary/whenthen.guards.html.md#whenthen.guards.ROUTE_PATTERN)    | A variable named like one Claude Code reads to reach a provider, listed above or not. |
+| [`ALLOWED_ENV`](_autosummary/whenthen.guards.html.md#whenthen.guards.ALLOWED_ENV)      | What a guarded task is allowed to see; everything else is dropped.                    |
+| [`ALLOWED_PREFIXES`](_autosummary/whenthen.guards.html.md#whenthen.guards.ALLOWED_PREFIXES) | whenthen's own variables and the XDG folders.                                         |
+| [`AGENT_PROGRAMS`](_autosummary/whenthen.guards.html.md#whenthen.guards.AGENT_PROGRAMS)   | any of its parts named so.                                                            |
+| [`STATUS_TIMEOUT_S`](_autosummary/whenthen.guards.html.md#whenthen.guards.STATUS_TIMEOUT_S) | Seconds `claude auth status` may take.                                                |
+
+### Functions
+
+| [`auth_verdict`](_autosummary/whenthen.guards.html.md#whenthen.guards.auth_verdict)(status, env)                         | Why `claude auth status --json` does not show the subscription (`None`: it does).                          |
+|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------|
+| [`check_env`](_autosummary/whenthen.guards.html.md#whenthen.guards.check_env)(env)                                    | The route variables set in `env`, as reasons (empty when there are none).                                  |
+| [`check_files`](_autosummary/whenthen.guards.html.md#whenthen.guards.check_files)(env, cwd, \*[, managed])              | Routes configured in Claude Code's own files: settings (user, managed, project) and the stored key.        |
+| [`claude_status`](_autosummary/whenthen.guards.html.md#whenthen.guards.claude_status)(env, cwd, \*[, program])            | `claude auth status --json` run under `env`; `{}` when it cannot be read.                                  |
+| [`is_agent`](_autosummary/whenthen.guards.html.md#whenthen.guards.is_agent)(task)                                    | Whether the command runs an agent: any part of it is named `claude` (`env claude -p`, `timeout 9 claude`). |
+| [`is_route`](_autosummary/whenthen.guards.html.md#whenthen.guards.is_route)(name)                                    | Whether an environment variable name is an API-key (or other provider) route.                              |
+| [`job_env`](_autosummary/whenthen.guards.html.md#whenthen.guards.job_env)(job, env)                                 | The environment the job's task gets: `env`, cut to the allowlist when the guard is on.                     |
+| [`refusal`](_autosummary/whenthen.guards.html.md#whenthen.guards.refusal)(job, env, \*[, status])                   | The reason the job may not start, or `None` (also when the job has no such policy).                        |
+| [`require_subscription`](_autosummary/whenthen.guards.html.md#whenthen.guards.require_subscription)(env, \*[, cwd, status, ...]) | Why this `env` may not run an agent on the subscription, or `None` when it may.                            |
+| [`wants_subscription_only`](_autosummary/whenthen.guards.html.md#whenthen.guards.wants_subscription_only)(job)                      | The job's `subscription_only` policy: its own value, else on for an agent.                                 |
+| [`worker_env`](_autosummary/whenthen.guards.html.md#whenthen.guards.worker_env)(env, \*[, extra])                      | `env` cut down to the allowlist: a variable not named there never reaches the task.                        |
+
+### whenthen.guards.AGENT_PROGRAMS *= ('claude', 'claude-code')*
+
+any of its parts named so.
+
+* **Type:**
+  The words that make a command an agent run, for the default
+
+### whenthen.guards.ALLOWED_ENV *= ('HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'TMPDIR', 'PATH', 'TERM', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CONFIG_DIR', 'GH_TOKEN', 'GITHUB_TOKEN')*
+
+What a guarded task is allowed to see; everything else is dropped.
+
+### whenthen.guards.ALLOWED_PREFIXES *= ('WHENTHEN_', 'XDG_')*
+
+whenthen’s own variables and the XDG folders.
+
+* **Type:**
+  Allowed by prefix
+
+### whenthen.guards.ROUTE_PATTERN *= re.compile('^(ANTHROPIC_.\*(KEY|TOKEN|URL|BEARER|FOUNDRY).\*|CLAUDE_CODE_USE_.\*|AWS_BEARER_TOKEN_BEDROCK)$')*
+
+A variable named like one Claude Code reads to reach a provider, listed above or not.
+Other keys (an MCP server’s, another provider’s) are not routes: the allowlist drops them.
+
+### whenthen.guards.ROUTE_VARS *= ('ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY')*
+
+Environment variables that make Claude Code bill an API key or another provider.
+
+### whenthen.guards.STATUS_TIMEOUT_S *= 30*
+
+Seconds `claude auth status` may take.
+
+### whenthen.guards.auth_verdict(status, env)
+
+Why `claude auth status --json` does not show the subscription (`None`: it does).
+
+`ANTHROPIC_AUTH_TOKEN` and `CLAUDE_CODE_OAUTH_TOKEN` both report
+`oauth_token`, so a token login counts only when the environment holds the
+latter (the former is refused by [`check_env()`](_autosummary/whenthen.guards.html.md#whenthen.guards.check_env)).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.guards.check_env(env)
+
+The route variables set in `env`, as reasons (empty when there are none).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.guards.check_files(env, cwd, , managed=None)
+
+Routes configured in Claude Code’s own files: settings (user, managed, project) and the stored key.
+
+The folder is `CLAUDE_CONFIG_DIR` when the job sets it, else `~/.claude`; a
+project is the job’s folder, which is `$HOME` when it has none (as `run_command`).
+A file that is there but unreadable is a reason too: what it sets is unknown.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.guards.claude_status(env, cwd, , program=None)
+
+`claude auth status --json` run under `env`; `{}` when it cannot be read.
+
+`program` is the `claude` to ask; by default the one on the job’s `PATH`. It is
+never the job’s own program, which may be a script that does something else.
+
+* **Return type:**
+  [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)
+
+### whenthen.guards.is_agent(task)
+
+Whether the command runs an agent: any part of it is named `claude` (`env claude -p`, `timeout 9 claude`).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### whenthen.guards.is_route(name)
+
+Whether an environment variable name is an API-key (or other provider) route.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### whenthen.guards.job_env(job, env)
+
+The environment the job’s task gets: `env`, cut to the allowlist when the guard is on.
+
+What the job was configured with on purpose (its `env` and `env_file`) is kept.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.guards.refusal(job, env, , status=None)
+
+The reason the job may not start, or `None` (also when the job has no such policy).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.guards.require_subscription(env, \*, cwd=None, status=<function claude_status>, managed=None)
+
+Why this `env` may not run an agent on the subscription, or `None` when it may.
+
+`status` (default: run `claude auth status --json`) is the seam for tests and
+for another agent’s login check; `managed` the places managed settings live.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.guards.wants_subscription_only(job)
+
+The job’s `subscription_only` policy: its own value, else on for an agent.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### whenthen.guards.worker_env(env, , extra=())
+
+`env` cut down to the allowlist: a variable not named there never reaches the task.
+
+`extra` names variables the job was configured with on purpose; a route is never
+kept, whoever asked.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+
 # _autosummary/whenthen.html.md
 
 # whenthen
@@ -1471,7 +1665,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 What was asked cannot be done; the message says why and what to do.
 
-### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
+### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -1493,7 +1687,9 @@ that long first, which keeps jobs that fall due together from starting together.
 `on_failure_streak` is how many failed runs in a row get this job reported by
 the `on-failure` command (default: that command’s own number; 0: never), and
 `owner_repo` (`owner/name`) the repository the job belongs to, which a report
-that opens an issue uses. `source` and `quote` record who asked, and in which
+that opens an issue uses. `subscription_only` refuses to start the job while an
+API-key route is reachable (on by default when the program is `claude`; pass
+false to turn it off). `source` and `quote` record who asked, and in which
 words.
 
 * **Return type:**
@@ -1631,6 +1827,7 @@ when `ok` is false, so another program can check health with one call.
 | [`core`](_autosummary/whenthen.core.html.md#module-whenthen.core)                 | The engine: a job is `(trigger, task, policy)`; a tick finds what is due; `fire` runs it. |
 | [`errors`](_autosummary/whenthen.errors.html.md#module-whenthen.errors)             | The one base class of every error whenthen raises on purpose.                             |
 | [`github_issue`](_autosummary/whenthen.github_issue.html.md#module-whenthen.github_issue) | A report command: one GitHub issue per failing job, closed when the job works again.      |
+| [`guards`](_autosummary/whenthen.guards.html.md#module-whenthen.guards)             | Guards: checks a job must pass before its task starts, failing closed.                    |
 | [`store`](_autosummary/whenthen.store.html.md#module-whenthen.store)               | Where whenthen keeps its records: JSON files behind a mapping, and file locks.            |
 | [`tools`](_autosummary/whenthen.tools.html.md#module-whenthen.tools)               | The verbs: plain functions, JSON-ready values in and out.                                 |
 | [`triggers`](_autosummary/whenthen.triggers.html.md#module-whenthen.triggers)         | Triggers: the "when" of a job, as plain data, and the maths that says when it is due.     |
@@ -1850,7 +2047,7 @@ Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 A verb’s result that also says how a command line should exit (`exit_status`).
 
-### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
+### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -1872,7 +2069,9 @@ that long first, which keeps jobs that fall due together from starting together.
 `on_failure_streak` is how many failed runs in a row get this job reported by
 the `on-failure` command (default: that command’s own number; 0: never), and
 `owner_repo` (`owner/name`) the repository the job belongs to, which a report
-that opens an issue uses. `source` and `quote` record who asked, and in which
+that opens an issue uses. `subscription_only` refuses to start the job while an
+API-key route is reachable (on by default when the program is `claude`; pass
+false to turn it off). `source` and `quote` record who asked, and in which
 words.
 
 * **Return type:**
@@ -2579,7 +2778,7 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 10:33 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/63a0f4b669d82059173826b42a14dec35ed0d7ae"><code>63a0f4b</code></a> on branch <code>main</code>, for **whenthen 0.0.8** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 10:38 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/bb4be7608a3ab789920479002eb6c404c2de14df"><code>bb4be76</code></a> on branch <code>main</code>, for **whenthen 0.0.9** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -2588,7 +2787,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/63a0f4b669d82059173826b42a14dec35ed0d7ae"><code>63a0f4b669d82059173826b42a14dec35ed0d7ae</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/bb4be7608a3ab789920479002eb6c404c2de14df"><code>bb4be7608a3ab789920479002eb6c404c2de14df</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -2599,9 +2798,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47638981737">47638981737</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47639383523">47639383523</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>63a0f4b669d82059173826b42a14dec35ed0d7ae</code> (in the history of the built commit) |
+| Event commit | <code>bb4be7608a3ab789920479002eb6c404c2de14df</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2626,13 +2825,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.8/">0.0.8</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.9/">0.0.9</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 63a0f4b669d82059173826b42a14dec35ed0d7ae
+git checkout bb4be7608a3ab789920479002eb6c404c2de14df
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

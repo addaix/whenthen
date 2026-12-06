@@ -222,7 +222,7 @@ Job definitions by name.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
-### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, on_failure_streak=None, owner_repo=None, source=None, quote=None, intent=None, now=None)
+### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, on_failure_streak=None, owner_repo=None, subscription_only=None, source=None, quote=None, intent=None, now=None)
 
 A checked job record, not yet stored.
 
@@ -233,7 +233,10 @@ long a run the tick starts waits before its task begins, so that jobs falling du
 on the same tick do not all start in the same second. `on_failure_streak` is
 how many failed runs in a row get the job reported (`None`: the installation’s
 number; `0`: never), and `owner_repo` (`owner/name`) is the repository the
-job belongs to, for a report that goes to one ([`whenthen.alerts`](whenthen.alerts.html.md#module-whenthen.alerts)). `source`
+job belongs to, for a report that goes to one ([`whenthen.alerts`](whenthen.alerts.html.md#module-whenthen.alerts)).
+`subscription_only` refuses to start an agent run while an API-key route exists
+([`whenthen.guards`](whenthen.guards.html.md#module-whenthen.guards)); `None` turns it on when the program is `claude`.
+`source`
 and `quote` record who asked and in which words.
 
 * **Return type:**

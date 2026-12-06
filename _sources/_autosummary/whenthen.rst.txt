@@ -41,6 +41,7 @@
    core
    errors
    github_issue
+   guards
    store
    tools
    triggers

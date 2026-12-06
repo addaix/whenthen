@@ -54,7 +54,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 What was asked cannot be done; the message says why and what to do.
 
-### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
+### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -76,7 +76,9 @@ that long first, which keeps jobs that fall due together from starting together.
 `on_failure_streak` is how many failed runs in a row get this job reported by
 the `on-failure` command (default: that command’s own number; 0: never), and
 `owner_repo` (`owner/name`) the repository the job belongs to, which a report
-that opens an issue uses. `source` and `quote` record who asked, and in which
+that opens an issue uses. `subscription_only` refuses to start the job while an
+API-key route is reachable (on by default when the program is `claude`; pass
+false to turn it off). `source` and `quote` record who asked, and in which
 words.
 
 * **Return type:**
@@ -214,6 +216,7 @@ when `ok` is false, so another program can check health with one call.
 | [`core`](whenthen.core.html.md#module-whenthen.core)                 | The engine: a job is `(trigger, task, policy)`; a tick finds what is due; `fire` runs it. |
 | [`errors`](whenthen.errors.html.md#module-whenthen.errors)             | The one base class of every error whenthen raises on purpose.                             |
 | [`github_issue`](whenthen.github_issue.html.md#module-whenthen.github_issue) | A report command: one GitHub issue per failing job, closed when the job works again.      |
+| [`guards`](whenthen.guards.html.md#module-whenthen.guards)             | Guards: checks a job must pass before its task starts, failing closed.                    |
 | [`store`](whenthen.store.html.md#module-whenthen.store)               | Where whenthen keeps its records: JSON files behind a mapping, and file locks.            |
 | [`tools`](whenthen.tools.html.md#module-whenthen.tools)               | The verbs: plain functions, JSON-ready values in and out.                                 |
 | [`triggers`](whenthen.triggers.html.md#module-whenthen.triggers)         | Triggers: the "when" of a job, as plain data, and the maths that says when it is due.     |
