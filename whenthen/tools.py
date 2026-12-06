@@ -91,15 +91,22 @@ def _remove_clocks(root, *, but: str | None = None) -> tuple[list[str], list[str
     return removed, warnings
 
 
-def _install_clock(clock: Any, root, *, pin: bool = False) -> dict:
+def _install_clock(
+    clock: Any, root, *, pin: bool = False, keep_pin: bool = False
+) -> dict:
     """Install the clock, and remove any other one, so the tick is woken once a minute, not twice.
 
     Other clocks are looked for only when the clock was chosen by name or by default: an
     object handed in by a Python caller is installed and nothing else is touched.
+    ``keep_pin`` (what ``add`` asks) keeps the copy a pinned clock runs; only an explicit
+    ``clock install`` without ``pin`` goes back to the installed code.
     """
-    if pin and not (clock is None or isinstance(clock, str)):
+    named = clock is None or isinstance(clock, str)
+    if pin and not named:
         raise core.JobError("a clock handed in as an object cannot be pinned")
     it = _clock_for(clock, root, pythonpath=clocks.pin_package(root) if pin else None)
+    if keep_pin and not pin and named and (kept := it.status().get("pinned")):
+        it = _clock_for(clock, root, pythonpath=kept)
     done = it.install()
     if clock is None or isinstance(clock, str):
         removed, warnings = _remove_clocks(root, but=it.name)
@@ -540,7 +547,7 @@ def add(
         if triggers.can_forecast(
             trigger
         ):  # a job that waits for an event needs no clock
-            result["clock"] = _install_clock(clock, root)
+            result["clock"] = _install_clock(clock, root, keep_pin=True)
             result["warnings"].extend(result["clock"].get("warnings", []))
     except ClockError as e:
         result["clock"] = {"installed": False, "problem": str(e)}

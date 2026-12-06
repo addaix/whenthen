@@ -966,6 +966,27 @@ def test_a_pinned_launchd_agent_sets_pythonpath(tmp_path):
     assert plain.status()["pinned"] == copy and "note" not in plain.status()
 
 
+def test_adding_a_job_keeps_a_pinned_clock_pinned(tmp_path, monkeypatch):
+    """Only `clock install` without --pin unpins; `add` keeps the clock as installed (#52)."""
+    data, crontab = str(tmp_path / "wt"), {"text": ""}
+
+    class Shared(FakeCrontab):
+        def read(self):
+            return crontab["text"]
+
+        def write(self, text):
+            crontab["text"] = text
+
+    monkeypatch.setitem(clock_module.CLOCKS, "cron", Shared)
+    monkeypatch.setattr(tools, "_remove_clocks", lambda root, but=None: ([], []))
+    tools.clock("install", pin=True, root=data, clock="cron")
+    pinned = Shared(root=data).status()["pinned"]
+    tools.add("x", command="true", every="1h", root=data, clock="cron")
+    assert Shared(root=data).status().get("pinned") == pinned
+    tools.clock("install", root=data, clock="cron")
+    assert "pinned" not in Shared(root=data).status()
+
+
 def test_pin_goes_with_install_only(root, clock):
     with pytest.raises(core.JobError):
         tools.clock("status", pin=True, root=root, clock=clock)
