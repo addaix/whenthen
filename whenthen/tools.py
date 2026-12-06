@@ -292,6 +292,11 @@ def add(
     weekdays: str | None = None,
     days: str | None = None,
     months: str | None = None,
+    nth: str | None = None,
+    every_weeks: str | None = None,
+    every_days: str | None = None,
+    except_days: str | None = None,
+    anchor: str | None = None,
     tz: str | None = None,
     on_event: str | None = None,
     cwd: str | None = None,
@@ -322,7 +327,12 @@ def add(
     When (exactly one): ``at`` (an ISO date-time, or HH:MM), ``in_`` (``--in``; a duration
     from now: 10h, 1h30m), ``every`` (an interval: 30m, 1d), ``cron`` (five fields), or
     ``times`` (HH:MM, several with commas) with optional ``weekdays``, ``days``,
-    ``months``. ``tz`` is an IANA zone for wall-clock times; default this machine's.
+    ``months``. ``days`` may include ``last`` (the last day of the month); ``nth``
+    (1 to 5, or ``last``) with ``weekdays`` is the 1st Monday or the last Friday;
+    ``every_weeks`` with ``weekdays`` is every other (2) or third (3) week of that
+    weekday and ``every_days`` every Nth day, both counted from ``anchor`` (YYYY-MM-DD;
+    default today); ``except_days`` skips MM-DD or YYYY-MM-DD days. ``tz`` is an IANA
+    zone for wall-clock times; default this machine's.
     Or ``on_event`` (a name): no time at all, the job runs only when something
     outside calls ``whenthen fire <job> --occurrence <unique id>``.
 
@@ -360,6 +370,8 @@ def add(
     trigger = triggers.build(
         now=now, at=at, in_=in_, every=every, cron=cron, times=times,
         weekdays=weekdays, days=days, months=months, tz=tz, on_event=on_event,
+        nth=nth, every_weeks=every_weeks, every_days=every_days,
+        except_days=except_days, anchor=anchor,
     )  # fmt: skip
     job = core.make_job(
         name,

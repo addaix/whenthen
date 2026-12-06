@@ -26,6 +26,7 @@ can be read back to a person in plain words and checked.
 
 from __future__ import annotations
 
+import calendar as calendar_module
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -289,6 +290,43 @@ def _expand(
     return sorted(found)
 
 
+def _ordinal(n: int) -> str:
+    return "last" if n == -1 else f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def _nth_numbers(spec: str | Iterable | None) -> list[int] | None:
+    """``1,3`` or ``last`` as occurrence numbers within a month: 1 to 5, and -1 for the last."""
+    found = set()
+    for token in _as_list(spec):
+        token = token.lower()
+        if token == "last":
+            found.add(-1)
+        elif token.isascii() and token.isdigit() and 1 <= int(token) <= 5:
+            found.add(int(token))
+        else:
+            raise TriggerError(
+                f"cannot read {token!r} as which one in the month: 1 to 5, or last"
+            )
+    return sorted(found) or None
+
+
+def _except_days(spec: str | Iterable | None) -> list[str] | None:
+    """Days to skip: ``MM-DD`` (every year) or ``YYYY-MM-DD``, checked to be real days."""
+    found = set()
+    for token in _as_list(spec):
+        match = re.fullmatch(r"(?:(\d{4})-)?(\d{2})-(\d{2})", token)
+        try:
+            if not match:
+                raise ValueError
+            date(int(match[1] or 2000), int(match[2]), int(match[3]))  # 2000: Feb 29 is real
+        except ValueError:
+            raise TriggerError(
+                f"cannot read {token!r} as a day to skip: write MM-DD (every year) or YYYY-MM-DD"
+            ) from None
+        found.add(token)
+    return sorted(found) or None
+
+
 def calendar(
     *,
     times: str | Iterable[str],
@@ -296,11 +334,28 @@ def calendar(
     days: str | Iterable | None = None,
     months: str | Iterable | None = None,
     tz: str | None = None,
+    nth: str | Iterable | None = None,
+    every_weeks: int | str | None = None,
+    every_days: int | str | None = None,
+    except_days: str | Iterable | None = None,
+    anchor: date | str | None = None,
 ) -> Trigger:
     """A calendar trigger from plain fields, validated.
 
+    ``days`` may include ``last``, the last day of the month. ``nth`` (1 to 5, or
+    ``last``) with ``weekdays`` picks which of them in the month: ``weekdays='fri',
+    nth='last'`` is the last Friday. ``every_weeks`` with ``weekdays`` keeps every Nth
+    week, and ``every_days`` every Nth day, counting from ``anchor`` (default: today
+    in ``tz``). ``except_days`` skips ``MM-DD`` or ``YYYY-MM-DD`` days.
+
     >>> calendar(times='07:00', weekdays='mon-fri')
     {'kind': 'calendar', 'times': ['07:00'], 'weekdays': ['mon', 'tue', 'wed', 'thu', 'fri'], 'days': None, 'months': None, 'tz': None}
+    >>> describe(calendar(times='09:00', weekdays='fri', every_weeks=2, anchor='2026-12-07', tz='UTC'))
+    'at 09:00 on fri, every 2nd week counting from the week of 2026-12-07 (UTC)'
+    >>> describe(calendar(times='09:00', weekdays='mon', nth='1', tz='UTC'))
+    'at 09:00 on mon, the 1st of the month (UTC)'
+    >>> describe(calendar(times='23:00', days='last', except_days='12-31', tz='UTC'))
+    'at 23:00 on the last day of the month, except 12-31 (UTC)'
     """
     clock_times = sorted({"%02d:%02d" % _clock_time(t) for t in _as_list(times)})
     if not clock_times:
@@ -314,17 +369,34 @@ def calendar(
         numbers=False,
         what="a weekday",
     )
-    day_numbers = _expand(days, low=1, high=31, what="a day of the month")
+    day_words = _as_list(days)
+    last_day = "last" in [w.lower() for w in day_words]
+    day_numbers = _expand(
+        [w for w in day_words if w.lower() != "last"],
+        low=1,
+        high=31,
+        what="a day of the month",
+    )
     month_numbers = _expand(
         months, low=1, high=12, names=MONTHS, full_names=_FULL_MONTHS, what="a month"
     )
-    if weekday_numbers and day_numbers:
+    if weekday_numbers and (day_numbers or last_day):
         raise TriggerError(
             "give weekdays or days of the month, not both: schedulers disagree on "
             "whether both must match or either, so the combination is refused"
         )
-    zone_of(tz)
-    return {
+    nth_numbers = _nth_numbers(nth)
+    if nth_numbers and not weekday_numbers:
+        raise TriggerError("--nth says which weekday of the month (the 1st Monday): give --weekdays too")
+    weeks, step_days = _count(every_weeks, "every_weeks"), _count(every_days, "every_days")
+    if weeks and step_days:
+        raise TriggerError("give every_weeks or every_days, not both")
+    if weeks and not weekday_numbers:
+        raise TriggerError("every other week needs the weekday: give --weekdays (every 2nd Friday)")
+    if step_days and (weekday_numbers or day_numbers or last_day or nth_numbers):
+        raise TriggerError("every Nth day counts days: it cannot also name weekdays or days of the month")
+    zone = zone_of(tz)
+    trigger = {
         "kind": "calendar",
         "times": clock_times,
         "weekdays": [WEEKDAYS[n] for n in weekday_numbers] if weekday_numbers else None,
@@ -332,6 +404,41 @@ def calendar(
         "months": month_numbers,
         "tz": tz,
     }
+    if last_day:
+        trigger["last_day"] = True
+    if nth_numbers:
+        trigger["nth"] = nth_numbers
+    if weeks or step_days:
+        start = _anchor_day(anchor, zone)
+        if weeks:  # the week (Monday first) the anchor is in is week 0
+            start -= timedelta(days=start.weekday())
+        trigger["every"] = {
+            "unit": "week" if weeks else "day",
+            "n": weeks or step_days,
+            "anchor": start.isoformat(),
+        }
+    if skipped := _except_days(except_days):
+        trigger["except_days"] = skipped
+    return trigger
+
+
+def _count(value: int | str | None, what: str) -> int | None:
+    """A whole number of weeks or days, 2 or more (every 1st is no rule at all)."""
+    if value in (None, ""):
+        return None
+    text = str(value)
+    if not (text.isascii() and text.isdigit()) or int(text) < 2:
+        raise TriggerError(f"{what} is a whole number, 2 or more; got {value!r}")
+    return int(text)
+
+
+def _anchor_day(anchor: date | str | None, zone) -> date:
+    if anchor is None:
+        return datetime.now(timezone.utc).astimezone(zone).date()
+    try:
+        return anchor if isinstance(anchor, date) else date.fromisoformat(str(anchor))
+    except ValueError:
+        raise TriggerError(f"cannot read {anchor!r} as a date: write YYYY-MM-DD") from None
 
 
 def parse_cron(expression: str, *, tz: str | None = None) -> Trigger:
@@ -418,12 +525,35 @@ def _every_prev(trigger: Mapping, now: datetime) -> datetime | None:
     )
 
 
+def _is_last_day(day: date) -> bool:
+    return (day + timedelta(days=1)).month != day.month
+
+
 def _day_matches(trigger: Mapping, day: date) -> bool:
     if trigger.get("months") and day.month not in trigger["months"]:
         return False
-    if trigger.get("days") and day.day not in trigger["days"]:
-        return False
+    if trigger.get("days") or trigger.get("last_day"):
+        if not (
+            day.day in (trigger.get("days") or ())
+            or (trigger.get("last_day") and _is_last_day(day))
+        ):
+            return False
     if trigger.get("weekdays") and WEEKDAYS[day.weekday()] not in trigger["weekdays"]:
+        return False
+    if trigger.get("nth") and not (
+        (day.day - 1) // 7 + 1 in trigger["nth"]
+        or (-1 in trigger["nth"] and day.day + 7 > calendar_module.monthrange(day.year, day.month)[1])
+    ):
+        return False
+    if trigger.get("every"):
+        every = trigger["every"]
+        gap = (day - date.fromisoformat(every["anchor"])).days
+        if gap % (every["n"] * (7 if every["unit"] == "week" else 1)) >= (7 if every["unit"] == "week" else 1):
+            return False
+    if trigger.get("except_days") and (
+        day.isoformat() in trigger["except_days"]
+        or day.strftime("%m-%d") in trigger["except_days"]
+    ):
         return False
     return True
 
@@ -735,17 +865,32 @@ def describe(trigger: Mapping) -> str:
         text = "at " + shown
         if trigger.get("weekdays"):
             text += " on " + ", ".join(trigger["weekdays"])
-        elif trigger.get("days"):
-            text += (
-                " on day "
-                + ", ".join(str(d) for d in trigger["days"])
-                + " of the month"
-            )
-        else:
+            if trigger.get("nth"):
+                text += ", the " + " and ".join(_ordinal(n) for n in trigger["nth"]) + " of the month"
+        elif trigger.get("days") or trigger.get("last_day"):
+            parts = (
+                ["day " + ", ".join(str(d) for d in trigger["days"]) + " of the month"]
+                if trigger.get("days")
+                else []
+            ) + (["the last day of the month"] if trigger.get("last_day") else [])
+            text += " on " + ", ".join(parts)
+        elif not trigger.get("every"):
             text += " every day"
+        if trigger.get("every"):
+            every = trigger["every"]
+            text += (
+                (" on" if not trigger.get("weekdays") else ",")
+                + f" every {_ordinal(every['n'])} {every['unit']}"
+                + (" counting from the week of " if every["unit"] == "week" else " counting from ")
+                + every["anchor"]
+            )
+        if trigger.get("except_days"):
+            text_end = ", except " + ", ".join(trigger["except_days"])
+        else:
+            text_end = ""
         if trigger.get("months"):
             text += " in " + ", ".join(MONTHS[m - 1] for m in trigger["months"])
-        return text + (f" ({trigger['tz']})" if trigger.get("tz") else "")
+        return text + text_end + (f" ({trigger['tz']})" if trigger.get("tz") else "")
     if kind == "event":
         return f"whenever the event {trigger.get('event')!r} is fired from outside"
     return f"when the {kind!r} trigger fires"
@@ -764,6 +909,11 @@ def build(
     months: str | Iterable | None = None,
     tz: str | None = None,
     on_event: str | None = None,
+    nth: str | Iterable | None = None,
+    every_weeks: int | str | None = None,
+    every_days: int | str | None = None,
+    except_days: str | Iterable | None = None,
+    anchor: str | None = None,
 ) -> Trigger:
     """One trigger from the flat fields a command line carries; exactly one form.
 
@@ -795,8 +945,11 @@ def build(
                 else " (got none)"
             )
         )
-    if (weekdays or days or months) and not times:
-        raise TriggerError("--weekdays, --days and --months go with --times")
+    extras = (weekdays, days, months, nth, every_weeks, every_days, except_days, anchor)
+    if any(extras) and not times:
+        raise TriggerError(
+            "--weekdays, --days, --months, --nth, --every-weeks, --every-days, --except and --anchor go with --times"
+        )
     if on_event:
         if not _EVENT_NAME.fullmatch(on_event):
             raise TriggerError(
@@ -834,7 +987,11 @@ def build(
     trigger = (
         parse_cron(cron, tz=tz)
         if cron
-        else calendar(times=times, weekdays=weekdays, days=days, months=months, tz=tz)
+        else calendar(
+            times=times, weekdays=weekdays, days=days, months=months, tz=tz, nth=nth,
+            every_weeks=every_weeks, every_days=every_days, except_days=except_days,
+            anchor=anchor or _local(now, zone_of(tz)).date(),
+        )
     )
     if next_fire(trigger, now) is None:
         raise TriggerError(f"this rule never fires: {describe(trigger)}")
