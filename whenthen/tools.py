@@ -1011,7 +1011,9 @@ def on_failure(
             )
         alerts.set_on_failure(
             task,
-            review={"reasons": reasons, "confirmed_by": confirmed_by} if reasons else None,
+            review={"reasons": reasons, "confirmed_by": confirmed_by}
+            if reasons
+            else None,
             streak=alerts.DFLT_STREAK if streak is None else streak,
             timeout_s=triggers.parse_duration(timeout).total_seconds()
             if timeout
