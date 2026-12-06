@@ -125,6 +125,10 @@ A command that deletes, publishes, sends, spends or runs elsewhere (`rm`, `git p
 
 This is a floor, not a verdict: an unmarked command is not thereby safe, and the confirmation is what the caller says. Your own rules go in `risk.json` in the data root, `{"deny": ["terraform", "gh issue"], "allow": ["rsync"]}`; `deny` wins, `allow` unmarks only that program’s own rule, and a file that is not valid is an error, not “no rules”. From Python, `add(reviewer=fn)` adds a stronger review (a model, say) on top of the floor; it cannot take any of it away.
 
+## Scheduling an agent
+
+`whenthen add digest --agent "Summarise yesterday's commits in this folder" --cwd ~/proj/x --times 07:00 --confirmed-by me` stores a headless `claude -p` run with defaults that are safe unattended: a permission mode that denies instead of asking, a read-only tool allowlist (`--agent-tools "Read,Grep,Bash(git log:*)"` changes it), a spend cap (`--agent-budget 2`, dollars at list price) and a 30-minute time limit (`--timeout`). `--agent-from prompt.md` reads the prompt from a file when the job is added, and `--agent-model` names a model. The final message, the cost, the turns and how the run ended go in the run record under `result`, and a run that reports an error counts as failed even when the exit status is 0. Measured on one trivial prompt: the budget cap ends a run with exit status 1 and `error_max_budget_usd`, it is checked after a turn (a cap of 0.01 USD let 0.27 through), and the start-up context alone cost about 0.3 USD at list price, so a cap below that stops every run. The runner is one entry in `whenthen.agents.RUNNERS`; another agent program adds one.
+
 ## Agents on a subscription, never on an API key
 
 A job that runs `claude -p` unwatched is billed per token if an API-key route is reachable: Claude Code tries it before the subscription login. A job whose program is `claude` (or any job added with `--subscription-only true`) therefore refuses to start, and records a failed run with the reason, while any of these exists:

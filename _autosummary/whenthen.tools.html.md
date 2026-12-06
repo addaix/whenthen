@@ -67,11 +67,15 @@ Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 A verb’s result that also says how a command line should exit (`exit_status`).
 
-### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
+### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
-What (exactly one): `command` (one program with its arguments, no shell syntax),
+What (exactly one): `agent` (a prompt for a headless agent run, or `agent_from`,
+a file holding it, with `agent_tools` (default read-only: Read, Grep, Glob),
+`agent_budget` in dollars and `agent_model`; the run is deny-by-default, capped
+in spend and time, on the subscription only, and its final message and cost go in
+the run record), `command` (one program with its arguments, no shell syntax),
 `intent` (a vocabulary key, with `param` NAME=value), `script` (a stored
 script’s name, then its arguments), or `call` (a Python function as
 `package.module:function`, with `param` as keyword arguments).

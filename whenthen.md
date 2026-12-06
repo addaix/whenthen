@@ -1,4 +1,4 @@
-> built 2026-12-06 11:13 UTC from 7ead1c6 (main) · whenthen 0.0.15. Details: build_info.json
+> built 2026-12-06 11:20 UTC from a049fc8 (main) · whenthen 0.0.16. Details: build_info.json
 
 # index.html.md
 
@@ -129,6 +129,10 @@ A command that deletes, publishes, sends, spends or runs elsewhere (`rm`, `git p
 
 This is a floor, not a verdict: an unmarked command is not thereby safe, and the confirmation is what the caller says. Your own rules go in `risk.json` in the data root, `{"deny": ["terraform", "gh issue"], "allow": ["rsync"]}`; `deny` wins, `allow` unmarks only that program’s own rule, and a file that is not valid is an error, not “no rules”. From Python, `add(reviewer=fn)` adds a stronger review (a model, say) on top of the floor; it cannot take any of it away.
 
+## Scheduling an agent
+
+`whenthen add digest --agent "Summarise yesterday's commits in this folder" --cwd ~/proj/x --times 07:00 --confirmed-by me` stores a headless `claude -p` run with defaults that are safe unattended: a permission mode that denies instead of asking, a read-only tool allowlist (`--agent-tools "Read,Grep,Bash(git log:*)"` changes it), a spend cap (`--agent-budget 2`, dollars at list price) and a 30-minute time limit (`--timeout`). `--agent-from prompt.md` reads the prompt from a file when the job is added, and `--agent-model` names a model. The final message, the cost, the turns and how the run ended go in the run record under `result`, and a run that reports an error counts as failed even when the exit status is 0. Measured on one trivial prompt: the budget cap ends a run with exit status 1 and `error_max_budget_usd`, it is checked after a turn (a cap of 0.01 USD let 0.27 through), and the start-up context alone cost about 0.3 USD at list price, so a cap below that stops every run. The runner is one entry in `whenthen.agents.RUNNERS`; another agent program adds one.
+
 ## Agents on a subscription, never on an API key
 
 A job that runs `claude -p` unwatched is billed per token if an API-key route is reachable: Claude Code tries it before the subscription login. A job whose program is `claude` (or any job added with `--subscription-only true`) therefore refuses to start, and records a failed run with the reason, while any of these exists:
@@ -204,6 +208,138 @@ A package that installs its own launchd agent, systemd timer or crontab line can
 - Requires Python 3.10 or later. One dependency: [`cw`](https://pypi.org/project/cw/), which generates the command line.
 
 <p class="epythet-aggregates">This documentation as a single file: <a href="whenthen.md">whenthen.md</a> (Markdown, for agents).</p>
+
+
+# _autosummary/whenthen.agents.html.md
+
+# whenthen.agents
+
+Agent tasks: a headless agent run described by what matters, not by a hand-built command line.
+
+`whenthen add --agent "<prompt>"` builds the command for one agent program (a *runner*,
+one entry in [`RUNNERS`](_autosummary/whenthen.agents.html.md#whenthen.agents.RUNNERS); the first is `claude -p`) with defaults that are safe
+unattended: a permission mode that denies instead of asking, an explicit read-only tool
+allowlist, a spend cap and a time limit. The task is stored as the ordinary command it
+builds (so the tick, the guards and the risk floor see what will run), marked with
+`task["agent"]` so that a finished run’s result is read into its run record.
+
+What a measured run does (Claude Code 2.1.x, one trivial prompt, 6 Dec 2026):
+
+- `--output-format json` prints one JSON object on standard output with `type:
+  "result"`, `is_error`, `subtype`, `terminal_reason`, `num_turns`,
+  `total_cost_usd` and, when it finished, `result` (the final message).
+- At the spend cap the run ends with `is_error: true`, `subtype:
+  "error_max_budget_usd"` and exit status 1. The cap is checked after a turn, so a run
+  can spend more than it (0.27 USD against a cap of 0.01): it is a brake, not a limit.
+- A trivial prompt cost about 0.3 to 0.4 USD at list price, mostly the start-up context
+  (on a subscription this is allowance, not a bill).
+
+Which credential pays is not a field of the task: the `subscription_only` guard
+([`whenthen.guards`](_autosummary/whenthen.guards.html.md#module-whenthen.guards)) is on for every agent job and refuses to start while an API key
+could be used.
+
+```pycon
+>>> argv = claude_argv('summarise the inbox', tools=['Read'], budget_usd=0.5, program='claude')
+>>> argv[:4], argv[argv.index('--allowedTools') + 1]
+(['claude', '-p', 'summarise the inbox', '--output-format'], 'Read')
+>>> read_result('noise\n{"type": "result", "is_error": false, "result": "done", "total_cost_usd": 0.1, "num_turns": 2}')['message']
+'done'
+```
+
+### Module Attributes
+
+| [`DFLT_TOOLS`](_autosummary/whenthen.agents.html.md#whenthen.agents.DFLT_TOOLS)        | read-only ones.                                                                               |
+|--------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+| [`DFLT_BUDGET_USD`](_autosummary/whenthen.agents.html.md#whenthen.agents.DFLT_BUDGET_USD)   | The spend cap of a job that names none, in dollars at list price.                             |
+| [`DFLT_TIMEOUT_S`](_autosummary/whenthen.agents.html.md#whenthen.agents.DFLT_TIMEOUT_S)    | The time limit of an agent job that names none, in seconds.                                   |
+| [`MAX_MESSAGE_CHARS`](_autosummary/whenthen.agents.html.md#whenthen.agents.MAX_MESSAGE_CHARS) | The longest final message kept in a run record, in characters.                                |
+| [`UNATTENDED_MODES`](_autosummary/whenthen.agents.html.md#whenthen.agents.UNATTENDED_MODES)  | `--permission-mode` values under which a tool that is not allowed is denied, not asked about. |
+| [`RUNNERS`](_autosummary/whenthen.agents.html.md#whenthen.agents.RUNNERS)           | The agent programs a task can name, by the name stored in `task["agent"]["runner"]`.          |
+
+### Functions
+
+| [`build`](_autosummary/whenthen.agents.html.md#whenthen.agents.build)(prompt, \*[, runner, tools, ...])           | `(argv, marker)`: the command for a prompt, and what to put under `task["agent"]`.               |
+|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
+| [`claude_argv`](_autosummary/whenthen.agents.html.md#whenthen.agents.claude_argv)(prompt, \*[, tools, budget_usd, ...]) | The `claude -p` command for `prompt`: JSON output, deny-by-default, an allowlist and a cap.      |
+| [`read_result`](_autosummary/whenthen.agents.html.md#whenthen.agents.read_result)(text)                                 | The result object a run printed: its message (cut), cost, turns, and how it ended.               |
+| [`read_run`](_autosummary/whenthen.agents.html.md#whenthen.agents.read_run)(task, log_text)                          | The result of a finished agent run, read from its log; `None` for a task that is not an agent's. |
+
+### Classes
+
+| [`Runner`](_autosummary/whenthen.agents.html.md#whenthen.agents.Runner)(argv, result)   | One agent program: how its command is built, and how its output is read.   |
+|-------------------------------------------------------------------------|----------------------------------------------------------------------------|
+
+### Exceptions
+
+| [`AgentError`](_autosummary/whenthen.agents.html.md#whenthen.agents.AgentError)   | An agent task cannot be built.   |
+|---------------------------------------------------------------|----------------------------------|
+
+### *exception* whenthen.agents.AgentError
+
+Bases: [`WhenthenError`](_autosummary/whenthen.errors.html.md#whenthen.errors.WhenthenError), [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
+
+An agent task cannot be built.
+
+### whenthen.agents.DFLT_BUDGET_USD *= 2.0*
+
+The spend cap of a job that names none, in dollars at list price.
+
+### whenthen.agents.DFLT_TIMEOUT_S *= 1800*
+
+The time limit of an agent job that names none, in seconds.
+
+### whenthen.agents.DFLT_TOOLS *= ('Read', 'Grep', 'Glob')*
+
+read-only ones.
+
+* **Type:**
+  Tools an agent job may use unless the job names others
+
+### whenthen.agents.MAX_MESSAGE_CHARS *= 4000*
+
+The longest final message kept in a run record, in characters.
+
+### whenthen.agents.RUNNERS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Runner](_autosummary/whenthen.agents.html.md#whenthen.agents.Runner)]* *= {'claude': Runner(argv=<function claude_argv>, result=<function read_result>)}*
+
+The agent programs a task can name, by the name stored in `task["agent"]["runner"]`.
+
+### *class* whenthen.agents.Runner(argv, result)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One agent program: how its command is built, and how its output is read.
+
+### whenthen.agents.UNATTENDED_MODES *= ('dontAsk',)*
+
+`--permission-mode` values under which a tool that is not allowed is denied, not asked about.
+
+### whenthen.agents.build(prompt, , runner='claude', tools=None, budget_usd=None, model=None)
+
+`(argv, marker)`: the command for a prompt, and what to put under `task["agent"]`.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### whenthen.agents.claude_argv(prompt, , tools=('Read', 'Grep', 'Glob'), budget_usd=2.0, model=None, program=None)
+
+The `claude -p` command for `prompt`: JSON output, deny-by-default, an allowlist and a cap.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.agents.read_result(text)
+
+The result object a run printed: its message (cut), cost, turns, and how it ended.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.agents.read_run(task, log_text)
+
+The result of a finished agent run, read from its log; `None` for a task that is not an agent’s.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
 # _autosummary/whenthen.alerts.html.md
@@ -930,6 +1066,7 @@ that embeds the tick; default a detached process).
 | [`MAX_DELAY_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_DELAY_SECONDS)   | The longest a job's start may be delayed after the tick finds it due.                                                                                         |
 | [`ANY_MACHINE`](_autosummary/whenthen.core.html.md#whenthen.core.ANY_MACHINE)         | the tick never skips it.                                                                                                                                      |
 | [`FAILED_STATUSES`](_autosummary/whenthen.core.html.md#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                                                                                          |
+| [`AGENT_LOG_BYTES`](_autosummary/whenthen.core.html.md#whenthen.core.AGENT_LOG_BYTES)     | How much of the end of a run's log is read for an agent's result.                                                                                             |
 | [`DFLT_RETRY_AFTER_S`](_autosummary/whenthen.core.html.md#whenthen.core.DFLT_RETRY_AFTER_S)  | Seconds between a failed attempt and its retry when the job gives no `retry_after`.                                                                           |
 | [`MAX_RETRIES`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_RETRIES)         | The most retries a job can ask for.                                                                                                                           |
 | [`MAX_RESPAWNS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_RESPAWNS)        | A claimed occurrence whose run never started is started again at most this many times.                                                                        |
@@ -973,6 +1110,10 @@ that embeds the tick; default a detached process).
 
 | [`JobError`](_autosummary/whenthen.core.html.md#whenthen.core.JobError)   | A job could not be made, found or run as asked.   |
 |-------------------------------------------------------------|---------------------------------------------------|
+
+### whenthen.core.AGENT_LOG_BYTES *= 1000000*
+
+How much of the end of a run’s log is read for an agent’s result.
 
 ### whenthen.core.ANY_MACHINE *= '\*'*
 
@@ -1739,11 +1880,15 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 What was asked cannot be done; the message says why and what to do.
 
-### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
+### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
-What (exactly one): `command` (one program with its arguments, no shell syntax),
+What (exactly one): `agent` (a prompt for a headless agent run, or `agent_from`,
+a file holding it, with `agent_tools` (default read-only: Read, Grep, Glob),
+`agent_budget` in dollars and `agent_model`; the run is deny-by-default, capped
+in spend and time, on the subscription only, and its final message and cost go in
+the run record), `command` (one program with its arguments, no shell syntax),
 `intent` (a vocabulary key, with `param` NAME=value), `script` (a stored
 script’s name, then its arguments), or `call` (a Python function as
 `package.module:function`, with `param` as keyword arguments).
@@ -1916,19 +2061,20 @@ when `ok` is false, so another program can check health with one call.
 
 ### Modules
 
-| [`alerts`](_autosummary/whenthen.alerts.html.md#module-whenthen.alerts)             | Telling someone when a job keeps failing, and when it works again.                        |
-|--------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| [`clocks`](_autosummary/whenthen.clocks.html.md#module-whenthen.clocks)             | The clock: the one OS entry that wakes whenthen once a minute.                            |
-| [`core`](_autosummary/whenthen.core.html.md#module-whenthen.core)                 | The engine: a job is `(trigger, task, policy)`; a tick finds what is due; `fire` runs it. |
-| [`errors`](_autosummary/whenthen.errors.html.md#module-whenthen.errors)             | The one base class of every error whenthen raises on purpose.                             |
-| [`github_issue`](_autosummary/whenthen.github_issue.html.md#module-whenthen.github_issue) | A report command: one GitHub issue per failing job, closed when the job works again.      |
-| [`guards`](_autosummary/whenthen.guards.html.md#module-whenthen.guards)             | Guards: checks a job must pass before its task starts, failing closed.                    |
-| [`ping`](_autosummary/whenthen.ping.html.md#module-whenthen.ping)                 | A dead-man ping: the one thing that can report a clock that stopped.                      |
-| [`risk`](_autosummary/whenthen.risk.html.md#module-whenthen.risk)                 | A risk floor: mark the commands that change things, so that no job is added unasked.      |
-| [`store`](_autosummary/whenthen.store.html.md#module-whenthen.store)               | Where whenthen keeps its records: JSON files behind a mapping, and file locks.            |
-| [`tools`](_autosummary/whenthen.tools.html.md#module-whenthen.tools)               | The verbs: plain functions, JSON-ready values in and out.                                 |
-| [`triggers`](_autosummary/whenthen.triggers.html.md#module-whenthen.triggers)         | Triggers: the "when" of a job, as plain data, and the maths that says when it is due.     |
-| [`vocabulary`](_autosummary/whenthen.vocabulary.html.md#module-whenthen.vocabulary)     | The vocabulary: names for tasks that come back, each one a command template.              |
+| [`agents`](_autosummary/whenthen.agents.html.md#module-whenthen.agents)             | Agent tasks: a headless agent run described by what matters, not by a hand-built command line.   |
+|--------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
+| [`alerts`](_autosummary/whenthen.alerts.html.md#module-whenthen.alerts)             | Telling someone when a job keeps failing, and when it works again.                               |
+| [`clocks`](_autosummary/whenthen.clocks.html.md#module-whenthen.clocks)             | The clock: the one OS entry that wakes whenthen once a minute.                                   |
+| [`core`](_autosummary/whenthen.core.html.md#module-whenthen.core)                 | The engine: a job is `(trigger, task, policy)`; a tick finds what is due; `fire` runs it.        |
+| [`errors`](_autosummary/whenthen.errors.html.md#module-whenthen.errors)             | The one base class of every error whenthen raises on purpose.                                    |
+| [`github_issue`](_autosummary/whenthen.github_issue.html.md#module-whenthen.github_issue) | A report command: one GitHub issue per failing job, closed when the job works again.             |
+| [`guards`](_autosummary/whenthen.guards.html.md#module-whenthen.guards)             | Guards: checks a job must pass before its task starts, failing closed.                           |
+| [`ping`](_autosummary/whenthen.ping.html.md#module-whenthen.ping)                 | A dead-man ping: the one thing that can report a clock that stopped.                             |
+| [`risk`](_autosummary/whenthen.risk.html.md#module-whenthen.risk)                 | A risk floor: mark the commands that change things, so that no job is added unasked.             |
+| [`store`](_autosummary/whenthen.store.html.md#module-whenthen.store)               | Where whenthen keeps its records: JSON files behind a mapping, and file locks.                   |
+| [`tools`](_autosummary/whenthen.tools.html.md#module-whenthen.tools)               | The verbs: plain functions, JSON-ready values in and out.                                        |
+| [`triggers`](_autosummary/whenthen.triggers.html.md#module-whenthen.triggers)         | Triggers: the "when" of a job, as plain data, and the maths that says when it is due.            |
+| [`vocabulary`](_autosummary/whenthen.vocabulary.html.md#module-whenthen.vocabulary)     | The vocabulary: names for tasks that come back, each one a command template.                     |
 
 
 # _autosummary/whenthen.ping.html.md
@@ -2361,11 +2507,15 @@ Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 A verb’s result that also says how a command line should exit (`exit_status`).
 
-### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
+### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
-What (exactly one): `command` (one program with its arguments, no shell syntax),
+What (exactly one): `agent` (a prompt for a headless agent run, or `agent_from`,
+a file holding it, with `agent_tools` (default read-only: Read, Grep, Glob),
+`agent_budget` in dollars and `agent_model`; the run is deny-by-default, capped
+in spend and time, on the subscription only, and its final message and cost go in
+the run record), `command` (one program with its arguments, no shell syntax),
 `intent` (a vocabulary key, with `param` NAME=value), `script` (a stored
 script’s name, then its arguments), or `call` (a Python function as
 `package.module:function`, with `param` as keyword arguments).
@@ -3182,16 +3332,18 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 11:13 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/7ead1c6c778f2596f668c707a38928ce8bff6549"><code>7ead1c6</code></a> on branch <code>main</code>, for **whenthen 0.0.15** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 11:20 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/a049fc8e4507da34280099e2d9702e2ff823d058"><code>a049fc8</code></a> on branch <code>main</code>, for **whenthen 0.0.16** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.16) is behind the latest release on PyPI (0.0.17): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/7ead1c6c778f2596f668c707a38928ce8bff6549"><code>7ead1c6c778f2596f668c707a38928ce8bff6549</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/a049fc8e4507da34280099e2d9702e2ff823d058"><code>a049fc8e4507da34280099e2d9702e2ff823d058</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3202,9 +3354,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47642530341">47642530341</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47643138420">47643138420</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>7ead1c6c778f2596f668c707a38928ce8bff6549</code> (in the history of the built commit) |
+| Event commit | <code>a049fc8e4507da34280099e2d9702e2ff823d058</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3229,13 +3381,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.15/">0.0.15</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.17/">0.0.17</a>, newer than the documented version (0.0.16).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 7ead1c6c778f2596f668c707a38928ce8bff6549
+git checkout a049fc8e4507da34280099e2d9702e2ff823d058
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

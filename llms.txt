@@ -8,6 +8,7 @@
 - [whenthen](index.html.md): When a condition holds, then run a task: a light scheduler for commands, made to be driven by AI age...
 - [API reference](api.html.md): | &#96;whenthen&#96;   | whenthen: when a condition holds, then run a task.   |
 - [whenthen](_autosummary/whenthen.html.md): whenthen: when a condition holds, then run a task.
+- [whenthen.agents](_autosummary/whenthen.agents.html.md): Agent tasks: a headless agent run described by what matters, not by a hand-built command line.
 - [whenthen.alerts](_autosummary/whenthen.alerts.html.md): Telling someone when a job keeps failing, and when it works again.
 - [whenthen.clocks](_autosummary/whenthen.clocks.html.md): The clock: the one OS entry that wakes whenthen once a minute.
 - [whenthen.core](_autosummary/whenthen.core.html.md): The engine: a job is &#96;(trigger, task, policy)&#96;; a tick finds what is due; &#96;fire&#96; runs it.
@@ -21,7 +22,7 @@
 - [whenthen.triggers](_autosummary/whenthen.triggers.html.md): Triggers: the “when” of a job, as plain data, and the maths that says when it is due.
 - [whenthen.vocabulary](_autosummary/whenthen.vocabulary.html.md): The vocabulary: names for tasks that come back, each one a command template.
 - [For AI agents](ai-agents.html.md): &#96;whenthen&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-06 11:13 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-06 11:20 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

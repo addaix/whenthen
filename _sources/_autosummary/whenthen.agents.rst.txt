@@ -1,0 +1,38 @@
+whenthen.agents
+===============
+
+.. automodule:: whenthen.agents
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      DFLT_TOOLS
+      DFLT_BUDGET_USD
+      DFLT_TIMEOUT_S
+      MAX_MESSAGE_CHARS
+      UNATTENDED_MODES
+      RUNNERS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      build
+      claude_argv
+      read_result
+      read_run
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Runner
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      AgentError
+   

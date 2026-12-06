@@ -1,0 +1,128 @@
+# whenthen.agents
+
+Agent tasks: a headless agent run described by what matters, not by a hand-built command line.
+
+`whenthen add --agent "<prompt>"` builds the command for one agent program (a *runner*,
+one entry in [`RUNNERS`](#whenthen.agents.RUNNERS); the first is `claude -p`) with defaults that are safe
+unattended: a permission mode that denies instead of asking, an explicit read-only tool
+allowlist, a spend cap and a time limit. The task is stored as the ordinary command it
+builds (so the tick, the guards and the risk floor see what will run), marked with
+`task["agent"]` so that a finished run’s result is read into its run record.
+
+What a measured run does (Claude Code 2.1.x, one trivial prompt, 6 Dec 2026):
+
+- `--output-format json` prints one JSON object on standard output with `type:
+  "result"`, `is_error`, `subtype`, `terminal_reason`, `num_turns`,
+  `total_cost_usd` and, when it finished, `result` (the final message).
+- At the spend cap the run ends with `is_error: true`, `subtype:
+  "error_max_budget_usd"` and exit status 1. The cap is checked after a turn, so a run
+  can spend more than it (0.27 USD against a cap of 0.01): it is a brake, not a limit.
+- A trivial prompt cost about 0.3 to 0.4 USD at list price, mostly the start-up context
+  (on a subscription this is allowance, not a bill).
+
+Which credential pays is not a field of the task: the `subscription_only` guard
+([`whenthen.guards`](whenthen.guards.html.md#module-whenthen.guards)) is on for every agent job and refuses to start while an API key
+could be used.
+
+```pycon
+>>> argv = claude_argv('summarise the inbox', tools=['Read'], budget_usd=0.5, program='claude')
+>>> argv[:4], argv[argv.index('--allowedTools') + 1]
+(['claude', '-p', 'summarise the inbox', '--output-format'], 'Read')
+>>> read_result('noise\n{"type": "result", "is_error": false, "result": "done", "total_cost_usd": 0.1, "num_turns": 2}')['message']
+'done'
+```
+
+### Module Attributes
+
+| [`DFLT_TOOLS`](#whenthen.agents.DFLT_TOOLS)        | read-only ones.                                                                               |
+|--------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+| [`DFLT_BUDGET_USD`](#whenthen.agents.DFLT_BUDGET_USD)   | The spend cap of a job that names none, in dollars at list price.                             |
+| [`DFLT_TIMEOUT_S`](#whenthen.agents.DFLT_TIMEOUT_S)    | The time limit of an agent job that names none, in seconds.                                   |
+| [`MAX_MESSAGE_CHARS`](#whenthen.agents.MAX_MESSAGE_CHARS) | The longest final message kept in a run record, in characters.                                |
+| [`UNATTENDED_MODES`](#whenthen.agents.UNATTENDED_MODES)  | `--permission-mode` values under which a tool that is not allowed is denied, not asked about. |
+| [`RUNNERS`](#whenthen.agents.RUNNERS)           | The agent programs a task can name, by the name stored in `task["agent"]["runner"]`.          |
+
+### Functions
+
+| [`build`](#whenthen.agents.build)(prompt, \*[, runner, tools, ...])           | `(argv, marker)`: the command for a prompt, and what to put under `task["agent"]`.               |
+|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
+| [`claude_argv`](#whenthen.agents.claude_argv)(prompt, \*[, tools, budget_usd, ...]) | The `claude -p` command for `prompt`: JSON output, deny-by-default, an allowlist and a cap.      |
+| [`read_result`](#whenthen.agents.read_result)(text)                                 | The result object a run printed: its message (cut), cost, turns, and how it ended.               |
+| [`read_run`](#whenthen.agents.read_run)(task, log_text)                          | The result of a finished agent run, read from its log; `None` for a task that is not an agent's. |
+
+### Classes
+
+| [`Runner`](#whenthen.agents.Runner)(argv, result)   | One agent program: how its command is built, and how its output is read.   |
+|-------------------------------------------------------------------------|----------------------------------------------------------------------------|
+
+### Exceptions
+
+| [`AgentError`](#whenthen.agents.AgentError)   | An agent task cannot be built.   |
+|---------------------------------------------------------------|----------------------------------|
+
+### *exception* whenthen.agents.AgentError
+
+Bases: [`WhenthenError`](whenthen.errors.html.md#whenthen.errors.WhenthenError), [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
+
+An agent task cannot be built.
+
+### whenthen.agents.DFLT_BUDGET_USD *= 2.0*
+
+The spend cap of a job that names none, in dollars at list price.
+
+### whenthen.agents.DFLT_TIMEOUT_S *= 1800*
+
+The time limit of an agent job that names none, in seconds.
+
+### whenthen.agents.DFLT_TOOLS *= ('Read', 'Grep', 'Glob')*
+
+read-only ones.
+
+* **Type:**
+  Tools an agent job may use unless the job names others
+
+### whenthen.agents.MAX_MESSAGE_CHARS *= 4000*
+
+The longest final message kept in a run record, in characters.
+
+### whenthen.agents.RUNNERS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Runner](#whenthen.agents.Runner)]* *= {'claude': Runner(argv=<function claude_argv>, result=<function read_result>)}*
+
+The agent programs a task can name, by the name stored in `task["agent"]["runner"]`.
+
+### *class* whenthen.agents.Runner(argv, result)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One agent program: how its command is built, and how its output is read.
+
+### whenthen.agents.UNATTENDED_MODES *= ('dontAsk',)*
+
+`--permission-mode` values under which a tool that is not allowed is denied, not asked about.
+
+### whenthen.agents.build(prompt, , runner='claude', tools=None, budget_usd=None, model=None)
+
+`(argv, marker)`: the command for a prompt, and what to put under `task["agent"]`.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
+### whenthen.agents.claude_argv(prompt, , tools=('Read', 'Grep', 'Glob'), budget_usd=2.0, model=None, program=None)
+
+The `claude -p` command for `prompt`: JSON output, deny-by-default, an allowlist and a cap.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.agents.read_result(text)
+
+The result object a run printed: its message (cut), cost, turns, and how it ended.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.agents.read_run(task, log_text)
+
+The result of a finished agent run, read from its log; `None` for a task that is not an agent’s.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)

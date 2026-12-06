@@ -6,6 +6,7 @@
 ## Pages in this subsection
 
 - [whenthen](whenthen.html.md): whenthen: when a condition holds, then run a task.
+- [whenthen.agents](whenthen.agents.html.md): Agent tasks: a headless agent run described by what matters, not by a hand-built command line.
 - [whenthen.alerts](whenthen.alerts.html.md): Telling someone when a job keeps failing, and when it works again.
 - [whenthen.clocks](whenthen.clocks.html.md): The clock: the one OS entry that wakes whenthen once a minute.
 - [whenthen.core](whenthen.core.html.md): The engine: a job is &#96;(trigger, task, policy)&#96;; a tick finds what is due; &#96;fire&#96; runs it.

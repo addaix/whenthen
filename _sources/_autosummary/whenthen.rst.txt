@@ -36,6 +36,7 @@
    :toctree:
    :recursive:
 
+   agents
    alerts
    clocks
    core

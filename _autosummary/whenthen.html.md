@@ -54,11 +54,15 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 What was asked cannot be done; the message says why and what to do.
 
-### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
+### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
-What (exactly one): `command` (one program with its arguments, no shell syntax),
+What (exactly one): `agent` (a prompt for a headless agent run, or `agent_from`,
+a file holding it, with `agent_tools` (default read-only: Read, Grep, Glob),
+`agent_budget` in dollars and `agent_model`; the run is deny-by-default, capped
+in spend and time, on the subscription only, and its final message and cost go in
+the run record), `command` (one program with its arguments, no shell syntax),
 `intent` (a vocabulary key, with `param` NAME=value), `script` (a stored
 script’s name, then its arguments), or `call` (a Python function as
 `package.module:function`, with `param` as keyword arguments).
@@ -231,16 +235,17 @@ when `ok` is false, so another program can check health with one call.
 
 ### Modules
 
-| [`alerts`](whenthen.alerts.html.md#module-whenthen.alerts)             | Telling someone when a job keeps failing, and when it works again.                        |
-|--------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| [`clocks`](whenthen.clocks.html.md#module-whenthen.clocks)             | The clock: the one OS entry that wakes whenthen once a minute.                            |
-| [`core`](whenthen.core.html.md#module-whenthen.core)                 | The engine: a job is `(trigger, task, policy)`; a tick finds what is due; `fire` runs it. |
-| [`errors`](whenthen.errors.html.md#module-whenthen.errors)             | The one base class of every error whenthen raises on purpose.                             |
-| [`github_issue`](whenthen.github_issue.html.md#module-whenthen.github_issue) | A report command: one GitHub issue per failing job, closed when the job works again.      |
-| [`guards`](whenthen.guards.html.md#module-whenthen.guards)             | Guards: checks a job must pass before its task starts, failing closed.                    |
-| [`ping`](whenthen.ping.html.md#module-whenthen.ping)                 | A dead-man ping: the one thing that can report a clock that stopped.                      |
-| [`risk`](whenthen.risk.html.md#module-whenthen.risk)                 | A risk floor: mark the commands that change things, so that no job is added unasked.      |
-| [`store`](whenthen.store.html.md#module-whenthen.store)               | Where whenthen keeps its records: JSON files behind a mapping, and file locks.            |
-| [`tools`](whenthen.tools.html.md#module-whenthen.tools)               | The verbs: plain functions, JSON-ready values in and out.                                 |
-| [`triggers`](whenthen.triggers.html.md#module-whenthen.triggers)         | Triggers: the "when" of a job, as plain data, and the maths that says when it is due.     |
-| [`vocabulary`](whenthen.vocabulary.html.md#module-whenthen.vocabulary)     | The vocabulary: names for tasks that come back, each one a command template.              |
+| [`agents`](whenthen.agents.html.md#module-whenthen.agents)             | Agent tasks: a headless agent run described by what matters, not by a hand-built command line.   |
+|--------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
+| [`alerts`](whenthen.alerts.html.md#module-whenthen.alerts)             | Telling someone when a job keeps failing, and when it works again.                               |
+| [`clocks`](whenthen.clocks.html.md#module-whenthen.clocks)             | The clock: the one OS entry that wakes whenthen once a minute.                                   |
+| [`core`](whenthen.core.html.md#module-whenthen.core)                 | The engine: a job is `(trigger, task, policy)`; a tick finds what is due; `fire` runs it.        |
+| [`errors`](whenthen.errors.html.md#module-whenthen.errors)             | The one base class of every error whenthen raises on purpose.                                    |
+| [`github_issue`](whenthen.github_issue.html.md#module-whenthen.github_issue) | A report command: one GitHub issue per failing job, closed when the job works again.             |
+| [`guards`](whenthen.guards.html.md#module-whenthen.guards)             | Guards: checks a job must pass before its task starts, failing closed.                           |
+| [`ping`](whenthen.ping.html.md#module-whenthen.ping)                 | A dead-man ping: the one thing that can report a clock that stopped.                             |
+| [`risk`](whenthen.risk.html.md#module-whenthen.risk)                 | A risk floor: mark the commands that change things, so that no job is added unasked.             |
+| [`store`](whenthen.store.html.md#module-whenthen.store)               | Where whenthen keeps its records: JSON files behind a mapping, and file locks.                   |
+| [`tools`](whenthen.tools.html.md#module-whenthen.tools)               | The verbs: plain functions, JSON-ready values in and out.                                        |
+| [`triggers`](whenthen.triggers.html.md#module-whenthen.triggers)         | Triggers: the "when" of a job, as plain data, and the maths that says when it is due.            |
+| [`vocabulary`](whenthen.vocabulary.html.md#module-whenthen.vocabulary)     | The vocabulary: names for tasks that come back, each one a command template.                     |

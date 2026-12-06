@@ -84,6 +84,7 @@
 <ul class="current">
 <li class="toctree-l1 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="../api.html">API reference<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
 <li class="toctree-l2 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="whenthen.html">whenthen<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
+<li class="toctree-l3"><a class="reference internal" href="whenthen.agents.html">whenthen.agents</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.alerts.html">whenthen.alerts</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.clocks.html">whenthen.clocks</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">whenthen.core</a></li>
@@ -182,13 +183,16 @@ that embeds the tick; default a detached process).</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.FAILED_STATUSES" title="whenthen.core.FAILED_STATUSES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FAILED_STATUSES</span></code></a></p></td>
 <td><p>Run statuses that mean the task did not do its work.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.DFLT_RETRY_AFTER_S" title="whenthen.core.DFLT_RETRY_AFTER_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_RETRY_AFTER_S</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.AGENT_LOG_BYTES" title="whenthen.core.AGENT_LOG_BYTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AGENT_LOG_BYTES</span></code></a></p></td>
+<td><p>How much of the end of a run's log is read for an agent's result.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.DFLT_RETRY_AFTER_S" title="whenthen.core.DFLT_RETRY_AFTER_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_RETRY_AFTER_S</span></code></a></p></td>
 <td><p>Seconds between a failed attempt and its retry when the job gives no <code class="docutils literal notranslate"><span class="pre">retry_after</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.MAX_RETRIES" title="whenthen.core.MAX_RETRIES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_RETRIES</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.MAX_RETRIES" title="whenthen.core.MAX_RETRIES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_RETRIES</span></code></a></p></td>
 <td><p>The most retries a job can ask for.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.MAX_RESPAWNS" title="whenthen.core.MAX_RESPAWNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_RESPAWNS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.MAX_RESPAWNS" title="whenthen.core.MAX_RESPAWNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_RESPAWNS</span></code></a></p></td>
 <td><p>A claimed occurrence whose run never started is started again at most this many times.</p></td>
 </tr>
 </tbody>
@@ -299,6 +303,11 @@ that embeds the tick; default a detached process).</p>
 </tr>
 </tbody>
 </table>
+<dl class="py data">
+<dt class="sig sig-object py" id="whenthen.core.AGENT_LOG_BYTES">
+<span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">AGENT_LOG_BYTES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1000000</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.AGENT_LOG_BYTES" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.AGENT_LOG_BYTES'">¶</a></dt>
+<dd><p>How much of the end of a run’s log is read for an agent’s result.</p>
+</dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="whenthen.core.ANY_MACHINE">
 <span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">ANY_MACHINE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'*'</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.ANY_MACHINE" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.ANY_MACHINE'">¶</a></dt>
@@ -759,6 +768,7 @@ process never came up (a broken interpreter, a bad flag), nothing else would say
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
+<li><a :data-current="activeSection === '#whenthen.core.AGENT_LOG_BYTES'" class="reference internal" href="#whenthen.core.AGENT_LOG_BYTES"><code class="docutils literal notranslate"><span class="pre">AGENT_LOG_BYTES</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.ANY_MACHINE'" class="reference internal" href="#whenthen.core.ANY_MACHINE"><code class="docutils literal notranslate"><span class="pre">ANY_MACHINE</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.BASE_ENV'" class="reference internal" href="#whenthen.core.BASE_ENV"><code class="docutils literal notranslate"><span class="pre">BASE_ENV</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.DFLT_KEEP_RUNS'" class="reference internal" href="#whenthen.core.DFLT_KEEP_RUNS"><code class="docutils literal notranslate"><span class="pre">DFLT_KEEP_RUNS</span></code></a></li>
@@ -817,7 +827,7 @@ process never came up (a broken interpreter, a bad flag), nothing else would say
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=f0357c94"></script>
+<script src="../_static/documentation_options.js?v=c7cdf6fe"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -39,6 +39,7 @@ that embeds the tick; default a detached process).
 | [`MAX_DELAY_SECONDS`](#whenthen.core.MAX_DELAY_SECONDS)   | The longest a job's start may be delayed after the tick finds it due.                                                                                         |
 | [`ANY_MACHINE`](#whenthen.core.ANY_MACHINE)         | the tick never skips it.                                                                                                                                      |
 | [`FAILED_STATUSES`](#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                                                                                          |
+| [`AGENT_LOG_BYTES`](#whenthen.core.AGENT_LOG_BYTES)     | How much of the end of a run's log is read for an agent's result.                                                                                             |
 | [`DFLT_RETRY_AFTER_S`](#whenthen.core.DFLT_RETRY_AFTER_S)  | Seconds between a failed attempt and its retry when the job gives no `retry_after`.                                                                           |
 | [`MAX_RETRIES`](#whenthen.core.MAX_RETRIES)         | The most retries a job can ask for.                                                                                                                           |
 | [`MAX_RESPAWNS`](#whenthen.core.MAX_RESPAWNS)        | A claimed occurrence whose run never started is started again at most this many times.                                                                        |
@@ -82,6 +83,10 @@ that embeds the tick; default a detached process).
 
 | [`JobError`](#whenthen.core.JobError)   | A job could not be made, found or run as asked.   |
 |-------------------------------------------------------------|---------------------------------------------------|
+
+### whenthen.core.AGENT_LOG_BYTES *= 1000000*
+
+How much of the end of a run’s log is read for an agent’s result.
 
 ### whenthen.core.ANY_MACHINE *= '\*'*
 
