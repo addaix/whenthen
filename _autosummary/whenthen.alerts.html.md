@@ -104,7 +104,7 @@ A report is tried again no sooner than this many seconds after its command’s t
 Per job, the report that is pending or the failure that is still open.
 
 * **Return type:**
-  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
+  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.alerts.claim_due(, root=None, now=None)
 
@@ -129,7 +129,7 @@ shows in `status`. After a `recovered` or `removed` report is delivered,
 the alert is dropped: there is nothing left to watch.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.alerts.deliver_due(, root=None, now=None, spawn=None)
 
@@ -155,7 +155,7 @@ may be a lazy iterable, read only as far as needed.
 ```
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.alerts.installation_id(root=None)
 
@@ -182,7 +182,7 @@ The file that holds this installation’s random id.
 The record of one thing to report about `job`: what happened, and what the report needs.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.alerts.mark_removed(, root=None, now=None)
 
@@ -198,14 +198,14 @@ An alert whose failure was never said is dropped instead.
 The `on_failure` section: `{"task", "streak", "timeout_s"}`, or `None` when unset.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.alerts.read_settings(root=None)
 
 The installation’s settings (`{}` when there are none, or the file cannot be read).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.alerts.report_environment(alert, task, , root=None)
 
@@ -235,7 +235,7 @@ Store the report command (a command task), or remove it with `task=None`.
 Refuses to write over a settings file it cannot read.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.alerts.set_section(name, value, , root=None)
 
@@ -291,7 +291,7 @@ recovers before anyone was told it was failing, its alert is dropped and nothing
 is sent. Never raises: a watch must not break the run it follows.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.alerts.watch_all(, root=None, now=None)
 
@@ -301,4 +301,4 @@ A job that will never run again (a one-off that has run) is left out: its old
 failure could be reported, but nothing would ever close the report.
 
 * **Return type:**
-  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]

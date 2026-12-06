@@ -66,7 +66,7 @@ to a log, the ordinary result is discarded.
 | [`ClockError`](#whenthen.clocks.ClockError)   | The clock could not be read or written on this machine.   |
 |---------------------------------------------------------------|-----------------------------------------------------------|
 
-### whenthen.clocks.CLOCKS *= {'cron': <class 'whenthen.clocks.CronClock'>, 'launchd': <class 'whenthen.clocks.LaunchdClock'>}*
+### whenthen.clocks.CLOCKS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [type](https://docs.python.org/3/builtins/functions.html#type)[[CronClock](#whenthen.clocks.CronClock)] | [type](https://docs.python.org/3/builtins/functions.html#type)[[LaunchdClock](#whenthen.clocks.LaunchdClock)]]* *= {'cron': <class 'whenthen.clocks.CronClock'>, 'launchd': <class 'whenthen.clocks.LaunchdClock'>}*
 
 name -> clock class. Each takes `root=` and has `install()`, `remove()`, `status()`.
 
@@ -87,7 +87,7 @@ The default clock: one marked line in the invoking user’s crontab.
 Add or refresh the line. Idempotent; every other crontab line is kept.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 #### line(, pythonpath=None)
 
@@ -108,14 +108,14 @@ The user’s crontab as text (empty when there is none).
 Remove the line. Idempotent; every other crontab line is kept.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 #### status()
 
 Whether the line is installed, and what it is.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 #### write(text)
 
@@ -146,35 +146,35 @@ among it), which a cron job there does not.
 The agent this clock would install (`pythonpath`: the pinned copy it runs).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 #### install()
 
 Write the agent file and have launchd load it. Idempotent.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 #### launchctl(\*args)
 
 Run `launchctl` with `args`.
 
 * **Return type:**
-  [`CompletedProcess`](https://docs.python.org/3/library/subprocess.html#subprocess.CompletedProcess)
+  [`CompletedProcess`](https://docs.python.org/3/library/subprocess.html#subprocess.CompletedProcess)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 #### remove()
 
 Have launchd let go of the agent and remove its file. Idempotent.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 #### status()
 
 Whether launchd has the agent loaded, and whether its file is there.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 #### *property* target *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
@@ -284,7 +284,7 @@ timeout (a courier that walks a few hundred session folders did, every minute).
 ```
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.clocks.marker_for(root=None)
 
@@ -345,7 +345,7 @@ error, a crash, belongs in the log. `pythonpath` (see [`pin_package()`](#whenthe
 the tick import whenthen from that folder, ahead of an editable install.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.clocks.with_line(crontab, line, marker='# whenthen:clock')
 

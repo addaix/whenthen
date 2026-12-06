@@ -1,4 +1,4 @@
-> built 2026-12-06 22:21 UTC from affc7ec (main) · whenthen 0.0.43. Details: build_info.json
+> built 2026-12-06 22:23 UTC from 3e04e11 (main) · whenthen 0.0.44. Details: build_info.json
 
 # index.html.md
 
@@ -494,7 +494,7 @@ A report is tried again no sooner than this many seconds after its command’s t
 Per job, the report that is pending or the failure that is still open.
 
 * **Return type:**
-  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
+  [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.alerts.claim_due(, root=None, now=None)
 
@@ -519,7 +519,7 @@ shows in `status`. After a `recovered` or `removed` report is delivered,
 the alert is dropped: there is nothing left to watch.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.alerts.deliver_due(, root=None, now=None, spawn=None)
 
@@ -545,7 +545,7 @@ may be a lazy iterable, read only as far as needed.
 ```
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.alerts.installation_id(root=None)
 
@@ -572,7 +572,7 @@ The file that holds this installation’s random id.
 The record of one thing to report about `job`: what happened, and what the report needs.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.alerts.mark_removed(, root=None, now=None)
 
@@ -588,14 +588,14 @@ An alert whose failure was never said is dropped instead.
 The `on_failure` section: `{"task", "streak", "timeout_s"}`, or `None` when unset.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.alerts.read_settings(root=None)
 
 The installation’s settings (`{}` when there are none, or the file cannot be read).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.alerts.report_environment(alert, task, , root=None)
 
@@ -625,7 +625,7 @@ Store the report command (a command task), or remove it with `task=None`.
 Refuses to write over a settings file it cannot read.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.alerts.set_section(name, value, , root=None)
 
@@ -681,7 +681,7 @@ recovers before anyone was told it was failing, its alert is dropped and nothing
 is sent. Never raises: a watch must not break the run it follows.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.alerts.watch_all(, root=None, now=None)
 
@@ -691,7 +691,7 @@ A job that will never run again (a one-off that has run) is left out: its old
 failure could be reported, but nothing would ever close the report.
 
 * **Return type:**
-  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 
 # _autosummary/whenthen.clocks.html.md
@@ -764,7 +764,7 @@ to a log, the ordinary result is discarded.
 | [`ClockError`](_autosummary/whenthen.clocks.html.md#whenthen.clocks.ClockError)   | The clock could not be read or written on this machine.   |
 |---------------------------------------------------------------|-----------------------------------------------------------|
 
-### whenthen.clocks.CLOCKS *= {'cron': <class 'whenthen.clocks.CronClock'>, 'launchd': <class 'whenthen.clocks.LaunchdClock'>}*
+### whenthen.clocks.CLOCKS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [type](https://docs.python.org/3/builtins/functions.html#type)[[CronClock](_autosummary/whenthen.clocks.html.md#whenthen.clocks.CronClock)] | [type](https://docs.python.org/3/builtins/functions.html#type)[[LaunchdClock](_autosummary/whenthen.clocks.html.md#whenthen.clocks.LaunchdClock)]]* *= {'cron': <class 'whenthen.clocks.CronClock'>, 'launchd': <class 'whenthen.clocks.LaunchdClock'>}*
 
 name -> clock class. Each takes `root=` and has `install()`, `remove()`, `status()`.
 
@@ -785,7 +785,7 @@ The default clock: one marked line in the invoking user’s crontab.
 Add or refresh the line. Idempotent; every other crontab line is kept.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 #### line(, pythonpath=None)
 
@@ -806,14 +806,14 @@ The user’s crontab as text (empty when there is none).
 Remove the line. Idempotent; every other crontab line is kept.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 #### status()
 
 Whether the line is installed, and what it is.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 #### write(text)
 
@@ -844,35 +844,35 @@ among it), which a cron job there does not.
 The agent this clock would install (`pythonpath`: the pinned copy it runs).
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 #### install()
 
 Write the agent file and have launchd load it. Idempotent.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 #### launchctl(\*args)
 
 Run `launchctl` with `args`.
 
 * **Return type:**
-  [`CompletedProcess`](https://docs.python.org/3/library/subprocess.html#subprocess.CompletedProcess)
+  [`CompletedProcess`](https://docs.python.org/3/library/subprocess.html#subprocess.CompletedProcess)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 #### remove()
 
 Have launchd let go of the agent and remove its file. Idempotent.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 #### status()
 
 Whether launchd has the agent loaded, and whether its file is there.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 #### *property* target *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
@@ -982,7 +982,7 @@ timeout (a courier that walks a few hundred session folders did, every minute).
 ```
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.clocks.marker_for(root=None)
 
@@ -1043,7 +1043,7 @@ error, a crash, belongs in the log. `pythonpath` (see [`pin_package()`](_autosum
 the tick import whenthen from that folder, ahead of an editable install.
 
 * **Return type:**
-  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.clocks.with_line(crontab, line, marker='# whenthen:clock')
 
@@ -3473,7 +3473,7 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 22:21 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/affc7ec3231d8c45824c3758d3af4b062f452049"><code>affc7ec</code></a> on branch <code>main</code>, for **whenthen 0.0.43** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 22:23 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/3e04e11cb3460f87821d12c6438eafa3b2a705f2"><code>3e04e11</code></a> on branch <code>main</code>, for **whenthen 0.0.44** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3482,7 +3482,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/affc7ec3231d8c45824c3758d3af4b062f452049"><code>affc7ec3231d8c45824c3758d3af4b062f452049</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/3e04e11cb3460f87821d12c6438eafa3b2a705f2"><code>3e04e11cb3460f87821d12c6438eafa3b2a705f2</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3493,9 +3493,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47709368196">47709368196</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47709627909">47709627909</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>affc7ec3231d8c45824c3758d3af4b062f452049</code> (in the history of the built commit) |
+| Event commit | <code>3e04e11cb3460f87821d12c6438eafa3b2a705f2</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3520,13 +3520,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.43/">0.0.43</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.44/">0.0.44</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout affc7ec3231d8c45824c3758d3af4b062f452049
+git checkout 3e04e11cb3460f87821d12c6438eafa3b2a705f2
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
