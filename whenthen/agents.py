@@ -97,7 +97,9 @@ def read_result(text: str) -> dict | None:
         if isinstance(found, dict) and found.get("type") == "result":
             message = found.get("result")
             return {
-                "message": message[:MAX_MESSAGE_CHARS] if isinstance(message, str) else None,
+                "message": message[:MAX_MESSAGE_CHARS]
+                if isinstance(message, str)
+                else None,
                 "is_error": bool(found.get("is_error")),
                 "subtype": found.get("subtype"),
                 "terminal_reason": found.get("terminal_reason"),
@@ -130,7 +132,9 @@ def build(
 ) -> tuple[list[str], dict[str, Any]]:
     """``(argv, marker)``: the command for a prompt, and what to put under ``task["agent"]``."""
     if runner not in RUNNERS:
-        raise AgentError(f"no agent runner named {runner!r}; there is: {', '.join(RUNNERS)}")
+        raise AgentError(
+            f"no agent runner named {runner!r}; there is: {', '.join(RUNNERS)}"
+        )
     if not prompt.strip():
         raise AgentError("the agent's prompt is empty")
     if budget_usd is not None and budget_usd <= 0:

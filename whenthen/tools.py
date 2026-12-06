@@ -404,7 +404,9 @@ def add(
         timeout = timeout or f"{agents.DFLT_TIMEOUT_S}s"
     else:
         if any((agent_tools, agent_budget, agent_model)):
-            raise core.JobError("--agent-tools, --agent-budget and --agent-model go with --agent")
+            raise core.JobError(
+                "--agent-tools, --agent-budget and --agent-model go with --agent"
+            )
         argv, intent_cwd, script_hash = _task_argv(
             command=command,
             intent=intent,
