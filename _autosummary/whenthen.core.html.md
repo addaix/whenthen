@@ -38,7 +38,7 @@ that embeds the tick; default a detached process).
 | [`KEEP_TRIED_RUNS`](#whenthen.core.KEEP_TRIED_RUNS)     | Beyond those, this many older failed runs of a streak that is still going are kept too, so that a job whose runs are mostly skipped still shows its failures. |
 | [`MAX_DELAY_SECONDS`](#whenthen.core.MAX_DELAY_SECONDS)   | The longest a job's start may be delayed after the tick finds it due.                                                                                         |
 | [`MIN_CATCH_UP_GAP_S`](#whenthen.core.MIN_CATCH_UP_GAP_S)  | `catch_up=all` starts one occurrence per tick (a minute), so gaps must be at least two ticks.                                                                 |
-| [`REPLACE_WAIT_S`](#whenthen.core.REPLACE_WAIT_S)      | Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).                                                                |
+| [`PROBE_GRACE_S`](#whenthen.core.PROBE_GRACE_S)       | Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).                                                                |
 | [`ANY_MACHINE`](#whenthen.core.ANY_MACHINE)         | the tick never skips it.                                                                                                                                      |
 | [`FAILED_STATUSES`](#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                                                                                          |
 | [`AGENT_LOG_BYTES`](#whenthen.core.AGENT_LOG_BYTES)     | How much of the end of a run's log is read for an agent's result.                                                                                             |
@@ -55,7 +55,7 @@ that embeds the tick; default a detached process).
 | [`describe_task`](#whenthen.core.describe_task)(task)                               | A task as one line a person can read (and, for a command, paste into a shell).                     |
 | [`failures_in_a_row`](#whenthen.core.failures_in_a_row)(records, \*[, since])           | How many of the latest runs failed, counting back from the newest.                                 |
 | [`file_sha256`](#whenthen.core.file_sha256)(path)                                 | The SHA-256 of a file's bytes, as hex.                                                             |
-| [`fire`](#whenthen.core.fire)(name, \*[, occurrence, scheduled_for, ...])  | Run job `name` once, for one occurrence, and return the run record.                                |
+| [`fire`](#whenthen.core.fire)(name, \*[, occurrence, scheduled_for, ...])  | Run job `name` once, for one occurrence, and return the run record (see `_fire()`).                |
 | [`get_job`](#whenthen.core.get_job)(name, \*[, root])                         | The job called `name`; an error naming the jobs that exist when there is none.                     |
 | [`iso`](#whenthen.core.iso)(when)                                         | An instant as ISO text in UTC, to the second.                                                      |
 | [`iter_runs`](#whenthen.core.iter_runs)(name, \*[, root])                       | A job's run records, newest first, each read only when asked for.                                  |
@@ -69,6 +69,7 @@ that embeds the tick; default a detached process).
 | [`remove_job`](#whenthen.core.remove_job)(name, \*[, root])                      | Take a job out of the schedule.                                                                    |
 | [`resolve_program`](#whenthen.core.resolve_program)(program, \*[, path, cwd])         | The absolute path of `program`, looked up on `path` as the scheduler would.                        |
 | [`run_command`](#whenthen.core.run_command)(task, env, log_path, timeout_s)       | Run the task; return `(status, exit_code, detail)`.                                                |
+| [`run_lock_path`](#whenthen.core.run_lock_path)(root, name, key)                    | The lock one run (a job's occurrence) holds from before its record is written until it ends.       |
 | [`running`](#whenthen.core.running)(name, \*[, root, not_pid])                | The record of a run of `name` that is going on right now, if there is one (not `not_pid`'s).       |
 | [`runs`](#whenthen.core.runs)(name, \*[, limit, root])                     | A job's latest run records, newest first.                                                          |
 | [`runs_dir`](#whenthen.core.runs_dir)(name[, root])                            | The folder of one job's run records and logs.                                                      |
@@ -153,9 +154,11 @@ The most retries a job can ask for.
 
 `catch_up=all` starts one occurrence per tick (a minute), so gaps must be at least two ticks.
 
-### whenthen.core.REPLACE_WAIT_S *= 20.0*
+### whenthen.core.PROBE_GRACE_S *= 0.1*
 
 Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).
+How long a run waits for a job lock that looks taken before it counts as overlapping:
+longer than a probe (`store.lock_held`) holds a shared lock, far shorter than any run.
 
 ### whenthen.core.STALE_CLOCK_SECONDS *= 180*
 
@@ -223,17 +226,10 @@ The SHA-256 of a file’s bytes, as hex.
 
 ### whenthen.core.fire(name, , occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, root=None, now=None, keep_runs=200)
 
-Run job `name` once, for one occurrence, and return the run record.
+Run job `name` once, for one occurrence, and return the run record (see `_fire()`).
 
-`attempt` above 1 is the tick starting a retry of an occurrence whose run record
-says `retrying`; it is the only way a key already recorded runs again.
-
-`occurrence` is the key that makes the run happen at most once: the tick passes
-the scheduled instant, an event source passes the event’s id (any non-empty
-text), and a run asked for by hand gets a key of its own. A second `fire` with
-a key already recorded does nothing and says so (`status: duplicate`). A key is
-remembered for as long as its run record is kept: the latest `keep_runs` runs of
-the job.
+The run holds its own lock for as long as it lasts, so that a `started` record
+can be told from one a dead run left.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -375,6 +371,17 @@ Run the task; return `(status, exit_code, detail)`. Output goes to the log.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.core.run_lock_path(root, name, key)
+
+The lock one run (a job’s occurrence) holds from before its record is written until it ends.
+
+It is the proof that the run behind a `started` record is alive: a pid can be reused
+after a reboot, and the job’s own lock is held by one run at a time (not by overlapping
+`--overlap allow` runs).
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
 ### whenthen.core.running(name, , root=None, not_pid=None)
 

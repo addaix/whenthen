@@ -1,4 +1,4 @@
-> built 2026-12-06 17:13 UTC from d80066b (main) · whenthen 0.0.35. Details: build_info.json
+> built 2026-12-06 18:37 UTC from efd6d7c (main) · whenthen 0.0.36. Details: build_info.json
 
 # index.html.md
 
@@ -1109,7 +1109,7 @@ that embeds the tick; default a detached process).
 | [`KEEP_TRIED_RUNS`](_autosummary/whenthen.core.html.md#whenthen.core.KEEP_TRIED_RUNS)     | Beyond those, this many older failed runs of a streak that is still going are kept too, so that a job whose runs are mostly skipped still shows its failures. |
 | [`MAX_DELAY_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_DELAY_SECONDS)   | The longest a job's start may be delayed after the tick finds it due.                                                                                         |
 | [`MIN_CATCH_UP_GAP_S`](_autosummary/whenthen.core.html.md#whenthen.core.MIN_CATCH_UP_GAP_S)  | `catch_up=all` starts one occurrence per tick (a minute), so gaps must be at least two ticks.                                                                 |
-| [`REPLACE_WAIT_S`](_autosummary/whenthen.core.html.md#whenthen.core.REPLACE_WAIT_S)      | Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).                                                                |
+| [`PROBE_GRACE_S`](_autosummary/whenthen.core.html.md#whenthen.core.PROBE_GRACE_S)       | Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).                                                                |
 | [`ANY_MACHINE`](_autosummary/whenthen.core.html.md#whenthen.core.ANY_MACHINE)         | the tick never skips it.                                                                                                                                      |
 | [`FAILED_STATUSES`](_autosummary/whenthen.core.html.md#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                                                                                          |
 | [`AGENT_LOG_BYTES`](_autosummary/whenthen.core.html.md#whenthen.core.AGENT_LOG_BYTES)     | How much of the end of a run's log is read for an agent's result.                                                                                             |
@@ -1126,7 +1126,7 @@ that embeds the tick; default a detached process).
 | [`describe_task`](_autosummary/whenthen.core.html.md#whenthen.core.describe_task)(task)                               | A task as one line a person can read (and, for a command, paste into a shell).                     |
 | [`failures_in_a_row`](_autosummary/whenthen.core.html.md#whenthen.core.failures_in_a_row)(records, \*[, since])           | How many of the latest runs failed, counting back from the newest.                                 |
 | [`file_sha256`](_autosummary/whenthen.core.html.md#whenthen.core.file_sha256)(path)                                 | The SHA-256 of a file's bytes, as hex.                                                             |
-| [`fire`](_autosummary/whenthen.core.html.md#whenthen.core.fire)(name, \*[, occurrence, scheduled_for, ...])  | Run job `name` once, for one occurrence, and return the run record.                                |
+| [`fire`](_autosummary/whenthen.core.html.md#whenthen.core.fire)(name, \*[, occurrence, scheduled_for, ...])  | Run job `name` once, for one occurrence, and return the run record (see `_fire()`).                |
 | [`get_job`](_autosummary/whenthen.core.html.md#whenthen.core.get_job)(name, \*[, root])                         | The job called `name`; an error naming the jobs that exist when there is none.                     |
 | [`iso`](_autosummary/whenthen.core.html.md#whenthen.core.iso)(when)                                         | An instant as ISO text in UTC, to the second.                                                      |
 | [`iter_runs`](_autosummary/whenthen.core.html.md#whenthen.core.iter_runs)(name, \*[, root])                       | A job's run records, newest first, each read only when asked for.                                  |
@@ -1140,6 +1140,7 @@ that embeds the tick; default a detached process).
 | [`remove_job`](_autosummary/whenthen.core.html.md#whenthen.core.remove_job)(name, \*[, root])                      | Take a job out of the schedule.                                                                    |
 | [`resolve_program`](_autosummary/whenthen.core.html.md#whenthen.core.resolve_program)(program, \*[, path, cwd])         | The absolute path of `program`, looked up on `path` as the scheduler would.                        |
 | [`run_command`](_autosummary/whenthen.core.html.md#whenthen.core.run_command)(task, env, log_path, timeout_s)       | Run the task; return `(status, exit_code, detail)`.                                                |
+| [`run_lock_path`](_autosummary/whenthen.core.html.md#whenthen.core.run_lock_path)(root, name, key)                    | The lock one run (a job's occurrence) holds from before its record is written until it ends.       |
 | [`running`](_autosummary/whenthen.core.html.md#whenthen.core.running)(name, \*[, root, not_pid])                | The record of a run of `name` that is going on right now, if there is one (not `not_pid`'s).       |
 | [`runs`](_autosummary/whenthen.core.html.md#whenthen.core.runs)(name, \*[, limit, root])                     | A job's latest run records, newest first.                                                          |
 | [`runs_dir`](_autosummary/whenthen.core.html.md#whenthen.core.runs_dir)(name[, root])                            | The folder of one job's run records and logs.                                                      |
@@ -1224,9 +1225,11 @@ The most retries a job can ask for.
 
 `catch_up=all` starts one occurrence per tick (a minute), so gaps must be at least two ticks.
 
-### whenthen.core.REPLACE_WAIT_S *= 20.0*
+### whenthen.core.PROBE_GRACE_S *= 0.1*
 
 Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).
+How long a run waits for a job lock that looks taken before it counts as overlapping:
+longer than a probe (`store.lock_held`) holds a shared lock, far shorter than any run.
 
 ### whenthen.core.STALE_CLOCK_SECONDS *= 180*
 
@@ -1294,17 +1297,10 @@ The SHA-256 of a file’s bytes, as hex.
 
 ### whenthen.core.fire(name, , occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, root=None, now=None, keep_runs=200)
 
-Run job `name` once, for one occurrence, and return the run record.
+Run job `name` once, for one occurrence, and return the run record (see `_fire()`).
 
-`attempt` above 1 is the tick starting a retry of an occurrence whose run record
-says `retrying`; it is the only way a key already recorded runs again.
-
-`occurrence` is the key that makes the run happen at most once: the tick passes
-the scheduled instant, an event source passes the event’s id (any non-empty
-text), and a run asked for by hand gets a key of its own. A second `fire` with
-a key already recorded does nothing and says so (`status: duplicate`). A key is
-remembered for as long as its run record is kept: the latest `keep_runs` runs of
-the job.
+The run holds its own lock for as long as it lasts, so that a `started` record
+can be told from one a dead run left.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -1446,6 +1442,17 @@ Run the task; return `(status, exit_code, detail)`. Output goes to the log.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.core.run_lock_path(root, name, key)
+
+The lock one run (a job’s occurrence) holds from before its record is written until it ends.
+
+It is the proof that the run behind a `started` record is alive: a pid can be reused
+after a reboot, and the job’s own lock is held by one run at a time (not by overlapping
+`--overlap allow` runs).
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
 ### whenthen.core.running(name, , root=None, not_pid=None)
 
@@ -2416,6 +2423,7 @@ test, a `dol` store over S3) can stand in for it: that is the `store` seam.
 | [`data_dir`](_autosummary/whenthen.store.html.md#whenthen.store.data_dir)([root])                     | The data root: `root`, else `$WHENTHEN_DATA_DIR`, else `~/.local/share/whenthen`. |
 | [`file_lock`](_autosummary/whenthen.store.html.md#whenthen.store.file_lock)(path, \*[, wait])          | Hold an exclusive lock on `path` for the block; yields `False` if it is taken.    |
 | [`heartbeat_path`](_autosummary/whenthen.store.html.md#whenthen.store.heartbeat_path)([root])               | Where the tick writes the time of its last run.                                   |
+| [`lock_held`](_autosummary/whenthen.store.html.md#whenthen.store.lock_held)(path)                      | Whether someone holds the exclusive lock on `path`, without taking it.            |
 | [`lock_path`](_autosummary/whenthen.store.html.md#whenthen.store.lock_path)(root, name)                | The lock file called `name` (`tick`, or `job.<job name>`).                        |
 | [`scripts_dir`](_autosummary/whenthen.store.html.md#whenthen.store.scripts_dir)([root])                  | Where stored scripts live.                                                        |
 | [`write_atomic`](_autosummary/whenthen.store.html.md#whenthen.store.write_atomic)(path, text, \*[, mode]) | Replace `path` with `text` in one step, so a reader never sees half a file.       |
@@ -2504,6 +2512,18 @@ Where the tick writes the time of its last run.
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### whenthen.store.lock_held(path)
+
+Whether someone holds the exclusive lock on `path`, without taking it.
+
+Probes with a shared lock on a separate descriptor and lets go at once; the
+window in which a run starting at the same instant could find the file taken
+is a few microseconds (a run that finds the file taken waits a short while, [`whenthen.core.PROBE_GRACE_S`](_autosummary/whenthen.core.html.md#whenthen.core.PROBE_GRACE_S)).
+On NFS, where flock is emulated with record locks, do not probe from the process that holds the lock.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### whenthen.store.lock_path(root, name)
 
@@ -3450,18 +3470,18 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 17:13 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/d80066bca44623e8f3298c3bc1bcaea8cbc70ade"><code>d80066b</code></a> on branch <code>main</code>, for **whenthen 0.0.35** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 18:37 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/efd6d7ca6f4309907f6ec709d824ee33d17e5b3b"><code>efd6d7c</code></a> on branch <code>main</code>, for **whenthen 0.0.36** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.35) is behind the latest release on PyPI (0.0.36): `pip install whenthen` gives newer code than these docs describe.
+- The documented version (0.0.36) is behind the latest release on PyPI (0.0.37): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/d80066bca44623e8f3298c3bc1bcaea8cbc70ade"><code>d80066bca44623e8f3298c3bc1bcaea8cbc70ade</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/efd6d7ca6f4309907f6ec709d824ee33d17e5b3b"><code>efd6d7ca6f4309907f6ec709d824ee33d17e5b3b</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3472,9 +3492,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47677602430">47677602430</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47686222253">47686222253</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>d80066bca44623e8f3298c3bc1bcaea8cbc70ade</code> (in the history of the built commit) |
+| Event commit | <code>efd6d7ca6f4309907f6ec709d824ee33d17e5b3b</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3499,13 +3519,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.36/">0.0.36</a>, newer than the documented version (0.0.35).
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.37/">0.0.37</a>, newer than the documented version (0.0.36).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout d80066bca44623e8f3298c3bc1bcaea8cbc70ade
+git checkout efd6d7ca6f4309907f6ec709d824ee33d17e5b3b
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

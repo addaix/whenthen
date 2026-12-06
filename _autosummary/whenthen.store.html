@@ -167,13 +167,16 @@ test, a <code class="docutils literal notranslate"><span class="pre">dol</span><
 <tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.store.heartbeat_path" title="whenthen.store.heartbeat_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">heartbeat_path</span></code></a>([root])</p></td>
 <td><p>Where the tick writes the time of its last run.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.store.lock_path" title="whenthen.store.lock_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lock_path</span></code></a>(root, name)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.store.lock_held" title="whenthen.store.lock_held"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lock_held</span></code></a>(path)</p></td>
+<td><p>Whether someone holds the exclusive lock on <code class="docutils literal notranslate"><span class="pre">path</span></code>, without taking it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.store.lock_path" title="whenthen.store.lock_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">lock_path</span></code></a>(root, name)</p></td>
 <td><p>The lock file called <code class="docutils literal notranslate"><span class="pre">name</span></code> (<code class="docutils literal notranslate"><span class="pre">tick</span></code>, or <code class="docutils literal notranslate"><span class="pre">job.&lt;job</span> <span class="pre">name&gt;</span></code>).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.store.scripts_dir" title="whenthen.store.scripts_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scripts_dir</span></code></a>([root])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.store.scripts_dir" title="whenthen.store.scripts_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">scripts_dir</span></code></a>([root])</p></td>
 <td><p>Where stored scripts live.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.store.write_atomic" title="whenthen.store.write_atomic"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_atomic</span></code></a>(path, text, *[, mode])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.store.write_atomic" title="whenthen.store.write_atomic"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_atomic</span></code></a>(path, text, *[, mode])</p></td>
 <td><p>Replace <code class="docutils literal notranslate"><span class="pre">path</span></code> with <code class="docutils literal notranslate"><span class="pre">text</span></code> in one step, so a reader never sees half a file.</p></td>
 </tr>
 </tbody>
@@ -288,6 +291,20 @@ so a crashed run cannot leave a job locked.</p>
 </dl>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="whenthen.store.lock_held">
+<span class="sig-prename descclassname"><span class="pre">whenthen.store.</span></span><span class="sig-name descname"><span class="pre">lock_held</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/store.html#lock_held"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.store.lock_held" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.store.lock_held'">¶</a></dt>
+<dd><p>Whether someone holds the exclusive lock on <code class="docutils literal notranslate"><span class="pre">path</span></code>, without taking it.</p>
+<p>Probes with a shared lock on a separate descriptor and lets go at once; the
+window in which a run starting at the same instant could find the file taken
+is a few microseconds (a run that finds the file taken waits a short while, <a class="reference internal" href="whenthen.core.html#whenthen.core.PROBE_GRACE_S" title="whenthen.core.PROBE_GRACE_S"><code class="xref py py-data docutils literal notranslate"><span class="pre">whenthen.core.PROBE_GRACE_S</span></code></a>).
+On NFS, where flock is emulated with record locks, do not probe from the process that holds the lock.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="whenthen.store.lock_path">
 <span class="sig-prename descclassname"><span class="pre">whenthen.store.</span></span><span class="sig-name descname"><span class="pre">lock_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/store.html#lock_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.store.lock_path" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.store.lock_path'">¶</a></dt>
 <dd><p>The lock file called <code class="docutils literal notranslate"><span class="pre">name</span></code> (<code class="docutils literal notranslate"><span class="pre">tick</span></code>, or <code class="docutils literal notranslate"><span class="pre">job.&lt;job</span> <span class="pre">name&gt;</span></code>).</p>
@@ -332,6 +349,7 @@ so a crashed run cannot leave a job locked.</p>
 <li><a :data-current="activeSection === '#whenthen.store.data_dir'" class="reference internal" href="#whenthen.store.data_dir"><code class="docutils literal notranslate"><span class="pre">data_dir()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.store.file_lock'" class="reference internal" href="#whenthen.store.file_lock"><code class="docutils literal notranslate"><span class="pre">file_lock()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.store.heartbeat_path'" class="reference internal" href="#whenthen.store.heartbeat_path"><code class="docutils literal notranslate"><span class="pre">heartbeat_path()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.store.lock_held'" class="reference internal" href="#whenthen.store.lock_held"><code class="docutils literal notranslate"><span class="pre">lock_held()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.store.lock_path'" class="reference internal" href="#whenthen.store.lock_path"><code class="docutils literal notranslate"><span class="pre">lock_path()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.store.scripts_dir'" class="reference internal" href="#whenthen.store.scripts_dir"><code class="docutils literal notranslate"><span class="pre">scripts_dir()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.store.write_atomic'" class="reference internal" href="#whenthen.store.write_atomic"><code class="docutils literal notranslate"><span class="pre">write_atomic()</span></code></a></li>
@@ -348,7 +366,7 @@ so a crashed run cannot leave a job locked.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=39aadc1c"></script>
+<script src="../_static/documentation_options.js?v=0e525676"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

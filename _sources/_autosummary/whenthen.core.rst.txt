@@ -17,7 +17,7 @@ whenthen.core
       KEEP_TRIED_RUNS
       MAX_DELAY_SECONDS
       MIN_CATCH_UP_GAP_S
-      REPLACE_WAIT_S
+      PROBE_GRACE_S
       ANY_MACHINE
       FAILED_STATUSES
       AGENT_LOG_BYTES
@@ -49,6 +49,7 @@ whenthen.core
       remove_job
       resolve_program
       run_command
+      run_lock_path
       running
       runs
       runs_dir

@@ -19,6 +19,7 @@ whenthen.store
       data_dir
       file_lock
       heartbeat_path
+      lock_held
       lock_path
       scripts_dir
       write_atomic

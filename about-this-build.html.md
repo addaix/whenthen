@@ -2,18 +2,18 @@
 
 # About this build
 
-This documentation was built on **2026-12-06 17:13 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/d80066bca44623e8f3298c3bc1bcaea8cbc70ade"><code>d80066b</code></a> on branch <code>main</code>, for **whenthen 0.0.35** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 18:37 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/efd6d7ca6f4309907f6ec709d824ee33d17e5b3b"><code>efd6d7c</code></a> on branch <code>main</code>, for **whenthen 0.0.36** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.35) is behind the latest release on PyPI (0.0.36): `pip install whenthen` gives newer code than these docs describe.
+- The documented version (0.0.36) is behind the latest release on PyPI (0.0.37): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/d80066bca44623e8f3298c3bc1bcaea8cbc70ade"><code>d80066bca44623e8f3298c3bc1bcaea8cbc70ade</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/efd6d7ca6f4309907f6ec709d824ee33d17e5b3b"><code>efd6d7ca6f4309907f6ec709d824ee33d17e5b3b</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -24,9 +24,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47677602430">47677602430</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47686222253">47686222253</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>d80066bca44623e8f3298c3bc1bcaea8cbc70ade</code> (in the history of the built commit) |
+| Event commit | <code>efd6d7ca6f4309907f6ec709d824ee33d17e5b3b</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -51,13 +51,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.36/">0.0.36</a>, newer than the documented version (0.0.35).
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.37/">0.0.37</a>, newer than the documented version (0.0.36).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout d80066bca44623e8f3298c3bc1bcaea8cbc70ade
+git checkout efd6d7ca6f4309907f6ec709d824ee33d17e5b3b
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

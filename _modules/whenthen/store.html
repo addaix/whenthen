@@ -366,36 +366,67 @@
 
 </span><span id="line-161">
 </span><span id="line-162">
-<div class="viewcode-block" id="file_lock">
-<a class="viewcode-back" href="../../_autosummary/whenthen.store.html#whenthen.store.file_lock">[docs]</a>
-</span><span id="line-163"><span class="nd">@contextlib</span><span class="o">.</span><span class="n">contextmanager</span>
-</span><span id="line-164"><span class="k">def</span><span class="w"> </span><span class="nf">file_lock</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">wait</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">bool</span><span class="p">]:</span>
-</span><span id="line-165"><span class="w">    </span><span class="sd">"""Hold an exclusive lock on ``path`` for the block; yields ``False`` if it is taken.</span>
-</span><span id="line-166">
-</span><span id="line-167"><span class="sd">    Waits at most ``wait`` seconds for a lock that is taken (by default, not at all).</span>
-</span><span id="line-168"><span class="sd">    The lock belongs to the process and is released when it exits, however it exits,</span>
-</span><span id="line-169"><span class="sd">    so a crashed run cannot leave a job locked.</span>
+<div class="viewcode-block" id="lock_held">
+<a class="viewcode-back" href="../../_autosummary/whenthen.store.html#whenthen.store.lock_held">[docs]</a>
+</span><span id="line-163"><span class="k">def</span><span class="w"> </span><span class="nf">lock_held</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-164"><span class="w">    </span><span class="sd">"""Whether someone holds the exclusive lock on ``path``, without taking it.</span>
+</span><span id="line-165">
+</span><span id="line-166"><span class="sd">    Probes with a shared lock on a separate descriptor and lets go at once; the</span>
+</span><span id="line-167"><span class="sd">    window in which a run starting at the same instant could find the file taken</span>
+</span><span id="line-168"><span class="sd">    is a few microseconds (a run that finds the file taken waits a short while, :data:`whenthen.core.PROBE_GRACE_S`).</span>
+</span><span id="line-169"><span class="sd">    On NFS, where flock is emulated with record locks, do not probe from the process that holds the lock.</span>
 </span><span id="line-170"><span class="sd">    """</span>
-</span><span id="line-171">    <span class="kn">import</span><span class="w"> </span><span class="nn">fcntl</span>  <span class="c1"># POSIX only, like the schedulers whenthen drives</span>
+</span><span id="line-171">    <span class="kn">import</span><span class="w"> </span><span class="nn">fcntl</span>
 </span><span id="line-172">
 </span><span id="line-173">    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span id="line-174">    <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="line-175">    <span class="n">deadline</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">+</span> <span class="n">wait</span>
-</span><span id="line-176">    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
-</span><span id="line-177">        <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
-</span><span id="line-178">            <span class="k">try</span><span class="p">:</span>
-</span><span id="line-179">                <span class="n">fcntl</span><span class="o">.</span><span class="n">flock</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_EX</span> <span class="o">|</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_NB</span><span class="p">)</span>
-</span><span id="line-180">                <span class="k">break</span>
-</span><span id="line-181">            <span class="k">except</span> <span class="ne">BlockingIOError</span><span class="p">:</span>
-</span><span id="line-182">                <span class="c1"># taken; any other error (no locks on this file system) is raised</span>
-</span><span id="line-183">                <span class="k">if</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">deadline</span><span class="p">:</span>
-</span><span id="line-184">                    <span class="k">yield</span> <span class="kc">False</span>
-</span><span id="line-185">                    <span class="k">return</span>
-</span><span id="line-186">                <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">_LOCK_POLL_S</span><span class="p">)</span>
-</span><span id="line-187">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-188">            <span class="k">yield</span> <span class="kc">True</span>
-</span><span id="line-189">        <span class="k">finally</span><span class="p">:</span>
-</span><span id="line-190">            <span class="n">fcntl</span><span class="o">.</span><span class="n">flock</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_UN</span><span class="p">)</span></div>
+</span><span id="line-174">    <span class="k">if</span> <span class="ow">not</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+</span><span id="line-175">        <span class="k">return</span> <span class="kc">False</span>
+</span><span id="line-176">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-177">        <span class="n">handle</span> <span class="o">=</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">)</span>  <span class="c1"># read-only: a lock file of another user can still be probed</span>
+</span><span id="line-178">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span id="line-179">        <span class="k">return</span> <span class="kc">False</span>
+</span><span id="line-180">    <span class="k">with</span> <span class="n">handle</span><span class="p">:</span>
+</span><span id="line-181">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-182">            <span class="n">fcntl</span><span class="o">.</span><span class="n">flock</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_SH</span> <span class="o">|</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_NB</span><span class="p">)</span>
+</span><span id="line-183">        <span class="k">except</span> <span class="ne">BlockingIOError</span><span class="p">:</span>
+</span><span id="line-184">            <span class="k">return</span> <span class="kc">True</span>
+</span><span id="line-185">        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span id="line-186">            <span class="k">return</span> <span class="kc">False</span>
+</span><span id="line-187">        <span class="n">fcntl</span><span class="o">.</span><span class="n">flock</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_UN</span><span class="p">)</span>
+</span><span id="line-188">    <span class="k">return</span> <span class="kc">False</span></div>
+
+</span><span id="line-189">
+</span><span id="line-190">
+<div class="viewcode-block" id="file_lock">
+<a class="viewcode-back" href="../../_autosummary/whenthen.store.html#whenthen.store.file_lock">[docs]</a>
+</span><span id="line-191"><span class="nd">@contextlib</span><span class="o">.</span><span class="n">contextmanager</span>
+</span><span id="line-192"><span class="k">def</span><span class="w"> </span><span class="nf">file_lock</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">wait</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">bool</span><span class="p">]:</span>
+</span><span id="line-193"><span class="w">    </span><span class="sd">"""Hold an exclusive lock on ``path`` for the block; yields ``False`` if it is taken.</span>
+</span><span id="line-194">
+</span><span id="line-195"><span class="sd">    Waits at most ``wait`` seconds for a lock that is taken (by default, not at all).</span>
+</span><span id="line-196"><span class="sd">    The lock belongs to the process and is released when it exits, however it exits,</span>
+</span><span id="line-197"><span class="sd">    so a crashed run cannot leave a job locked.</span>
+</span><span id="line-198"><span class="sd">    """</span>
+</span><span id="line-199">    <span class="kn">import</span><span class="w"> </span><span class="nn">fcntl</span>  <span class="c1"># POSIX only, like the schedulers whenthen drives</span>
+</span><span id="line-200">
+</span><span id="line-201">    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span id="line-202">    <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="line-203">    <span class="n">deadline</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">+</span> <span class="n">wait</span>
+</span><span id="line-204">    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
+</span><span id="line-205">        <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+</span><span id="line-206">            <span class="k">try</span><span class="p">:</span>
+</span><span id="line-207">                <span class="n">fcntl</span><span class="o">.</span><span class="n">flock</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_EX</span> <span class="o">|</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_NB</span><span class="p">)</span>
+</span><span id="line-208">                <span class="k">break</span>
+</span><span id="line-209">            <span class="k">except</span> <span class="ne">BlockingIOError</span><span class="p">:</span>
+</span><span id="line-210">                <span class="c1"># taken; any other error (no locks on this file system) is raised</span>
+</span><span id="line-211">                <span class="k">if</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">deadline</span><span class="p">:</span>
+</span><span id="line-212">                    <span class="k">yield</span> <span class="kc">False</span>
+</span><span id="line-213">                    <span class="k">return</span>
+</span><span id="line-214">                <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">_LOCK_POLL_S</span><span class="p">)</span>
+</span><span id="line-215">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-216">            <span class="k">yield</span> <span class="kc">True</span>
+</span><span id="line-217">        <span class="k">finally</span><span class="p">:</span>
+</span><span id="line-218">            <span class="n">fcntl</span><span class="o">.</span><span class="n">flock</span><span class="p">(</span><span class="n">handle</span><span class="p">,</span> <span class="n">fcntl</span><span class="o">.</span><span class="n">LOCK_UN</span><span class="p">)</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -410,7 +441,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=39aadc1c"></script>
+    <script src="../../_static/documentation_options.js?v=0e525676"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

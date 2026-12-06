@@ -28,6 +28,7 @@ test, a `dol` store over S3) can stand in for it: that is the `store` seam.
 | [`data_dir`](#whenthen.store.data_dir)([root])                     | The data root: `root`, else `$WHENTHEN_DATA_DIR`, else `~/.local/share/whenthen`. |
 | [`file_lock`](#whenthen.store.file_lock)(path, \*[, wait])          | Hold an exclusive lock on `path` for the block; yields `False` if it is taken.    |
 | [`heartbeat_path`](#whenthen.store.heartbeat_path)([root])               | Where the tick writes the time of its last run.                                   |
+| [`lock_held`](#whenthen.store.lock_held)(path)                      | Whether someone holds the exclusive lock on `path`, without taking it.            |
 | [`lock_path`](#whenthen.store.lock_path)(root, name)                | The lock file called `name` (`tick`, or `job.<job name>`).                        |
 | [`scripts_dir`](#whenthen.store.scripts_dir)([root])                  | Where stored scripts live.                                                        |
 | [`write_atomic`](#whenthen.store.write_atomic)(path, text, \*[, mode]) | Replace `path` with `text` in one step, so a reader never sees half a file.       |
@@ -116,6 +117,18 @@ Where the tick writes the time of its last run.
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### whenthen.store.lock_held(path)
+
+Whether someone holds the exclusive lock on `path`, without taking it.
+
+Probes with a shared lock on a separate descriptor and lets go at once; the
+window in which a run starting at the same instant could find the file taken
+is a few microseconds (a run that finds the file taken waits a short while, [`whenthen.core.PROBE_GRACE_S`](whenthen.core.html.md#whenthen.core.PROBE_GRACE_S)).
+On NFS, where flock is emulated with record locks, do not probe from the process that holds the lock.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### whenthen.store.lock_path(root, name)
 
