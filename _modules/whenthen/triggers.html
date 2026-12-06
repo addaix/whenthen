@@ -1000,326 +1000,328 @@
 </span><span id="line-782">
 <div class="viewcode-block" id="min_gap_seconds">
 <a class="viewcode-back" href="../../_autosummary/whenthen.triggers.html#whenthen.triggers.min_gap_seconds">[docs]</a>
-</span><span id="line-783"><span class="k">def</span><span class="w"> </span><span class="nf">min_gap_seconds</span><span class="p">(</span><span class="n">trigger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">after</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">look</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">60</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-784"><span class="w">    </span><span class="sd">"""The shortest time between two runs of the trigger, from its next ``look`` occurrences (``None``: fewer than two).</span>
-</span><span id="line-785">
-</span><span id="line-786"><span class="sd">    &gt;&gt;&gt; t = {'kind': 'every', 'seconds': 3600, 'anchor': '2026-12-02T10:00:00+00:00'}</span>
-</span><span id="line-787"><span class="sd">    &gt;&gt;&gt; min_gap_seconds(t, after=datetime(2026, 12, 2, 10, 30, tzinfo=timezone.utc))</span>
-</span><span id="line-788"><span class="sd">    3600.0</span>
-</span><span id="line-789"><span class="sd">    """</span>
-</span><span id="line-790">    <span class="n">found</span> <span class="o">=</span> <span class="n">upcoming</span><span class="p">(</span><span class="n">trigger</span><span class="p">,</span> <span class="n">after</span><span class="o">=</span><span class="n">after</span><span class="p">,</span> <span class="n">count</span><span class="o">=</span><span class="n">look</span><span class="p">)</span> <span class="k">if</span> <span class="n">can_forecast</span><span class="p">(</span><span class="n">trigger</span><span class="p">)</span> <span class="k">else</span> <span class="p">[]</span>
-</span><span id="line-791">    <span class="n">gaps</span> <span class="o">=</span> <span class="p">[(</span><span class="n">b</span> <span class="o">-</span> <span class="n">a</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">found</span><span class="p">[</span><span class="mi">1</span><span class="p">:])]</span>
-</span><span id="line-792">    <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="n">gaps</span><span class="p">)</span> <span class="k">if</span> <span class="n">gaps</span> <span class="k">else</span> <span class="kc">None</span></div>
+</span><span id="line-783"><span class="k">def</span><span class="w"> </span><span class="nf">min_gap_seconds</span><span class="p">(</span>
+</span><span id="line-784">    <span class="n">trigger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">after</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">look</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">60</span>
+</span><span id="line-785"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-786"><span class="w">    </span><span class="sd">"""The shortest time between two runs of the trigger, from its next ``look`` occurrences (``None``: fewer than two).</span>
+</span><span id="line-787">
+</span><span id="line-788"><span class="sd">    &gt;&gt;&gt; t = {'kind': 'every', 'seconds': 3600, 'anchor': '2026-12-02T10:00:00+00:00'}</span>
+</span><span id="line-789"><span class="sd">    &gt;&gt;&gt; min_gap_seconds(t, after=datetime(2026, 12, 2, 10, 30, tzinfo=timezone.utc))</span>
+</span><span id="line-790"><span class="sd">    3600.0</span>
+</span><span id="line-791"><span class="sd">    """</span>
+</span><span id="line-792">    <span class="n">found</span> <span class="o">=</span> <span class="n">upcoming</span><span class="p">(</span><span class="n">trigger</span><span class="p">,</span> <span class="n">after</span><span class="o">=</span><span class="n">after</span><span class="p">,</span> <span class="n">count</span><span class="o">=</span><span class="n">look</span><span class="p">)</span> <span class="k">if</span> <span class="n">can_forecast</span><span class="p">(</span><span class="n">trigger</span><span class="p">)</span> <span class="k">else</span> <span class="p">[]</span>
+</span><span id="line-793">    <span class="n">gaps</span> <span class="o">=</span> <span class="p">[(</span><span class="n">b</span> <span class="o">-</span> <span class="n">a</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">found</span><span class="p">[</span><span class="mi">1</span><span class="p">:])]</span>
+</span><span id="line-794">    <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="n">gaps</span><span class="p">)</span> <span class="k">if</span> <span class="n">gaps</span> <span class="k">else</span> <span class="kc">None</span></div>
 
-</span><span id="line-793">
-</span><span id="line-794">
+</span><span id="line-795">
+</span><span id="line-796">
 <div class="viewcode-block" id="prev_fire">
 <a class="viewcode-back" href="../../_autosummary/whenthen.triggers.html#whenthen.triggers.prev_fire">[docs]</a>
-</span><span id="line-795"><span class="k">def</span><span class="w"> </span><span class="nf">prev_fire</span><span class="p">(</span><span class="n">trigger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-796"><span class="w">    </span><span class="sd">"""The latest instant at or before ``now`` at which ``trigger`` fires, if any."""</span>
-</span><span id="line-797">    <span class="n">kind</span> <span class="o">=</span> <span class="n">kind_of</span><span class="p">(</span><span class="n">trigger</span><span class="p">)</span>
-</span><span id="line-798">    <span class="k">return</span> <span class="n">kind</span><span class="o">.</span><span class="n">previous</span><span class="p">(</span><span class="n">trigger</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span> <span class="k">if</span> <span class="n">kind</span><span class="o">.</span><span class="n">previous</span> <span class="k">else</span> <span class="kc">None</span></div>
+</span><span id="line-797"><span class="k">def</span><span class="w"> </span><span class="nf">prev_fire</span><span class="p">(</span><span class="n">trigger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-798"><span class="w">    </span><span class="sd">"""The latest instant at or before ``now`` at which ``trigger`` fires, if any."""</span>
+</span><span id="line-799">    <span class="n">kind</span> <span class="o">=</span> <span class="n">kind_of</span><span class="p">(</span><span class="n">trigger</span><span class="p">)</span>
+</span><span id="line-800">    <span class="k">return</span> <span class="n">kind</span><span class="o">.</span><span class="n">previous</span><span class="p">(</span><span class="n">trigger</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span> <span class="k">if</span> <span class="n">kind</span><span class="o">.</span><span class="n">previous</span> <span class="k">else</span> <span class="kc">None</span></div>
 
-</span><span id="line-799">
-</span><span id="line-800">
+</span><span id="line-801">
+</span><span id="line-802">
 <div class="viewcode-block" id="due">
 <a class="viewcode-back" href="../../_autosummary/whenthen.triggers.html#whenthen.triggers.due">[docs]</a>
-</span><span id="line-801"><span class="k">def</span><span class="w"> </span><span class="nf">due</span><span class="p">(</span>
-</span><span id="line-802">    <span class="n">trigger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
-</span><span id="line-803">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-804">    <span class="n">state</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
-</span><span id="line-805">    <span class="n">since</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
-</span><span id="line-806">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
-</span><span id="line-807">    <span class="n">all_missed</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="line-808">    <span class="n">until</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-809"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Due</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-810"><span class="w">    </span><span class="sd">"""The occurrence to fire now, or ``None``. What the tick calls, whatever the kind.</span>
-</span><span id="line-811">
-</span><span id="line-812"><span class="sd">    For a kind on a timeline, occurrences missed since the last one handled (the</span>
-</span><span id="line-813"><span class="sd">    machine was asleep) are coalesced: only the latest is returned, marked so. With</span>
-</span><span id="line-814"><span class="sd">    ``all_missed``, the earliest unhandled one is returned instead, and the next call</span>
-</span><span id="line-815"><span class="sd">    returns the one after it. With ``until`` (an ISO instant), "the latest" is the latest</span>
-</span><span id="line-816"><span class="sd">    at or before it.</span>
-</span><span id="line-817">
-</span><span id="line-818"><span class="sd">    &gt;&gt;&gt; t = {'kind': 'every', 'seconds': 3600, 'anchor': '2026-12-02T10:00:00+00:00'}</span>
-</span><span id="line-819"><span class="sd">    &gt;&gt;&gt; at = lambda h, m=0: datetime(2026, 12, 2, h, m, tzinfo=timezone.utc)</span>
-</span><span id="line-820"><span class="sd">    &gt;&gt;&gt; due(t, state={}, since=at(9), now=at(9, 30)) is None</span>
-</span><span id="line-821"><span class="sd">    True</span>
-</span><span id="line-822"><span class="sd">    &gt;&gt;&gt; found = due(t, state={}, since=at(9), now=at(14, 5))</span>
-</span><span id="line-823"><span class="sd">    &gt;&gt;&gt; found.key, found.coalesced, found.state</span>
-</span><span id="line-824"><span class="sd">    ('20261202T140000Z', True, {'last_occurrence': '2026-12-02T14:00:00+00:00'})</span>
-</span><span id="line-825"><span class="sd">    &gt;&gt;&gt; due(t, state=found.state, since=at(9), now=at(14, 6)) is None</span>
-</span><span id="line-826"><span class="sd">    True</span>
-</span><span id="line-827"><span class="sd">    &gt;&gt;&gt; due({'kind': 'event', 'event': 'build-finished'}, state={}, since=at(9), now=at(14)) is None</span>
+</span><span id="line-803"><span class="k">def</span><span class="w"> </span><span class="nf">due</span><span class="p">(</span>
+</span><span id="line-804">    <span class="n">trigger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
+</span><span id="line-805">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-806">    <span class="n">state</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
+</span><span id="line-807">    <span class="n">since</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+</span><span id="line-808">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+</span><span id="line-809">    <span class="n">all_missed</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="line-810">    <span class="n">until</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-811"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Due</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-812"><span class="w">    </span><span class="sd">"""The occurrence to fire now, or ``None``. What the tick calls, whatever the kind.</span>
+</span><span id="line-813">
+</span><span id="line-814"><span class="sd">    For a kind on a timeline, occurrences missed since the last one handled (the</span>
+</span><span id="line-815"><span class="sd">    machine was asleep) are coalesced: only the latest is returned, marked so. With</span>
+</span><span id="line-816"><span class="sd">    ``all_missed``, the earliest unhandled one is returned instead, and the next call</span>
+</span><span id="line-817"><span class="sd">    returns the one after it. With ``until`` (an ISO instant), "the latest" is the latest</span>
+</span><span id="line-818"><span class="sd">    at or before it.</span>
+</span><span id="line-819">
+</span><span id="line-820"><span class="sd">    &gt;&gt;&gt; t = {'kind': 'every', 'seconds': 3600, 'anchor': '2026-12-02T10:00:00+00:00'}</span>
+</span><span id="line-821"><span class="sd">    &gt;&gt;&gt; at = lambda h, m=0: datetime(2026, 12, 2, h, m, tzinfo=timezone.utc)</span>
+</span><span id="line-822"><span class="sd">    &gt;&gt;&gt; due(t, state={}, since=at(9), now=at(9, 30)) is None</span>
+</span><span id="line-823"><span class="sd">    True</span>
+</span><span id="line-824"><span class="sd">    &gt;&gt;&gt; found = due(t, state={}, since=at(9), now=at(14, 5))</span>
+</span><span id="line-825"><span class="sd">    &gt;&gt;&gt; found.key, found.coalesced, found.state</span>
+</span><span id="line-826"><span class="sd">    ('20261202T140000Z', True, {'last_occurrence': '2026-12-02T14:00:00+00:00'})</span>
+</span><span id="line-827"><span class="sd">    &gt;&gt;&gt; due(t, state=found.state, since=at(9), now=at(14, 6)) is None</span>
 </span><span id="line-828"><span class="sd">    True</span>
-</span><span id="line-829"><span class="sd">    """</span>
-</span><span id="line-830">    <span class="n">kind</span> <span class="o">=</span> <span class="n">kind_of</span><span class="p">(</span><span class="n">trigger</span><span class="p">)</span>
-</span><span id="line-831">    <span class="n">extra</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-832">        <span class="p">{</span><span class="s2">"all_missed"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span> <span class="k">if</span> <span class="n">all_missed</span> <span class="k">else</span> <span class="p">{}</span>
-</span><span id="line-833">    <span class="p">)</span>  <span class="c1"># a kind that predates it is not asked</span>
-</span><span id="line-834">    <span class="k">if</span> <span class="n">until</span><span class="p">:</span>
-</span><span id="line-835">        <span class="n">extra</span><span class="p">[</span><span class="s2">"until"</span><span class="p">]</span> <span class="o">=</span> <span class="n">until</span>
-</span><span id="line-836">    <span class="k">return</span> <span class="n">kind</span><span class="o">.</span><span class="n">due</span><span class="p">(</span><span class="n">trigger</span><span class="p">,</span> <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="o">**</span><span class="n">extra</span><span class="p">)</span></div>
+</span><span id="line-829"><span class="sd">    &gt;&gt;&gt; due({'kind': 'event', 'event': 'build-finished'}, state={}, since=at(9), now=at(14)) is None</span>
+</span><span id="line-830"><span class="sd">    True</span>
+</span><span id="line-831"><span class="sd">    """</span>
+</span><span id="line-832">    <span class="n">kind</span> <span class="o">=</span> <span class="n">kind_of</span><span class="p">(</span><span class="n">trigger</span><span class="p">)</span>
+</span><span id="line-833">    <span class="n">extra</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-834">        <span class="p">{</span><span class="s2">"all_missed"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span> <span class="k">if</span> <span class="n">all_missed</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span id="line-835">    <span class="p">)</span>  <span class="c1"># a kind that predates it is not asked</span>
+</span><span id="line-836">    <span class="k">if</span> <span class="n">until</span><span class="p">:</span>
+</span><span id="line-837">        <span class="n">extra</span><span class="p">[</span><span class="s2">"until"</span><span class="p">]</span> <span class="o">=</span> <span class="n">until</span>
+</span><span id="line-838">    <span class="k">return</span> <span class="n">kind</span><span class="o">.</span><span class="n">due</span><span class="p">(</span><span class="n">trigger</span><span class="p">,</span> <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="o">**</span><span class="n">extra</span><span class="p">)</span></div>
 
-</span><span id="line-837">
-</span><span id="line-838">
+</span><span id="line-839">
+</span><span id="line-840">
 <div class="viewcode-block" id="first_unhandled">
 <a class="viewcode-back" href="../../_autosummary/whenthen.triggers.html#whenthen.triggers.first_unhandled">[docs]</a>
-</span><span id="line-839"><span class="k">def</span><span class="w"> </span><span class="nf">first_unhandled</span><span class="p">(</span>
-</span><span id="line-840">    <span class="n">trigger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">since</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-841"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-842"><span class="w">    </span><span class="sd">"""The first occurrence not yet handled; ``None`` if finished or not forecastable.</span>
-</span><span id="line-843">
-</span><span id="line-844"><span class="sd">    It can be in the past: an occurrence that came due while the machine slept.</span>
-</span><span id="line-845"><span class="sd">    Pass ``now`` to disregard a remembered instant that lies in the future.</span>
-</span><span id="line-846"><span class="sd">    """</span>
-</span><span id="line-847">    <span class="n">kind</span> <span class="o">=</span> <span class="n">kind_of</span><span class="p">(</span><span class="n">trigger</span><span class="p">)</span>
-</span><span id="line-848">    <span class="k">if</span> <span class="n">kind</span><span class="o">.</span><span class="n">next_after</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-849">        <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-850">    <span class="k">return</span> <span class="n">kind</span><span class="o">.</span><span class="n">next_after</span><span class="p">(</span><span class="n">trigger</span><span class="p">,</span> <span class="n">kind</span><span class="o">.</span><span class="n">cursor</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">since</span><span class="p">,</span> <span class="n">now</span><span class="p">))</span></div>
+</span><span id="line-841"><span class="k">def</span><span class="w"> </span><span class="nf">first_unhandled</span><span class="p">(</span>
+</span><span id="line-842">    <span class="n">trigger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">since</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-843"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-844"><span class="w">    </span><span class="sd">"""The first occurrence not yet handled; ``None`` if finished or not forecastable.</span>
+</span><span id="line-845">
+</span><span id="line-846"><span class="sd">    It can be in the past: an occurrence that came due while the machine slept.</span>
+</span><span id="line-847"><span class="sd">    Pass ``now`` to disregard a remembered instant that lies in the future.</span>
+</span><span id="line-848"><span class="sd">    """</span>
+</span><span id="line-849">    <span class="n">kind</span> <span class="o">=</span> <span class="n">kind_of</span><span class="p">(</span><span class="n">trigger</span><span class="p">)</span>
+</span><span id="line-850">    <span class="k">if</span> <span class="n">kind</span><span class="o">.</span><span class="n">next_after</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-851">        <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-852">    <span class="k">return</span> <span class="n">kind</span><span class="o">.</span><span class="n">next_after</span><span class="p">(</span><span class="n">trigger</span><span class="p">,</span> <span class="n">kind</span><span class="o">.</span><span class="n">cursor</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">since</span><span class="p">,</span> <span class="n">now</span><span class="p">))</span></div>
 
-</span><span id="line-851">
-</span><span id="line-852">
+</span><span id="line-853">
+</span><span id="line-854">
 <div class="viewcode-block" id="finished">
 <a class="viewcode-back" href="../../_autosummary/whenthen.triggers.html#whenthen.triggers.finished">[docs]</a>
-</span><span id="line-853"><span class="k">def</span><span class="w"> </span><span class="nf">finished</span><span class="p">(</span>
-</span><span id="line-854">    <span class="n">trigger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">since</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-855"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-856"><span class="w">    </span><span class="sd">"""Whether the trigger will never fire again. A trigger that cannot be forecast never finishes."""</span>
-</span><span id="line-857">    <span class="k">return</span> <span class="p">(</span>
-</span><span id="line-858">        <span class="n">can_forecast</span><span class="p">(</span><span class="n">trigger</span><span class="p">)</span>
-</span><span id="line-859">        <span class="ow">and</span> <span class="n">first_unhandled</span><span class="p">(</span><span class="n">trigger</span><span class="p">,</span> <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
-</span><span id="line-860">    <span class="p">)</span></div>
+</span><span id="line-855"><span class="k">def</span><span class="w"> </span><span class="nf">finished</span><span class="p">(</span>
+</span><span id="line-856">    <span class="n">trigger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">since</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-857"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-858"><span class="w">    </span><span class="sd">"""Whether the trigger will never fire again. A trigger that cannot be forecast never finishes."""</span>
+</span><span id="line-859">    <span class="k">return</span> <span class="p">(</span>
+</span><span id="line-860">        <span class="n">can_forecast</span><span class="p">(</span><span class="n">trigger</span><span class="p">)</span>
+</span><span id="line-861">        <span class="ow">and</span> <span class="n">first_unhandled</span><span class="p">(</span><span class="n">trigger</span><span class="p">,</span> <span class="n">state</span><span class="o">=</span><span class="n">state</span><span class="p">,</span> <span class="n">since</span><span class="o">=</span><span class="n">since</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
+</span><span id="line-862">    <span class="p">)</span></div>
 
-</span><span id="line-861">
-</span><span id="line-862">
+</span><span id="line-863">
+</span><span id="line-864">
 <div class="viewcode-block" id="skip_to">
 <a class="viewcode-back" href="../../_autosummary/whenthen.triggers.html#whenthen.triggers.skip_to">[docs]</a>
-</span><span id="line-863"><span class="k">def</span><span class="w"> </span><span class="nf">skip_to</span><span class="p">(</span><span class="n">trigger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-864"><span class="w">    </span><span class="sd">"""The state that forgets every occurrence before ``now``."""</span>
-</span><span id="line-865">    <span class="k">return</span> <span class="n">kind_of</span><span class="p">(</span><span class="n">trigger</span><span class="p">)</span><span class="o">.</span><span class="n">skip_to</span><span class="p">(</span><span class="n">trigger</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span></div>
+</span><span id="line-865"><span class="k">def</span><span class="w"> </span><span class="nf">skip_to</span><span class="p">(</span><span class="n">trigger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span id="line-866"><span class="w">    </span><span class="sd">"""The state that forgets every occurrence before ``now``."""</span>
+</span><span id="line-867">    <span class="k">return</span> <span class="n">kind_of</span><span class="p">(</span><span class="n">trigger</span><span class="p">)</span><span class="o">.</span><span class="n">skip_to</span><span class="p">(</span><span class="n">trigger</span><span class="p">,</span> <span class="n">state</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span></div>
 
-</span><span id="line-866">
-</span><span id="line-867">
+</span><span id="line-868">
+</span><span id="line-869">
 <div class="viewcode-block" id="upcoming">
 <a class="viewcode-back" href="../../_autosummary/whenthen.triggers.html#whenthen.triggers.upcoming">[docs]</a>
-</span><span id="line-868"><span class="k">def</span><span class="w"> </span><span class="nf">upcoming</span><span class="p">(</span><span class="n">trigger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">after</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">count</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">datetime</span><span class="p">]:</span>
-</span><span id="line-869"><span class="w">    </span><span class="sd">"""The next ``count`` instants ``trigger`` fires after ``after`` (fewer if it ends)."""</span>
-</span><span id="line-870">    <span class="n">found</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">datetime</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-871">    <span class="n">cursor</span> <span class="o">=</span> <span class="n">after</span>
-</span><span id="line-872">    <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">count</span><span class="p">:</span>
-</span><span id="line-873">        <span class="n">cursor</span> <span class="o">=</span> <span class="n">next_fire</span><span class="p">(</span><span class="n">trigger</span><span class="p">,</span> <span class="n">cursor</span><span class="p">)</span>
-</span><span id="line-874">        <span class="k">if</span> <span class="n">cursor</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-875">            <span class="k">break</span>
-</span><span id="line-876">        <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">cursor</span><span class="p">)</span>
-</span><span id="line-877">    <span class="k">return</span> <span class="n">found</span></div>
+</span><span id="line-870"><span class="k">def</span><span class="w"> </span><span class="nf">upcoming</span><span class="p">(</span><span class="n">trigger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">after</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">count</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">datetime</span><span class="p">]:</span>
+</span><span id="line-871"><span class="w">    </span><span class="sd">"""The next ``count`` instants ``trigger`` fires after ``after`` (fewer if it ends)."""</span>
+</span><span id="line-872">    <span class="n">found</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">datetime</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-873">    <span class="n">cursor</span> <span class="o">=</span> <span class="n">after</span>
+</span><span id="line-874">    <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">count</span><span class="p">:</span>
+</span><span id="line-875">        <span class="n">cursor</span> <span class="o">=</span> <span class="n">next_fire</span><span class="p">(</span><span class="n">trigger</span><span class="p">,</span> <span class="n">cursor</span><span class="p">)</span>
+</span><span id="line-876">        <span class="k">if</span> <span class="n">cursor</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-877">            <span class="k">break</span>
+</span><span id="line-878">        <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">cursor</span><span class="p">)</span>
+</span><span id="line-879">    <span class="k">return</span> <span class="n">found</span></div>
 
-</span><span id="line-878">
-</span><span id="line-879">
-</span><span id="line-880"><span class="c1"># ------------------------------------------------------------------------ describing</span>
+</span><span id="line-880">
 </span><span id="line-881">
-</span><span id="line-882">
+</span><span id="line-882"><span class="c1"># ------------------------------------------------------------------------ describing</span>
+</span><span id="line-883">
+</span><span id="line-884">
 <div class="viewcode-block" id="format_instant">
 <a class="viewcode-back" href="../../_autosummary/whenthen.triggers.html#whenthen.triggers.format_instant">[docs]</a>
-</span><span id="line-883"><span class="k">def</span><span class="w"> </span><span class="nf">format_instant</span><span class="p">(</span><span class="n">when</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">tz</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-884"><span class="w">    </span><span class="sd">"""An instant as a person reads it: ``Thu 3 Dec 2026 07:00 CET``."""</span>
-</span><span id="line-885">    <span class="n">here</span> <span class="o">=</span> <span class="n">_local</span><span class="p">(</span><span class="n">when</span><span class="p">,</span> <span class="n">zone_of</span><span class="p">(</span><span class="n">tz</span><span class="p">))</span>
-</span><span id="line-886">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">here</span><span class="si">:</span><span class="s2">%a</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">here</span><span class="o">.</span><span class="n">day</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">here</span><span class="si">:</span><span class="s2">%b %Y %H:%M</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">here</span><span class="o">.</span><span class="n">tzname</span><span class="p">()</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span></div>
+</span><span id="line-885"><span class="k">def</span><span class="w"> </span><span class="nf">format_instant</span><span class="p">(</span><span class="n">when</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">tz</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-886"><span class="w">    </span><span class="sd">"""An instant as a person reads it: ``Thu 3 Dec 2026 07:00 CET``."""</span>
+</span><span id="line-887">    <span class="n">here</span> <span class="o">=</span> <span class="n">_local</span><span class="p">(</span><span class="n">when</span><span class="p">,</span> <span class="n">zone_of</span><span class="p">(</span><span class="n">tz</span><span class="p">))</span>
+</span><span id="line-888">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">here</span><span class="si">:</span><span class="s2">%a</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">here</span><span class="o">.</span><span class="n">day</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">here</span><span class="si">:</span><span class="s2">%b %Y %H:%M</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">here</span><span class="o">.</span><span class="n">tzname</span><span class="p">()</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span></div>
 
-</span><span id="line-887">
-</span><span id="line-888">
+</span><span id="line-889">
+</span><span id="line-890">
 <div class="viewcode-block" id="format_duration">
 <a class="viewcode-back" href="../../_autosummary/whenthen.triggers.html#whenthen.triggers.format_duration">[docs]</a>
-</span><span id="line-889"><span class="k">def</span><span class="w"> </span><span class="nf">format_duration</span><span class="p">(</span><span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-890"><span class="w">    </span><span class="sd">"""Seconds as ``2d 3h``, ``9h 12m`` or ``45s``: the two largest units.</span>
-</span><span id="line-891">
-</span><span id="line-892"><span class="sd">    &gt;&gt;&gt; format_duration(33120), format_duration(45), format_duration(90000)</span>
-</span><span id="line-893"><span class="sd">    ('9h 12m', '45s', '1d 1h')</span>
-</span><span id="line-894"><span class="sd">    """</span>
-</span><span id="line-895">    <span class="n">seconds</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">seconds</span><span class="p">))</span>
-</span><span id="line-896">    <span class="n">parts</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-897">    <span class="k">for</span> <span class="n">unit</span><span class="p">,</span> <span class="n">size</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"d"</span><span class="p">,</span> <span class="mi">86400</span><span class="p">),</span> <span class="p">(</span><span class="s2">"h"</span><span class="p">,</span> <span class="mi">3600</span><span class="p">),</span> <span class="p">(</span><span class="s2">"m"</span><span class="p">,</span> <span class="mi">60</span><span class="p">),</span> <span class="p">(</span><span class="s2">"s"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)):</span>
-</span><span id="line-898">        <span class="n">amount</span><span class="p">,</span> <span class="n">seconds</span> <span class="o">=</span> <span class="nb">divmod</span><span class="p">(</span><span class="n">seconds</span><span class="p">,</span> <span class="n">size</span><span class="p">)</span>
-</span><span id="line-899">        <span class="k">if</span> <span class="n">amount</span><span class="p">:</span>
-</span><span id="line-900">            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">amount</span><span class="si">}{</span><span class="n">unit</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-901">    <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">[:</span><span class="mi">2</span><span class="p">])</span> <span class="ow">or</span> <span class="s2">"0s"</span></div>
+</span><span id="line-891"><span class="k">def</span><span class="w"> </span><span class="nf">format_duration</span><span class="p">(</span><span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-892"><span class="w">    </span><span class="sd">"""Seconds as ``2d 3h``, ``9h 12m`` or ``45s``: the two largest units.</span>
+</span><span id="line-893">
+</span><span id="line-894"><span class="sd">    &gt;&gt;&gt; format_duration(33120), format_duration(45), format_duration(90000)</span>
+</span><span id="line-895"><span class="sd">    ('9h 12m', '45s', '1d 1h')</span>
+</span><span id="line-896"><span class="sd">    """</span>
+</span><span id="line-897">    <span class="n">seconds</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">seconds</span><span class="p">))</span>
+</span><span id="line-898">    <span class="n">parts</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-899">    <span class="k">for</span> <span class="n">unit</span><span class="p">,</span> <span class="n">size</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"d"</span><span class="p">,</span> <span class="mi">86400</span><span class="p">),</span> <span class="p">(</span><span class="s2">"h"</span><span class="p">,</span> <span class="mi">3600</span><span class="p">),</span> <span class="p">(</span><span class="s2">"m"</span><span class="p">,</span> <span class="mi">60</span><span class="p">),</span> <span class="p">(</span><span class="s2">"s"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)):</span>
+</span><span id="line-900">        <span class="n">amount</span><span class="p">,</span> <span class="n">seconds</span> <span class="o">=</span> <span class="nb">divmod</span><span class="p">(</span><span class="n">seconds</span><span class="p">,</span> <span class="n">size</span><span class="p">)</span>
+</span><span id="line-901">        <span class="k">if</span> <span class="n">amount</span><span class="p">:</span>
+</span><span id="line-902">            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">amount</span><span class="si">}{</span><span class="n">unit</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-903">    <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">[:</span><span class="mi">2</span><span class="p">])</span> <span class="ow">or</span> <span class="s2">"0s"</span></div>
 
-</span><span id="line-902">
-</span><span id="line-903">
+</span><span id="line-904">
+</span><span id="line-905">
 <div class="viewcode-block" id="describe">
 <a class="viewcode-back" href="../../_autosummary/whenthen.triggers.html#whenthen.triggers.describe">[docs]</a>
-</span><span id="line-904"><span class="k">def</span><span class="w"> </span><span class="nf">describe</span><span class="p">(</span><span class="n">trigger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-905"><span class="w">    </span><span class="sd">"""A trigger in plain words, for the line a person checks.</span>
-</span><span id="line-906">
-</span><span id="line-907"><span class="sd">    &gt;&gt;&gt; describe(calendar(times='07:00', weekdays='mon-fri', tz='Europe/Paris'))</span>
-</span><span id="line-908"><span class="sd">    'at 07:00 on mon, tue, wed, thu, fri (Europe/Paris)'</span>
-</span><span id="line-909"><span class="sd">    &gt;&gt;&gt; describe({'kind': 'every', 'seconds': 5400, 'anchor': '2026-12-02T10:00:00+00:00'})</span>
-</span><span id="line-910"><span class="sd">    'every 1h 30m'</span>
-</span><span id="line-911"><span class="sd">    """</span>
-</span><span id="line-912">    <span class="n">kind</span> <span class="o">=</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span>
-</span><span id="line-913">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"at"</span><span class="p">:</span>
-</span><span id="line-914">        <span class="k">return</span> <span class="s2">"once at "</span> <span class="o">+</span> <span class="n">format_instant</span><span class="p">(</span><span class="n">instant</span><span class="p">(</span><span class="n">trigger</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]))</span>
-</span><span id="line-915">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"every"</span><span class="p">:</span>
-</span><span id="line-916">        <span class="k">return</span> <span class="s2">"every "</span> <span class="o">+</span> <span class="n">format_duration</span><span class="p">(</span><span class="n">trigger</span><span class="p">[</span><span class="s2">"seconds"</span><span class="p">])</span>
-</span><span id="line-917">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"calendar"</span><span class="p">:</span>
-</span><span id="line-918">        <span class="n">times</span> <span class="o">=</span> <span class="n">trigger</span><span class="p">[</span><span class="s2">"times"</span><span class="p">]</span>
-</span><span id="line-919">        <span class="n">shown</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-920">            <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">times</span><span class="p">)</span>
-</span><span id="line-921">            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">times</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">6</span>
-</span><span id="line-922">            <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">times</span><span class="p">)</span><span class="si">}</span><span class="s2"> times a day (</span><span class="si">{</span><span class="n">times</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> to </span><span class="si">{</span><span class="n">times</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span>
-</span><span id="line-923">        <span class="p">)</span>
-</span><span id="line-924">        <span class="n">text</span> <span class="o">=</span> <span class="s2">"at "</span> <span class="o">+</span> <span class="n">shown</span>
-</span><span id="line-925">        <span class="k">if</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"weekdays"</span><span class="p">):</span>
-</span><span id="line-926">            <span class="n">text</span> <span class="o">+=</span> <span class="s2">" on "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">trigger</span><span class="p">[</span><span class="s2">"weekdays"</span><span class="p">])</span>
-</span><span id="line-927">            <span class="k">if</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nth"</span><span class="p">):</span>
-</span><span id="line-928">                <span class="n">text</span> <span class="o">+=</span> <span class="p">(</span>
-</span><span id="line-929">                    <span class="s2">", the "</span>
-</span><span id="line-930">                    <span class="o">+</span> <span class="s2">" and "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_ordinal</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">trigger</span><span class="p">[</span><span class="s2">"nth"</span><span class="p">])</span>
-</span><span id="line-931">                    <span class="o">+</span> <span class="s2">" of the month"</span>
-</span><span id="line-932">                <span class="p">)</span>
-</span><span id="line-933">        <span class="k">elif</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"days"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_day"</span><span class="p">):</span>
-</span><span id="line-934">            <span class="n">parts</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-935">                <span class="p">[</span><span class="s2">"day "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">trigger</span><span class="p">[</span><span class="s2">"days"</span><span class="p">])</span> <span class="o">+</span> <span class="s2">" of the month"</span><span class="p">]</span>
-</span><span id="line-936">                <span class="k">if</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"days"</span><span class="p">)</span>
-</span><span id="line-937">                <span class="k">else</span> <span class="p">[]</span>
-</span><span id="line-938">            <span class="p">)</span> <span class="o">+</span> <span class="p">([</span><span class="s2">"the last day of the month"</span><span class="p">]</span> <span class="k">if</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_day"</span><span class="p">)</span> <span class="k">else</span> <span class="p">[])</span>
-</span><span id="line-939">            <span class="n">text</span> <span class="o">+=</span> <span class="s2">" on "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span>
-</span><span id="line-940">        <span class="k">elif</span> <span class="ow">not</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"every"</span><span class="p">):</span>
-</span><span id="line-941">            <span class="n">text</span> <span class="o">+=</span> <span class="s2">" every day"</span>
-</span><span id="line-942">        <span class="k">if</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"every"</span><span class="p">):</span>
-</span><span id="line-943">            <span class="n">every</span> <span class="o">=</span> <span class="n">trigger</span><span class="p">[</span><span class="s2">"every"</span><span class="p">]</span>
-</span><span id="line-944">            <span class="n">text</span> <span class="o">+=</span> <span class="p">(</span>
-</span><span id="line-945">                <span class="p">(</span><span class="s2">" on"</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"weekdays"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">","</span><span class="p">)</span>
-</span><span id="line-946">                <span class="o">+</span> <span class="sa">f</span><span class="s2">" every </span><span class="si">{</span><span class="n">_ordinal</span><span class="p">(</span><span class="n">every</span><span class="p">[</span><span class="s1">'n'</span><span class="p">])</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">every</span><span class="p">[</span><span class="s1">'unit'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-947">                <span class="o">+</span> <span class="p">(</span>
-</span><span id="line-948">                    <span class="s2">" counting from the week of "</span>
-</span><span id="line-949">                    <span class="k">if</span> <span class="n">every</span><span class="p">[</span><span class="s2">"unit"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"week"</span>
-</span><span id="line-950">                    <span class="k">else</span> <span class="s2">" counting from "</span>
-</span><span id="line-951">                <span class="p">)</span>
-</span><span id="line-952">                <span class="o">+</span> <span class="n">every</span><span class="p">[</span><span class="s2">"anchor"</span><span class="p">]</span>
-</span><span id="line-953">            <span class="p">)</span>
-</span><span id="line-954">        <span class="k">if</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"except_days"</span><span class="p">):</span>
-</span><span id="line-955">            <span class="n">text_end</span> <span class="o">=</span> <span class="s2">", except "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">trigger</span><span class="p">[</span><span class="s2">"except_days"</span><span class="p">])</span>
-</span><span id="line-956">        <span class="k">else</span><span class="p">:</span>
-</span><span id="line-957">            <span class="n">text_end</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span id="line-958">        <span class="k">if</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"months"</span><span class="p">):</span>
-</span><span id="line-959">            <span class="n">text</span> <span class="o">+=</span> <span class="s2">" in "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">MONTHS</span><span class="p">[</span><span class="n">m</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">trigger</span><span class="p">[</span><span class="s2">"months"</span><span class="p">])</span>
-</span><span id="line-960">        <span class="k">return</span> <span class="n">text</span> <span class="o">+</span> <span class="n">text_end</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" (</span><span class="si">{</span><span class="n">trigger</span><span class="p">[</span><span class="s1">'tz'</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tz"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
-</span><span id="line-961">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"event"</span><span class="p">:</span>
-</span><span id="line-962">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"whenever the event </span><span class="si">{</span><span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'event'</span><span class="p">)</span><span class="si">!r}</span><span class="s2"> is fired from outside"</span>
-</span><span id="line-963">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"when the </span><span class="si">{</span><span class="n">kind</span><span class="si">!r}</span><span class="s2"> trigger fires"</span></div>
+</span><span id="line-906"><span class="k">def</span><span class="w"> </span><span class="nf">describe</span><span class="p">(</span><span class="n">trigger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-907"><span class="w">    </span><span class="sd">"""A trigger in plain words, for the line a person checks.</span>
+</span><span id="line-908">
+</span><span id="line-909"><span class="sd">    &gt;&gt;&gt; describe(calendar(times='07:00', weekdays='mon-fri', tz='Europe/Paris'))</span>
+</span><span id="line-910"><span class="sd">    'at 07:00 on mon, tue, wed, thu, fri (Europe/Paris)'</span>
+</span><span id="line-911"><span class="sd">    &gt;&gt;&gt; describe({'kind': 'every', 'seconds': 5400, 'anchor': '2026-12-02T10:00:00+00:00'})</span>
+</span><span id="line-912"><span class="sd">    'every 1h 30m'</span>
+</span><span id="line-913"><span class="sd">    """</span>
+</span><span id="line-914">    <span class="n">kind</span> <span class="o">=</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span>
+</span><span id="line-915">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"at"</span><span class="p">:</span>
+</span><span id="line-916">        <span class="k">return</span> <span class="s2">"once at "</span> <span class="o">+</span> <span class="n">format_instant</span><span class="p">(</span><span class="n">instant</span><span class="p">(</span><span class="n">trigger</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]))</span>
+</span><span id="line-917">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"every"</span><span class="p">:</span>
+</span><span id="line-918">        <span class="k">return</span> <span class="s2">"every "</span> <span class="o">+</span> <span class="n">format_duration</span><span class="p">(</span><span class="n">trigger</span><span class="p">[</span><span class="s2">"seconds"</span><span class="p">])</span>
+</span><span id="line-919">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"calendar"</span><span class="p">:</span>
+</span><span id="line-920">        <span class="n">times</span> <span class="o">=</span> <span class="n">trigger</span><span class="p">[</span><span class="s2">"times"</span><span class="p">]</span>
+</span><span id="line-921">        <span class="n">shown</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-922">            <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">times</span><span class="p">)</span>
+</span><span id="line-923">            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">times</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">6</span>
+</span><span id="line-924">            <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">times</span><span class="p">)</span><span class="si">}</span><span class="s2"> times a day (</span><span class="si">{</span><span class="n">times</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> to </span><span class="si">{</span><span class="n">times</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span>
+</span><span id="line-925">        <span class="p">)</span>
+</span><span id="line-926">        <span class="n">text</span> <span class="o">=</span> <span class="s2">"at "</span> <span class="o">+</span> <span class="n">shown</span>
+</span><span id="line-927">        <span class="k">if</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"weekdays"</span><span class="p">):</span>
+</span><span id="line-928">            <span class="n">text</span> <span class="o">+=</span> <span class="s2">" on "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">trigger</span><span class="p">[</span><span class="s2">"weekdays"</span><span class="p">])</span>
+</span><span id="line-929">            <span class="k">if</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nth"</span><span class="p">):</span>
+</span><span id="line-930">                <span class="n">text</span> <span class="o">+=</span> <span class="p">(</span>
+</span><span id="line-931">                    <span class="s2">", the "</span>
+</span><span id="line-932">                    <span class="o">+</span> <span class="s2">" and "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_ordinal</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">trigger</span><span class="p">[</span><span class="s2">"nth"</span><span class="p">])</span>
+</span><span id="line-933">                    <span class="o">+</span> <span class="s2">" of the month"</span>
+</span><span id="line-934">                <span class="p">)</span>
+</span><span id="line-935">        <span class="k">elif</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"days"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_day"</span><span class="p">):</span>
+</span><span id="line-936">            <span class="n">parts</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-937">                <span class="p">[</span><span class="s2">"day "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">trigger</span><span class="p">[</span><span class="s2">"days"</span><span class="p">])</span> <span class="o">+</span> <span class="s2">" of the month"</span><span class="p">]</span>
+</span><span id="line-938">                <span class="k">if</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"days"</span><span class="p">)</span>
+</span><span id="line-939">                <span class="k">else</span> <span class="p">[]</span>
+</span><span id="line-940">            <span class="p">)</span> <span class="o">+</span> <span class="p">([</span><span class="s2">"the last day of the month"</span><span class="p">]</span> <span class="k">if</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_day"</span><span class="p">)</span> <span class="k">else</span> <span class="p">[])</span>
+</span><span id="line-941">            <span class="n">text</span> <span class="o">+=</span> <span class="s2">" on "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span>
+</span><span id="line-942">        <span class="k">elif</span> <span class="ow">not</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"every"</span><span class="p">):</span>
+</span><span id="line-943">            <span class="n">text</span> <span class="o">+=</span> <span class="s2">" every day"</span>
+</span><span id="line-944">        <span class="k">if</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"every"</span><span class="p">):</span>
+</span><span id="line-945">            <span class="n">every</span> <span class="o">=</span> <span class="n">trigger</span><span class="p">[</span><span class="s2">"every"</span><span class="p">]</span>
+</span><span id="line-946">            <span class="n">text</span> <span class="o">+=</span> <span class="p">(</span>
+</span><span id="line-947">                <span class="p">(</span><span class="s2">" on"</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"weekdays"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">","</span><span class="p">)</span>
+</span><span id="line-948">                <span class="o">+</span> <span class="sa">f</span><span class="s2">" every </span><span class="si">{</span><span class="n">_ordinal</span><span class="p">(</span><span class="n">every</span><span class="p">[</span><span class="s1">'n'</span><span class="p">])</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">every</span><span class="p">[</span><span class="s1">'unit'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-949">                <span class="o">+</span> <span class="p">(</span>
+</span><span id="line-950">                    <span class="s2">" counting from the week of "</span>
+</span><span id="line-951">                    <span class="k">if</span> <span class="n">every</span><span class="p">[</span><span class="s2">"unit"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"week"</span>
+</span><span id="line-952">                    <span class="k">else</span> <span class="s2">" counting from "</span>
+</span><span id="line-953">                <span class="p">)</span>
+</span><span id="line-954">                <span class="o">+</span> <span class="n">every</span><span class="p">[</span><span class="s2">"anchor"</span><span class="p">]</span>
+</span><span id="line-955">            <span class="p">)</span>
+</span><span id="line-956">        <span class="k">if</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"except_days"</span><span class="p">):</span>
+</span><span id="line-957">            <span class="n">text_end</span> <span class="o">=</span> <span class="s2">", except "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">trigger</span><span class="p">[</span><span class="s2">"except_days"</span><span class="p">])</span>
+</span><span id="line-958">        <span class="k">else</span><span class="p">:</span>
+</span><span id="line-959">            <span class="n">text_end</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span id="line-960">        <span class="k">if</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"months"</span><span class="p">):</span>
+</span><span id="line-961">            <span class="n">text</span> <span class="o">+=</span> <span class="s2">" in "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">MONTHS</span><span class="p">[</span><span class="n">m</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">trigger</span><span class="p">[</span><span class="s2">"months"</span><span class="p">])</span>
+</span><span id="line-962">        <span class="k">return</span> <span class="n">text</span> <span class="o">+</span> <span class="n">text_end</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" (</span><span class="si">{</span><span class="n">trigger</span><span class="p">[</span><span class="s1">'tz'</span><span class="p">]</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tz"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+</span><span id="line-963">    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"event"</span><span class="p">:</span>
+</span><span id="line-964">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"whenever the event </span><span class="si">{</span><span class="n">trigger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'event'</span><span class="p">)</span><span class="si">!r}</span><span class="s2"> is fired from outside"</span>
+</span><span id="line-965">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"when the </span><span class="si">{</span><span class="n">kind</span><span class="si">!r}</span><span class="s2"> trigger fires"</span></div>
 
-</span><span id="line-964">
-</span><span id="line-965">
+</span><span id="line-966">
+</span><span id="line-967">
 <div class="viewcode-block" id="build">
 <a class="viewcode-back" href="../../_autosummary/whenthen.triggers.html#whenthen.triggers.build">[docs]</a>
-</span><span id="line-966"><span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span>
-</span><span id="line-967">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-968">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
-</span><span id="line-969">    <span class="n">at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-970">    <span class="n">in_</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-971">    <span class="n">every</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-972">    <span class="n">cron</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-973">    <span class="n">times</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-974">    <span class="n">weekdays</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-975">    <span class="n">days</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-976">    <span class="n">months</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-977">    <span class="n">tz</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-978">    <span class="n">on_event</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-979">    <span class="n">nth</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-980">    <span class="n">every_weeks</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-981">    <span class="n">every_days</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-982">    <span class="n">except_days</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-983">    <span class="n">anchor</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-984"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Trigger</span><span class="p">:</span>
-</span><span id="line-985"><span class="w">    </span><span class="sd">"""One trigger from the flat fields a command line carries; exactly one form.</span>
-</span><span id="line-986">
-</span><span id="line-987"><span class="sd">    ``at`` or ``in_`` make a one-off, ``every`` an interval, ``cron`` or ``times``</span>
-</span><span id="line-988"><span class="sd">    (with ``weekdays``, ``days``, ``months``) a calendar rule, ``on_event`` a job</span>
-</span><span id="line-989"><span class="sd">    that runs only when something outside fires it.</span>
-</span><span id="line-990">
-</span><span id="line-991"><span class="sd">    &gt;&gt;&gt; now = datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc)</span>
-</span><span id="line-992"><span class="sd">    &gt;&gt;&gt; build(now=now, in_='10h')</span>
-</span><span id="line-993"><span class="sd">    {'kind': 'at', 'at': '2026-12-02T20:00:00+00:00'}</span>
-</span><span id="line-994"><span class="sd">    &gt;&gt;&gt; build(now=now, every='30m')</span>
-</span><span id="line-995"><span class="sd">    {'kind': 'every', 'seconds': 1800, 'anchor': '2026-12-02T10:30:00+00:00'}</span>
-</span><span id="line-996"><span class="sd">    """</span>
-</span><span id="line-997">    <span class="n">forms</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="line-998">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="p">,</span>
-</span><span id="line-999">        <span class="s2">"in"</span><span class="p">:</span> <span class="n">in_</span><span class="p">,</span>
-</span><span id="line-1000">        <span class="s2">"every"</span><span class="p">:</span> <span class="n">every</span><span class="p">,</span>
-</span><span id="line-1001">        <span class="s2">"cron"</span><span class="p">:</span> <span class="n">cron</span><span class="p">,</span>
-</span><span id="line-1002">        <span class="s2">"times"</span><span class="p">:</span> <span class="n">times</span><span class="p">,</span>
-</span><span id="line-1003">        <span class="s2">"on-event"</span><span class="p">:</span> <span class="n">on_event</span><span class="p">,</span>
-</span><span id="line-1004">    <span class="p">}</span>
-</span><span id="line-1005">    <span class="n">given</span> <span class="o">=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">forms</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">value</span><span class="p">]</span>
-</span><span id="line-1006">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">given</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
-</span><span id="line-1007">        <span class="k">raise</span> <span class="n">TriggerError</span><span class="p">(</span>
-</span><span id="line-1008">            <span class="s2">"say when with exactly one of: --at, --in, --every, --cron, --times, --on-event"</span>
-</span><span id="line-1009">            <span class="o">+</span> <span class="p">(</span>
-</span><span id="line-1010">                <span class="sa">f</span><span class="s2">" (got </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s1">'--'</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">given</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span>
-</span><span id="line-1011">                <span class="k">if</span> <span class="n">given</span>
-</span><span id="line-1012">                <span class="k">else</span> <span class="s2">" (got none)"</span>
-</span><span id="line-1013">            <span class="p">)</span>
-</span><span id="line-1014">        <span class="p">)</span>
-</span><span id="line-1015">    <span class="n">extras</span> <span class="o">=</span> <span class="p">(</span><span class="n">weekdays</span><span class="p">,</span> <span class="n">days</span><span class="p">,</span> <span class="n">months</span><span class="p">,</span> <span class="n">nth</span><span class="p">,</span> <span class="n">every_weeks</span><span class="p">,</span> <span class="n">every_days</span><span class="p">,</span> <span class="n">except_days</span><span class="p">,</span> <span class="n">anchor</span><span class="p">)</span>
-</span><span id="line-1016">    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">extras</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">times</span><span class="p">:</span>
-</span><span id="line-1017">        <span class="k">raise</span> <span class="n">TriggerError</span><span class="p">(</span>
-</span><span id="line-1018">            <span class="s2">"--weekdays, --days, --months, --nth, --every-weeks, --every-days, --except and --anchor go with --times"</span>
-</span><span id="line-1019">        <span class="p">)</span>
-</span><span id="line-1020">    <span class="k">if</span> <span class="n">on_event</span><span class="p">:</span>
-</span><span id="line-1021">        <span class="k">if</span> <span class="ow">not</span> <span class="n">_EVENT_NAME</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">on_event</span><span class="p">):</span>
-</span><span id="line-1022">            <span class="k">raise</span> <span class="n">TriggerError</span><span class="p">(</span>
-</span><span id="line-1023">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">on_event</span><span class="si">!r}</span><span class="s2"> cannot be an event name: use letters, digits, '.', '_', '-' and ':' (up to 80)"</span>
-</span><span id="line-1024">            <span class="p">)</span>
-</span><span id="line-1025">        <span class="k">return</span> <span class="p">{</span><span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"event"</span><span class="p">,</span> <span class="s2">"event"</span><span class="p">:</span> <span class="n">on_event</span><span class="p">}</span>
-</span><span id="line-1026">    <span class="k">if</span> <span class="n">at</span><span class="p">:</span>
-</span><span id="line-1027">        <span class="n">when</span> <span class="o">=</span> <span class="n">parse_instant</span><span class="p">(</span><span class="n">at</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">tz</span><span class="o">=</span><span class="n">tz</span><span class="p">)</span>
-</span><span id="line-1028">        <span class="k">if</span> <span class="n">when</span> <span class="o">&lt;=</span> <span class="n">now</span><span class="p">:</span>
-</span><span id="line-1029">            <span class="k">raise</span> <span class="n">TriggerError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">format_instant</span><span class="p">(</span><span class="n">when</span><span class="p">,</span><span class="w"> </span><span class="n">tz</span><span class="p">)</span><span class="si">}</span><span class="s2"> is already past"</span><span class="p">)</span>
-</span><span id="line-1030">        <span class="k">return</span> <span class="p">{</span><span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"at"</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">:</span> <span class="n">when</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)}</span>
-</span><span id="line-1031">    <span class="k">if</span> <span class="n">in_</span><span class="p">:</span>
-</span><span id="line-1032">        <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-1033">            <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"at"</span><span class="p">,</span>
-</span><span id="line-1034">            <span class="s2">"at"</span><span class="p">:</span> <span class="p">(</span><span class="n">now</span> <span class="o">+</span> <span class="n">parse_duration</span><span class="p">(</span><span class="n">in_</span><span class="p">))</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">),</span>
-</span><span id="line-1035">        <span class="p">}</span>
-</span><span id="line-1036">    <span class="k">if</span> <span class="n">every</span><span class="p">:</span>
-</span><span id="line-1037">        <span class="n">seconds</span> <span class="o">=</span> <span class="n">parse_duration</span><span class="p">(</span><span class="n">every</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span>
-</span><span id="line-1038">        <span class="k">if</span> <span class="n">seconds</span> <span class="o">&lt;</span> <span class="n">MIN_EVERY_SECONDS</span><span class="p">:</span>
-</span><span id="line-1039">            <span class="k">raise</span> <span class="n">TriggerError</span><span class="p">(</span>
-</span><span id="line-1040">                <span class="sa">f</span><span class="s2">"the shortest interval is </span><span class="si">{</span><span class="n">MIN_EVERY_SECONDS</span><span class="si">}</span><span class="s2">s: the clock ticks once a minute"</span>
-</span><span id="line-1041">            <span class="p">)</span>
-</span><span id="line-1042">        <span class="k">if</span> <span class="n">seconds</span> <span class="o">!=</span> <span class="nb">int</span><span class="p">(</span><span class="n">seconds</span><span class="p">):</span>
-</span><span id="line-1043">            <span class="k">raise</span> <span class="n">TriggerError</span><span class="p">(</span><span class="s2">"an interval is a whole number of seconds"</span><span class="p">)</span>
-</span><span id="line-1044">        <span class="n">seconds</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">seconds</span><span class="p">)</span>
-</span><span id="line-1045">        <span class="n">first</span> <span class="o">=</span> <span class="n">now</span> <span class="o">+</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">seconds</span><span class="o">=</span><span class="n">seconds</span><span class="p">)</span>
-</span><span id="line-1046">        <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-1047">            <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"every"</span><span class="p">,</span>
-</span><span id="line-1048">            <span class="s2">"seconds"</span><span class="p">:</span> <span class="n">seconds</span><span class="p">,</span>
-</span><span id="line-1049">            <span class="s2">"anchor"</span><span class="p">:</span> <span class="n">first</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">),</span>
-</span><span id="line-1050">        <span class="p">}</span>
-</span><span id="line-1051">    <span class="n">tz</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-1052">        <span class="n">tz</span> <span class="ow">or</span> <span class="n">local_zone_name</span><span class="p">()</span>
-</span><span id="line-1053">    <span class="p">)</span>  <span class="c1"># pinned now: the tick may run with another environment</span>
-</span><span id="line-1054">    <span class="n">trigger</span> <span class="o">=</span> <span class="p">(</span>
-</span><span id="line-1055">        <span class="n">parse_cron</span><span class="p">(</span><span class="n">cron</span><span class="p">,</span> <span class="n">tz</span><span class="o">=</span><span class="n">tz</span><span class="p">)</span>
-</span><span id="line-1056">        <span class="k">if</span> <span class="n">cron</span>
-</span><span id="line-1057">        <span class="k">else</span> <span class="n">calendar</span><span class="p">(</span>
-</span><span id="line-1058">            <span class="n">times</span><span class="o">=</span><span class="n">times</span><span class="p">,</span>
-</span><span id="line-1059">            <span class="n">weekdays</span><span class="o">=</span><span class="n">weekdays</span><span class="p">,</span>
-</span><span id="line-1060">            <span class="n">days</span><span class="o">=</span><span class="n">days</span><span class="p">,</span>
-</span><span id="line-1061">            <span class="n">months</span><span class="o">=</span><span class="n">months</span><span class="p">,</span>
-</span><span id="line-1062">            <span class="n">tz</span><span class="o">=</span><span class="n">tz</span><span class="p">,</span>
-</span><span id="line-1063">            <span class="n">nth</span><span class="o">=</span><span class="n">nth</span><span class="p">,</span>
-</span><span id="line-1064">            <span class="n">every_weeks</span><span class="o">=</span><span class="n">every_weeks</span><span class="p">,</span>
-</span><span id="line-1065">            <span class="n">every_days</span><span class="o">=</span><span class="n">every_days</span><span class="p">,</span>
-</span><span id="line-1066">            <span class="n">except_days</span><span class="o">=</span><span class="n">except_days</span><span class="p">,</span>
-</span><span id="line-1067">            <span class="n">anchor</span><span class="o">=</span><span class="n">anchor</span> <span class="ow">or</span> <span class="n">_local</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="n">zone_of</span><span class="p">(</span><span class="n">tz</span><span class="p">))</span><span class="o">.</span><span class="n">date</span><span class="p">(),</span>
-</span><span id="line-1068">        <span class="p">)</span>
-</span><span id="line-1069">    <span class="p">)</span>
-</span><span id="line-1070">    <span class="k">if</span> <span class="n">next_fire</span><span class="p">(</span><span class="n">trigger</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-1071">        <span class="k">raise</span> <span class="n">TriggerError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"this rule never fires: </span><span class="si">{</span><span class="n">describe</span><span class="p">(</span><span class="n">trigger</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-1072">    <span class="k">return</span> <span class="n">trigger</span></div>
+</span><span id="line-968"><span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span>
+</span><span id="line-969">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-970">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">,</span>
+</span><span id="line-971">    <span class="n">at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-972">    <span class="n">in_</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-973">    <span class="n">every</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-974">    <span class="n">cron</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-975">    <span class="n">times</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-976">    <span class="n">weekdays</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-977">    <span class="n">days</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-978">    <span class="n">months</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-979">    <span class="n">tz</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-980">    <span class="n">on_event</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-981">    <span class="n">nth</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-982">    <span class="n">every_weeks</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-983">    <span class="n">every_days</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-984">    <span class="n">except_days</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-985">    <span class="n">anchor</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-986"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Trigger</span><span class="p">:</span>
+</span><span id="line-987"><span class="w">    </span><span class="sd">"""One trigger from the flat fields a command line carries; exactly one form.</span>
+</span><span id="line-988">
+</span><span id="line-989"><span class="sd">    ``at`` or ``in_`` make a one-off, ``every`` an interval, ``cron`` or ``times``</span>
+</span><span id="line-990"><span class="sd">    (with ``weekdays``, ``days``, ``months``) a calendar rule, ``on_event`` a job</span>
+</span><span id="line-991"><span class="sd">    that runs only when something outside fires it.</span>
+</span><span id="line-992">
+</span><span id="line-993"><span class="sd">    &gt;&gt;&gt; now = datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc)</span>
+</span><span id="line-994"><span class="sd">    &gt;&gt;&gt; build(now=now, in_='10h')</span>
+</span><span id="line-995"><span class="sd">    {'kind': 'at', 'at': '2026-12-02T20:00:00+00:00'}</span>
+</span><span id="line-996"><span class="sd">    &gt;&gt;&gt; build(now=now, every='30m')</span>
+</span><span id="line-997"><span class="sd">    {'kind': 'every', 'seconds': 1800, 'anchor': '2026-12-02T10:30:00+00:00'}</span>
+</span><span id="line-998"><span class="sd">    """</span>
+</span><span id="line-999">    <span class="n">forms</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-1000">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="p">,</span>
+</span><span id="line-1001">        <span class="s2">"in"</span><span class="p">:</span> <span class="n">in_</span><span class="p">,</span>
+</span><span id="line-1002">        <span class="s2">"every"</span><span class="p">:</span> <span class="n">every</span><span class="p">,</span>
+</span><span id="line-1003">        <span class="s2">"cron"</span><span class="p">:</span> <span class="n">cron</span><span class="p">,</span>
+</span><span id="line-1004">        <span class="s2">"times"</span><span class="p">:</span> <span class="n">times</span><span class="p">,</span>
+</span><span id="line-1005">        <span class="s2">"on-event"</span><span class="p">:</span> <span class="n">on_event</span><span class="p">,</span>
+</span><span id="line-1006">    <span class="p">}</span>
+</span><span id="line-1007">    <span class="n">given</span> <span class="o">=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">forms</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">value</span><span class="p">]</span>
+</span><span id="line-1008">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">given</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+</span><span id="line-1009">        <span class="k">raise</span> <span class="n">TriggerError</span><span class="p">(</span>
+</span><span id="line-1010">            <span class="s2">"say when with exactly one of: --at, --in, --every, --cron, --times, --on-event"</span>
+</span><span id="line-1011">            <span class="o">+</span> <span class="p">(</span>
+</span><span id="line-1012">                <span class="sa">f</span><span class="s2">" (got </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s1">'--'</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">given</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span>
+</span><span id="line-1013">                <span class="k">if</span> <span class="n">given</span>
+</span><span id="line-1014">                <span class="k">else</span> <span class="s2">" (got none)"</span>
+</span><span id="line-1015">            <span class="p">)</span>
+</span><span id="line-1016">        <span class="p">)</span>
+</span><span id="line-1017">    <span class="n">extras</span> <span class="o">=</span> <span class="p">(</span><span class="n">weekdays</span><span class="p">,</span> <span class="n">days</span><span class="p">,</span> <span class="n">months</span><span class="p">,</span> <span class="n">nth</span><span class="p">,</span> <span class="n">every_weeks</span><span class="p">,</span> <span class="n">every_days</span><span class="p">,</span> <span class="n">except_days</span><span class="p">,</span> <span class="n">anchor</span><span class="p">)</span>
+</span><span id="line-1018">    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">extras</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">times</span><span class="p">:</span>
+</span><span id="line-1019">        <span class="k">raise</span> <span class="n">TriggerError</span><span class="p">(</span>
+</span><span id="line-1020">            <span class="s2">"--weekdays, --days, --months, --nth, --every-weeks, --every-days, --except and --anchor go with --times"</span>
+</span><span id="line-1021">        <span class="p">)</span>
+</span><span id="line-1022">    <span class="k">if</span> <span class="n">on_event</span><span class="p">:</span>
+</span><span id="line-1023">        <span class="k">if</span> <span class="ow">not</span> <span class="n">_EVENT_NAME</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">on_event</span><span class="p">):</span>
+</span><span id="line-1024">            <span class="k">raise</span> <span class="n">TriggerError</span><span class="p">(</span>
+</span><span id="line-1025">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">on_event</span><span class="si">!r}</span><span class="s2"> cannot be an event name: use letters, digits, '.', '_', '-' and ':' (up to 80)"</span>
+</span><span id="line-1026">            <span class="p">)</span>
+</span><span id="line-1027">        <span class="k">return</span> <span class="p">{</span><span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"event"</span><span class="p">,</span> <span class="s2">"event"</span><span class="p">:</span> <span class="n">on_event</span><span class="p">}</span>
+</span><span id="line-1028">    <span class="k">if</span> <span class="n">at</span><span class="p">:</span>
+</span><span id="line-1029">        <span class="n">when</span> <span class="o">=</span> <span class="n">parse_instant</span><span class="p">(</span><span class="n">at</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span> <span class="n">tz</span><span class="o">=</span><span class="n">tz</span><span class="p">)</span>
+</span><span id="line-1030">        <span class="k">if</span> <span class="n">when</span> <span class="o">&lt;=</span> <span class="n">now</span><span class="p">:</span>
+</span><span id="line-1031">            <span class="k">raise</span> <span class="n">TriggerError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">format_instant</span><span class="p">(</span><span class="n">when</span><span class="p">,</span><span class="w"> </span><span class="n">tz</span><span class="p">)</span><span class="si">}</span><span class="s2"> is already past"</span><span class="p">)</span>
+</span><span id="line-1032">        <span class="k">return</span> <span class="p">{</span><span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"at"</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">:</span> <span class="n">when</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)}</span>
+</span><span id="line-1033">    <span class="k">if</span> <span class="n">in_</span><span class="p">:</span>
+</span><span id="line-1034">        <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-1035">            <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"at"</span><span class="p">,</span>
+</span><span id="line-1036">            <span class="s2">"at"</span><span class="p">:</span> <span class="p">(</span><span class="n">now</span> <span class="o">+</span> <span class="n">parse_duration</span><span class="p">(</span><span class="n">in_</span><span class="p">))</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">),</span>
+</span><span id="line-1037">        <span class="p">}</span>
+</span><span id="line-1038">    <span class="k">if</span> <span class="n">every</span><span class="p">:</span>
+</span><span id="line-1039">        <span class="n">seconds</span> <span class="o">=</span> <span class="n">parse_duration</span><span class="p">(</span><span class="n">every</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span>
+</span><span id="line-1040">        <span class="k">if</span> <span class="n">seconds</span> <span class="o">&lt;</span> <span class="n">MIN_EVERY_SECONDS</span><span class="p">:</span>
+</span><span id="line-1041">            <span class="k">raise</span> <span class="n">TriggerError</span><span class="p">(</span>
+</span><span id="line-1042">                <span class="sa">f</span><span class="s2">"the shortest interval is </span><span class="si">{</span><span class="n">MIN_EVERY_SECONDS</span><span class="si">}</span><span class="s2">s: the clock ticks once a minute"</span>
+</span><span id="line-1043">            <span class="p">)</span>
+</span><span id="line-1044">        <span class="k">if</span> <span class="n">seconds</span> <span class="o">!=</span> <span class="nb">int</span><span class="p">(</span><span class="n">seconds</span><span class="p">):</span>
+</span><span id="line-1045">            <span class="k">raise</span> <span class="n">TriggerError</span><span class="p">(</span><span class="s2">"an interval is a whole number of seconds"</span><span class="p">)</span>
+</span><span id="line-1046">        <span class="n">seconds</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">seconds</span><span class="p">)</span>
+</span><span id="line-1047">        <span class="n">first</span> <span class="o">=</span> <span class="n">now</span> <span class="o">+</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">seconds</span><span class="o">=</span><span class="n">seconds</span><span class="p">)</span>
+</span><span id="line-1048">        <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-1049">            <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"every"</span><span class="p">,</span>
+</span><span id="line-1050">            <span class="s2">"seconds"</span><span class="p">:</span> <span class="n">seconds</span><span class="p">,</span>
+</span><span id="line-1051">            <span class="s2">"anchor"</span><span class="p">:</span> <span class="n">first</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">),</span>
+</span><span id="line-1052">        <span class="p">}</span>
+</span><span id="line-1053">    <span class="n">tz</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-1054">        <span class="n">tz</span> <span class="ow">or</span> <span class="n">local_zone_name</span><span class="p">()</span>
+</span><span id="line-1055">    <span class="p">)</span>  <span class="c1"># pinned now: the tick may run with another environment</span>
+</span><span id="line-1056">    <span class="n">trigger</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-1057">        <span class="n">parse_cron</span><span class="p">(</span><span class="n">cron</span><span class="p">,</span> <span class="n">tz</span><span class="o">=</span><span class="n">tz</span><span class="p">)</span>
+</span><span id="line-1058">        <span class="k">if</span> <span class="n">cron</span>
+</span><span id="line-1059">        <span class="k">else</span> <span class="n">calendar</span><span class="p">(</span>
+</span><span id="line-1060">            <span class="n">times</span><span class="o">=</span><span class="n">times</span><span class="p">,</span>
+</span><span id="line-1061">            <span class="n">weekdays</span><span class="o">=</span><span class="n">weekdays</span><span class="p">,</span>
+</span><span id="line-1062">            <span class="n">days</span><span class="o">=</span><span class="n">days</span><span class="p">,</span>
+</span><span id="line-1063">            <span class="n">months</span><span class="o">=</span><span class="n">months</span><span class="p">,</span>
+</span><span id="line-1064">            <span class="n">tz</span><span class="o">=</span><span class="n">tz</span><span class="p">,</span>
+</span><span id="line-1065">            <span class="n">nth</span><span class="o">=</span><span class="n">nth</span><span class="p">,</span>
+</span><span id="line-1066">            <span class="n">every_weeks</span><span class="o">=</span><span class="n">every_weeks</span><span class="p">,</span>
+</span><span id="line-1067">            <span class="n">every_days</span><span class="o">=</span><span class="n">every_days</span><span class="p">,</span>
+</span><span id="line-1068">            <span class="n">except_days</span><span class="o">=</span><span class="n">except_days</span><span class="p">,</span>
+</span><span id="line-1069">            <span class="n">anchor</span><span class="o">=</span><span class="n">anchor</span> <span class="ow">or</span> <span class="n">_local</span><span class="p">(</span><span class="n">now</span><span class="p">,</span> <span class="n">zone_of</span><span class="p">(</span><span class="n">tz</span><span class="p">))</span><span class="o">.</span><span class="n">date</span><span class="p">(),</span>
+</span><span id="line-1070">        <span class="p">)</span>
+</span><span id="line-1071">    <span class="p">)</span>
+</span><span id="line-1072">    <span class="k">if</span> <span class="n">next_fire</span><span class="p">(</span><span class="n">trigger</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-1073">        <span class="k">raise</span> <span class="n">TriggerError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"this rule never fires: </span><span class="si">{</span><span class="n">describe</span><span class="p">(</span><span class="n">trigger</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-1074">    <span class="k">return</span> <span class="n">trigger</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -1334,7 +1336,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=565bc8c8"></script>
+    <script src="../../_static/documentation_options.js?v=9dd25805"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
