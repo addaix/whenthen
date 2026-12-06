@@ -1,4 +1,4 @@
-> built 2026-12-06 18:51 UTC from 5c80922 (main) · whenthen 0.0.38. Details: build_info.json
+> built 2026-12-06 18:53 UTC from c1bd87f (main) · whenthen 0.0.39. Details: build_info.json
 
 # index.html.md
 
@@ -3470,7 +3470,7 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 18:51 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/5c809224ab6057070344f1ab2e12e1f3734420bc"><code>5c80922</code></a> on branch <code>main</code>, for **whenthen 0.0.38** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 18:53 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/c1bd87f4fbc6b89af068e80e9b06dac479bb535a"><code>c1bd87f</code></a> on branch <code>main</code>, for **whenthen 0.0.39** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3479,7 +3479,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/5c809224ab6057070344f1ab2e12e1f3734420bc"><code>5c809224ab6057070344f1ab2e12e1f3734420bc</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/c1bd87f4fbc6b89af068e80e9b06dac479bb535a"><code>c1bd87f4fbc6b89af068e80e9b06dac479bb535a</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3490,9 +3490,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47687653026">47687653026</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47687857786">47687857786</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>5c809224ab6057070344f1ab2e12e1f3734420bc</code> (in the history of the built commit) |
+| Event commit | <code>c1bd87f4fbc6b89af068e80e9b06dac479bb535a</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3517,13 +3517,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.38/">0.0.38</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.39/">0.0.39</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 5c809224ab6057070344f1ab2e12e1f3734420bc
+git checkout c1bd87f4fbc6b89af068e80e9b06dac479bb535a
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
