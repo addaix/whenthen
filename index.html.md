@@ -105,6 +105,10 @@ A report whose command fails is tried again ten minutes later (longer when the r
 
 A job record and the JSON these commands print hold the machine’s name, absolute paths and the stored request. Quote the `echo` line in a bug report, not the raw output.
 
+## More than one machine
+
+A job belongs to the machine it was added on (`whenthen add --machine '*'` makes it belong to whichever machine ticks). Each machine’s tick runs only its own jobs, so a data root that a file synchroniser shares between machines does not run every job twice; the jobs of other machines are left alone, and `whenthen status` lists them under `jobs.on_other_machines` and says so when none of the jobs is this machine’s (a changed host name looks like that). Host names are compared by their first label, ignoring case. whenthen does not reach other machines: to schedule something on another one, run the same `whenthen add` there.
+
 ## Changing whenthen itself
 
 With an editable install the clock runs `python -m whenthen tick` from the working tree, so a half-edited checkout stops every job on the machine until it is whole again. Two ways to avoid it: change whenthen in a git worktree, never in the checkout the clock runs from; or run `whenthen clock install --pin`, which makes the clock run a copy of the package kept under the data root. The copy changes only when `whenthen clock install --pin` is run again, and `whenthen clock status` shows it as `pinned`. A plain `whenthen clock install` goes back to the installed code.

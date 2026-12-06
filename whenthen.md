@@ -1,4 +1,4 @@
-> built 2026-12-06 10:38 UTC from bb4be76 (main) · whenthen 0.0.9. Details: build_info.json
+> built 2026-12-06 10:44 UTC from 1c5bb1b (main) · whenthen 0.0.10. Details: build_info.json
 
 # index.html.md
 
@@ -108,6 +108,10 @@ A report whose command fails is tried again ten minutes later (longer when the r
 `whenthen.github_issue` ships with the package. It opens one issue per failing job in the repository the job names (`whenthen add ... --owner-repo owner/name`, else its own `--repo owner/name`), adds a comment when the job fails again while the issue is open, and closes the issue when the job succeeds or is removed. It needs `gh`, signed in. It writes the job’s name, schedule, status and number of failed runs, and a random id of the installation in a hidden marker; never the command line, a path or the machine’s name. The last line of the job’s log is added only when GitHub says the repository is private, and `--if-public owner/name` sends the report for a public repository to another one instead. On a trial it writes nothing and prints what it would do.
 
 A job record and the JSON these commands print hold the machine’s name, absolute paths and the stored request. Quote the `echo` line in a bug report, not the raw output.
+
+## More than one machine
+
+A job belongs to the machine it was added on (`whenthen add --machine '*'` makes it belong to whichever machine ticks). Each machine’s tick runs only its own jobs, so a data root that a file synchroniser shares between machines does not run every job twice; the jobs of other machines are left alone, and `whenthen status` lists them under `jobs.on_other_machines` and says so when none of the jobs is this machine’s (a changed host name looks like that). Host names are compared by their first label, ignoring case. whenthen does not reach other machines: to schedule something on another one, run the same `whenthen add` there.
 
 ## Changing whenthen itself
 
@@ -891,13 +895,15 @@ that embeds the tick; default a detached process).
 | [`DFLT_KEEP_RUNS`](_autosummary/whenthen.core.html.md#whenthen.core.DFLT_KEEP_RUNS)      | Run records (and their logs) kept per job; older ones are dropped after each run.                                                                             |
 | [`KEEP_TRIED_RUNS`](_autosummary/whenthen.core.html.md#whenthen.core.KEEP_TRIED_RUNS)     | Beyond those, this many older failed runs of a streak that is still going are kept too, so that a job whose runs are mostly skipped still shows its failures. |
 | [`MAX_DELAY_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_DELAY_SECONDS)   | The longest a job's start may be delayed after the tick finds it due.                                                                                         |
+| [`ANY_MACHINE`](_autosummary/whenthen.core.html.md#whenthen.core.ANY_MACHINE)         | the tick never skips it.                                                                                                                                      |
 | [`FAILED_STATUSES`](_autosummary/whenthen.core.html.md#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                                                                                          |
 | [`MAX_RESPAWNS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_RESPAWNS)        | A claimed occurrence whose run never started is started again at most this many times.                                                                        |
 
 ### Functions
 
-| [`clock_heartbeat`](_autosummary/whenthen.core.html.md#whenthen.core.clock_heartbeat)(\*[, root, now])                  | When the tick last ran, and whether that is too long ago.                                          |
+| [`belongs_here`](_autosummary/whenthen.core.html.md#whenthen.core.belongs_here)(job)                                 | Whether the tick of this machine runs the job: it was added here, or is for any machine.           |
 |----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
+| [`clock_heartbeat`](_autosummary/whenthen.core.html.md#whenthen.core.clock_heartbeat)(\*[, root, now])                  | When the tick last ran, and whether that is too long ago.                                          |
 | [`command_task`](_autosummary/whenthen.core.html.md#whenthen.core.command_task)(argv, \*[, cwd, env, env_file])      | A command task: one program and its arguments, run without a shell.                                |
 | [`describe_task`](_autosummary/whenthen.core.html.md#whenthen.core.describe_task)(task)                               | A task as one line a person can read (and, for a command, paste into a shell).                     |
 | [`failures_in_a_row`](_autosummary/whenthen.core.html.md#whenthen.core.failures_in_a_row)(records, \*[, since])           | How many of the latest runs failed, counting back from the newest.                                 |
@@ -932,6 +938,13 @@ that embeds the tick; default a detached process).
 
 | [`JobError`](_autosummary/whenthen.core.html.md#whenthen.core.JobError)   | A job could not be made, found or run as asked.   |
 |-------------------------------------------------------------|---------------------------------------------------|
+
+### whenthen.core.ANY_MACHINE *= '\*'*
+
+the tick never skips it.
+
+* **Type:**
+  A job’s `machine` that means “whichever machine ticks”
 
 ### whenthen.core.BASE_ENV *= ('HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'TMPDIR')*
 
@@ -982,6 +995,16 @@ The clock is called stale when its last tick is older than this many seconds.
 ### whenthen.core.UNSTARTED_SECONDS *= 120*
 
 An occurrence the tick claimed is reported if it has no run record after this long.
+
+### whenthen.core.belongs_here(job)
+
+Whether the tick of this machine runs the job: it was added here, or is for any machine.
+
+A data root shared between machines holds every machine’s jobs; each machine’s
+tick runs only its own. A job record without a machine (an old one) runs anywhere.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### whenthen.core.clock_heartbeat(, root=None, now=None)
 
@@ -1076,7 +1099,7 @@ Job definitions by name.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
-### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, on_failure_streak=None, owner_repo=None, subscription_only=None, source=None, quote=None, intent=None, now=None)
+### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, source=None, quote=None, intent=None, now=None)
 
 A checked job record, not yet stored.
 
@@ -1090,8 +1113,10 @@ number; `0`: never), and `owner_repo` (`owner/name`) is the repository the
 job belongs to, for a report that goes to one ([`whenthen.alerts`](_autosummary/whenthen.alerts.html.md#module-whenthen.alerts)).
 `subscription_only` refuses to start an agent run while an API-key route exists
 ([`whenthen.guards`](_autosummary/whenthen.guards.html.md#module-whenthen.guards)); `None` turns it on when the program is `claude`.
-`source`
-and `quote` record who asked and in which words.
+`machine` is the machine whose tick runs the job (default: this one; `*` for
+whichever machine ticks, which is what a root that only one machine uses needs
+when its host name may change). `source` and `quote` record who asked and in
+which words.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -1665,7 +1690,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 What was asked cannot be done; the message says why and what to do.
 
-### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
+### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -1689,7 +1714,8 @@ the `on-failure` command (default: that command’s own number; 0: never), and
 `owner_repo` (`owner/name`) the repository the job belongs to, which a report
 that opens an issue uses. `subscription_only` refuses to start the job while an
 API-key route is reachable (on by default when the program is `claude`; pass
-false to turn it off). `source` and `quote` record who asked, and in which
+false to turn it off). `machine` is the machine whose tick runs the job (default:
+this one; `*`: whichever machine ticks). `source` and `quote` record who asked, and in which
 words.
 
 * **Return type:**
@@ -2047,7 +2073,7 @@ Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 A verb’s result that also says how a command line should exit (`exit_status`).
 
-### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
+### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -2071,7 +2097,8 @@ the `on-failure` command (default: that command’s own number; 0: never), and
 `owner_repo` (`owner/name`) the repository the job belongs to, which a report
 that opens an issue uses. `subscription_only` refuses to start the job while an
 API-key route is reachable (on by default when the program is `claude`; pass
-false to turn it off). `source` and `quote` record who asked, and in which
+false to turn it off). `machine` is the machine whose tick runs the job (default:
+this one; `*`: whichever machine ticks). `source` and `quote` record who asked, and in which
 words.
 
 * **Return type:**
@@ -2778,7 +2805,7 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 10:38 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/bb4be7608a3ab789920479002eb6c404c2de14df"><code>bb4be76</code></a> on branch <code>main</code>, for **whenthen 0.0.9** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 10:44 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/1c5bb1b9b5952fe2a7f6e64ec55c3f74c5829968"><code>1c5bb1b</code></a> on branch <code>main</code>, for **whenthen 0.0.10** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -2787,7 +2814,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/bb4be7608a3ab789920479002eb6c404c2de14df"><code>bb4be7608a3ab789920479002eb6c404c2de14df</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/1c5bb1b9b5952fe2a7f6e64ec55c3f74c5829968"><code>1c5bb1b9b5952fe2a7f6e64ec55c3f74c5829968</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -2798,9 +2825,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47639383523">47639383523</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47639794828">47639794828</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>bb4be7608a3ab789920479002eb6c404c2de14df</code> (in the history of the built commit) |
+| Event commit | <code>1c5bb1b9b5952fe2a7f6e64ec55c3f74c5829968</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2825,13 +2852,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.9/">0.0.9</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.10/">0.0.10</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout bb4be7608a3ab789920479002eb6c404c2de14df
+git checkout 1c5bb1b9b5952fe2a7f6e64ec55c3f74c5829968
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

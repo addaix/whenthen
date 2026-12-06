@@ -174,10 +174,13 @@ that embeds the tick; default a detached process).</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.MAX_DELAY_SECONDS" title="whenthen.core.MAX_DELAY_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_DELAY_SECONDS</span></code></a></p></td>
 <td><p>The longest a job's start may be delayed after the tick finds it due.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.FAILED_STATUSES" title="whenthen.core.FAILED_STATUSES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FAILED_STATUSES</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.ANY_MACHINE" title="whenthen.core.ANY_MACHINE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ANY_MACHINE</span></code></a></p></td>
+<td><p>the tick never skips it.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.FAILED_STATUSES" title="whenthen.core.FAILED_STATUSES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FAILED_STATUSES</span></code></a></p></td>
 <td><p>Run statuses that mean the task did not do its work.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.MAX_RESPAWNS" title="whenthen.core.MAX_RESPAWNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_RESPAWNS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.MAX_RESPAWNS" title="whenthen.core.MAX_RESPAWNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_RESPAWNS</span></code></a></p></td>
 <td><p>A claimed occurrence whose run never started is started again at most this many times.</p></td>
 </tr>
 </tbody>
@@ -185,94 +188,97 @@ that embeds the tick; default a detached process).</p>
 <p class="rubric">Functions</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.clock_heartbeat" title="whenthen.core.clock_heartbeat"><code class="xref py py-obj docutils literal notranslate"><span class="pre">clock_heartbeat</span></code></a>(*[, root, now])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.belongs_here" title="whenthen.core.belongs_here"><code class="xref py py-obj docutils literal notranslate"><span class="pre">belongs_here</span></code></a>(job)</p></td>
+<td><p>Whether the tick of this machine runs the job: it was added here, or is for any machine.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.clock_heartbeat" title="whenthen.core.clock_heartbeat"><code class="xref py py-obj docutils literal notranslate"><span class="pre">clock_heartbeat</span></code></a>(*[, root, now])</p></td>
 <td><p>When the tick last ran, and whether that is too long ago.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.command_task" title="whenthen.core.command_task"><code class="xref py py-obj docutils literal notranslate"><span class="pre">command_task</span></code></a>(argv, *[, cwd, env, env_file])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.command_task" title="whenthen.core.command_task"><code class="xref py py-obj docutils literal notranslate"><span class="pre">command_task</span></code></a>(argv, *[, cwd, env, env_file])</p></td>
 <td><p>A command task: one program and its arguments, run without a shell.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.describe_task" title="whenthen.core.describe_task"><code class="xref py py-obj docutils literal notranslate"><span class="pre">describe_task</span></code></a>(task)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.describe_task" title="whenthen.core.describe_task"><code class="xref py py-obj docutils literal notranslate"><span class="pre">describe_task</span></code></a>(task)</p></td>
 <td><p>A task as one line a person can read (and, for a command, paste into a shell).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.failures_in_a_row" title="whenthen.core.failures_in_a_row"><code class="xref py py-obj docutils literal notranslate"><span class="pre">failures_in_a_row</span></code></a>(records, *[, since])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.failures_in_a_row" title="whenthen.core.failures_in_a_row"><code class="xref py py-obj docutils literal notranslate"><span class="pre">failures_in_a_row</span></code></a>(records, *[, since])</p></td>
 <td><p>How many of the latest runs failed, counting back from the newest.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.file_sha256" title="whenthen.core.file_sha256"><code class="xref py py-obj docutils literal notranslate"><span class="pre">file_sha256</span></code></a>(path)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.file_sha256" title="whenthen.core.file_sha256"><code class="xref py py-obj docutils literal notranslate"><span class="pre">file_sha256</span></code></a>(path)</p></td>
 <td><p>The SHA-256 of a file's bytes, as hex.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.fire" title="whenthen.core.fire"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fire</span></code></a>(name, *[, occurrence, scheduled_for, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.fire" title="whenthen.core.fire"><code class="xref py py-obj docutils literal notranslate"><span class="pre">fire</span></code></a>(name, *[, occurrence, scheduled_for, ...])</p></td>
 <td><p>Run job <code class="docutils literal notranslate"><span class="pre">name</span></code> once, for one occurrence, and return the run record.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.get_job" title="whenthen.core.get_job"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_job</span></code></a>(name, *[, root])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.get_job" title="whenthen.core.get_job"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_job</span></code></a>(name, *[, root])</p></td>
 <td><p>The job called <code class="docutils literal notranslate"><span class="pre">name</span></code>; an error naming the jobs that exist when there is none.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.iso" title="whenthen.core.iso"><code class="xref py py-obj docutils literal notranslate"><span class="pre">iso</span></code></a>(when)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.iso" title="whenthen.core.iso"><code class="xref py py-obj docutils literal notranslate"><span class="pre">iso</span></code></a>(when)</p></td>
 <td><p>An instant as ISO text in UTC, to the second.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.iter_runs" title="whenthen.core.iter_runs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">iter_runs</span></code></a>(name, *[, root])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.iter_runs" title="whenthen.core.iter_runs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">iter_runs</span></code></a>(name, *[, root])</p></td>
 <td><p>A job's run records, newest first, each read only when asked for.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.job_state" title="whenthen.core.job_state"><code class="xref py py-obj docutils literal notranslate"><span class="pre">job_state</span></code></a>(job, *[, root, now])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.job_state" title="whenthen.core.job_state"><code class="xref py py-obj docutils literal notranslate"><span class="pre">job_state</span></code></a>(job, *[, root, now])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">paused</span></code>, <code class="docutils literal notranslate"><span class="pre">done</span></code> (it will never fire again), <code class="docutils literal notranslate"><span class="pre">waiting</span></code> (for an event) or <code class="docutils literal notranslate"><span class="pre">active</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.jobs_store" title="whenthen.core.jobs_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">jobs_store</span></code></a>([root])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.jobs_store" title="whenthen.core.jobs_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">jobs_store</span></code></a>([root])</p></td>
 <td><p>Job definitions by name.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.make_job" title="whenthen.core.make_job"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_job</span></code></a>(name, *, trigger, task[, overlap, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.make_job" title="whenthen.core.make_job"><code class="xref py py-obj docutils literal notranslate"><span class="pre">make_job</span></code></a>(name, *, trigger, task[, overlap, ...])</p></td>
 <td><p>A checked job record, not yet stored.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.next_run" title="whenthen.core.next_run"><code class="xref py py-obj docutils literal notranslate"><span class="pre">next_run</span></code></a>(job, *[, root, now])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.next_run" title="whenthen.core.next_run"><code class="xref py py-obj docutils literal notranslate"><span class="pre">next_run</span></code></a>(job, *[, root, now])</p></td>
 <td><p>The first occurrence not yet handled (<code class="docutils literal notranslate"><span class="pre">None</span></code> if paused, finished, or not forecastable).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.put_job" title="whenthen.core.put_job"><code class="xref py py-obj docutils literal notranslate"><span class="pre">put_job</span></code></a>(job, *[, replace, root])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.put_job" title="whenthen.core.put_job"><code class="xref py py-obj docutils literal notranslate"><span class="pre">put_job</span></code></a>(job, *[, replace, root])</p></td>
 <td><p>Store <code class="docutils literal notranslate"><span class="pre">job</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.record_stem" title="whenthen.core.record_stem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">record_stem</span></code></a>(occurrence)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.record_stem" title="whenthen.core.record_stem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">record_stem</span></code></a>(occurrence)</p></td>
 <td><p>The file name a run record gets for an occurrence key.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.refuse_inside_a_run" title="whenthen.core.refuse_inside_a_run"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refuse_inside_a_run</span></code></a>(what)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.refuse_inside_a_run" title="whenthen.core.refuse_inside_a_run"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refuse_inside_a_run</span></code></a>(what)</p></td>
 <td><p>Raise when this process was started by whenthen: a scheduled run may not <code class="docutils literal notranslate"><span class="pre">what</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.remove_job" title="whenthen.core.remove_job"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remove_job</span></code></a>(name, *[, root])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.remove_job" title="whenthen.core.remove_job"><code class="xref py py-obj docutils literal notranslate"><span class="pre">remove_job</span></code></a>(name, *[, root])</p></td>
 <td><p>Take a job out of the schedule.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.resolve_program" title="whenthen.core.resolve_program"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_program</span></code></a>(program, *[, path, cwd])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.resolve_program" title="whenthen.core.resolve_program"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_program</span></code></a>(program, *[, path, cwd])</p></td>
 <td><p>The absolute path of <code class="docutils literal notranslate"><span class="pre">program</span></code>, looked up on <code class="docutils literal notranslate"><span class="pre">path</span></code> as the scheduler would.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.run_command" title="whenthen.core.run_command"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_command</span></code></a>(task, env, log_path, timeout_s)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.run_command" title="whenthen.core.run_command"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_command</span></code></a>(task, env, log_path, timeout_s)</p></td>
 <td><p>Run the task; return <code class="docutils literal notranslate"><span class="pre">(status,</span> <span class="pre">exit_code,</span> <span class="pre">detail)</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.running" title="whenthen.core.running"><code class="xref py py-obj docutils literal notranslate"><span class="pre">running</span></code></a>(name, *[, root])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.running" title="whenthen.core.running"><code class="xref py py-obj docutils literal notranslate"><span class="pre">running</span></code></a>(name, *[, root])</p></td>
 <td><p>The record of a run of <code class="docutils literal notranslate"><span class="pre">name</span></code> that is going on right now, if there is one.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.runs" title="whenthen.core.runs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">runs</span></code></a>(name, *[, limit, root])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.runs" title="whenthen.core.runs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">runs</span></code></a>(name, *[, limit, root])</p></td>
 <td><p>A job's latest run records, newest first.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.runs_dir" title="whenthen.core.runs_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">runs_dir</span></code></a>(name[, root])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.runs_dir" title="whenthen.core.runs_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">runs_dir</span></code></a>(name[, root])</p></td>
 <td><p>The folder of one job's run records and logs.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.set_paused" title="whenthen.core.set_paused"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_paused</span></code></a>(name, paused, *[, root, now])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.set_paused" title="whenthen.core.set_paused"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_paused</span></code></a>(name, paused, *[, root, now])</p></td>
 <td><p>Pause or resume a job.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.spawn_detached" title="whenthen.core.spawn_detached"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spawn_detached</span></code></a>(argv, *, root)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.spawn_detached" title="whenthen.core.spawn_detached"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spawn_detached</span></code></a>(argv, *, root)</p></td>
 <td><p>Start <code class="docutils literal notranslate"><span class="pre">argv</span></code> in a session of its own, pointed at <code class="docutils literal notranslate"><span class="pre">root</span></code>; what it cannot say goes to the clock log.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.state_store" title="whenthen.core.state_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">state_store</span></code></a>([root])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.state_store" title="whenthen.core.state_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">state_store</span></code></a>([root])</p></td>
 <td><p>Per job, the last occurrence the tick handled.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.tail" title="whenthen.core.tail"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tail</span></code></a>(path, *[, limit])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.tail" title="whenthen.core.tail"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tail</span></code></a>(path, *[, limit])</p></td>
 <td><p>The last non-empty line of a log, read from its tail only.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.task_environment" title="whenthen.core.task_environment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">task_environment</span></code></a>(task, *, name, occurrence)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.task_environment" title="whenthen.core.task_environment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">task_environment</span></code></a>(task, *, name, occurrence)</p></td>
 <td><p>The environment a task runs with: a small base, the task's own, the file's, ours.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.tick" title="whenthen.core.tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick</span></code></a>(*[, root, now, spawn])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.tick" title="whenthen.core.tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick</span></code></a>(*[, root, now, spawn])</p></td>
 <td><p>Fire every job that is due at <code class="docutils literal notranslate"><span class="pre">now</span></code>; return what was done.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.unstarted" title="whenthen.core.unstarted"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unstarted</span></code></a>(job, *[, root, now])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.unstarted" title="whenthen.core.unstarted"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unstarted</span></code></a>(job, *[, root, now])</p></td>
 <td><p>The occurrence the tick claimed for <code class="docutils literal notranslate"><span class="pre">job</span></code> that never got a run record, if any.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.utcnow" title="whenthen.core.utcnow"><code class="xref py py-obj docutils literal notranslate"><span class="pre">utcnow</span></code></a>()</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.utcnow" title="whenthen.core.utcnow"><code class="xref py py-obj docutils literal notranslate"><span class="pre">utcnow</span></code></a>()</p></td>
 <td><p>Now, in UTC.</p></td>
 </tr>
 </tbody>
@@ -285,6 +291,16 @@ that embeds the tick; default a detached process).</p>
 </tr>
 </tbody>
 </table>
+<dl class="py data">
+<dt class="sig sig-object py" id="whenthen.core.ANY_MACHINE">
+<span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">ANY_MACHINE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'*'</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.ANY_MACHINE" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.ANY_MACHINE'">¶</a></dt>
+<dd><p>the tick never skips it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A job’s <code class="docutils literal notranslate"><span class="pre">machine</span></code> that means “whichever machine ticks”</p>
+</dd>
+</dl>
+</dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="whenthen.core.BASE_ENV">
 <span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">BASE_ENV</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('HOME',</span> <span class="pre">'USER',</span> <span class="pre">'LOGNAME',</span> <span class="pre">'SHELL',</span> <span class="pre">'LANG',</span> <span class="pre">'LC_ALL',</span> <span class="pre">'TMPDIR')</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.BASE_ENV" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.BASE_ENV'">¶</a></dt>
@@ -344,6 +360,18 @@ also the longest failure streak a job can be asked to reach.</p>
 <dt class="sig sig-object py" id="whenthen.core.UNSTARTED_SECONDS">
 <span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">UNSTARTED_SECONDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">120</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.UNSTARTED_SECONDS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.UNSTARTED_SECONDS'">¶</a></dt>
 <dd><p>An occurrence the tick claimed is reported if it has no run record after this long.</p>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="whenthen.core.belongs_here">
+<span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">belongs_here</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">job</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/core.html#belongs_here"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.belongs_here" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.belongs_here'">¶</a></dt>
+<dd><p>Whether the tick of this machine runs the job: it was added here, or is for any machine.</p>
+<p>A data root shared between machines holds every machine’s jobs; each machine’s
+tick runs only its own. A job record without a machine (an old one) runs anywhere.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="whenthen.core.clock_heartbeat">
@@ -470,7 +498,7 @@ the job.</p>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="whenthen.core.make_job">
-<span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">make_job</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">trigger</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">task</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overlap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'skip'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout_s</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">misfire_grace_s</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">delay_s</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">on_failure_streak</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">owner_repo</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subscription_only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">quote</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">intent</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/core.html#make_job"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.make_job" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.make_job'">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">make_job</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">trigger</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">task</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overlap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'skip'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout_s</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">misfire_grace_s</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">delay_s</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">on_failure_streak</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">owner_repo</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subscription_only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">machine</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">quote</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">intent</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/core.html#make_job"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.make_job" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.make_job'">¶</a></dt>
 <dd><p>A checked job record, not yet stored.</p>
 <p><code class="docutils literal notranslate"><span class="pre">overlap</span></code> says what to do when the previous run is still going (<code class="docutils literal notranslate"><span class="pre">skip</span></code> or
 <code class="docutils literal notranslate"><span class="pre">allow</span></code>); <code class="docutils literal notranslate"><span class="pre">timeout_s</span></code> stops a run that outlives it; <code class="docutils literal notranslate"><span class="pre">misfire_grace_s</span></code> is how
@@ -482,8 +510,10 @@ number; <code class="docutils literal notranslate"><span class="pre">0</span></c
 job belongs to, for a report that goes to one (<a class="reference internal" href="whenthen.alerts.html#module-whenthen.alerts" title="whenthen.alerts"><code class="xref py py-mod docutils literal notranslate"><span class="pre">whenthen.alerts</span></code></a>).
 <code class="docutils literal notranslate"><span class="pre">subscription_only</span></code> refuses to start an agent run while an API-key route exists
 (<a class="reference internal" href="whenthen.guards.html#module-whenthen.guards" title="whenthen.guards"><code class="xref py py-mod docutils literal notranslate"><span class="pre">whenthen.guards</span></code></a>); <code class="docutils literal notranslate"><span class="pre">None</span></code> turns it on when the program is <code class="docutils literal notranslate"><span class="pre">claude</span></code>.
-<code class="docutils literal notranslate"><span class="pre">source</span></code>
-and <code class="docutils literal notranslate"><span class="pre">quote</span></code> record who asked and in which words.</p>
+<code class="docutils literal notranslate"><span class="pre">machine</span></code> is the machine whose tick runs the job (default: this one; <code class="docutils literal notranslate"><span class="pre">*</span></code> for
+whichever machine ticks, which is what a root that only one machine uses needs
+when its host name may change). <code class="docutils literal notranslate"><span class="pre">source</span></code> and <code class="docutils literal notranslate"><span class="pre">quote</span></code> record who asked and in
+which words.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
@@ -706,6 +736,7 @@ process never came up (a broken interpreter, a bad flag), nothing else would say
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
+<li><a :data-current="activeSection === '#whenthen.core.ANY_MACHINE'" class="reference internal" href="#whenthen.core.ANY_MACHINE"><code class="docutils literal notranslate"><span class="pre">ANY_MACHINE</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.BASE_ENV'" class="reference internal" href="#whenthen.core.BASE_ENV"><code class="docutils literal notranslate"><span class="pre">BASE_ENV</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.DFLT_KEEP_RUNS'" class="reference internal" href="#whenthen.core.DFLT_KEEP_RUNS"><code class="docutils literal notranslate"><span class="pre">DFLT_KEEP_RUNS</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.FAILED_STATUSES'" class="reference internal" href="#whenthen.core.FAILED_STATUSES"><code class="docutils literal notranslate"><span class="pre">FAILED_STATUSES</span></code></a></li>
@@ -717,6 +748,7 @@ process never came up (a broken interpreter, a bad flag), nothing else would say
 <li><a :data-current="activeSection === '#whenthen.core.MAX_RESPAWNS'" class="reference internal" href="#whenthen.core.MAX_RESPAWNS"><code class="docutils literal notranslate"><span class="pre">MAX_RESPAWNS</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.STALE_CLOCK_SECONDS'" class="reference internal" href="#whenthen.core.STALE_CLOCK_SECONDS"><code class="docutils literal notranslate"><span class="pre">STALE_CLOCK_SECONDS</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.UNSTARTED_SECONDS'" class="reference internal" href="#whenthen.core.UNSTARTED_SECONDS"><code class="docutils literal notranslate"><span class="pre">UNSTARTED_SECONDS</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.core.belongs_here'" class="reference internal" href="#whenthen.core.belongs_here"><code class="docutils literal notranslate"><span class="pre">belongs_here()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.clock_heartbeat'" class="reference internal" href="#whenthen.core.clock_heartbeat"><code class="docutils literal notranslate"><span class="pre">clock_heartbeat()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.command_task'" class="reference internal" href="#whenthen.core.command_task"><code class="docutils literal notranslate"><span class="pre">command_task()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.describe_task'" class="reference internal" href="#whenthen.core.describe_task"><code class="docutils literal notranslate"><span class="pre">describe_task()</span></code></a></li>
@@ -760,7 +792,7 @@ process never came up (a broken interpreter, a bad flag), nothing else would say
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=f7cdbf68"></script>
+<script src="../_static/documentation_options.js?v=a83ce22a"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

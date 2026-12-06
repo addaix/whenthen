@@ -285,187 +285,196 @@
 </span><span id="line-103">    <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
 </span><span id="line-104">        <span class="k">return</span> <span class="p">{},</span> <span class="kc">None</span>
 </span><span id="line-105">    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-</span><span id="line-106">        <span class="k">return</span> <span class="p">{},</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> cannot be read (</span><span class="si">{</span><span class="n">e</span><span class="o">.</span><span class="n">strerror</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">e</span><span class="si">}</span><span class="s2">), so what it sets is unknown"</span>
-</span><span id="line-107">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-108">        <span class="n">found</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-</span><span id="line-109">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span id="line-110">        <span class="k">return</span> <span class="p">{},</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> is not valid JSON, so what it sets is unknown"</span>
-</span><span id="line-111">    <span class="k">return</span> <span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">({},</span> <span class="kc">None</span><span class="p">)</span>
-</span><span id="line-112">
-</span><span id="line-113">
+</span><span id="line-106">        <span class="k">return</span> <span class="p">(</span>
+</span><span id="line-107">            <span class="p">{},</span>
+</span><span id="line-108">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> cannot be read (</span><span class="si">{</span><span class="n">e</span><span class="o">.</span><span class="n">strerror</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">e</span><span class="si">}</span><span class="s2">), so what it sets is unknown"</span><span class="p">,</span>
+</span><span id="line-109">        <span class="p">)</span>
+</span><span id="line-110">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-111">        <span class="n">found</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+</span><span id="line-112">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span id="line-113">        <span class="k">return</span> <span class="p">{},</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> is not valid JSON, so what it sets is unknown"</span>
+</span><span id="line-114">    <span class="k">return</span> <span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">({},</span> <span class="kc">None</span><span class="p">)</span>
+</span><span id="line-115">
+</span><span id="line-116">
 <div class="viewcode-block" id="check_files">
 <a class="viewcode-back" href="../../_autosummary/whenthen.guards.html#whenthen.guards.check_files">[docs]</a>
-</span><span id="line-114"><span class="k">def</span><span class="w"> </span><span class="nf">check_files</span><span class="p">(</span>
-</span><span id="line-115">    <span class="n">env</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
-</span><span id="line-116">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-117">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-118">    <span class="n">managed</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-119"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span id="line-120"><span class="w">    </span><span class="sd">"""Routes configured in Claude Code's own files: settings (user, managed, project) and the stored key.</span>
-</span><span id="line-121">
-</span><span id="line-122"><span class="sd">    The folder is ``CLAUDE_CONFIG_DIR`` when the job sets it, else ``~/.claude``; a</span>
-</span><span id="line-123"><span class="sd">    project is the job's folder, which is ``$HOME`` when it has none (as ``run_command``).</span>
-</span><span id="line-124"><span class="sd">    A file that is there but unreadable is a reason too: what it sets is unknown.</span>
-</span><span id="line-125"><span class="sd">    """</span>
-</span><span id="line-126">    <span class="n">home</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"HOME"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="s2">"~"</span><span class="p">))</span>
-</span><span id="line-127">    <span class="n">config</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"CLAUDE_CONFIG_DIR"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">home</span> <span class="o">/</span> <span class="s2">".claude"</span><span class="p">)</span>
-</span><span id="line-128">    <span class="n">project</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">cwd</span> <span class="ow">or</span> <span class="n">home</span><span class="p">)</span> <span class="o">/</span> <span class="s2">".claude"</span>
-</span><span id="line-129">    <span class="n">settings</span> <span class="o">=</span> <span class="p">[</span>
-</span><span id="line-130">        <span class="n">config</span> <span class="o">/</span> <span class="s2">"settings.json"</span><span class="p">,</span>
-</span><span id="line-131">        <span class="o">*</span><span class="nb">map</span><span class="p">(</span><span class="n">Path</span><span class="p">,</span> <span class="n">_MANAGED_SETTINGS</span> <span class="k">if</span> <span class="n">managed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">managed</span><span class="p">),</span>
-</span><span id="line-132">        <span class="n">project</span> <span class="o">/</span> <span class="s2">"settings.json"</span><span class="p">,</span>
-</span><span id="line-133">        <span class="n">project</span> <span class="o">/</span> <span class="s2">"settings.local.json"</span><span class="p">,</span>
-</span><span id="line-134">    <span class="p">]</span>
-</span><span id="line-135">    <span class="n">reasons</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-136">    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">settings</span><span class="p">:</span>
-</span><span id="line-137">        <span class="n">data</span><span class="p">,</span> <span class="n">problem</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span id="line-138">        <span class="k">if</span> <span class="n">problem</span><span class="p">:</span>
-</span><span id="line-139">            <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">problem</span><span class="p">)</span>
-</span><span id="line-140">        <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"apiKeyHelper"</span><span class="p">):</span>
-</span><span id="line-141">            <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"apiKeyHelper is set in </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-142">        <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"forceLoginMethod"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"console"</span><span class="p">:</span>
-</span><span id="line-143">            <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"forceLoginMethod is console in </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-144">        <span class="n">configured</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"env"</span><span class="p">)</span>
-</span><span id="line-145">        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">configured</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">configured</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">()):</span>
-</span><span id="line-146">            <span class="k">if</span> <span class="n">is_route</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
-</span><span id="line-147">                <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is set under env in </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-148">    <span class="n">stored</span> <span class="o">=</span> <span class="n">config</span> <span class="o">/</span> <span class="s2">".claude.json"</span> <span class="k">if</span> <span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"CLAUDE_CONFIG_DIR"</span><span class="p">)</span> <span class="k">else</span> <span class="n">home</span> <span class="o">/</span> <span class="s2">".claude.json"</span>
-</span><span id="line-149">    <span class="n">data</span><span class="p">,</span> <span class="n">problem</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">stored</span><span class="p">)</span>
-</span><span id="line-150">    <span class="k">if</span> <span class="n">problem</span><span class="p">:</span>
-</span><span id="line-151">        <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">problem</span><span class="p">)</span>
-</span><span id="line-152">    <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"primaryApiKey"</span><span class="p">):</span>
-</span><span id="line-153">        <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"a console key (primaryApiKey) is stored in </span><span class="si">{</span><span class="n">stored</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-154">    <span class="k">return</span> <span class="n">reasons</span></div>
+</span><span id="line-117"><span class="k">def</span><span class="w"> </span><span class="nf">check_files</span><span class="p">(</span>
+</span><span id="line-118">    <span class="n">env</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+</span><span id="line-119">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-120">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-121">    <span class="n">managed</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-122"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-123"><span class="w">    </span><span class="sd">"""Routes configured in Claude Code's own files: settings (user, managed, project) and the stored key.</span>
+</span><span id="line-124">
+</span><span id="line-125"><span class="sd">    The folder is ``CLAUDE_CONFIG_DIR`` when the job sets it, else ``~/.claude``; a</span>
+</span><span id="line-126"><span class="sd">    project is the job's folder, which is ``$HOME`` when it has none (as ``run_command``).</span>
+</span><span id="line-127"><span class="sd">    A file that is there but unreadable is a reason too: what it sets is unknown.</span>
+</span><span id="line-128"><span class="sd">    """</span>
+</span><span id="line-129">    <span class="n">home</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"HOME"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="s2">"~"</span><span class="p">))</span>
+</span><span id="line-130">    <span class="n">config</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"CLAUDE_CONFIG_DIR"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">home</span> <span class="o">/</span> <span class="s2">".claude"</span><span class="p">)</span>
+</span><span id="line-131">    <span class="n">project</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">cwd</span> <span class="ow">or</span> <span class="n">home</span><span class="p">)</span> <span class="o">/</span> <span class="s2">".claude"</span>
+</span><span id="line-132">    <span class="n">settings</span> <span class="o">=</span> <span class="p">[</span>
+</span><span id="line-133">        <span class="n">config</span> <span class="o">/</span> <span class="s2">"settings.json"</span><span class="p">,</span>
+</span><span id="line-134">        <span class="o">*</span><span class="nb">map</span><span class="p">(</span><span class="n">Path</span><span class="p">,</span> <span class="n">_MANAGED_SETTINGS</span> <span class="k">if</span> <span class="n">managed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">managed</span><span class="p">),</span>
+</span><span id="line-135">        <span class="n">project</span> <span class="o">/</span> <span class="s2">"settings.json"</span><span class="p">,</span>
+</span><span id="line-136">        <span class="n">project</span> <span class="o">/</span> <span class="s2">"settings.local.json"</span><span class="p">,</span>
+</span><span id="line-137">    <span class="p">]</span>
+</span><span id="line-138">    <span class="n">reasons</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-139">    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">settings</span><span class="p">:</span>
+</span><span id="line-140">        <span class="n">data</span><span class="p">,</span> <span class="n">problem</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+</span><span id="line-141">        <span class="k">if</span> <span class="n">problem</span><span class="p">:</span>
+</span><span id="line-142">            <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">problem</span><span class="p">)</span>
+</span><span id="line-143">        <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"apiKeyHelper"</span><span class="p">):</span>
+</span><span id="line-144">            <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"apiKeyHelper is set in </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-145">        <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"forceLoginMethod"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"console"</span><span class="p">:</span>
+</span><span id="line-146">            <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"forceLoginMethod is console in </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-147">        <span class="n">configured</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"env"</span><span class="p">)</span>
+</span><span id="line-148">        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">configured</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">configured</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">()):</span>
+</span><span id="line-149">            <span class="k">if</span> <span class="n">is_route</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+</span><span id="line-150">                <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is set under env in </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-151">    <span class="n">stored</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-152">        <span class="n">config</span> <span class="o">/</span> <span class="s2">".claude.json"</span>
+</span><span id="line-153">        <span class="k">if</span> <span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"CLAUDE_CONFIG_DIR"</span><span class="p">)</span>
+</span><span id="line-154">        <span class="k">else</span> <span class="n">home</span> <span class="o">/</span> <span class="s2">".claude.json"</span>
+</span><span id="line-155">    <span class="p">)</span>
+</span><span id="line-156">    <span class="n">data</span><span class="p">,</span> <span class="n">problem</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">stored</span><span class="p">)</span>
+</span><span id="line-157">    <span class="k">if</span> <span class="n">problem</span><span class="p">:</span>
+</span><span id="line-158">        <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">problem</span><span class="p">)</span>
+</span><span id="line-159">    <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"primaryApiKey"</span><span class="p">):</span>
+</span><span id="line-160">        <span class="n">reasons</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"a console key (primaryApiKey) is stored in </span><span class="si">{</span><span class="n">stored</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-161">    <span class="k">return</span> <span class="n">reasons</span></div>
 
-</span><span id="line-155">
-</span><span id="line-156">
+</span><span id="line-162">
+</span><span id="line-163">
 <div class="viewcode-block" id="auth_verdict">
 <a class="viewcode-back" href="../../_autosummary/whenthen.guards.html#whenthen.guards.auth_verdict">[docs]</a>
-</span><span id="line-157"><span class="k">def</span><span class="w"> </span><span class="nf">auth_verdict</span><span class="p">(</span><span class="n">status</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">env</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-158"><span class="w">    </span><span class="sd">"""Why ``claude auth status --json`` does not show the subscription (``None``: it does).</span>
-</span><span id="line-159">
-</span><span id="line-160"><span class="sd">    ``ANTHROPIC_AUTH_TOKEN`` and ``CLAUDE_CODE_OAUTH_TOKEN`` both report</span>
-</span><span id="line-161"><span class="sd">    ``oauth_token``, so a token login counts only when the environment holds the</span>
-</span><span id="line-162"><span class="sd">    latter (the former is refused by :func:`check_env`).</span>
-</span><span id="line-163"><span class="sd">    """</span>
-</span><span id="line-164">    <span class="n">method</span> <span class="o">=</span> <span class="n">status</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"authMethod"</span><span class="p">)</span>
-</span><span id="line-165">    <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"claude.ai"</span><span class="p">:</span>
-</span><span id="line-166">        <span class="k">if</span> <span class="n">status</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"subscriptionType"</span><span class="p">):</span>
-</span><span id="line-167">            <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-168">        <span class="k">return</span> <span class="s2">"logged in with claude.ai but no subscription is shown"</span>
-</span><span id="line-169">    <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"oauth_token"</span><span class="p">:</span>
-</span><span id="line-170">        <span class="k">if</span> <span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"CLAUDE_CODE_OAUTH_TOKEN"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ANTHROPIC_AUTH_TOKEN"</span><span class="p">):</span>
-</span><span id="line-171">            <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-172">        <span class="k">return</span> <span class="s2">"the login is a token (oauth_token) but CLAUDE_CODE_OAUTH_TOKEN is not set: it is not the subscription"</span>
-</span><span id="line-173">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"the login is not the subscription (authMethod: </span><span class="si">{</span><span class="n">method</span><span class="si">!r}</span><span class="s2">)"</span></div>
+</span><span id="line-164"><span class="k">def</span><span class="w"> </span><span class="nf">auth_verdict</span><span class="p">(</span><span class="n">status</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">env</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-165"><span class="w">    </span><span class="sd">"""Why ``claude auth status --json`` does not show the subscription (``None``: it does).</span>
+</span><span id="line-166">
+</span><span id="line-167"><span class="sd">    ``ANTHROPIC_AUTH_TOKEN`` and ``CLAUDE_CODE_OAUTH_TOKEN`` both report</span>
+</span><span id="line-168"><span class="sd">    ``oauth_token``, so a token login counts only when the environment holds the</span>
+</span><span id="line-169"><span class="sd">    latter (the former is refused by :func:`check_env`).</span>
+</span><span id="line-170"><span class="sd">    """</span>
+</span><span id="line-171">    <span class="n">method</span> <span class="o">=</span> <span class="n">status</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"authMethod"</span><span class="p">)</span>
+</span><span id="line-172">    <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"claude.ai"</span><span class="p">:</span>
+</span><span id="line-173">        <span class="k">if</span> <span class="n">status</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"subscriptionType"</span><span class="p">):</span>
+</span><span id="line-174">            <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-175">        <span class="k">return</span> <span class="s2">"logged in with claude.ai but no subscription is shown"</span>
+</span><span id="line-176">    <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"oauth_token"</span><span class="p">:</span>
+</span><span id="line-177">        <span class="k">if</span> <span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"CLAUDE_CODE_OAUTH_TOKEN"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ANTHROPIC_AUTH_TOKEN"</span><span class="p">):</span>
+</span><span id="line-178">            <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-179">        <span class="k">return</span> <span class="s2">"the login is a token (oauth_token) but CLAUDE_CODE_OAUTH_TOKEN is not set: it is not the subscription"</span>
+</span><span id="line-180">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"the login is not the subscription (authMethod: </span><span class="si">{</span><span class="n">method</span><span class="si">!r}</span><span class="s2">)"</span></div>
 
-</span><span id="line-174">
-</span><span id="line-175">
+</span><span id="line-181">
+</span><span id="line-182">
 <div class="viewcode-block" id="claude_status">
 <a class="viewcode-back" href="../../_autosummary/whenthen.guards.html#whenthen.guards.claude_status">[docs]</a>
-</span><span id="line-176"><span class="k">def</span><span class="w"> </span><span class="nf">claude_status</span><span class="p">(</span>
-</span><span id="line-177">    <span class="n">env</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">program</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-178"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">:</span>
-</span><span id="line-179"><span class="w">    </span><span class="sd">"""``claude auth status --json`` run under ``env``; ``{}`` when it cannot be read.</span>
-</span><span id="line-180">
-</span><span id="line-181"><span class="sd">    ``program`` is the ``claude`` to ask; by default the one on the job's ``PATH``. It is</span>
-</span><span id="line-182"><span class="sd">    never the job's own program, which may be a script that does something else.</span>
-</span><span id="line-183"><span class="sd">    """</span>
-</span><span id="line-184">    <span class="n">program</span> <span class="o">=</span> <span class="n">program</span> <span class="ow">or</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"claude"</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PATH"</span><span class="p">))</span> <span class="ow">or</span> <span class="s2">"claude"</span>
-</span><span id="line-185">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-186">        <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-</span><span id="line-187">            <span class="p">[</span><span class="n">program</span><span class="p">,</span> <span class="s2">"auth"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">,</span> <span class="s2">"--json"</span><span class="p">],</span>
-</span><span id="line-188">            <span class="n">env</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">env</span><span class="p">),</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span> <span class="ow">or</span> <span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"HOME"</span><span class="p">),</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span id="line-189">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">STATUS_TIMEOUT_S</span><span class="p">,</span> <span class="n">stdin</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span>
-</span><span id="line-190">        <span class="p">)</span>  <span class="c1"># fmt: skip</span>
-</span><span id="line-191">        <span class="n">found</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
-</span><span id="line-192">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
-</span><span id="line-193">        <span class="k">return</span> <span class="p">{}</span>
-</span><span id="line-194">    <span class="k">return</span> <span class="n">found</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span></div>
+</span><span id="line-183"><span class="k">def</span><span class="w"> </span><span class="nf">claude_status</span><span class="p">(</span>
+</span><span id="line-184">    <span class="n">env</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">program</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-185"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">:</span>
+</span><span id="line-186"><span class="w">    </span><span class="sd">"""``claude auth status --json`` run under ``env``; ``{}`` when it cannot be read.</span>
+</span><span id="line-187">
+</span><span id="line-188"><span class="sd">    ``program`` is the ``claude`` to ask; by default the one on the job's ``PATH``. It is</span>
+</span><span id="line-189"><span class="sd">    never the job's own program, which may be a script that does something else.</span>
+</span><span id="line-190"><span class="sd">    """</span>
+</span><span id="line-191">    <span class="n">program</span> <span class="o">=</span> <span class="n">program</span> <span class="ow">or</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"claude"</span><span class="p">,</span> <span class="n">path</span><span class="o">=</span><span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"PATH"</span><span class="p">))</span> <span class="ow">or</span> <span class="s2">"claude"</span>
+</span><span id="line-192">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-193">        <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+</span><span id="line-194">            <span class="p">[</span><span class="n">program</span><span class="p">,</span> <span class="s2">"auth"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">,</span> <span class="s2">"--json"</span><span class="p">],</span>
+</span><span id="line-195">            <span class="n">env</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">env</span><span class="p">),</span> <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span> <span class="ow">or</span> <span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"HOME"</span><span class="p">),</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="line-196">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">STATUS_TIMEOUT_S</span><span class="p">,</span> <span class="n">stdin</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span>
+</span><span id="line-197">        <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+</span><span id="line-198">        <span class="n">found</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
+</span><span id="line-199">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
+</span><span id="line-200">        <span class="k">return</span> <span class="p">{}</span>
+</span><span id="line-201">    <span class="k">return</span> <span class="n">found</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span></div>
 
-</span><span id="line-195">
-</span><span id="line-196">
+</span><span id="line-202">
+</span><span id="line-203">
 <div class="viewcode-block" id="is_agent">
 <a class="viewcode-back" href="../../_autosummary/whenthen.guards.html#whenthen.guards.is_agent">[docs]</a>
-</span><span id="line-197"><span class="k">def</span><span class="w"> </span><span class="nf">is_agent</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-198"><span class="w">    </span><span class="sd">"""Whether the command runs an agent: any part of it is named ``claude`` (``env claude -p``, ``timeout 9 claude``)."""</span>
-</span><span id="line-199">    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
-</span><span id="line-200">        <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">part</span><span class="p">))</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="ow">in</span> <span class="n">AGENT_PROGRAMS</span>
-</span><span id="line-201">        <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">task</span><span class="p">[</span><span class="s2">"argv"</span><span class="p">]</span>
-</span><span id="line-202">    <span class="p">)</span></div>
+</span><span id="line-204"><span class="k">def</span><span class="w"> </span><span class="nf">is_agent</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-205"><span class="w">    </span><span class="sd">"""Whether the command runs an agent: any part of it is named ``claude`` (``env claude -p``, ``timeout 9 claude``)."""</span>
+</span><span id="line-206">    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
+</span><span id="line-207">        <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">part</span><span class="p">))</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="ow">in</span> <span class="n">AGENT_PROGRAMS</span>
+</span><span id="line-208">        <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">task</span><span class="p">[</span><span class="s2">"argv"</span><span class="p">]</span>
+</span><span id="line-209">    <span class="p">)</span></div>
 
-</span><span id="line-203">
-</span><span id="line-204">
+</span><span id="line-210">
+</span><span id="line-211">
 <div class="viewcode-block" id="wants_subscription_only">
 <a class="viewcode-back" href="../../_autosummary/whenthen.guards.html#whenthen.guards.wants_subscription_only">[docs]</a>
-</span><span id="line-205"><span class="k">def</span><span class="w"> </span><span class="nf">wants_subscription_only</span><span class="p">(</span><span class="n">job</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-206"><span class="w">    </span><span class="sd">"""The job's ``subscription_only`` policy: its own value, else on for an agent."""</span>
-</span><span id="line-207">    <span class="n">explicit</span> <span class="o">=</span> <span class="n">job</span><span class="p">[</span><span class="s2">"policy"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"subscription_only"</span><span class="p">)</span>
-</span><span id="line-208">    <span class="k">return</span> <span class="n">is_agent</span><span class="p">(</span><span class="n">job</span><span class="p">[</span><span class="s2">"task"</span><span class="p">])</span> <span class="k">if</span> <span class="n">explicit</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">bool</span><span class="p">(</span><span class="n">explicit</span><span class="p">)</span></div>
+</span><span id="line-212"><span class="k">def</span><span class="w"> </span><span class="nf">wants_subscription_only</span><span class="p">(</span><span class="n">job</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-213"><span class="w">    </span><span class="sd">"""The job's ``subscription_only`` policy: its own value, else on for an agent."""</span>
+</span><span id="line-214">    <span class="n">explicit</span> <span class="o">=</span> <span class="n">job</span><span class="p">[</span><span class="s2">"policy"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"subscription_only"</span><span class="p">)</span>
+</span><span id="line-215">    <span class="k">return</span> <span class="n">is_agent</span><span class="p">(</span><span class="n">job</span><span class="p">[</span><span class="s2">"task"</span><span class="p">])</span> <span class="k">if</span> <span class="n">explicit</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">bool</span><span class="p">(</span><span class="n">explicit</span><span class="p">)</span></div>
 
-</span><span id="line-209">
-</span><span id="line-210">
+</span><span id="line-216">
+</span><span id="line-217">
 <div class="viewcode-block" id="require_subscription">
 <a class="viewcode-back" href="../../_autosummary/whenthen.guards.html#whenthen.guards.require_subscription">[docs]</a>
-</span><span id="line-211"><span class="k">def</span><span class="w"> </span><span class="nf">require_subscription</span><span class="p">(</span>
-</span><span id="line-212">    <span class="n">env</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
-</span><span id="line-213">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-214">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-215">    <span class="n">status</span><span class="p">:</span> <span class="n">Status</span> <span class="o">=</span> <span class="n">claude_status</span><span class="p">,</span>
-</span><span id="line-216">    <span class="n">managed</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-217"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-218"><span class="w">    </span><span class="sd">"""Why this ``env`` may not run an agent on the subscription, or ``None`` when it may.</span>
-</span><span id="line-219">
-</span><span id="line-220"><span class="sd">    ``status`` (default: run ``claude auth status --json``) is the seam for tests and</span>
-</span><span id="line-221"><span class="sd">    for another agent's login check; ``managed`` the places managed settings live.</span>
-</span><span id="line-222"><span class="sd">    """</span>
-</span><span id="line-223">    <span class="n">reasons</span> <span class="o">=</span> <span class="n">check_env</span><span class="p">(</span><span class="n">env</span><span class="p">)</span> <span class="ow">or</span> <span class="n">check_files</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">cwd</span><span class="p">,</span> <span class="n">managed</span><span class="o">=</span><span class="n">managed</span><span class="p">)</span>
-</span><span id="line-224">    <span class="k">if</span> <span class="n">reasons</span><span class="p">:</span>
-</span><span id="line-225">        <span class="k">return</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">reasons</span><span class="p">)</span>
-</span><span id="line-226">    <span class="k">return</span> <span class="n">auth_verdict</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">env</span><span class="p">),</span> <span class="n">cwd</span><span class="p">),</span> <span class="n">env</span><span class="p">)</span></div>
+</span><span id="line-218"><span class="k">def</span><span class="w"> </span><span class="nf">require_subscription</span><span class="p">(</span>
+</span><span id="line-219">    <span class="n">env</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+</span><span id="line-220">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-221">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-222">    <span class="n">status</span><span class="p">:</span> <span class="n">Status</span> <span class="o">=</span> <span class="n">claude_status</span><span class="p">,</span>
+</span><span id="line-223">    <span class="n">managed</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-224"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-225"><span class="w">    </span><span class="sd">"""Why this ``env`` may not run an agent on the subscription, or ``None`` when it may.</span>
+</span><span id="line-226">
+</span><span id="line-227"><span class="sd">    ``status`` (default: run ``claude auth status --json``) is the seam for tests and</span>
+</span><span id="line-228"><span class="sd">    for another agent's login check; ``managed`` the places managed settings live.</span>
+</span><span id="line-229"><span class="sd">    """</span>
+</span><span id="line-230">    <span class="n">reasons</span> <span class="o">=</span> <span class="n">check_env</span><span class="p">(</span><span class="n">env</span><span class="p">)</span> <span class="ow">or</span> <span class="n">check_files</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">cwd</span><span class="p">,</span> <span class="n">managed</span><span class="o">=</span><span class="n">managed</span><span class="p">)</span>
+</span><span id="line-231">    <span class="k">if</span> <span class="n">reasons</span><span class="p">:</span>
+</span><span id="line-232">        <span class="k">return</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">reasons</span><span class="p">)</span>
+</span><span id="line-233">    <span class="k">return</span> <span class="n">auth_verdict</span><span class="p">(</span><span class="n">status</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">env</span><span class="p">),</span> <span class="n">cwd</span><span class="p">),</span> <span class="n">env</span><span class="p">)</span></div>
 
-</span><span id="line-227">
-</span><span id="line-228">
+</span><span id="line-234">
+</span><span id="line-235">
 <div class="viewcode-block" id="refusal">
 <a class="viewcode-back" href="../../_autosummary/whenthen.guards.html#whenthen.guards.refusal">[docs]</a>
-</span><span id="line-229"><span class="k">def</span><span class="w"> </span><span class="nf">refusal</span><span class="p">(</span><span class="n">job</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">env</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">status</span><span class="p">:</span> <span class="n">Status</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-230"><span class="w">    </span><span class="sd">"""The reason the job may not start, or ``None`` (also when the job has no such policy)."""</span>
-</span><span id="line-231">    <span class="k">if</span> <span class="ow">not</span> <span class="n">wants_subscription_only</span><span class="p">(</span><span class="n">job</span><span class="p">):</span>
-</span><span id="line-232">        <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-233">    <span class="n">reason</span> <span class="o">=</span> <span class="n">require_subscription</span><span class="p">(</span>
-</span><span id="line-234">        <span class="n">env</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">job</span><span class="p">[</span><span class="s2">"task"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">),</span> <span class="n">status</span><span class="o">=</span><span class="n">status</span> <span class="ow">or</span> <span class="n">claude_status</span>
-</span><span id="line-235">    <span class="p">)</span>
-</span><span id="line-236">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"subscription_only refused the run: </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">reason</span> <span class="k">else</span> <span class="kc">None</span></div>
+</span><span id="line-236"><span class="k">def</span><span class="w"> </span><span class="nf">refusal</span><span class="p">(</span>
+</span><span id="line-237">    <span class="n">job</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">env</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">status</span><span class="p">:</span> <span class="n">Status</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-238"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-239"><span class="w">    </span><span class="sd">"""The reason the job may not start, or ``None`` (also when the job has no such policy)."""</span>
+</span><span id="line-240">    <span class="k">if</span> <span class="ow">not</span> <span class="n">wants_subscription_only</span><span class="p">(</span><span class="n">job</span><span class="p">):</span>
+</span><span id="line-241">        <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-242">    <span class="n">reason</span> <span class="o">=</span> <span class="n">require_subscription</span><span class="p">(</span>
+</span><span id="line-243">        <span class="n">env</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">job</span><span class="p">[</span><span class="s2">"task"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cwd"</span><span class="p">),</span> <span class="n">status</span><span class="o">=</span><span class="n">status</span> <span class="ow">or</span> <span class="n">claude_status</span>
+</span><span id="line-244">    <span class="p">)</span>
+</span><span id="line-245">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"subscription_only refused the run: </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">reason</span> <span class="k">else</span> <span class="kc">None</span></div>
 
-</span><span id="line-237">
-</span><span id="line-238">
+</span><span id="line-246">
+</span><span id="line-247">
 <div class="viewcode-block" id="job_env">
 <a class="viewcode-back" href="../../_autosummary/whenthen.guards.html#whenthen.guards.job_env">[docs]</a>
-</span><span id="line-239"><span class="k">def</span><span class="w"> </span><span class="nf">job_env</span><span class="p">(</span><span class="n">job</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">env</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span id="line-240"><span class="w">    </span><span class="sd">"""The environment the job's task gets: ``env``, cut to the allowlist when the guard is on.</span>
-</span><span id="line-241">
-</span><span id="line-242"><span class="sd">    What the job was configured with on purpose (its ``env`` and ``env_file``) is kept.</span>
-</span><span id="line-243"><span class="sd">    """</span>
-</span><span id="line-244">    <span class="k">if</span> <span class="ow">not</span> <span class="n">wants_subscription_only</span><span class="p">(</span><span class="n">job</span><span class="p">):</span>
-</span><span id="line-245">        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
-</span><span id="line-246">    <span class="n">task</span> <span class="o">=</span> <span class="n">job</span><span class="p">[</span><span class="s2">"task"</span><span class="p">]</span>
-</span><span id="line-247">    <span class="k">return</span> <span class="n">worker_env</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">extra</span><span class="o">=</span><span class="nb">set</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"env"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span> <span class="o">|</span> <span class="n">_file_names</span><span class="p">(</span><span class="n">task</span><span class="p">))</span></div>
+</span><span id="line-248"><span class="k">def</span><span class="w"> </span><span class="nf">job_env</span><span class="p">(</span><span class="n">job</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">env</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-249"><span class="w">    </span><span class="sd">"""The environment the job's task gets: ``env``, cut to the allowlist when the guard is on.</span>
+</span><span id="line-250">
+</span><span id="line-251"><span class="sd">    What the job was configured with on purpose (its ``env`` and ``env_file``) is kept.</span>
+</span><span id="line-252"><span class="sd">    """</span>
+</span><span id="line-253">    <span class="k">if</span> <span class="ow">not</span> <span class="n">wants_subscription_only</span><span class="p">(</span><span class="n">job</span><span class="p">):</span>
+</span><span id="line-254">        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
+</span><span id="line-255">    <span class="n">task</span> <span class="o">=</span> <span class="n">job</span><span class="p">[</span><span class="s2">"task"</span><span class="p">]</span>
+</span><span id="line-256">    <span class="k">return</span> <span class="n">worker_env</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">extra</span><span class="o">=</span><span class="nb">set</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"env"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span> <span class="o">|</span> <span class="n">_file_names</span><span class="p">(</span><span class="n">task</span><span class="p">))</span></div>
 
-</span><span id="line-248">
-</span><span id="line-249">
-</span><span id="line-250"><span class="k">def</span><span class="w"> </span><span class="nf">_file_names</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span id="line-251"><span class="w">    </span><span class="sd">"""The names an environment file sets (``NAME=value`` lines, ``export`` allowed)."""</span>
-</span><span id="line-252">    <span class="k">if</span> <span class="ow">not</span> <span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"env_file"</span><span class="p">):</span>
-</span><span id="line-253">        <span class="k">return</span> <span class="nb">set</span><span class="p">()</span>
-</span><span id="line-254">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-255">        <span class="n">lines</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">task</span><span class="p">[</span><span class="s2">"env_file"</span><span class="p">])</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
-</span><span id="line-256">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span id="line-257">        <span class="k">return</span> <span class="nb">set</span><span class="p">()</span>
-</span><span id="line-258">    <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-259">        <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"export "</span><span class="p">)</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"="</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span id="line-260">        <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span>
-</span><span id="line-261">        <span class="k">if</span> <span class="s2">"="</span> <span class="ow">in</span> <span class="n">line</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)</span>
-</span><span id="line-262">    <span class="p">}</span>
+</span><span id="line-257">
+</span><span id="line-258">
+</span><span id="line-259"><span class="k">def</span><span class="w"> </span><span class="nf">_file_names</span><span class="p">(</span><span class="n">task</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-260"><span class="w">    </span><span class="sd">"""The names an environment file sets (``NAME=value`` lines, ``export`` allowed)."""</span>
+</span><span id="line-261">    <span class="k">if</span> <span class="ow">not</span> <span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"env_file"</span><span class="p">):</span>
+</span><span id="line-262">        <span class="k">return</span> <span class="nb">set</span><span class="p">()</span>
+</span><span id="line-263">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-264">        <span class="n">lines</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">task</span><span class="p">[</span><span class="s2">"env_file"</span><span class="p">])</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
+</span><span id="line-265">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span id="line-266">        <span class="k">return</span> <span class="nb">set</span><span class="p">()</span>
+</span><span id="line-267">    <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-268">        <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"export "</span><span class="p">)</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"="</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span id="line-269">        <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span>
+</span><span id="line-270">        <span class="k">if</span> <span class="s2">"="</span> <span class="ow">in</span> <span class="n">line</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"#"</span><span class="p">)</span>
+</span><span id="line-271">    <span class="p">}</span>
 </span></code></pre></div>
     </div></div>
           </main>
@@ -479,7 +488,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=f7cdbf68"></script>
+    <script src="../../_static/documentation_options.js?v=a83ce22a"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

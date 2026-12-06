@@ -37,13 +37,15 @@ that embeds the tick; default a detached process).
 | [`DFLT_KEEP_RUNS`](#whenthen.core.DFLT_KEEP_RUNS)      | Run records (and their logs) kept per job; older ones are dropped after each run.                                                                             |
 | [`KEEP_TRIED_RUNS`](#whenthen.core.KEEP_TRIED_RUNS)     | Beyond those, this many older failed runs of a streak that is still going are kept too, so that a job whose runs are mostly skipped still shows its failures. |
 | [`MAX_DELAY_SECONDS`](#whenthen.core.MAX_DELAY_SECONDS)   | The longest a job's start may be delayed after the tick finds it due.                                                                                         |
+| [`ANY_MACHINE`](#whenthen.core.ANY_MACHINE)         | the tick never skips it.                                                                                                                                      |
 | [`FAILED_STATUSES`](#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                                                                                          |
 | [`MAX_RESPAWNS`](#whenthen.core.MAX_RESPAWNS)        | A claimed occurrence whose run never started is started again at most this many times.                                                                        |
 
 ### Functions
 
-| [`clock_heartbeat`](#whenthen.core.clock_heartbeat)(\*[, root, now])                  | When the tick last ran, and whether that is too long ago.                                          |
+| [`belongs_here`](#whenthen.core.belongs_here)(job)                                 | Whether the tick of this machine runs the job: it was added here, or is for any machine.           |
 |----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
+| [`clock_heartbeat`](#whenthen.core.clock_heartbeat)(\*[, root, now])                  | When the tick last ran, and whether that is too long ago.                                          |
 | [`command_task`](#whenthen.core.command_task)(argv, \*[, cwd, env, env_file])      | A command task: one program and its arguments, run without a shell.                                |
 | [`describe_task`](#whenthen.core.describe_task)(task)                               | A task as one line a person can read (and, for a command, paste into a shell).                     |
 | [`failures_in_a_row`](#whenthen.core.failures_in_a_row)(records, \*[, since])           | How many of the latest runs failed, counting back from the newest.                                 |
@@ -78,6 +80,13 @@ that embeds the tick; default a detached process).
 
 | [`JobError`](#whenthen.core.JobError)   | A job could not be made, found or run as asked.   |
 |-------------------------------------------------------------|---------------------------------------------------|
+
+### whenthen.core.ANY_MACHINE *= '\*'*
+
+the tick never skips it.
+
+* **Type:**
+  A job’s `machine` that means “whichever machine ticks”
 
 ### whenthen.core.BASE_ENV *= ('HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'TMPDIR')*
 
@@ -128,6 +137,16 @@ The clock is called stale when its last tick is older than this many seconds.
 ### whenthen.core.UNSTARTED_SECONDS *= 120*
 
 An occurrence the tick claimed is reported if it has no run record after this long.
+
+### whenthen.core.belongs_here(job)
+
+Whether the tick of this machine runs the job: it was added here, or is for any machine.
+
+A data root shared between machines holds every machine’s jobs; each machine’s
+tick runs only its own. A job record without a machine (an old one) runs anywhere.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### whenthen.core.clock_heartbeat(, root=None, now=None)
 
@@ -222,7 +241,7 @@ Job definitions by name.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
-### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, on_failure_streak=None, owner_repo=None, subscription_only=None, source=None, quote=None, intent=None, now=None)
+### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, source=None, quote=None, intent=None, now=None)
 
 A checked job record, not yet stored.
 
@@ -236,8 +255,10 @@ number; `0`: never), and `owner_repo` (`owner/name`) is the repository the
 job belongs to, for a report that goes to one ([`whenthen.alerts`](whenthen.alerts.html.md#module-whenthen.alerts)).
 `subscription_only` refuses to start an agent run while an API-key route exists
 ([`whenthen.guards`](whenthen.guards.html.md#module-whenthen.guards)); `None` turns it on when the program is `claude`.
-`source`
-and `quote` record who asked and in which words.
+`machine` is the machine whose tick runs the job (default: this one; `*` for
+whichever machine ticks, which is what a root that only one machine uses needs
+when its host name may change). `source` and `quote` record who asked and in
+which words.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
