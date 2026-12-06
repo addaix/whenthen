@@ -910,3 +910,16 @@ def test_overlap_replace_is_accepted_and_others_are_not(root):
     core.make_job("x", trigger=triggers.build(now=NOW, every="1h"), task=task, overlap="replace", now=NOW)
     with pytest.raises(core.JobError, match="overlap"):
         core.make_job("x", trigger=triggers.build(now=NOW, every="1h"), task=task, overlap="kill", now=NOW)
+
+
+def test_catch_up_all_runs_each_missed_occurrence_oldest_first(root, spawn_inline):
+    task = core.command_task([sys.executable, "-c", "pass"])
+    for name, mode in (("each", "all"), ("last", "latest")):
+        core.put_job(core.make_job(name, trigger=triggers.build(now=NOW, every="1h"), task=task, catch_up=mode, now=NOW), root=root)
+    for minute in range(5):  # the machine wakes 3.5 hours later and ticks a few times
+        core.tick(root=root, now=NOW + timedelta(hours=3, minutes=30 + minute), spawn=spawn_inline)
+    keys = lambda n: sorted(r["occurrence"] for r in core.runs(n, root=root))
+    assert len(keys("each")) == 3 and len(keys("last")) == 1
+    assert keys("each")[-1] == keys("last")[-1]
+    with pytest.raises(core.JobError, match="catch_up"):
+        core.make_job("x", trigger=triggers.build(now=NOW, every="1h"), task=task, catch_up="some", now=NOW)

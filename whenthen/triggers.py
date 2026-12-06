@@ -699,11 +699,18 @@ def _timed(next_after: Callable, previous: Callable, *, recurring: bool = True) 
         return since if now is not None and last > now else last
 
     def due(
-        trigger: Mapping, *, state: Mapping, since: datetime, now: datetime
+        trigger: Mapping,
+        *,
+        state: Mapping,
+        since: datetime,
+        now: datetime,
+        all_missed: bool = False,
     ) -> Due | None:
         first = next_after(trigger, cursor(state, since, now))
         if first is None or first > now:
             return None
+        if all_missed:  # each missed occurrence in turn, one per call
+            return Due(key_of(first), first, False, {"last_occurrence": _stamp(first)})
         latest = previous(trigger, now) or first
         return Due(
             key_of(latest), latest, latest > first, {"last_occurrence": _stamp(latest)}
@@ -724,7 +731,7 @@ def _timed(next_after: Callable, previous: Callable, *, recurring: bool = True) 
 
 
 def _never_due(
-    trigger: Mapping, *, state: Mapping, since: datetime, now: datetime
+    trigger: Mapping, *, state: Mapping, since: datetime, now: datetime, **_
 ) -> None:
     return None
 
@@ -777,12 +784,19 @@ def prev_fire(trigger: Mapping, now: datetime) -> datetime | None:
 
 
 def due(
-    trigger: Mapping, *, state: Mapping, since: datetime, now: datetime
+    trigger: Mapping,
+    *,
+    state: Mapping,
+    since: datetime,
+    now: datetime,
+    all_missed: bool = False,
 ) -> Due | None:
     """The occurrence to fire now, or ``None``. What the tick calls, whatever the kind.
 
     For a kind on a timeline, occurrences missed since the last one handled (the
-    machine was asleep) are coalesced: only the latest is returned, marked so.
+    machine was asleep) are coalesced: only the latest is returned, marked so. With
+    ``all_missed``, the earliest unhandled one is returned instead, and the next call
+    returns the one after it.
 
     >>> t = {'kind': 'every', 'seconds': 3600, 'anchor': '2026-12-02T10:00:00+00:00'}
     >>> at = lambda h, m=0: datetime(2026, 12, 2, h, m, tzinfo=timezone.utc)
@@ -796,7 +810,9 @@ def due(
     >>> due({'kind': 'event', 'event': 'build-finished'}, state={}, since=at(9), now=at(14)) is None
     True
     """
-    return kind_of(trigger).due(trigger, state=state, since=since, now=now)
+    kind = kind_of(trigger)
+    extra = {"all_missed": True} if all_missed else {}  # a kind that predates it is not asked
+    return kind.due(trigger, state=state, since=since, now=now, **extra)
 
 
 def first_unhandled(

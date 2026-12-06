@@ -345,6 +345,7 @@ def add(
     machine: str | None = None,
     until: str | None = None,
     count: int | None = None,
+    catch_up: str = "latest",
     retry: int | None = None,
     retry_after: str | None = None,
     no_retry_on: str | None = None,
@@ -395,7 +396,8 @@ def add(
     that opens an issue uses. ``subscription_only`` refuses to start the job while an
     API-key route is reachable (on by default when the program is ``claude``; pass
     false to turn it off). ``machine`` is the machine whose tick runs the job (default:
-    this one; ``*``: whichever machine ticks). ``until`` (a date-time, as ``at``) and ``count`` end the job: nothing runs after that
+    this one; ``*``: whichever machine ticks). ``catch_up`` ``all`` runs every occurrence missed while the machine slept, one per
+    tick, oldest first (default ``latest``: only the last, once). ``until`` (a date-time, as ``at``) and ``count`` end the job: nothing runs after that
     instant, and at most ``count`` runs start. ``retry`` N gives a failed run N more
     attempts within the same occurrence, ``retry_after`` (default 1m) apart, and
     ``no_retry_on`` (``2,3``) lists exit codes that mean a retry will not help; the
@@ -493,6 +495,7 @@ def add(
         if until
         else None,
         count=count,
+        catch_up=catch_up,
         retry=retry,
         retry_after_s=triggers.parse_duration(retry_after).total_seconds()
         if retry_after
