@@ -54,7 +54,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 What was asked cannot be done; the message says why and what to do.
 
-### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
+### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -94,7 +94,8 @@ the `on-failure` command (default: that command’s own number; 0: never), and
 that opens an issue uses. `subscription_only` refuses to start the job while an
 API-key route is reachable (on by default when the program is `claude`; pass
 false to turn it off). `machine` is the machine whose tick runs the job (default:
-this one; `*`: whichever machine ticks). `until` (a date-time, as `at`) and `count` end the job: nothing runs after that
+this one; `*`: whichever machine ticks). `catch_up` `all` runs every occurrence missed while the machine slept, one per
+tick, oldest first (default `latest`: only the last, once). `until` (a date-time, as `at`) and `count` end the job: nothing runs after that
 instant, and at most `count` runs start. `retry` N gives a failed run N more
 attempts within the same occurrence, `retry_after` (default 1m) apart, and
 `no_retry_on` (`2,3`) lists exit codes that mean a retry will not help; the

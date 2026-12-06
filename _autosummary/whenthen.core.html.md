@@ -264,7 +264,7 @@ Job definitions by name.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
-### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, jitter_s=None, on_failure_streak=None, ping_url=None, on_failure_task=None, owner_repo=None, subscription_only=None, machine=None, until=None, count=None, retry=None, retry_after_s=None, no_retry_on=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
+### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, jitter_s=None, on_failure_streak=None, ping_url=None, on_failure_task=None, owner_repo=None, subscription_only=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after_s=None, no_retry_on=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
 
 A checked job record, not yet stored.
 
@@ -278,7 +278,9 @@ number; `0`: never), and `owner_repo` (`owner/name`) is the repository the
 job belongs to, for a report that goes to one ([`whenthen.alerts`](whenthen.alerts.html.md#module-whenthen.alerts)).
 `subscription_only` refuses to start an agent run while an API-key route exists
 ([`whenthen.guards`](whenthen.guards.html.md#module-whenthen.guards)); `None` turns it on when the program is `claude`.
-`until` (an ISO instant) and `count` end the job: no occurrence after the instant
+`catch_up` says what a job does for occurrences missed while the machine slept:
+`latest` runs the last one (default), `all` runs each, one per tick, oldest first
+(`misfire_grace_s` still drops the ones that are too late). `until` (an ISO instant) and `count` end the job: no occurrence after the instant
 runs, and no more than `count` do. `retry` is how many more attempts a failed run gets within the same occurrence,
 `retry_after_s` the wait before each, and `no_retry_on` the exit codes that mean
 a retry will not help. `machine` is the machine whose tick runs the job (default: this one; `*` for

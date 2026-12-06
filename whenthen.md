@@ -1,4 +1,4 @@
-> built 2026-12-06 12:58 UTC from 1a77c56 (main) · whenthen 0.0.23. Details: build_info.json
+> built 2026-12-06 13:02 UTC from 07e1c5b (main) · whenthen 0.0.24. Details: build_info.json
 
 # index.html.md
 
@@ -81,6 +81,8 @@ End conditions: `--count 5` stops a job after five runs, `--until 2026-12-31T23:
 Per-job failure command: `add --on-failure-command "{python} -m mytool.alert"` sends that job’s failure and recovery reports to its own command instead of the installation’s (which must still be set: it holds the streak and the time limit). It is reviewed with the job, so `--confirmed-by` covers both. A report for a job that was removed goes to the installation’s command.
 
 Per-job ping: `--ping-url https://hc-ping.com/<id>` requests that URL after each run of that job that succeeds (a failed run sends nothing, and that silence is what the outside monitor notices). The URL is a credential: `show` and the echo line print only `https://host/…`.
+
+Catch-up: when a machine sleeps through several occurrences a job runs the latest once. `--catch-up all` runs each missed one instead, oldest first, one per tick; `--grace` still drops the ones that are too late.
 
 Jitter: `--jitter 5m` adds a wait between 0 and 5 minutes to each tick-started run, fixed for the machine, job and occurrence, so many jobs or machines do not start together.
 
@@ -1331,7 +1333,7 @@ Job definitions by name.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
-### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, jitter_s=None, on_failure_streak=None, ping_url=None, on_failure_task=None, owner_repo=None, subscription_only=None, machine=None, until=None, count=None, retry=None, retry_after_s=None, no_retry_on=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
+### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, jitter_s=None, on_failure_streak=None, ping_url=None, on_failure_task=None, owner_repo=None, subscription_only=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after_s=None, no_retry_on=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
 
 A checked job record, not yet stored.
 
@@ -1345,7 +1347,9 @@ number; `0`: never), and `owner_repo` (`owner/name`) is the repository the
 job belongs to, for a report that goes to one ([`whenthen.alerts`](_autosummary/whenthen.alerts.html.md#module-whenthen.alerts)).
 `subscription_only` refuses to start an agent run while an API-key route exists
 ([`whenthen.guards`](_autosummary/whenthen.guards.html.md#module-whenthen.guards)); `None` turns it on when the program is `claude`.
-`until` (an ISO instant) and `count` end the job: no occurrence after the instant
+`catch_up` says what a job does for occurrences missed while the machine slept:
+`latest` runs the last one (default), `all` runs each, one per tick, oldest first
+(`misfire_grace_s` still drops the ones that are too late). `until` (an ISO instant) and `count` end the job: no occurrence after the instant
 runs, and no more than `count` do. `retry` is how many more attempts a failed run gets within the same occurrence,
 `retry_after_s` the wait before each, and `no_retry_on` the exit codes that mean
 a retry will not help. `machine` is the machine whose tick runs the job (default: this one; `*` for
@@ -1926,7 +1930,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 What was asked cannot be done; the message says why and what to do.
 
-### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
+### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -1966,7 +1970,8 @@ the `on-failure` command (default: that command’s own number; 0: never), and
 that opens an issue uses. `subscription_only` refuses to start the job while an
 API-key route is reachable (on by default when the program is `claude`; pass
 false to turn it off). `machine` is the machine whose tick runs the job (default:
-this one; `*`: whichever machine ticks). `until` (a date-time, as `at`) and `count` end the job: nothing runs after that
+this one; `*`: whichever machine ticks). `catch_up` `all` runs every occurrence missed while the machine slept, one per
+tick, oldest first (default `latest`: only the last, once). `until` (a date-time, as `at`) and `count` end the job: nothing runs after that
 instant, and at most `count` runs start. `retry` N gives a failed run N more
 attempts within the same occurrence, `retry_after` (default 1m) apart, and
 `no_retry_on` (`2,3`) lists exit codes that mean a retry will not help; the
@@ -2568,7 +2573,7 @@ Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 A verb’s result that also says how a command line should exit (`exit_status`).
 
-### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
+### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -2608,7 +2613,8 @@ the `on-failure` command (default: that command’s own number; 0: never), and
 that opens an issue uses. `subscription_only` refuses to start the job while an
 API-key route is reachable (on by default when the program is `claude`; pass
 false to turn it off). `machine` is the machine whose tick runs the job (default:
-this one; `*`: whichever machine ticks). `until` (a date-time, as `at`) and `count` end the job: nothing runs after that
+this one; `*`: whichever machine ticks). `catch_up` `all` runs every occurrence missed while the machine slept, one per
+tick, oldest first (default `latest`: only the last, once). `until` (a date-time, as `at`) and `count` end the job: nothing runs after that
 instant, and at most `count` runs start. `retry` N gives a failed run N more
 attempts within the same occurrence, `retry_after` (default 1m) apart, and
 `no_retry_on` (`2,3`) lists exit codes that mean a retry will not help; the
@@ -2904,7 +2910,7 @@ can be read back to a person in plain words and checked.
 | [`calendar`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.calendar)(\*, times[, weekdays, days, months, ...])   | A calendar trigger from plain fields, validated.                                                                               |
 | [`can_forecast`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.can_forecast)(trigger)                                | Whether the trigger's next fire time can be computed (false for an event).                                                     |
 | [`describe`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.describe)(trigger)                                    | A trigger in plain words, for the line a person checks.                                                                        |
-| [`due`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.due)(trigger, \*, state, since, now)                  | The occurrence to fire now, or `None`.                                                                                         |
+| [`due`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.due)(trigger, \*, state, since, now[, all_missed])    | The occurrence to fire now, or `None`.                                                                                         |
 | [`finished`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.finished)(trigger, \*, state, since[, now])           | Whether the trigger will never fire again.                                                                                     |
 | [`first_unhandled`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.first_unhandled)(trigger, \*, state, since[, now])    | The first occurrence not yet handled; `None` if finished or not forecastable.                                                  |
 | [`format_duration`](_autosummary/whenthen.triggers.html.md#whenthen.triggers.format_duration)(seconds)                             | Seconds as `2d 3h`, `9h 12m` or `45s`: the two largest units.                                                                  |
@@ -3064,12 +3070,14 @@ A trigger in plain words, for the line a person checks.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### whenthen.triggers.due(trigger, , state, since, now)
+### whenthen.triggers.due(trigger, , state, since, now, all_missed=False)
 
 The occurrence to fire now, or `None`. What the tick calls, whatever the kind.
 
 For a kind on a timeline, occurrences missed since the last one handled (the
-machine was asleep) are coalesced: only the latest is returned, marked so.
+machine was asleep) are coalesced: only the latest is returned, marked so. With
+`all_missed`, the earliest unhandled one is returned instead, and the next call
+returns the one after it.
 
 ```pycon
 >>> t = {'kind': 'every', 'seconds': 3600, 'anchor': '2026-12-02T10:00:00+00:00'}
@@ -3400,18 +3408,16 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 12:58 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/1a77c5674f0f610c24692c796314d308b70d082e"><code>1a77c56</code></a> on branch <code>main</code>, for **whenthen 0.0.23** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 13:02 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/07e1c5b7cff1da04d1d3c35db229020a4ba2454a"><code>07e1c5b</code></a> on branch <code>main</code>, for **whenthen 0.0.24** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.23) is ahead of the latest release on PyPI (0.0.22): these docs describe unreleased code.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/1a77c5674f0f610c24692c796314d308b70d082e"><code>1a77c5674f0f610c24692c796314d308b70d082e</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/07e1c5b7cff1da04d1d3c35db229020a4ba2454a"><code>07e1c5b7cff1da04d1d3c35db229020a4ba2454a</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3422,9 +3428,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47652101724">47652101724</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47652424994">47652424994</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>1a77c5674f0f610c24692c796314d308b70d082e</code> (in the history of the built commit) |
+| Event commit | <code>07e1c5b7cff1da04d1d3c35db229020a4ba2454a</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3449,13 +3455,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.22/">0.0.22</a>, older than the documented version (0.0.23).
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.24/">0.0.24</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 1a77c5674f0f610c24692c796314d308b70d082e
+git checkout 07e1c5b7cff1da04d1d3c35db229020a4ba2454a
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

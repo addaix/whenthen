@@ -796,121 +796,127 @@
 </span><span id="line-564">    <span class="k">if</span> <span class="ow">not</span> <span class="n">alert</span><span class="p">:</span>
 </span><span id="line-565">        <span class="k">raise</span> <span class="n">core</span><span class="o">.</span><span class="n">JobError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no report is waiting for the job </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
 </span><span id="line-566">    <span class="n">job</span> <span class="o">=</span> <span class="n">core</span><span class="o">.</span><span class="n">jobs_store</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span id="line-567">    <span class="n">own</span> <span class="o">=</span> <span class="p">(</span><span class="n">job</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"policy"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"on_failure_task"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">job</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span id="line-568">    <span class="n">task</span> <span class="o">=</span> <span class="n">own</span> <span class="ow">or</span> <span class="n">setting</span><span class="p">[</span><span class="s2">"task"</span><span class="p">]</span>  <span class="c1"># a job's own command, when it has one, else the installation's</span>
-</span><span id="line-569">    <span class="c1"># a trial has a log of its own: it must not wipe, or mix into, that of a real report</span>
-</span><span id="line-570">    <span class="n">log_path</span> <span class="o">=</span> <span class="n">report_log_path</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">root</span><span class="p">)</span>
-</span><span id="line-571">    <span class="k">if</span> <span class="ow">not</span> <span class="n">stored</span><span class="p">:</span>
-</span><span id="line-572">        <span class="n">log_path</span> <span class="o">=</span> <span class="n">log_path</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".trial.log"</span><span class="p">)</span>
-</span><span id="line-573">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-574">        <span class="n">log_path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="line-575">        <span class="n">log_path</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s2">""</span><span class="p">)</span>  <span class="c1"># the log is of this try only</span>
-</span><span id="line-576">        <span class="n">status</span><span class="p">,</span> <span class="n">code</span><span class="p">,</span> <span class="n">detail</span> <span class="o">=</span> <span class="p">(</span><span class="n">run</span> <span class="ow">or</span> <span class="n">core</span><span class="o">.</span><span class="n">run_command</span><span class="p">)(</span>
-</span><span id="line-577">            <span class="n">task</span><span class="p">,</span>
-</span><span id="line-578">            <span class="n">report_environment</span><span class="p">(</span><span class="n">alert</span><span class="p">,</span> <span class="n">task</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">),</span>
-</span><span id="line-579">            <span class="n">log_path</span><span class="p">,</span>
-</span><span id="line-580">            <span class="n">setting</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"timeout_s"</span><span class="p">,</span> <span class="n">DFLT_REPORT_TIMEOUT_S</span><span class="p">),</span>
-</span><span id="line-581">        <span class="p">)</span>
-</span><span id="line-582">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-</span><span id="line-583">        <span class="n">status</span><span class="p">,</span> <span class="n">code</span> <span class="o">=</span> <span class="s2">"error"</span><span class="p">,</span> <span class="kc">None</span>
-</span><span id="line-584">        <span class="n">detail</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"the report could not be run: </span><span class="si">{</span><span class="nb">getattr</span><span class="p">(</span><span class="n">e</span><span class="p">,</span><span class="w"> </span><span class="s1">'strerror'</span><span class="p">,</span><span class="w"> </span><span class="kc">None</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">e</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-585">    <span class="n">last_line</span> <span class="o">=</span> <span class="n">core</span><span class="o">.</span><span class="n">tail</span><span class="p">(</span><span class="n">log_path</span><span class="p">)</span>
-</span><span id="line-586">    <span class="n">outcome</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="line-587">        <span class="s2">"job"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span id="line-588">        <span class="s2">"event"</span><span class="p">:</span> <span class="n">alert</span><span class="p">[</span><span class="s2">"event"</span><span class="p">],</span>
-</span><span id="line-589">        <span class="s2">"status"</span><span class="p">:</span> <span class="n">status</span><span class="p">,</span>
-</span><span id="line-590">        <span class="s2">"exit_code"</span><span class="p">:</span> <span class="n">code</span><span class="p">,</span>
-</span><span id="line-591">        <span class="s2">"detail"</span><span class="p">:</span> <span class="n">detail</span><span class="p">,</span>
-</span><span id="line-592">        <span class="s2">"last_line"</span><span class="p">:</span> <span class="n">last_line</span><span class="p">,</span>
-</span><span id="line-593">        <span class="s2">"log"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">log_path</span><span class="p">),</span>
-</span><span id="line-594">    <span class="p">}</span>
-</span><span id="line-595">    <span class="k">if</span> <span class="ow">not</span> <span class="n">stored</span><span class="p">:</span>
-</span><span id="line-596">        <span class="k">return</span> <span class="n">outcome</span>
-</span><span id="line-597">    <span class="k">with</span> <span class="n">file_lock</span><span class="p">(</span><span class="n">lock_path</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"alert.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">),</span> <span class="n">wait</span><span class="o">=</span><span class="n">LOCK_WAIT_S</span><span class="p">)</span> <span class="k">as</span> <span class="n">mine</span><span class="p">:</span>
-</span><span id="line-598">        <span class="n">current</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">alerts</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="k">if</span> <span class="n">mine</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span id="line-599">        <span class="k">if</span> <span class="ow">not</span> <span class="n">current</span> <span class="ow">or</span> <span class="p">(</span><span class="n">current</span><span class="p">[</span><span class="s2">"event"</span><span class="p">],</span> <span class="n">current</span><span class="p">[</span><span class="s2">"at"</span><span class="p">])</span> <span class="o">!=</span> <span class="p">(</span>
-</span><span id="line-600">            <span class="n">alert</span><span class="p">[</span><span class="s2">"event"</span><span class="p">],</span>
-</span><span id="line-601">            <span class="n">alert</span><span class="p">[</span><span class="s2">"at"</span><span class="p">],</span>
-</span><span id="line-602">        <span class="p">):</span>
-</span><span id="line-603">            <span class="k">return</span> <span class="n">outcome</span>  <span class="c1"># the job moved on while the command ran: that report is still pending</span>
-</span><span id="line-604">        <span class="k">if</span> <span class="n">status</span> <span class="o">==</span> <span class="s2">"ok"</span> <span class="ow">and</span> <span class="n">current</span><span class="p">[</span><span class="s2">"event"</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"recovered"</span><span class="p">,</span> <span class="s2">"removed"</span><span class="p">):</span>
-</span><span id="line-605">            <span class="k">del</span> <span class="n">alerts</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
-</span><span id="line-606">            <span class="k">return</span> <span class="n">outcome</span>
-</span><span id="line-607">        <span class="n">why</span> <span class="o">=</span> <span class="n">detail</span> <span class="ow">or</span> <span class="n">last_line</span> <span class="ow">or</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"exit </span><span class="si">{</span><span class="n">code</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">code</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">status</span><span class="p">)</span>
-</span><span id="line-608">        <span class="n">current</span><span class="p">[</span><span class="s2">"report"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="line-609">            <span class="o">**</span><span class="p">(</span><span class="n">current</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"report"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}),</span>
-</span><span id="line-610">            <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"ok"</span> <span class="k">if</span> <span class="n">status</span> <span class="o">==</span> <span class="s2">"ok"</span> <span class="k">else</span> <span class="s2">"failed"</span><span class="p">,</span>
-</span><span id="line-611">            <span class="s2">"detail"</span><span class="p">:</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">status</span> <span class="o">==</span> <span class="s2">"ok"</span> <span class="k">else</span> <span class="n">why</span><span class="p">,</span>
-</span><span id="line-612">            <span class="s2">"at"</span><span class="p">:</span> <span class="n">core</span><span class="o">.</span><span class="n">iso</span><span class="p">(</span><span class="n">core</span><span class="o">.</span><span class="n">utcnow</span><span class="p">()),</span>
-</span><span id="line-613">        <span class="p">}</span>
-</span><span id="line-614">        <span class="n">alerts</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">current</span>
-</span><span id="line-615">    <span class="k">return</span> <span class="n">outcome</span></div>
+</span><span id="line-567">    <span class="n">own</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-568">        <span class="p">(</span><span class="n">job</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"policy"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"on_failure_task"</span><span class="p">)</span>
+</span><span id="line-569">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">job</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
+</span><span id="line-570">        <span class="k">else</span> <span class="kc">None</span>
+</span><span id="line-571">    <span class="p">)</span>
+</span><span id="line-572">    <span class="n">task</span> <span class="o">=</span> <span class="p">(</span>
+</span><span id="line-573">        <span class="n">own</span> <span class="ow">or</span> <span class="n">setting</span><span class="p">[</span><span class="s2">"task"</span><span class="p">]</span>
+</span><span id="line-574">    <span class="p">)</span>  <span class="c1"># a job's own command, when it has one, else the installation's</span>
+</span><span id="line-575">    <span class="c1"># a trial has a log of its own: it must not wipe, or mix into, that of a real report</span>
+</span><span id="line-576">    <span class="n">log_path</span> <span class="o">=</span> <span class="n">report_log_path</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">root</span><span class="p">)</span>
+</span><span id="line-577">    <span class="k">if</span> <span class="ow">not</span> <span class="n">stored</span><span class="p">:</span>
+</span><span id="line-578">        <span class="n">log_path</span> <span class="o">=</span> <span class="n">log_path</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".trial.log"</span><span class="p">)</span>
+</span><span id="line-579">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-580">        <span class="n">log_path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="line-581">        <span class="n">log_path</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s2">""</span><span class="p">)</span>  <span class="c1"># the log is of this try only</span>
+</span><span id="line-582">        <span class="n">status</span><span class="p">,</span> <span class="n">code</span><span class="p">,</span> <span class="n">detail</span> <span class="o">=</span> <span class="p">(</span><span class="n">run</span> <span class="ow">or</span> <span class="n">core</span><span class="o">.</span><span class="n">run_command</span><span class="p">)(</span>
+</span><span id="line-583">            <span class="n">task</span><span class="p">,</span>
+</span><span id="line-584">            <span class="n">report_environment</span><span class="p">(</span><span class="n">alert</span><span class="p">,</span> <span class="n">task</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">),</span>
+</span><span id="line-585">            <span class="n">log_path</span><span class="p">,</span>
+</span><span id="line-586">            <span class="n">setting</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"timeout_s"</span><span class="p">,</span> <span class="n">DFLT_REPORT_TIMEOUT_S</span><span class="p">),</span>
+</span><span id="line-587">        <span class="p">)</span>
+</span><span id="line-588">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span id="line-589">        <span class="n">status</span><span class="p">,</span> <span class="n">code</span> <span class="o">=</span> <span class="s2">"error"</span><span class="p">,</span> <span class="kc">None</span>
+</span><span id="line-590">        <span class="n">detail</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"the report could not be run: </span><span class="si">{</span><span class="nb">getattr</span><span class="p">(</span><span class="n">e</span><span class="p">,</span><span class="w"> </span><span class="s1">'strerror'</span><span class="p">,</span><span class="w"> </span><span class="kc">None</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">e</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-591">    <span class="n">last_line</span> <span class="o">=</span> <span class="n">core</span><span class="o">.</span><span class="n">tail</span><span class="p">(</span><span class="n">log_path</span><span class="p">)</span>
+</span><span id="line-592">    <span class="n">outcome</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-593">        <span class="s2">"job"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span id="line-594">        <span class="s2">"event"</span><span class="p">:</span> <span class="n">alert</span><span class="p">[</span><span class="s2">"event"</span><span class="p">],</span>
+</span><span id="line-595">        <span class="s2">"status"</span><span class="p">:</span> <span class="n">status</span><span class="p">,</span>
+</span><span id="line-596">        <span class="s2">"exit_code"</span><span class="p">:</span> <span class="n">code</span><span class="p">,</span>
+</span><span id="line-597">        <span class="s2">"detail"</span><span class="p">:</span> <span class="n">detail</span><span class="p">,</span>
+</span><span id="line-598">        <span class="s2">"last_line"</span><span class="p">:</span> <span class="n">last_line</span><span class="p">,</span>
+</span><span id="line-599">        <span class="s2">"log"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">log_path</span><span class="p">),</span>
+</span><span id="line-600">    <span class="p">}</span>
+</span><span id="line-601">    <span class="k">if</span> <span class="ow">not</span> <span class="n">stored</span><span class="p">:</span>
+</span><span id="line-602">        <span class="k">return</span> <span class="n">outcome</span>
+</span><span id="line-603">    <span class="k">with</span> <span class="n">file_lock</span><span class="p">(</span><span class="n">lock_path</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"alert.</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">),</span> <span class="n">wait</span><span class="o">=</span><span class="n">LOCK_WAIT_S</span><span class="p">)</span> <span class="k">as</span> <span class="n">mine</span><span class="p">:</span>
+</span><span id="line-604">        <span class="n">current</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">alerts</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span> <span class="k">if</span> <span class="n">mine</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span id="line-605">        <span class="k">if</span> <span class="ow">not</span> <span class="n">current</span> <span class="ow">or</span> <span class="p">(</span><span class="n">current</span><span class="p">[</span><span class="s2">"event"</span><span class="p">],</span> <span class="n">current</span><span class="p">[</span><span class="s2">"at"</span><span class="p">])</span> <span class="o">!=</span> <span class="p">(</span>
+</span><span id="line-606">            <span class="n">alert</span><span class="p">[</span><span class="s2">"event"</span><span class="p">],</span>
+</span><span id="line-607">            <span class="n">alert</span><span class="p">[</span><span class="s2">"at"</span><span class="p">],</span>
+</span><span id="line-608">        <span class="p">):</span>
+</span><span id="line-609">            <span class="k">return</span> <span class="n">outcome</span>  <span class="c1"># the job moved on while the command ran: that report is still pending</span>
+</span><span id="line-610">        <span class="k">if</span> <span class="n">status</span> <span class="o">==</span> <span class="s2">"ok"</span> <span class="ow">and</span> <span class="n">current</span><span class="p">[</span><span class="s2">"event"</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"recovered"</span><span class="p">,</span> <span class="s2">"removed"</span><span class="p">):</span>
+</span><span id="line-611">            <span class="k">del</span> <span class="n">alerts</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+</span><span id="line-612">            <span class="k">return</span> <span class="n">outcome</span>
+</span><span id="line-613">        <span class="n">why</span> <span class="o">=</span> <span class="n">detail</span> <span class="ow">or</span> <span class="n">last_line</span> <span class="ow">or</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"exit </span><span class="si">{</span><span class="n">code</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">code</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">status</span><span class="p">)</span>
+</span><span id="line-614">        <span class="n">current</span><span class="p">[</span><span class="s2">"report"</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-615">            <span class="o">**</span><span class="p">(</span><span class="n">current</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"report"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}),</span>
+</span><span id="line-616">            <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"ok"</span> <span class="k">if</span> <span class="n">status</span> <span class="o">==</span> <span class="s2">"ok"</span> <span class="k">else</span> <span class="s2">"failed"</span><span class="p">,</span>
+</span><span id="line-617">            <span class="s2">"detail"</span><span class="p">:</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">status</span> <span class="o">==</span> <span class="s2">"ok"</span> <span class="k">else</span> <span class="n">why</span><span class="p">,</span>
+</span><span id="line-618">            <span class="s2">"at"</span><span class="p">:</span> <span class="n">core</span><span class="o">.</span><span class="n">iso</span><span class="p">(</span><span class="n">core</span><span class="o">.</span><span class="n">utcnow</span><span class="p">()),</span>
+</span><span id="line-619">        <span class="p">}</span>
+</span><span id="line-620">        <span class="n">alerts</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">current</span>
+</span><span id="line-621">    <span class="k">return</span> <span class="n">outcome</span></div>
 
-</span><span id="line-616">
-</span><span id="line-617">
+</span><span id="line-622">
+</span><span id="line-623">
 <div class="viewcode-block" id="spawn_report">
 <a class="viewcode-back" href="../../_autosummary/whenthen.alerts.html#whenthen.alerts.spawn_report">[docs]</a>
-</span><span id="line-618"><span class="k">def</span><span class="w"> </span><span class="nf">spawn_report</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-619"><span class="w">    </span><span class="sd">"""Start ``whenthen report &lt;name&gt;`` detached, so the tick does not wait for it."""</span>
-</span><span id="line-620">    <span class="n">core</span><span class="o">.</span><span class="n">spawn_detached</span><span class="p">([</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"whenthen"</span><span class="p">,</span> <span class="s2">"report"</span><span class="p">,</span> <span class="n">name</span><span class="p">],</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span></div>
+</span><span id="line-624"><span class="k">def</span><span class="w"> </span><span class="nf">spawn_report</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-625"><span class="w">    </span><span class="sd">"""Start ``whenthen report &lt;name&gt;`` detached, so the tick does not wait for it."""</span>
+</span><span id="line-626">    <span class="n">core</span><span class="o">.</span><span class="n">spawn_detached</span><span class="p">([</span><span class="n">sys</span><span class="o">.</span><span class="n">executable</span><span class="p">,</span> <span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"whenthen"</span><span class="p">,</span> <span class="s2">"report"</span><span class="p">,</span> <span class="n">name</span><span class="p">],</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span></div>
 
-</span><span id="line-621">
-</span><span id="line-622">
+</span><span id="line-627">
+</span><span id="line-628">
 <div class="viewcode-block" id="deliver_due">
 <a class="viewcode-back" href="../../_autosummary/whenthen.alerts.html#whenthen.alerts.deliver_due">[docs]</a>
-</span><span id="line-623"><span class="k">def</span><span class="w"> </span><span class="nf">deliver_due</span><span class="p">(</span>
-</span><span id="line-624">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-625">    <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-626">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-627">    <span class="n">spawn</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-628"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span id="line-629"><span class="w">    </span><span class="sd">"""Start the reports that are due; return the jobs they are for. The tick calls this."""</span>
-</span><span id="line-630">    <span class="n">started</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-631">    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">claim_due</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">):</span>
-</span><span id="line-632">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-633">            <span class="p">(</span><span class="n">spawn</span> <span class="ow">or</span> <span class="n">spawn_report</span><span class="p">)(</span><span class="n">name</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
-</span><span id="line-634">        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-</span><span id="line-635">            <span class="k">continue</span>  <span class="c1"># claimed and not started: tried again after the retry interval</span>
-</span><span id="line-636">        <span class="n">started</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span id="line-637">    <span class="k">return</span> <span class="n">started</span></div>
+</span><span id="line-629"><span class="k">def</span><span class="w"> </span><span class="nf">deliver_due</span><span class="p">(</span>
+</span><span id="line-630">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-631">    <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-632">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-633">    <span class="n">spawn</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-634"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span id="line-635"><span class="w">    </span><span class="sd">"""Start the reports that are due; return the jobs they are for. The tick calls this."""</span>
+</span><span id="line-636">    <span class="n">started</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-637">    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">claim_due</span><span class="p">(</span><span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">):</span>
+</span><span id="line-638">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-639">            <span class="p">(</span><span class="n">spawn</span> <span class="ow">or</span> <span class="n">spawn_report</span><span class="p">)(</span><span class="n">name</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
+</span><span id="line-640">        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+</span><span id="line-641">            <span class="k">continue</span>  <span class="c1"># claimed and not started: tried again after the retry interval</span>
+</span><span id="line-642">        <span class="n">started</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span id="line-643">    <span class="k">return</span> <span class="n">started</span></div>
 
-</span><span id="line-638">
-</span><span id="line-639">
+</span><span id="line-644">
+</span><span id="line-645">
 <div class="viewcode-block" id="undelivered">
 <a class="viewcode-back" href="../../_autosummary/whenthen.alerts.html#whenthen.alerts.undelivered">[docs]</a>
-</span><span id="line-640"><span class="k">def</span><span class="w"> </span><span class="nf">undelivered</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-</span><span id="line-641"><span class="w">    </span><span class="sd">"""Alerts whose report did not get through: what ``status`` shows as a problem.</span>
-</span><span id="line-642">
-</span><span id="line-643"><span class="sd">    That is a report whose command failed, and one whose tries are used up without</span>
-</span><span id="line-644"><span class="sd">    the command ever saying how it went.</span>
-</span><span id="line-645"><span class="sd">    """</span>
-</span><span id="line-646">    <span class="n">alerts</span> <span class="o">=</span> <span class="n">alerts_store</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
-</span><span id="line-647">    <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-648">    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">alerts</span><span class="p">):</span>
-</span><span id="line-649">        <span class="n">alert</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">alerts</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
-</span><span id="line-650">        <span class="k">if</span> <span class="n">alert</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-651">            <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">alerts</span><span class="p">:</span>
-</span><span id="line-652">                <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-653">                    <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"unknown"</span><span class="p">,</span> <span class="s2">"tries"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"gave_up"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-</span><span id="line-654">                     <span class="s2">"unreadable"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"detail"</span><span class="p">:</span> <span class="s2">"the record cannot be read"</span><span class="p">}</span>
-</span><span id="line-655">                <span class="p">)</span>  <span class="c1"># fmt: skip</span>
-</span><span id="line-656">            <span class="k">continue</span>
-</span><span id="line-657">        <span class="n">report</span> <span class="o">=</span> <span class="n">alert</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"report"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
-</span><span id="line-658">        <span class="n">tries</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tries"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-</span><span id="line-659">        <span class="n">gave_up</span> <span class="o">=</span> <span class="n">tries</span> <span class="o">&gt;=</span> <span class="n">MAX_REPORT_TRIES</span>
-</span><span id="line-660">        <span class="n">silent</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"pending"</span> <span class="ow">and</span> <span class="n">gave_up</span>
-</span><span id="line-661">        <span class="k">if</span> <span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"failed"</span> <span class="ow">or</span> <span class="n">silent</span><span class="p">:</span>
-</span><span id="line-662">            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-663">                <span class="p">{</span>
-</span><span id="line-664">                    <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span id="line-665">                    <span class="s2">"event"</span><span class="p">:</span> <span class="n">alert</span><span class="p">[</span><span class="s2">"event"</span><span class="p">],</span>
-</span><span id="line-666">                    <span class="s2">"tries"</span><span class="p">:</span> <span class="n">tries</span><span class="p">,</span>
-</span><span id="line-667">                    <span class="s2">"detail"</span><span class="p">:</span> <span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"detail"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
-</span><span id="line-668">                    <span class="ow">or</span> <span class="p">(</span><span class="s2">"the report never said how it went"</span> <span class="k">if</span> <span class="n">silent</span> <span class="k">else</span> <span class="s2">""</span><span class="p">),</span>
-</span><span id="line-669">                    <span class="s2">"gave_up"</span><span class="p">:</span> <span class="n">gave_up</span><span class="p">,</span>
-</span><span id="line-670">                <span class="p">}</span>
-</span><span id="line-671">            <span class="p">)</span>
-</span><span id="line-672">    <span class="k">return</span> <span class="n">found</span></div>
+</span><span id="line-646"><span class="k">def</span><span class="w"> </span><span class="nf">undelivered</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+</span><span id="line-647"><span class="w">    </span><span class="sd">"""Alerts whose report did not get through: what ``status`` shows as a problem.</span>
+</span><span id="line-648">
+</span><span id="line-649"><span class="sd">    That is a report whose command failed, and one whose tries are used up without</span>
+</span><span id="line-650"><span class="sd">    the command ever saying how it went.</span>
+</span><span id="line-651"><span class="sd">    """</span>
+</span><span id="line-652">    <span class="n">alerts</span> <span class="o">=</span> <span class="n">alerts_store</span><span class="p">(</span><span class="n">root</span><span class="p">)</span>
+</span><span id="line-653">    <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-654">    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">alerts</span><span class="p">):</span>
+</span><span id="line-655">        <span class="n">alert</span> <span class="o">=</span> <span class="n">_read</span><span class="p">(</span><span class="n">alerts</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+</span><span id="line-656">        <span class="k">if</span> <span class="n">alert</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-657">            <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">alerts</span><span class="p">:</span>
+</span><span id="line-658">                <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-659">                    <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"unknown"</span><span class="p">,</span> <span class="s2">"tries"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"gave_up"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+</span><span id="line-660">                     <span class="s2">"unreadable"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"detail"</span><span class="p">:</span> <span class="s2">"the record cannot be read"</span><span class="p">}</span>
+</span><span id="line-661">                <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+</span><span id="line-662">            <span class="k">continue</span>
+</span><span id="line-663">        <span class="n">report</span> <span class="o">=</span> <span class="n">alert</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"report"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span id="line-664">        <span class="n">tries</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tries"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+</span><span id="line-665">        <span class="n">gave_up</span> <span class="o">=</span> <span class="n">tries</span> <span class="o">&gt;=</span> <span class="n">MAX_REPORT_TRIES</span>
+</span><span id="line-666">        <span class="n">silent</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"pending"</span> <span class="ow">and</span> <span class="n">gave_up</span>
+</span><span id="line-667">        <span class="k">if</span> <span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"failed"</span> <span class="ow">or</span> <span class="n">silent</span><span class="p">:</span>
+</span><span id="line-668">            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-669">                <span class="p">{</span>
+</span><span id="line-670">                    <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span id="line-671">                    <span class="s2">"event"</span><span class="p">:</span> <span class="n">alert</span><span class="p">[</span><span class="s2">"event"</span><span class="p">],</span>
+</span><span id="line-672">                    <span class="s2">"tries"</span><span class="p">:</span> <span class="n">tries</span><span class="p">,</span>
+</span><span id="line-673">                    <span class="s2">"detail"</span><span class="p">:</span> <span class="n">report</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"detail"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+</span><span id="line-674">                    <span class="ow">or</span> <span class="p">(</span><span class="s2">"the report never said how it went"</span> <span class="k">if</span> <span class="n">silent</span> <span class="k">else</span> <span class="s2">""</span><span class="p">),</span>
+</span><span id="line-675">                    <span class="s2">"gave_up"</span><span class="p">:</span> <span class="n">gave_up</span><span class="p">,</span>
+</span><span id="line-676">                <span class="p">}</span>
+</span><span id="line-677">            <span class="p">)</span>
+</span><span id="line-678">    <span class="k">return</span> <span class="n">found</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -925,7 +931,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=3294188c"></script>
+    <script src="../../_static/documentation_options.js?v=f91d8841"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
