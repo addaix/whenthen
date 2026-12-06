@@ -27,7 +27,7 @@ command line hides both, except `--clock` on the `clock` verb.
 | [`add`](#whenthen.tools.add)(name, \*[, command, intent, script, ...])      | Add a job: what to run, and when.                                                             |
 |-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
 | [`call`](#whenthen.tools.call)(ref, \*[, kwargs, check])                     | Call a Python function (`package.module:function`) with JSON keyword arguments.               |
-| [`clock`](#whenthen.tools.clock)([action, root, clock])                       | The clock that wakes whenthen each minute: `status`, `install` or `remove`.                   |
+| [`clock`](#whenthen.tools.clock)([action, pin, root, clock])                  | The clock that wakes whenthen each minute: `status`, `install` or `remove`.                   |
 | [`fire`](#whenthen.tools.fire)(name, \*[, occurrence, scheduled_for, ...])   | Run a job for one occurrence.                                                                 |
 | [`install_skills`](#whenthen.tools.install_skills)(\*[, home, force, dry_run])         | Link the bundled skill and agent into Claude Code homes.                                      |
 | [`intent_add`](#whenthen.tools.intent_add)([key, command, phrase, ...])            | Add an intent to the vocabulary, from flags or from a JSON document.                          |
@@ -104,13 +104,16 @@ What a job made with `--call` runs. An exception is the run’s failure.
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
-### whenthen.tools.clock(action='status', , root=None, clock=None)
+### whenthen.tools.clock(action='status', , pin=False, root=None, clock=None)
 
 The clock that wakes whenthen each minute: `status`, `install` or `remove`.
 
 `clock` names which one (`cron`, `launchd`); without it, the one installed, and
 on a machine with none, the one that suits it. Installing one removes the other;
-`remove` with none named removes whichever is installed.
+`remove` with none named removes whichever is installed. `pin` (with
+`install`) makes the clock run a copy of whenthen kept under the data root instead
+of the code that is installed, so that an edit in progress in a checkout (an editable
+install) cannot stop every job; `whenthen clock install --pin` again refreshes the copy.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

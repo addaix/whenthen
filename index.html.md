@@ -105,6 +105,10 @@ A report whose command fails is tried again ten minutes later (longer when the r
 
 A job record and the JSON these commands print hold the machine’s name, absolute paths and the stored request. Quote the `echo` line in a bug report, not the raw output.
 
+## Changing whenthen itself
+
+With an editable install the clock runs `python -m whenthen tick` from the working tree, so a half-edited checkout stops every job on the machine until it is whole again. Two ways to avoid it: change whenthen in a git worktree, never in the checkout the clock runs from; or run `whenthen clock install --pin`, which makes the clock run a copy of the package kept under the data root. The copy changes only when `whenthen clock install --pin` is run again, and `whenthen clock status` shows it as `pinned`. A plain `whenthen clock install` goes back to the installed code.
+
 ## The vocabulary
 
 Name a request once, use it by name afterwards:

@@ -237,6 +237,10 @@
 <p>A job record and the JSON these commands print hold the machine’s name, absolute paths and the stored request. Quote the <code class="docutils literal notranslate"><span class="pre">echo</span></code> line in a bug report, not the raw output.</p>
 </section>
 </section>
+<section id="changing-whenthen-itself">
+<h2>Changing whenthen itself<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#changing-whenthen-itself" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#changing-whenthen-itself'">¶</a></h2>
+<p>With an editable install the clock runs <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">whenthen</span> <span class="pre">tick</span></code> from the working tree, so a half-edited checkout stops every job on the machine until it is whole again. Two ways to avoid it: change whenthen in a git worktree, never in the checkout the clock runs from; or run <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">clock</span> <span class="pre">install</span> <span class="pre">--pin</span></code>, which makes the clock run a copy of the package kept under the data root. The copy changes only when <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">clock</span> <span class="pre">install</span> <span class="pre">--pin</span></code> is run again, and <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">clock</span> <span class="pre">status</span></code> shows it as <code class="docutils literal notranslate"><span class="pre">pinned</span></code>. A plain <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">clock</span> <span class="pre">install</span></code> goes back to the installed code.</p>
+</section>
 <section id="the-vocabulary">
 <h2>The vocabulary<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#the-vocabulary" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#the-vocabulary'">¶</a></h2>
 <p>Name a request once, use it by name afterwards:</p>
@@ -311,7 +315,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 10:22 UTC from <a href="https://github.com/addaix/whenthen/commit/e94ec83b4f65a8f2d773deffa9609936a3a0fb8d">e94ec83</a> (main) · whenthen 0.0.7 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-06 10:33 UTC from <a href="https://github.com/addaix/whenthen/commit/63a0f4b669d82059173826b42a14dec35ed0d7ae">63a0f4b</a> (main) · whenthen 0.0.8 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -322,6 +326,7 @@
 <li><a :data-current="activeSection === '#being-told-when-a-job-keeps-failing'" class="reference internal" href="#being-told-when-a-job-keeps-failing">Being told when a job keeps failing</a></li>
 </ul>
 </li>
+<li><a :data-current="activeSection === '#changing-whenthen-itself'" class="reference internal" href="#changing-whenthen-itself">Changing whenthen itself</a></li>
 <li><a :data-current="activeSection === '#the-vocabulary'" class="reference internal" href="#the-vocabulary">The vocabulary</a></li>
 <li><a :data-current="activeSection === '#from-python'" class="reference internal" href="#from-python">From Python</a></li>
 <li><a :data-current="activeSection === '#how-it-is-built-and-where-it-grows'" class="reference internal" href="#how-it-is-built-and-where-it-grows">How it is built, and where it grows</a></li>
@@ -339,7 +344,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=bbaf98b3"></script>
+<script src="_static/documentation_options.js?v=53b53b71"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

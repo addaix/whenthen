@@ -12,6 +12,8 @@ whenthen.clocks
       LAUNCHD_LABEL
       DFLT_AGENTS_DIR
       TICK_SECONDS
+      PYTHONPATH_ENV
+      PINNED_FOLDER
       UNLOAD_WAIT_S
       RUN_TIMEOUT_S
       CLOCKS
@@ -24,9 +26,12 @@ whenthen.clocks
       default_name
       find_line
       installed_names
+      installed_pin
       label_for
       launchd_agent
       marker_for
+      pin_package
+      pinned_dir
       tick_command
       tick_spec
       with_line
