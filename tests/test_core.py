@@ -855,3 +855,27 @@ def test_end_conditions_are_checked_and_shown(root, clock):
             core.make_job("x", trigger=when, task=task, now=NOW, **bad)
     added = tools.add("e", command="echo a", every="1h", count=2, until="2099-01-01T00:00", dry_run=True, root=root, clock=clock)
     assert "until" in added["echo"] and "2 runs at most" in added["echo"]
+
+def test_jitter_is_a_stable_spread_per_machine_job_and_occurrence(root):
+    task = core.command_task([sys.executable, "-c", "pass"])
+    made = core.make_job("j", trigger=triggers.build(now=NOW, every="1h"), task=task, jitter_s=300, now=NOW)
+    waits = {core._jitter(made, f"k{i}") for i in range(50)}
+    assert all(0 <= w < 300 for w in waits) and len(waits) > 40  # spread out
+    assert core._jitter(made, "k1") == core._jitter(made, "k1")  # and repeatable
+    plain = core.make_job("p", trigger=triggers.build(now=NOW, every="1h"), task=task, now=NOW)
+    assert core._jitter(plain, "k1") == 0
+    with pytest.raises(core.JobError, match="jitter"):
+        core.make_job("x", trigger=triggers.build(now=NOW, every="1h"), task=task, jitter_s=99999, now=NOW)
+
+
+def test_a_tick_run_waits_its_jitter(root, monkeypatch):
+    waits = []
+    monkeypatch.setattr(core.time, "sleep", waits.append)
+    task = core.command_task([sys.executable, "-c", "pass"])
+    made = core.make_job("j", trigger=triggers.build(now=NOW, every="1h"), task=task, jitter_s=60, delay_s=10, now=NOW)
+    core.put_job(made, root=root)
+    core.fire("j", occurrence="k", source="tick", root=root)
+    assert len(waits) == 1 and 10 <= waits[0] < 70
+    waits.clear()
+    core.fire("j", occurrence="m", root=root)  # by hand: no wait
+    assert waits == []
