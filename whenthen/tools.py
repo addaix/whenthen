@@ -457,12 +457,18 @@ def add(
     failure_task = None
     if on_failure_command:
         failure_task = core.command_task(
-            [sys.executable if a == "{python}" else a for a in shlex.split(on_failure_command)],
+            [
+                sys.executable if a == "{python}" else a
+                for a in shlex.split(on_failure_command)
+            ],
             cwd=cwd,
         )
     reasons = risk.review(task, root=root, reviewer=reviewer)
     if failure_task:
-        reasons += [f"its failure command: {r}" for r in risk.review(failure_task, root=root, reviewer=reviewer)]
+        reasons += [
+            f"its failure command: {r}"
+            for r in risk.review(failure_task, root=root, reviewer=reviewer)
+        ]
     if reasons and not confirmed_by and not dry_run:
         raise core.JobError(
             "this job needs a person's yes before it is scheduled: "

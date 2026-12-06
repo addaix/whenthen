@@ -564,8 +564,14 @@ def deliver(
     if not alert:
         raise core.JobError(f"no report is waiting for the job {name!r}")
     job = core.jobs_store(root).get(name)
-    own = (job.get("policy") or {}).get("on_failure_task") if isinstance(job, dict) else None
-    task = own or setting["task"]  # a job's own command, when it has one, else the installation's
+    own = (
+        (job.get("policy") or {}).get("on_failure_task")
+        if isinstance(job, dict)
+        else None
+    )
+    task = (
+        own or setting["task"]
+    )  # a job's own command, when it has one, else the installation's
     # a trial has a log of its own: it must not wipe, or mix into, that of a real report
     log_path = report_log_path(name, root)
     if not stored:
