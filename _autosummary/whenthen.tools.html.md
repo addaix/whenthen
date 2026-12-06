@@ -66,7 +66,7 @@ Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 A verb’s result that also says how a command line should exit (`exit_status`).
 
-### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
+### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -96,7 +96,11 @@ the `on-failure` command (default: that command’s own number; 0: never), and
 that opens an issue uses. `subscription_only` refuses to start the job while an
 API-key route is reachable (on by default when the program is `claude`; pass
 false to turn it off). `machine` is the machine whose tick runs the job (default:
-this one; `*`: whichever machine ticks). `source` and `quote` record who asked, and in which
+this one; `*`: whichever machine ticks). A command that deletes, publishes, sends,
+spends or runs elsewhere, a stored script and an agent run are *marked*
+([`whenthen.risk`](whenthen.risk.html.md#module-whenthen.risk)): `add` refuses them unless `confirmed_by` names who saw
+the exact command and agreed, and `dry_run` reports the mark (`review`) so that
+the agent knows to ask first. Unmarked does not mean safe. `reviewer` (Python only) adds reasons to the floor. `source` and `quote` record who asked, and in which
 words.
 
 * **Return type:**

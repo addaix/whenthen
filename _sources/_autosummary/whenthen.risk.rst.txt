@@ -1,0 +1,30 @@
+whenthen.risk
+=============
+
+.. automodule:: whenthen.risk
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      RULES_FILE
+      BUILTIN
+      SHELLS
+      INLINE
+      WRAPPERS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      classify
+      review
+      rules
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      RiskError
+   

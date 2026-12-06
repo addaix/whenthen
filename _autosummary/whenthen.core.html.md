@@ -241,7 +241,7 @@ Job definitions by name.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
-### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, source=None, quote=None, intent=None, now=None)
+### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
 
 A checked job record, not yet stored.
 
@@ -257,8 +257,9 @@ job belongs to, for a report that goes to one ([`whenthen.alerts`](whenthen.aler
 ([`whenthen.guards`](whenthen.guards.html.md#module-whenthen.guards)); `None` turns it on when the program is `claude`.
 `machine` is the machine whose tick runs the job (default: this one; `*` for
 whichever machine ticks, which is what a root that only one machine uses needs
-when its host name may change). `source` and `quote` record who asked and in
-which words.
+when its host name may change). `confirmed_by` is who saw the command and said yes,
+and `review` the reasons it was marked ([`whenthen.risk`](whenthen.risk.html.md#module-whenthen.risk)). `source` and
+`quote` record who asked and in which words.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

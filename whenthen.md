@@ -1,4 +1,4 @@
-> built 2026-12-06 10:57 UTC from de94b01 (main) · whenthen 0.0.12. Details: build_info.json
+> built 2026-12-06 11:04 UTC from a8fceac (main) · whenthen 0.0.13. Details: build_info.json
 
 # index.html.md
 
@@ -120,6 +120,12 @@ A job belongs to the machine it was added on (`whenthen add --machine '*'` makes
 ## Changing whenthen itself
 
 With an editable install the clock runs `python -m whenthen tick` from the working tree, so a half-edited checkout stops every job on the machine until it is whole again. Two ways to avoid it: change whenthen in a git worktree, never in the checkout the clock runs from; or run `whenthen clock install --pin`, which makes the clock run a copy of the package kept under the data root. The copy changes only when `whenthen clock install --pin` is run again, and `whenthen clock status` shows it as `pinned`. A plain `whenthen clock install` goes back to the installed code.
+
+## A person’s yes before anything consequential
+
+A command that deletes, publishes, sends, spends or runs elsewhere (`rm`, `git push`, `ssh`, `gh issue close`, `curl -X POST`, `npm publish`, `sudo`, `rsync` to a host…), inline code (`bash -c`, `python -c`, `perl -e`), a shell given a file, a stored script, a `--call` and an agent run are *marked*, also when wrapped in `env`, `timeout`, `xargs`, `find -exec` and the like. `whenthen add` refuses a marked job unless `--confirmed-by <who>` names the person who saw the exact command and agreed; the job record and the echo keep who, as stated by the caller, and why. `--dry-run` shows the mark (`review`) without storing anything, which is how an agent learns it must ask first.
+
+This is a floor, not a verdict: an unmarked command is not thereby safe, and the confirmation is what the caller says. Your own rules go in `risk.json` in the data root, `{"deny": ["terraform", "gh issue"], "allow": ["rsync"]}`; `deny` wins, `allow` unmarks only that program’s own rule, and a file that is not valid is an error, not “no rules”. From Python, `add(reviewer=fn)` adds a stronger review (a model, say) on top of the floor; it cannot take any of it away.
 
 ## Agents on a subscription, never on an API key
 
@@ -1114,7 +1120,7 @@ Job definitions by name.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
-### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, source=None, quote=None, intent=None, now=None)
+### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
 
 A checked job record, not yet stored.
 
@@ -1130,8 +1136,9 @@ job belongs to, for a report that goes to one ([`whenthen.alerts`](_autosummary/
 ([`whenthen.guards`](_autosummary/whenthen.guards.html.md#module-whenthen.guards)); `None` turns it on when the program is `claude`.
 `machine` is the machine whose tick runs the job (default: this one; `*` for
 whichever machine ticks, which is what a root that only one machine uses needs
-when its host name may change). `source` and `quote` record who asked and in
-which words.
+when its host name may change). `confirmed_by` is who saw the command and said yes,
+and `review` the reasons it was marked ([`whenthen.risk`](_autosummary/whenthen.risk.html.md#module-whenthen.risk)). `source` and
+`quote` record who asked and in which words.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -1705,7 +1712,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 What was asked cannot be done; the message says why and what to do.
 
-### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
+### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -1735,7 +1742,11 @@ the `on-failure` command (default: that command’s own number; 0: never), and
 that opens an issue uses. `subscription_only` refuses to start the job while an
 API-key route is reachable (on by default when the program is `claude`; pass
 false to turn it off). `machine` is the machine whose tick runs the job (default:
-this one; `*`: whichever machine ticks). `source` and `quote` record who asked, and in which
+this one; `*`: whichever machine ticks). A command that deletes, publishes, sends,
+spends or runs elsewhere, a stored script and an agent run are *marked*
+([`whenthen.risk`](_autosummary/whenthen.risk.html.md#module-whenthen.risk)): `add` refuses them unless `confirmed_by` names who saw
+the exact command and agreed, and `dry_run` reports the mark (`review`) so that
+the agent knows to ask first. Unmarked does not mean safe. `reviewer` (Python only) adds reasons to the floor. `source` and `quote` record who asked, and in which
 words.
 
 * **Return type:**
@@ -1881,10 +1892,140 @@ when `ok` is false, so another program can check health with one call.
 | [`errors`](_autosummary/whenthen.errors.html.md#module-whenthen.errors)             | The one base class of every error whenthen raises on purpose.                             |
 | [`github_issue`](_autosummary/whenthen.github_issue.html.md#module-whenthen.github_issue) | A report command: one GitHub issue per failing job, closed when the job works again.      |
 | [`guards`](_autosummary/whenthen.guards.html.md#module-whenthen.guards)             | Guards: checks a job must pass before its task starts, failing closed.                    |
+| [`risk`](_autosummary/whenthen.risk.html.md#module-whenthen.risk)                 | A risk floor: mark the commands that change things, so that no job is added unasked.      |
 | [`store`](_autosummary/whenthen.store.html.md#module-whenthen.store)               | Where whenthen keeps its records: JSON files behind a mapping, and file locks.            |
 | [`tools`](_autosummary/whenthen.tools.html.md#module-whenthen.tools)               | The verbs: plain functions, JSON-ready values in and out.                                 |
 | [`triggers`](_autosummary/whenthen.triggers.html.md#module-whenthen.triggers)         | Triggers: the "when" of a job, as plain data, and the maths that says when it is due.     |
 | [`vocabulary`](_autosummary/whenthen.vocabulary.html.md#module-whenthen.vocabulary)     | The vocabulary: names for tasks that come back, each one a command template.              |
+
+
+# _autosummary/whenthen.risk.html.md
+
+# whenthen.risk
+
+A risk floor: mark the commands that change things, so that no job is added unasked.
+
+The skill tells an agent to show the person the exact command, and get a yes, before
+scheduling anything that sends, publishes, spends, deploys or deletes. This is the part
+of that rule code can enforce without the agent’s goodwill: a deterministic classifier
+over the command’s argv. `whenthen add` refuses a marked job unless it is given
+`--confirmed-by <who>`, and records who confirmed it and why it was marked. What is
+recorded is what the caller said: it is a speed bump that makes the agent stop and ask,
+not proof that a person did.
+
+It is a **floor, not a verdict**: a command that is not marked is not thereby safe (a
+program can do anything), and the skill’s rule still applies. Marked always: a stored
+script, a `--call` (it runs a Python function), an agent run, inline code (`bash -c`,
+`python -c`, `perl -e`), any shell given a file. A stronger reviewer (a model, say)
+is *added* to the floor: `add(reviewer=...)` takes a function from a task to more
+reasons, and cannot remove the built-in ones.
+
+A person’s own rules live in `risk.json` in the data root:
+
+```default
+{"deny": ["terraform", "gh issue"], "allow": ["rsync", "git push"]}
+```
+
+An entry is a program (`rsync`) or a program and the words that follow it
+(`gh issue`). `deny` marks, `allow` unmarks what the built-in rules mark \*for that
+program\*, and `deny` wins. A file that is there but is not valid is an error, never
+silently no rules.
+
+```pycon
+>>> classify({'argv': ['/usr/bin/rm', '-rf', 'x']})
+['deletes files (rm)']
+>>> classify({'argv': ['/usr/bin/env', '-u', 'HOME', 'git', '-C', 'x', 'push']})
+['publishes or sends (git push)']
+>>> classify({'argv': ['/usr/bin/python3', '-m', 'mypkg', 'sync']})
+[]
+```
+
+### Module Attributes
+
+| [`RULES_FILE`](_autosummary/whenthen.risk.html.md#whenthen.risk.RULES_FILE)   | The file in the data root that holds a person's own `allow` and `deny` rules.                                                         |
+|---------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------|
+| [`BUILTIN`](_autosummary/whenthen.risk.html.md#whenthen.risk.BUILTIN)      | why a command is marked, and for each program the phrases that earn it (words that follow the program; `()` means the program alone). |
+| [`SHELLS`](_autosummary/whenthen.risk.html.md#whenthen.risk.SHELLS)       | marked when given a command line or a file.                                                                                           |
+| [`INLINE`](_autosummary/whenthen.risk.html.md#whenthen.risk.INLINE)       | Interpreters, with the flags that give them code inline.                                                                              |
+| [`WRAPPERS`](_autosummary/whenthen.risk.html.md#whenthen.risk.WRAPPERS)     | every part after them is looked at as a possible start of the wrapped command.                                                        |
+
+### Functions
+
+| [`classify`](_autosummary/whenthen.risk.html.md#whenthen.risk.classify)(task, \*[, rules_])       | Why this task needs a person's confirmation: a list of reasons, empty when it is unmarked.         |
+|-------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
+| [`review`](_autosummary/whenthen.risk.html.md#whenthen.risk.review)(task, \*[, root, reviewer]) | The reasons for `task`: the floor under the person's rules, plus `reviewer`'s.                     |
+| [`rules`](_autosummary/whenthen.risk.html.md#whenthen.risk.rules)([root])                      | The person's `allow` and `deny` lists; empty when there is no file, an error when it is not valid. |
+
+### Exceptions
+
+| [`RiskError`](_autosummary/whenthen.risk.html.md#whenthen.risk.RiskError)   | The person's rules file cannot be read.   |
+|--------------------------------------------------------------|-------------------------------------------|
+
+### whenthen.risk.BUILTIN *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]]]* *= {'deletes files': {'agent-trash': (), 'dd': (), 'git': ('clean',), 'mkfs': (), 'rm': (), 'rmdir': (), 'shred': (), 'trash': (), 'truncate': (), 'unlink': ()}, 'publishes or sends': {'aws': (), 'az': (), 'cargo': ('publish', 'yank'), 'docker': ('push',), 'fly': (), 'flyctl': (), 'gcloud': (), 'gh': ('issue close', 'issue comment', 'issue create', 'issue edit', 'issue delete', 'issue reopen', 'pr merge', 'pr create', 'pr comment', 'pr close', 'pr edit', 'pr review', 'release create', 'release delete', 'release edit', 'release upload', 'repo create', 'repo delete', 'repo edit', 'repo rename', 'repo archive', 'workflow run', 'gist create', 'gist delete', 'secret', 'variable', 'label create', 'label delete'), 'git': ('push',), 'hatch': ('publish',), 'kubectl': ('apply', 'delete', 'replace', 'patch', 'scale', 'rollout'), 'mail': (), 'msmtp': (), 'mutt': (), 'netlify': (), 'npm': ('publish', 'unpublish', 'deprecate'), 'pnpm': ('publish',), 'sendmail': (), 'stripe': (), 'terraform': ('apply', 'destroy'), 'tofu': ('apply', 'destroy'), 'twine': (), 'uv': ('publish',), 'vercel': (), 'yarn': ('publish',)}, 'runs commands elsewhere or as another user': {'doas': (), 'launchctl': (), 'nc': (), 'ncat': (), 'osascript': (), 'ssh': (), 'su': (), 'sudo': (), 'telnet': ()}}*
+
+why a command is marked, and for each program the phrases that earn
+it (words that follow the program; `()` means the program alone).
+
+* **Type:**
+  Built-in rules
+
+### whenthen.risk.INLINE *= {'bun': ('-e', '--eval'), 'deno': ('eval',), 'lua': ('-e',), 'node': ('-e', '-p', '--eval'), 'nu': ('-c',), 'osascript': ('-e',), 'perl': ('-e', '-E'), 'php': ('-r',), 'pwsh': ('-c', '-command', '-encodedcommand'), 'python': ('-c',), 'python3': ('-c',), 'ruby': ('-e',)}*
+
+Interpreters, with the flags that give them code inline.
+
+### whenthen.risk.RULES_FILE *= 'risk.json'*
+
+The file in the data root that holds a person’s own `allow` and `deny` rules.
+
+### *exception* whenthen.risk.RiskError
+
+Bases: [`WhenthenError`](_autosummary/whenthen.errors.html.md#whenthen.errors.WhenthenError), [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
+
+The person’s rules file cannot be read.
+
+### whenthen.risk.SHELLS *= ('sh', 'bash', 'zsh', 'dash', 'fish', 'ksh', 'csh', 'tcsh')*
+
+marked when given a command line or a file.
+
+* **Type:**
+  Programs that run what they are given
+
+### whenthen.risk.WRAPPERS *= ('env', 'nice', 'nohup', 'timeout', 'caffeinate', 'command', 'exec', 'time', 'xargs', 'flock', 'watch', 'setsid', 'stdbuf', 'ionice', 'sudo', 'doas', 'busybox', 'uv', 'uvx', 'npx', 'pipx', 'arch', 'chrt', 'unbuffer', 'script')*
+
+every part after
+them is looked at as a possible start of the wrapped command.
+
+* **Type:**
+  Programs that run another program given after their own options
+
+### whenthen.risk.classify(task, , rules_=None)
+
+Why this task needs a person’s confirmation: a list of reasons, empty when it is unmarked.
+
+Marked: a command, or one it wraps (`env`, `timeout`, `sudo`, `xargs`,
+`find -exec`…), that deletes, publishes, sends, spends, runs code inline or runs
+elsewhere; a stored script; a `--call`; an agent run. `rules_` is the person’s
+`allow`/`deny` (see [`rules()`](_autosummary/whenthen.risk.html.md#whenthen.risk.rules)).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.risk.review(task, , root=None, reviewer=None)
+
+The reasons for `task`: the floor under the person’s rules, plus `reviewer`’s.
+
+`reviewer` (a function from the task to more reasons: the seam for a stronger,
+model-backed review) is added to the floor and cannot take any of it away.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### whenthen.risk.rules(root=None)
+
+The person’s `allow` and `deny` lists; empty when there is no file, an error when it is not valid.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 
 # _autosummary/whenthen.store.html.md
@@ -2100,7 +2241,7 @@ Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 A verb’s result that also says how a command line should exit (`exit_status`).
 
-### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None)
+### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -2130,7 +2271,11 @@ the `on-failure` command (default: that command’s own number; 0: never), and
 that opens an issue uses. `subscription_only` refuses to start the job while an
 API-key route is reachable (on by default when the program is `claude`; pass
 false to turn it off). `machine` is the machine whose tick runs the job (default:
-this one; `*`: whichever machine ticks). `source` and `quote` record who asked, and in which
+this one; `*`: whichever machine ticks). A command that deletes, publishes, sends,
+spends or runs elsewhere, a stored script and an agent run are *marked*
+([`whenthen.risk`](_autosummary/whenthen.risk.html.md#module-whenthen.risk)): `add` refuses them unless `confirmed_by` names who saw
+the exact command and agreed, and `dry_run` reports the mark (`review`) so that
+the agent knows to ask first. Unmarked does not mean safe. `reviewer` (Python only) adds reasons to the floor. `source` and `quote` record who asked, and in which
 words.
 
 * **Return type:**
@@ -2900,7 +3045,7 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 10:57 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/de94b0140207a169383906b0a4834ecf085be31b"><code>de94b01</code></a> on branch <code>main</code>, for **whenthen 0.0.12** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 11:04 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/a8fceac852fa9e2096baf630571cee009da33906"><code>a8fceac</code></a> on branch <code>main</code>, for **whenthen 0.0.13** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -2909,7 +3054,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/de94b0140207a169383906b0a4834ecf085be31b"><code>de94b0140207a169383906b0a4834ecf085be31b</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/a8fceac852fa9e2096baf630571cee009da33906"><code>a8fceac852fa9e2096baf630571cee009da33906</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -2920,9 +3065,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47641053948">47641053948</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47641691360">47641691360</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>de94b0140207a169383906b0a4834ecf085be31b</code> (in the history of the built commit) |
+| Event commit | <code>a8fceac852fa9e2096baf630571cee009da33906</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -2947,13 +3092,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.12/">0.0.12</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.13/">0.0.13</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout de94b0140207a169383906b0a4834ecf085be31b
+git checkout a8fceac852fa9e2096baf630571cee009da33906
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
