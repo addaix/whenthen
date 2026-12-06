@@ -28,6 +28,7 @@ that embeds the tick; default a detached process).
 from __future__ import annotations
 
 import contextlib
+import functools
 import hashlib
 import itertools
 import json
@@ -126,18 +127,39 @@ def _host_key(name: str) -> str:
     return name.partition(".")[0].casefold()
 
 
+@functools.lru_cache(maxsize=1)
+def _local_host_name() -> str | None:
+    """macOS's own name for the machine (``scutil --get LocalHostName``): it does not follow the network."""
+    if sys.platform != "darwin":
+        return None
+    try:
+        done = subprocess.run(
+            ["scutil", "--get", "LocalHostName"],
+            capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL,
+        )  # fmt: skip
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return (done.stdout.strip() or None) if done.returncode == 0 else None
+
+
+def this_machine() -> str:
+    """The name a new job is bound to: a stable one (on macOS the host name changes with the network)."""
+    return _local_host_name() or socket.gethostname()
+
+
 def belongs_here(job: Mapping) -> bool:
     """Whether the tick of this machine runs the job: it was added here, or is for any machine.
 
     A data root shared between machines holds every machine's jobs; each machine's
-    tick runs only its own. A job record without a machine (an old one) runs anywhere.
+    tick runs only its own. A record written before jobs were bound to a machine
+    (without ``machine_bound``: its ``machine`` was the host name of the day, for
+    information only) runs anywhere, as does one without a machine.
     """
     machine = job.get("machine")
-    return (
-        not machine
-        or machine == ANY_MACHINE
-        or _host_key(machine) == _host_key(socket.gethostname())
-    )
+    if not machine or machine == ANY_MACHINE or not job.get("machine_bound"):
+        return True
+    here = {_host_key(socket.gethostname()), _host_key(this_machine())}
+    return _host_key(machine) in here
 
 
 def utcnow() -> datetime:
@@ -410,7 +432,8 @@ def make_job(
         },
         "paused": False,
         "created_at": iso(now),
-        "machine": machine or socket.gethostname(),
+        "machine": machine or this_machine(),
+        "machine_bound": True,
         "confirmed_by": confirmed_by,
         "review": review or [],
         "source": source,
