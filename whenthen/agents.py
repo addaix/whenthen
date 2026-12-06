@@ -14,7 +14,12 @@ What a measured run does (Claude Code 2.1.x, one trivial prompt, 6 Dec 2026):
   ``total_cost_usd`` and, when it finished, ``result`` (the final message).
 - At the spend cap the run ends with ``is_error: true``, ``subtype:
   "error_max_budget_usd"`` and exit status 1. The cap is checked after a turn, so a run
-  can spend more than it (0.27 USD against a cap of 0.01): it is a brake, not a limit.
+  can spend more than it (0.27 USD against a cap of 0.01, and 1.85 USD against a cap of 1 on another run): it is a brake, not a limit.
+- ``--allowedTools`` only *adds* permissions: with an allow rule such as ``Bash(**)`` in
+  the user's settings, a run started with ``--allowedTools Read`` still ran a shell
+  command (measured). What restricts the run is ``--tools`` (the built-in tools that
+  exist at all) together with ``--strict-mcp-config`` (no connector servers): with both,
+  the agent reported it had no shell and only ``Read``. So both are always passed.
 - A trivial prompt cost about 0.3 to 0.4 USD at list price, mostly the start-up context
   (on a subscription this is allowance, not a bill).
 
@@ -23,8 +28,10 @@ Which credential pays is not a field of the task: the ``subscription_only`` guar
 could be used.
 
 >>> argv = claude_argv('summarise the inbox', tools=['Read'], budget_usd=0.5, program='claude')
->>> argv[:4], argv[argv.index('--allowedTools') + 1]
-(['claude', '-p', 'summarise the inbox', '--output-format'], 'Read')
+>>> argv[:4], argv[argv.index('--allowedTools') + 1], argv[argv.index('--tools') + 1]
+(['claude', '-p', 'summarise the inbox', '--output-format'], 'Read', 'Read')
+>>> '--strict-mcp-config' in argv
+True
 >>> read_result('noise\\n{"type": "result", "is_error": false, "result": "done", "total_cost_usd": 0.1, "num_turns": 2}')['message']
 'done'
 """
@@ -59,6 +66,11 @@ class AgentError(WhenthenError, ValueError):
     """An agent task cannot be built."""
 
 
+def _base_names(tools: Sequence[str]) -> list[str]:
+    """``Bash(git log:*)`` -> ``Bash``: ``--tools`` takes names; the allowlist keeps the narrower pattern."""
+    return list(dict.fromkeys(t.split("(")[0].strip() for t in tools))
+
+
 def claude_argv(
     prompt: str,
     *,
@@ -76,7 +88,9 @@ def claude_argv(
     argv = [
         program, "-p", prompt, "--output-format", "json",
         "--permission-mode", UNATTENDED_MODES[0],
+        "--tools", ",".join(_base_names(tools)),
         "--allowedTools", ",".join(tools),
+        "--strict-mcp-config",
         "--max-budget-usd", f"{budget_usd:g}",
     ]  # fmt: skip
     if model:

@@ -302,3 +302,12 @@ def test_what_goes_with_agent_is_checked(root, clock, fake_agent, tmp_path):
                      dry_run=True, root=root, clock=clock)  # fmt: skip
     assert plan["job"]["task"]["argv"][2] == "do the thing\n"
     assert "Read,Bash(git status)" in plan["job"]["task"]["argv"]
+
+
+def test_an_agent_run_has_only_the_named_tools_and_no_connectors():
+    from whenthen import agents
+
+    argv = agents.claude_argv("x", tools=["Read", "Bash(git log:*)", "Bash(git diff:*)"], program="claude")
+    assert argv[argv.index("--tools") + 1] == "Read,Bash"  # the tools that exist at all
+    assert argv[argv.index("--allowedTools") + 1] == "Read,Bash(git log:*),Bash(git diff:*)"
+    assert "--strict-mcp-config" in argv  # the owner's connectors are not the job's business
