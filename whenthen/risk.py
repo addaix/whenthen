@@ -90,7 +90,7 @@ BUILTIN: dict[str, dict[str, tuple[str, ...]]] = {
 SHELLS = ("sh", "bash", "zsh", "dash", "fish", "ksh", "csh", "tcsh")
 
 #: Interpreters, with the flags that give them code inline.
-INLINE = {
+INLINE: dict[str, tuple[str, ...]] = {
     "python": ("-c",), "python3": ("-c",), "perl": ("-e", "-E"), "ruby": ("-e",),
     "node": ("-e", "-p", "--eval"), "deno": ("eval",), "bun": ("-e", "--eval"),
     "php": ("-r",), "lua": ("-e",), "pwsh": ("-c", "-command", "-encodedcommand"),
@@ -165,7 +165,7 @@ def _matches(rule: str, argv: list[str]) -> bool:
     )
 
 
-def rules(root: str | os.PathLike | None = None) -> dict[str, list[str]]:
+def rules(root: str | os.PathLike[str] | None = None) -> dict[str, list[str]]:
     """The person's ``allow`` and ``deny`` lists; empty when there is no file, an error when it is not valid."""
     path = data_dir(root) / RULES_FILE
     try:
@@ -278,7 +278,7 @@ def classify(
 def review(
     task: Mapping[str, Any],
     *,
-    root: str | os.PathLike | None = None,
+    root: str | os.PathLike[str] | None = None,
     reviewer: Callable[[Mapping[str, Any]], list[str]] | None = None,
 ) -> list[str]:
     """The reasons for ``task``: the floor under the person's rules, plus ``reviewer``'s.

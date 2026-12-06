@@ -23,6 +23,7 @@ through. It is on by default for a job whose program is ``claude``.
 
 from __future__ import annotations
 
+from typing import Any
 import json
 import os
 import re
@@ -67,7 +68,7 @@ _MANAGED_SETTINGS = (
     "/etc/claude-code/managed-settings.json",
 )
 
-Status = Callable[[Mapping[str, str], str | None], Mapping]
+Status = Callable[[Mapping[str, str], str | None], Mapping[str, Any]]
 
 
 def is_route(name: str) -> bool:
@@ -96,7 +97,7 @@ def worker_env(
     }
 
 
-def _read(path: Path) -> tuple[Mapping, str | None]:
+def _read(path: Path) -> tuple[Mapping[str, Any], str | None]:
     """A JSON file as a dict, and the problem with it (a file that is there but cannot be read)."""
     try:
         text = path.read_text(encoding="utf-8")
@@ -161,7 +162,7 @@ def check_files(
     return reasons
 
 
-def auth_verdict(status: Mapping, env: Mapping[str, str]) -> str | None:
+def auth_verdict(status: Mapping[str, Any], env: Mapping[str, str]) -> str | None:
     """Why ``claude auth status --json`` does not show the subscription (``None``: it does).
 
     ``ANTHROPIC_AUTH_TOKEN`` and ``CLAUDE_CODE_OAUTH_TOKEN`` both report
@@ -182,7 +183,7 @@ def auth_verdict(status: Mapping, env: Mapping[str, str]) -> str | None:
 
 def claude_status(
     env: Mapping[str, str], cwd: str | None, *, program: str | None = None
-) -> Mapping:
+) -> Mapping[str, Any]:
     """``claude auth status --json`` run under ``env``; ``{}`` when it cannot be read.
 
     ``program`` is the ``claude`` to ask; by default the one on the job's ``PATH``. It is
@@ -201,7 +202,7 @@ def claude_status(
     return found if isinstance(found, dict) else {}
 
 
-def is_agent(task: Mapping) -> bool:
+def is_agent(task: Mapping[str, Any]) -> bool:
     """Whether the command runs an agent: any part of it is named ``claude`` (``env claude -p``, ``timeout 9 claude``)."""
     return any(
         os.path.basename(str(part)).casefold() in AGENT_PROGRAMS
@@ -209,7 +210,7 @@ def is_agent(task: Mapping) -> bool:
     )
 
 
-def wants_subscription_only(job: Mapping) -> bool:
+def wants_subscription_only(job: Mapping[str, Any]) -> bool:
     """The job's ``subscription_only`` policy: its own value, else on for an agent."""
     explicit = job["policy"].get("subscription_only")
     return is_agent(job["task"]) if explicit is None else bool(explicit)
@@ -234,7 +235,7 @@ def require_subscription(
 
 
 def refusal(
-    job: Mapping, env: Mapping[str, str], *, status: Status | None = None
+    job: Mapping[str, Any], env: Mapping[str, str], *, status: Status | None = None
 ) -> str | None:
     """The reason the job may not start, or ``None`` (also when the job has no such policy)."""
     if not wants_subscription_only(job):
@@ -245,7 +246,7 @@ def refusal(
     return f"subscription_only refused the run: {reason}" if reason else None
 
 
-def job_env(job: Mapping, env: Mapping[str, str]) -> dict[str, str]:
+def job_env(job: Mapping[str, Any], env: Mapping[str, str]) -> dict[str, str]:
     """The environment the job's task gets: ``env``, cut to the allowlist when the guard is on.
 
     What the job was configured with on purpose (its ``env`` and ``env_file``) is kept.
@@ -256,7 +257,7 @@ def job_env(job: Mapping, env: Mapping[str, str]) -> dict[str, str]:
     return worker_env(env, extra=set(task.get("env") or ()) | _file_names(task))
 
 
-def _file_names(task: Mapping) -> set[str]:
+def _file_names(task: Mapping[str, Any]) -> set[str]:
     """The names an environment file sets (``NAME=value`` lines, ``export`` allowed)."""
     if not task.get("env_file"):
         return set()
