@@ -1,4 +1,4 @@
-> built 2026-12-06 12:54 UTC from c468078 (main) · whenthen 0.0.22. Details: build_info.json
+> built 2026-12-06 12:58 UTC from 1a77c56 (main) · whenthen 0.0.23. Details: build_info.json
 
 # index.html.md
 
@@ -77,6 +77,8 @@ A rule whenthen cannot honour exactly is refused with the reason, not approximat
 A job added with `--on-event` waits for a program that already knows the moment: a build script, a git hook, a shortcut on a phone. That program calls `whenthen fire <job> --occurrence <id>`, with an id unique to the event; the same id never runs twice.
 
 End conditions: `--count 5` stops a job after five runs, `--until 2026-12-31T23:00` after that instant (`status` then shows it as `done`); a retry does not count as a run.
+
+Per-job failure command: `add --on-failure-command "{python} -m mytool.alert"` sends that job’s failure and recovery reports to its own command instead of the installation’s (which must still be set: it holds the streak and the time limit). It is reviewed with the job, so `--confirmed-by` covers both. A report for a job that was removed goes to the installation’s command.
 
 Per-job ping: `--ping-url https://hc-ping.com/<id>` requests that URL after each run of that job that succeeds (a failed run sends nothing, and that silence is what the outside monitor notices). The URL is a credential: `show` and the echo line print only `https://host/…`.
 
@@ -1329,7 +1331,7 @@ Job definitions by name.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
-### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, jitter_s=None, on_failure_streak=None, ping_url=None, owner_repo=None, subscription_only=None, machine=None, until=None, count=None, retry=None, retry_after_s=None, no_retry_on=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
+### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, jitter_s=None, on_failure_streak=None, ping_url=None, on_failure_task=None, owner_repo=None, subscription_only=None, machine=None, until=None, count=None, retry=None, retry_after_s=None, no_retry_on=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
 
 A checked job record, not yet stored.
 
@@ -1924,7 +1926,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 What was asked cannot be done; the message says why and what to do.
 
-### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
+### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -1953,6 +1955,9 @@ outside calls `whenthen fire <job> --occurrence <unique id>`.
 `delay` are durations; `jitter` (5m) adds a wait between 0 and that, fixed for each
 occurrence and machine, so many jobs or machines do not start together; `delay` (20s, 2m) makes each run the clock starts wait
 that long first, which keeps jobs that fall due together from starting together.
+`on_failure_command` (one program with its arguments, as `on-failure --command`) is
+run for this job’s failure reports instead of the installation’s command, which must
+still be set (it holds the streak and time limit); it is reviewed like the job’s own.
 `ping_url` is requested (a plain GET) after each run of this job that succeeds, so
 an outside monitor notices when it stops succeeding; it is a credential, shown masked.
 `on_failure_streak` is how many failed runs in a row get this job reported by
@@ -2563,7 +2568,7 @@ Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 A verb’s result that also says how a command line should exit (`exit_status`).
 
-### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
+### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -2592,6 +2597,9 @@ outside calls `whenthen fire <job> --occurrence <unique id>`.
 `delay` are durations; `jitter` (5m) adds a wait between 0 and that, fixed for each
 occurrence and machine, so many jobs or machines do not start together; `delay` (20s, 2m) makes each run the clock starts wait
 that long first, which keeps jobs that fall due together from starting together.
+`on_failure_command` (one program with its arguments, as `on-failure --command`) is
+run for this job’s failure reports instead of the installation’s command, which must
+still be set (it holds the streak and time limit); it is reviewed like the job’s own.
 `ping_url` is requested (a plain GET) after each run of this job that succeeds, so
 an outside monitor notices when it stops succeeding; it is a credential, shown masked.
 `on_failure_streak` is how many failed runs in a row get this job reported by
@@ -3392,18 +3400,18 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 12:54 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/c4680786a0c25efd6a58e2e353192068a309a09b"><code>c468078</code></a> on branch <code>main</code>, for **whenthen 0.0.22** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 12:58 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/1a77c5674f0f610c24692c796314d308b70d082e"><code>1a77c56</code></a> on branch <code>main</code>, for **whenthen 0.0.23** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.22) is behind the latest release on PyPI (0.0.23): `pip install whenthen` gives newer code than these docs describe.
+- The documented version (0.0.23) is ahead of the latest release on PyPI (0.0.22): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/c4680786a0c25efd6a58e2e353192068a309a09b"><code>c4680786a0c25efd6a58e2e353192068a309a09b</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/1a77c5674f0f610c24692c796314d308b70d082e"><code>1a77c5674f0f610c24692c796314d308b70d082e</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3414,9 +3422,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47651781496">47651781496</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47652101724">47652101724</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>c4680786a0c25efd6a58e2e353192068a309a09b</code> (in the history of the built commit) |
+| Event commit | <code>1a77c5674f0f610c24692c796314d308b70d082e</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3441,13 +3449,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.23/">0.0.23</a>, newer than the documented version (0.0.22).
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.22/">0.0.22</a>, older than the documented version (0.0.23).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout c4680786a0c25efd6a58e2e353192068a309a09b
+git checkout 1a77c5674f0f610c24692c796314d308b70d082e
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
