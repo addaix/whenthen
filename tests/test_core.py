@@ -465,7 +465,7 @@ def test_a_one_off_is_not_used_up_while_the_job_is_busy(root, spawn_inline):
     core._claim(
         "once", "manual-x", busy, root=root
     )  # a run of this job, by this very process, is going
-    with file_lock(lock_path(root, "job.once")):  # a run holds its job's lock
+    with file_lock(core.run_lock_path(root, "once", "manual-x")):  # a run holds its own lock
         assert core.running("once", root=root)["occurrence"] == "manual-x"
         assert core.tick(root=root, now=due, spawn=spawn_inline)["fired"] == []
     assert (
@@ -954,7 +954,7 @@ def test_overlap_replace_signals_nothing_for_a_record_a_dead_run_left(root, tmp_
             "job": "r", "occurrence": "a", "status": "started", "started_at": core.iso(NOW),
             "machine": socket.gethostname(), "pid": bystander.pid,
         }, root=root)  # fmt: skip
-        assert not core.running("r", root=root)  # its pid is alive, but nobody holds the job's lock (#69)
+        assert not core.running("r", root=root)  # its pid is alive, but nobody holds its run's lock (#69)
         assert core.fire("r", occurrence="b", root=root)["status"] == "ok"
         assert bystander.poll() is None  # and it was not signalled
     finally:
@@ -1109,7 +1109,7 @@ def _stale_started(root, name, key, pid):
     }, root=root)  # fmt: skip
 
 
-def test_a_stale_started_record_with_a_reused_pid_does_not_stop_a_catch_up_all_job(root):
+def test_a_stale_started_record_with_a_reused_pid_does_not_stop_a_catch_up_all_job(root, spawn_inline):
     """#69: a record a dead run left names a pid that is alive; the job must still be claimed."""
     import subprocess
 
@@ -1119,12 +1119,12 @@ def test_a_stale_started_record_with_a_reused_pid_does_not_stop_a_catch_up_all_j
         core.put_job(core.make_job("h", trigger=triggers.build(now=t0, every="1h"),
                      task=core.command_task(["true"]), catch_up="all", now=t0), root=root)  # fmt: skip
         _stale_started(root, "h", "stale", bystander.pid)
-        fired = []
         now = t0 + timedelta(hours=3, minutes=5)
         for _ in range(3):
-            fired += core.tick(root=root, now=now, spawn=lambda o, *, root: fired.append(o["key"]) or None)["fired"]
+            core.tick(root=root, now=now, spawn=spawn_inline)
             now += timedelta(hours=1)
-        assert fired, "the job never ran again"
+        ran = {r["occurrence"] for r in core.runs("h", root=root)}
+        assert {"20261207T010000Z", "20261207T020000Z", "20261207T030000Z"} <= ran, ran
     finally:
         bystander.kill()
         bystander.wait()
@@ -1141,7 +1141,7 @@ def test_a_retry_whose_attempt_died_is_dropped_even_when_its_pid_is_reused(root)
                      task=core.command_task(["true"]), now=t0), root=root)  # fmt: skip
         _stale_started(root, "h", "k", bystander.pid)
         assert core._retry_ended("h", {"key": "k"}, root=root)
-        with file_lock(lock_path(root, "job.h")):  # but while the lock is held, the attempt is alive
+        with file_lock(core.run_lock_path(root, "h", "k")):  # but while its lock is held, the attempt is alive
             assert not core._retry_ended("h", {"key": "k"}, root=root)
     finally:
         bystander.kill()
@@ -1158,3 +1158,52 @@ def test_a_delay_and_jitter_must_also_be_shorter_than_the_gap_with_overlap_repla
             core.make_job("x", trigger=every, task=task, overlap="replace", now=t0, **kw)
     core.make_job("ok", trigger=every, task=task, overlap="replace", delay_s=20, now=t0)
     core.make_job("ok2", trigger=every, task=task, overlap="allow", jitter_s=600, now=t0)
+
+
+def test_overlapping_allow_runs_each_count_as_going_while_they_last(root):
+    """Review of #71: the second of two overlapping runs holds no job lock, but its own."""
+    import subprocess
+
+    t0 = datetime(2026, 12, 7, tzinfo=timezone.utc)
+    task = core.command_task([sys.executable, "-c", "import time; time.sleep(8)"])
+    core.put_job(core.make_job("o", trigger=triggers.build(now=t0, every="1h"), task=task, overlap="allow", now=t0), root=root)
+    env = {**os.environ, "WHENTHEN_DATA_DIR": str(root), "PYTHONPATH": os.getcwd()}
+    procs = [subprocess.Popen([sys.executable, "-m", "whenthen", "fire", "o", "--occurrence", k], env=env) for k in ("one", "two")]
+    try:
+        for _ in range(100):
+            if len([r for r in core.runs("o", root=root) if r["status"] == "started"]) == 2:
+                break
+            time.sleep(0.1)
+        assert {r["status"] for r in core.runs("o", root=root)} == {"started"}
+        assert core.running("o", root=root)
+    finally:
+        for pr in procs:
+            pr.kill()
+            pr.wait()
+
+
+def test_replace_signals_the_live_run_not_a_newer_stale_record_s_reused_pid(root, tmp_path):
+    import subprocess
+
+    started = tmp_path / "go"
+    script = f"import pathlib,time; pathlib.Path({str(started)!r}).write_text('x'); time.sleep(60)"
+    t0 = datetime(2026, 12, 7, tzinfo=timezone.utc)
+    task = core.command_task([sys.executable, "-c", script])
+    core.put_job(core.make_job("r", trigger=triggers.build(now=t0, every="1h"), task=task, overlap="replace", now=t0), root=root)
+    env = {**os.environ, "WHENTHEN_DATA_DIR": str(root), "PYTHONPATH": os.getcwd()}
+    live = subprocess.Popen([sys.executable, "-m", "whenthen", "fire", "r", "--occurrence", "live"], env=env)
+    bystander = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        for _ in range(100):
+            if started.exists():
+                break
+            time.sleep(0.1)
+        time.sleep(0.5)
+        _stale_started(root, "r", "stale-newer", bystander.pid)
+        core._stop_previous("r", root=root)
+        assert live.wait(timeout=30) is not None
+        assert bystander.poll() is None  # the bystander was not signalled
+    finally:
+        for pr in (live, bystander):
+            pr.kill()
+            pr.wait()

@@ -99,6 +99,10 @@ CATCH_UP_POLICIES = ("latest", "all")
 OVERLAP_POLICIES = ("skip", "allow", "replace")
 
 #: Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).
+#: How long a run waits for a job lock that looks taken before it counts as overlapping:
+#: longer than a probe (``store.lock_held``) holds a shared lock, far shorter than any run.
+PROBE_GRACE_S = 0.1
+
 REPLACE_WAIT_S = 20.0
 
 #: A job's ``machine`` that means "whichever machine ticks": the tick never skips it.
@@ -642,18 +646,18 @@ def _alive(pid: Any) -> bool:
     return True
 
 
-def _in_flight(record: Mapping, *, root=None) -> bool:
+def _in_flight(record: Mapping, *, root) -> bool:
     """Whether a run record marked ``started`` is a run still going on this machine.
 
     A live pid is not proof: a record stays ``started`` when its run died without
     writing its end, and the pid can then be any process. The proof is that someone
-    holds the job's lock, which the run holds from its start to its end.
+    holds this run's own lock (:func:`run_lock_path`), which the run holds from before its record is written to its end.
     """
     return (
         record.get("status") == "started"
         and record.get("machine") == socket.gethostname()
         and _alive(record.get("pid"))
-        and lock_held(lock_path(root, f"job.{record.get('job')}"))
+        and lock_held(run_lock_path(root, record.get("job"), str(record.get("occurrence"))))
     )
 
 
@@ -1197,7 +1201,56 @@ def _supersede_retries(name: str, *, but: str, root) -> None:
             }, root=root)  # fmt: skip
 
 
+def run_lock_path(root, name: str, key: str) -> Path:
+    """The lock one run (a job's occurrence) holds from before its record is written until it ends.
+
+    It is the proof that the run behind a ``started`` record is alive: a pid can be reused
+    after a reboot, and the job's own lock is held by one run at a time (not by overlapping
+    ``--overlap allow`` runs).
+    """
+    digest = hashlib.sha1(key.encode()).hexdigest()[:16]
+    return lock_path(root, f"run.{name}.{digest}")
+
+
 def fire(
+    name: str,
+    *,
+    occurrence: str | None = None,
+    scheduled_for: str | None = None,
+    source: str = "manual",
+    coalesced: bool = False,
+    attempt: int = 1,
+    root: str | os.PathLike | None = None,
+    now: datetime | None = None,
+    keep_runs: int = DFLT_KEEP_RUNS,
+) -> dict:
+    """Run job ``name`` once, for one occurrence, and return the run record (see :func:`_fire`).
+
+    The run holds its own lock for as long as it lasts, so that a ``started`` record
+    can be told from one a dead run left.
+    """
+    started = now or utcnow()
+    key = occurrence or f"manual-{triggers.key_of(started)}-{secrets.token_hex(3)}"
+    path = run_lock_path(root, name, key)
+    with file_lock(path) as mine:
+        if not mine:  # the same occurrence is being run right now
+            return {
+                "job": name,
+                "occurrence": key,
+                "status": "duplicate",
+                "detail": "this occurrence is being run",
+            }
+        try:
+            return _fire(
+                name, occurrence=key, scheduled_for=scheduled_for, source=source,
+                coalesced=coalesced, attempt=attempt, root=root, now=started,
+                keep_runs=keep_runs,
+            )  # fmt: skip
+        finally:
+            path.unlink(missing_ok=True)
+
+
+def _fire(
     name: str,
     *,
     occurrence: str | None = None,
@@ -1297,7 +1350,7 @@ def fire(
             _stoppable(),
             file_lock(
                 lock_path(root, f"job.{name}"),
-                wait=REPLACE_WAIT_S if replacing else 0.0,
+                wait=REPLACE_WAIT_S if replacing else PROBE_GRACE_S,
             ) as free,
         ):
             if not free and job["policy"].get("overlap", "skip") != "allow":

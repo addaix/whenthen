@@ -165,18 +165,25 @@ def lock_held(path: str | os.PathLike) -> bool:
 
     Probes with a shared lock on a separate descriptor and lets go at once; the
     window in which a run starting at the same instant could find the file taken
-    is a few microseconds.
+    is a few microseconds (a run that finds the file taken waits a short while, :data:`whenthen.core.PROBE_GRACE_S`).
+    On NFS, where flock is emulated with record locks, do not probe from the process that holds the lock.
     """
     import fcntl
 
     path = Path(path)
     if not path.exists():
         return False
-    with open(path, "a") as handle:
+    try:
+        handle = open(path, "r")  # read-only: a lock file of another user can still be probed
+    except OSError:
+        return False
+    with handle:
         try:
             fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
         except BlockingIOError:
             return True
+        except OSError:
+            return False
         fcntl.flock(handle, fcntl.LOCK_UN)
     return False
 
