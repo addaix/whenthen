@@ -1,4 +1,4 @@
-> built 2026-12-06 11:20 UTC from a049fc8 (main) · whenthen 0.0.16. Details: build_info.json
+> built 2026-12-06 11:53 UTC from 2a5d027 (main) · whenthen 0.0.17. Details: build_info.json
 
 # index.html.md
 
@@ -75,6 +75,8 @@ A job runs the script it was added with and no other: the script’s hash is sto
 A rule whenthen cannot honour exactly is refused with the reason, not approximated. “At 9 and again at 17 on Fridays” is two jobs. On the days clocks change, a daily job runs once and an hourly one runs every hour.
 
 A job added with `--on-event` waits for a program that already knows the moment: a build script, a git hook, a shortcut on a phone. That program calls `whenthen fire <job> --occurrence <id>`, with an id unique to the event; the same id never runs twice.
+
+End conditions: `--count 5` stops a job after five runs, `--until 2026-12-31T23:00` after that instant (`status` then shows it as `done`); a retry does not count as a run.
 
 Retries: `--retry 3 --retry-after 10m` gives a failed run up to three more attempts within the same occurrence (the run record keeps each attempt, and `status` shows `retrying` until the last one), and `--no-retry-on 2,3` lists exit codes that mean a retry will not help. A retry is started by the tick, so it survives a reboot or a sleep; a newer occurrence ends the retries of an older one. One occurrence counts as one failure in a streak, however many attempts it took.
 
@@ -1286,7 +1288,7 @@ Job definitions by name.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)
 
-### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, retry=None, retry_after_s=None, no_retry_on=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
+### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, on_failure_streak=None, owner_repo=None, subscription_only=None, machine=None, until=None, count=None, retry=None, retry_after_s=None, no_retry_on=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
 
 A checked job record, not yet stored.
 
@@ -1300,7 +1302,8 @@ number; `0`: never), and `owner_repo` (`owner/name`) is the repository the
 job belongs to, for a report that goes to one ([`whenthen.alerts`](_autosummary/whenthen.alerts.html.md#module-whenthen.alerts)).
 `subscription_only` refuses to start an agent run while an API-key route exists
 ([`whenthen.guards`](_autosummary/whenthen.guards.html.md#module-whenthen.guards)); `None` turns it on when the program is `claude`.
-`retry` is how many more attempts a failed run gets within the same occurrence,
+`until` (an ISO instant) and `count` end the job: no occurrence after the instant
+runs, and no more than `count` do. `retry` is how many more attempts a failed run gets within the same occurrence,
 `retry_after_s` the wait before each, and `no_retry_on` the exit codes that mean
 a retry will not help. `machine` is the machine whose tick runs the job (default: this one; `*` for
 whichever machine ticks, which is what a root that only one machine uses needs
@@ -1880,7 +1883,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 What was asked cannot be done; the message says why and what to do.
 
-### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
+### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -1914,7 +1917,8 @@ the `on-failure` command (default: that command’s own number; 0: never), and
 that opens an issue uses. `subscription_only` refuses to start the job while an
 API-key route is reachable (on by default when the program is `claude`; pass
 false to turn it off). `machine` is the machine whose tick runs the job (default:
-this one; `*`: whichever machine ticks). `retry` N gives a failed run N more
+this one; `*`: whichever machine ticks). `until` (a date-time, as `at`) and `count` end the job: nothing runs after that
+instant, and at most `count` runs start. `retry` N gives a failed run N more
 attempts within the same occurrence, `retry_after` (default 1m) apart, and
 `no_retry_on` (`2,3`) lists exit codes that mean a retry will not help; the
 run record keeps every attempt. A command that deletes, publishes, sends,
@@ -2507,7 +2511,7 @@ Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
 A verb’s result that also says how a command line should exit (`exit_status`).
 
-### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
+### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, overlap='skip', on_failure_streak=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -2541,7 +2545,8 @@ the `on-failure` command (default: that command’s own number; 0: never), and
 that opens an issue uses. `subscription_only` refuses to start the job while an
 API-key route is reachable (on by default when the program is `claude`; pass
 false to turn it off). `machine` is the machine whose tick runs the job (default:
-this one; `*`: whichever machine ticks). `retry` N gives a failed run N more
+this one; `*`: whichever machine ticks). `until` (a date-time, as `at`) and `count` end the job: nothing runs after that
+instant, and at most `count` runs start. `retry` N gives a failed run N more
 attempts within the same occurrence, `retry_after` (default 1m) apart, and
 `no_retry_on` (`2,3`) lists exit codes that mean a retry will not help; the
 run record keeps every attempt. A command that deletes, publishes, sends,
@@ -3332,18 +3337,18 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 11:20 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/a049fc8e4507da34280099e2d9702e2ff823d058"><code>a049fc8</code></a> on branch <code>main</code>, for **whenthen 0.0.16** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 11:53 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/2a5d027647a963d7e7fd426e0d9074a15506e161"><code>2a5d027</code></a> on branch <code>main</code>, for **whenthen 0.0.17** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.16) is behind the latest release on PyPI (0.0.17): `pip install whenthen` gives newer code than these docs describe.
+- The documented version (0.0.17) is behind the latest release on PyPI (0.0.18): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/a049fc8e4507da34280099e2d9702e2ff823d058"><code>a049fc8e4507da34280099e2d9702e2ff823d058</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/2a5d027647a963d7e7fd426e0d9074a15506e161"><code>2a5d027647a963d7e7fd426e0d9074a15506e161</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3354,9 +3359,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47643138420">47643138420</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47646032584">47646032584</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>a049fc8e4507da34280099e2d9702e2ff823d058</code> (in the history of the built commit) |
+| Event commit | <code>2a5d027647a963d7e7fd426e0d9074a15506e161</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3381,13 +3386,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.17/">0.0.17</a>, newer than the documented version (0.0.16).
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.18/">0.0.18</a>, newer than the documented version (0.0.17).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout a049fc8e4507da34280099e2d9702e2ff823d058
+git checkout 2a5d027647a963d7e7fd426e0d9074a15506e161
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
