@@ -378,6 +378,15 @@ def make_job(
     ):
         if value is not None and value <= 0:
             raise JobError(f"the {label} must be a positive number of seconds")
+    if delay_s or jitter_s:
+        gap = triggers.min_gap_seconds(trigger, after=now)
+        wait = (delay_s or 0) + (jitter_s or 0)
+        if gap is not None and wait >= gap:
+            # the wait holds the job's lock, so the next occurrences would find it taken and be skipped
+            raise JobError(
+                f"a delay of {triggers.format_duration(delay_s or 0)} plus a jitter of {triggers.format_duration(jitter_s or 0)} "
+                f"must be shorter than the {triggers.format_duration(gap)} between runs, or most runs would be skipped as overlapping"
+            )
     if jitter_s is not None and jitter_s > MAX_DELAY_SECONDS:
         raise JobError(
             f"jitter can be at most {triggers.format_duration(MAX_DELAY_SECONDS)}"
