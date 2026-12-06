@@ -168,7 +168,9 @@ def _echo(job: dict, upcoming: list[datetime], now: datetime) -> str:
         return text + f"once, {_when_text(upcoming[0], now)}."
     text += triggers.describe(job["trigger"])
     if job["policy"].get("ping_url"):
-        text += f", pinging {_ping.masked(job['policy']['ping_url'])} after each success"
+        text += (
+            f", pinging {_ping.masked(job['policy']['ping_url'])} after each success"
+        )
     if job["policy"].get("jitter_s"):
         text += f", each run starting up to {triggers.format_duration(job['policy']['jitter_s'])} late"
     if job["policy"].get("delay_s"):
