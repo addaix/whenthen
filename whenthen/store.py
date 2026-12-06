@@ -160,6 +160,34 @@ class JsonFiles(MutableMapping):
         return sum(1 for _ in self)
 
 
+def lock_held(path: str | os.PathLike) -> bool:
+    """Whether someone holds the exclusive lock on ``path``, without taking it.
+
+    Probes with a shared lock on a separate descriptor and lets go at once; the
+    window in which a run starting at the same instant could find the file taken
+    is a few microseconds (a run that finds the file taken waits a short while, :data:`whenthen.core.PROBE_GRACE_S`).
+    On NFS, where flock is emulated with record locks, do not probe from the process that holds the lock.
+    """
+    import fcntl
+
+    path = Path(path)
+    if not path.exists():
+        return False
+    try:
+        handle = open(path, "r")  # read-only: a lock file of another user can still be probed
+    except OSError:
+        return False
+    with handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        except OSError:
+            return False
+        fcntl.flock(handle, fcntl.LOCK_UN)
+    return False
+
+
 @contextlib.contextmanager
 def file_lock(path: str | os.PathLike, *, wait: float = 0.0) -> Iterator[bool]:
     """Hold an exclusive lock on ``path`` for the block; yields ``False`` if it is taken.

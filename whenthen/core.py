@@ -57,6 +57,7 @@ from .store import (
     data_dir,
     file_lock,
     heartbeat_path,
+    lock_held,
     lock_path,
     write_atomic,
 )
@@ -98,6 +99,10 @@ CATCH_UP_POLICIES = ("latest", "all")
 OVERLAP_POLICIES = ("skip", "allow", "replace")
 
 #: Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).
+#: How long a run waits for a job lock that looks taken before it counts as overlapping:
+#: longer than a probe (``store.lock_held``) holds a shared lock, far shorter than any run.
+PROBE_GRACE_S = 0.1
+
 REPLACE_WAIT_S = 20.0
 
 #: A job's ``machine`` that means "whichever machine ticks": the tick never skips it.
@@ -378,14 +383,14 @@ def make_job(
     ):
         if value is not None and value <= 0:
             raise JobError(f"the {label} must be a positive number of seconds")
-    if (delay_s or jitter_s) and overlap == "skip":  # only a skipped overlap loses runs
+    if (delay_s or jitter_s) and overlap != "allow":  # skip drops the next runs, replace stops this one
         gap = triggers.min_gap_seconds(trigger, after=now, look=10)
         wait = (delay_s or 0) + (jitter_s or 0)
         if gap is not None and wait * 2 > gap:
             # the wait holds the job's lock, so the next occurrences would find it taken and be skipped
             raise JobError(
                 f"a delay of {triggers.format_duration(delay_s or 0)} plus a jitter of {triggers.format_duration(jitter_s or 0)} "
-                f"must be at most half of the {triggers.format_duration(gap)} between runs (the run itself needs the rest), or runs would be skipped as overlapping; `--overlap allow` lifts this"
+                f"must be at most half of the {triggers.format_duration(gap)} between runs (the run itself needs the rest), or runs would be skipped as overlapping (or, with `replace`, stopped by the next one); `--overlap allow` lifts this"
             )
     if jitter_s is not None and jitter_s > MAX_DELAY_SECONDS:
         raise JobError(
@@ -641,12 +646,18 @@ def _alive(pid: Any) -> bool:
     return True
 
 
-def _in_flight(record: Mapping) -> bool:
-    """Whether a run record marked ``started`` is a run still going on this machine."""
+def _in_flight(record: Mapping, *, root) -> bool:
+    """Whether a run record marked ``started`` is a run still going on this machine.
+
+    A live pid is not proof: a record stays ``started`` when its run died without
+    writing its end, and the pid can then be any process. The proof is that someone
+    holds this run's own lock (:func:`run_lock_path`), which the run holds from before its record is written to its end.
+    """
     return (
         record.get("status") == "started"
         and record.get("machine") == socket.gethostname()
         and _alive(record.get("pid"))
+        and lock_held(run_lock_path(root, record.get("job"), str(record.get("occurrence"))))
     )
 
 
@@ -665,7 +676,7 @@ def running(
             record = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if _in_flight(record) and record.get("pid") != not_pid:
+        if _in_flight(record, root=root) and record.get("pid") != not_pid:
             return record
     return None
 
@@ -1160,7 +1171,7 @@ def _retry_after(
 def _retry_ended(name: str, pending: Mapping, *, root) -> bool:
     """Whether a pending retry can no longer run: its record no longer says ``retrying`` and no run of it is going on."""
     record = _read_record(_record_path(name, pending["key"], root)) or {}
-    return record.get("status") != "retrying" and not _in_flight(record)
+    return record.get("status") != "retrying" and not _in_flight(record, root=root)
 
 
 def _set_retry(name: str, pending: Mapping | None, *, root) -> None:
@@ -1190,7 +1201,56 @@ def _supersede_retries(name: str, *, but: str, root) -> None:
             }, root=root)  # fmt: skip
 
 
+def run_lock_path(root, name: str, key: str) -> Path:
+    """The lock one run (a job's occurrence) holds from before its record is written until it ends.
+
+    It is the proof that the run behind a ``started`` record is alive: a pid can be reused
+    after a reboot, and the job's own lock is held by one run at a time (not by overlapping
+    ``--overlap allow`` runs).
+    """
+    digest = hashlib.sha1(key.encode()).hexdigest()[:16]
+    return lock_path(root, f"run.{name}.{digest}")
+
+
 def fire(
+    name: str,
+    *,
+    occurrence: str | None = None,
+    scheduled_for: str | None = None,
+    source: str = "manual",
+    coalesced: bool = False,
+    attempt: int = 1,
+    root: str | os.PathLike | None = None,
+    now: datetime | None = None,
+    keep_runs: int = DFLT_KEEP_RUNS,
+) -> dict:
+    """Run job ``name`` once, for one occurrence, and return the run record (see :func:`_fire`).
+
+    The run holds its own lock for as long as it lasts, so that a ``started`` record
+    can be told from one a dead run left.
+    """
+    started = now or utcnow()
+    key = occurrence or f"manual-{triggers.key_of(started)}-{secrets.token_hex(3)}"
+    path = run_lock_path(root, name, key)
+    with file_lock(path) as mine:
+        if not mine:  # the same occurrence is being run right now
+            return {
+                "job": name,
+                "occurrence": key,
+                "status": "duplicate",
+                "detail": "this occurrence is being run",
+            }
+        try:
+            return _fire(
+                name, occurrence=key, scheduled_for=scheduled_for, source=source,
+                coalesced=coalesced, attempt=attempt, root=root, now=started,
+                keep_runs=keep_runs,
+            )  # fmt: skip
+        finally:
+            path.unlink(missing_ok=True)
+
+
+def _fire(
     name: str,
     *,
     occurrence: str | None = None,
@@ -1290,7 +1350,7 @@ def fire(
             _stoppable(),
             file_lock(
                 lock_path(root, f"job.{name}"),
-                wait=REPLACE_WAIT_S if replacing else 0.0,
+                wait=REPLACE_WAIT_S if replacing else PROBE_GRACE_S,
             ) as free,
         ):
             if not free and job["policy"].get("overlap", "skip") != "allow":
@@ -1455,7 +1515,7 @@ def iter_runs(name: str, *, root: str | os.PathLike | None = None) -> Iterator[d
             continue
         if not isinstance(record, dict):
             continue
-        if record.get("status") == "started" and not _in_flight(record):
+        if record.get("status") == "started" and not _in_flight(record, root=root):
             record["status"] = "interrupted"
             record["detail"] = (
                 "the run started and left no result: it was killed, or the machine went down"
