@@ -338,3 +338,17 @@ def test_an_agent_job_added_with_old_flags_runs_with_todays(root, clock, fake_ag
     assert now[now.index("-p") + 1] == "summarise" and now[now.index("--max-budget-usd") + 1] == "0.5"
     record = core.fire("old", occurrence="a", root=root)
     assert "--strict-mcp-config" in record["argv"]
+
+
+def test_an_agent_job_whose_command_cannot_be_rebuilt_does_not_run(root, clock, fake_agent):
+    """A job stored before a tool was refused must not run its old, unrestricted command (#50)."""
+    from whenthen import tools
+
+    tools.add("old", agent="summarise", every="1d", confirmed_by="owner", root=root, clock=clock)
+    job = core.get_job("old", root=root)
+    argv = list(job["task"]["argv"])
+    argv[argv.index("--allowedTools") + 1] = "default"  # what an early version stored, unchecked
+    core.put_job({**job, "task": {**job["task"], "argv": argv}}, replace=True, root=root)
+    record = core.fire("old", occurrence="a", root=root)
+    assert record["status"] == "error" and "could not be rebuilt" in record["detail"]
+    assert "result" not in record  # the agent never started
