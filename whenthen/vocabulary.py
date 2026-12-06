@@ -41,6 +41,7 @@ package imported. An entry joins the vocabulary only when a person adds it
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -57,6 +58,13 @@ from .store import JsonFiles, check_name, data_dir
 ENTRY_POINT_GROUP = "whenthen.intents"
 
 
+def _float(text: str) -> float:
+    value = float(text)
+    if value != value or value in (float("inf"), float("-inf")):
+        raise ValueError(f"not a finite number: {text!r}")
+    return value
+
+
 def _bool(text: str) -> bool:
     lowered = text.strip().lower()
     if lowered in ("true", "yes", "on", "1"):
@@ -70,7 +78,7 @@ def _bool(text: str) -> bool:
 PARAM_TYPES: dict[str, Callable[[str], Any]] = {
     "str": str,
     "int": int,
-    "float": float,
+    "float": _float,
     "bool": _bool,
 }
 
@@ -188,6 +196,13 @@ def _convert(key: str, name: str, kind: str, text: str) -> Any:
         ) from None
 
 
+def _canonical(kind: str, value: Any) -> str:
+    """The one spelling of a converted value that goes into argv (``7``, ``1000``, ``true``): whatever was typed."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
+
+
 def expand(
     intent: Mapping[str, Any], params: Mapping[str, str] | None = None
 ) -> list[str]:
@@ -213,17 +228,20 @@ def expand(
     )
     if missing:
         raise IntentError(f"the intent {intent['key']!r} needs: {', '.join(missing)}")
-    for (
-        name,
-        text,
-    ) in given.items():  # a wrong value is refused here, not when the job runs
-        _convert(
-            intent["key"], name, declared.get(name, {}).get("type", "str"), str(text)
-        )
-    defaults = {n: str(d["default"]) for n, d in declared.items() if "default" in d}
+    def kind_of(name: str) -> str:
+        return declared.get(name, {}).get("type", "str")
+
+    # a wrong value is refused here, not when the job runs; what is stored is the converted one
     values = {
-        **defaults,
-        **{k: str(v) for k, v in given.items()},
+        **{
+            n: _canonical(kind_of(n), _convert(intent["key"], n, kind_of(n), str(d["default"])))
+            for n, d in declared.items()
+            if "default" in d
+        },
+        **{
+            k: _canonical(kind_of(k), _convert(intent["key"], k, kind_of(k), str(v)))
+            for k, v in given.items()
+        },
         "python": sys.executable,
     }
     argv = []
@@ -247,6 +265,24 @@ def get_intent(key: str, *, root: str | os.PathLike | None = None) -> dict:
         ) from None
 
 
+def _offered_file(point: Any) -> Path:
+    """The file an entry point ``package.folder:file.json`` names, whether the package is installed or editable.
+
+    Looks beside the distribution first, then where the top package's folder is (found without importing it),
+    which is where an editable install keeps it.
+    """
+    relative = Path(*point.module.split(".")) / (point.attr or "intents.json")
+    path = point.dist.locate_file(relative)
+    if path.is_file():
+        return path
+    top = importlib.util.find_spec(point.module.split(".")[0])
+    for folder in (top.submodule_search_locations or []) if top else []:
+        found = Path(folder).joinpath(*point.module.split(".")[1:], point.attr or "intents.json")
+        if found.is_file():
+            return found
+    return path  # not found either way: the read fails with the path that was tried first
+
+
 def discover(
     *, root: str | os.PathLike | None = None, group: str = ENTRY_POINT_GROUP
 ) -> list[dict]:
@@ -261,9 +297,7 @@ def discover(
     for point in metadata.entry_points(group=group):
         dist = point.dist.name if point.dist else point.name
         try:
-            path = point.dist.locate_file(
-                Path(*point.module.split(".")) / (point.attr or "intents.json")
-            )
+            path = _offered_file(point)
             text = path.read_text(encoding="utf-8")
             documents = json.loads(text)
             documents = documents if isinstance(documents, list) else [documents]
