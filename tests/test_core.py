@@ -998,3 +998,43 @@ def test_a_retry_that_could_not_run_does_not_block_the_job(root, spawn_inline):
     fired = core.tick(root=root, now=now, spawn=spawn_inline)["fired"]
     assert [f.get("retry") for f in fired] == [None]  # the next occurrence, not the dead retry
     assert core.runs("j", limit=1, root=root)[0]["occurrence"] == fired[0]["occurrence"]
+
+
+def _spawn_now(o, *, root):
+    core.fire(o["job"], occurrence=o["key"], scheduled_for=o["scheduled_for"], source="tick", root=root)
+
+
+def test_pause_and_resume_keep_the_count(root):
+    t0 = datetime(2026, 12, 7, 9, 0, tzinfo=timezone.utc)
+    job = core.make_job("c", trigger=triggers.build(now=t0, every="10m"), task=core.command_task(["true"]), count=2, now=t0)
+    core.put_job(job, root=root)
+    now = t0
+    for _ in range(2):
+        now += timedelta(minutes=10)
+        core.tick(root=root, now=now, spawn=_spawn_now)
+    assert core.job_state(job, root=root, now=now) == "done"
+    core.set_paused("c", True, root=root, now=now)
+    core.set_paused("c", False, root=root, now=now)
+    assert core.job_state(job, root=root, now=now) == "done"
+    for _ in range(4):
+        now += timedelta(minutes=10)
+        core.tick(root=root, now=now, spawn=_spawn_now)
+    assert len(core.runs("c", limit=50, root=root)) == 2
+
+
+def test_a_sleep_across_until_still_runs_the_last_occurrence_inside_it(root):
+    t = datetime(2026, 12, 7, 6, 0, tzinfo=timezone.utc)
+    core.put_job(core.make_job("u", trigger=triggers.build(now=t, times="09:00", tz="UTC"), task=core.command_task(["true"]), until="2026-12-09T12:00:00+00:00", now=t), root=root)
+    fired = core.tick(root=root, now=datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc), spawn=_spawn_now)["fired"]
+    assert [f["occurrence"] for f in fired] == ["20261209T090000Z"]
+    assert core.tick(root=root, now=datetime(2026, 12, 10, 10, 1, tzinfo=timezone.utc), spawn=_spawn_now)["fired"] == []
+
+
+def test_the_echo_and_next_run_stop_at_the_end_conditions(root):
+    r = tools.add("e", command="true", every="1h", count=1, dry_run=True, root=root)
+    assert len(r["next"]) == 1 and "then" not in r["echo"]
+    now = core.utcnow()
+    r = tools.add("f", command="true", every="1h", until=(now + timedelta(minutes=150)).isoformat(timespec="seconds"), dry_run=True, root=root)
+    assert len(r["next"]) == 2
+    with pytest.raises(core.JobError, match="never run"):
+        tools.add("g", command="true", every="1h", until=(now + timedelta(minutes=2)).isoformat(timespec="seconds"), dry_run=True, root=root)
