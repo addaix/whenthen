@@ -21,7 +21,7 @@ from .tools import _dispatch_funcs
 _EXPECTED = (WhenthenError,)
 
 #: Keyword arguments that are seams for Python callers, not options for a command line.
-_HIDDEN = ("root", "clock")
+_HIDDEN = ("root", "clock", "reviewer")
 
 #: The one place a seam is also a command-line option: which clock `whenthen clock` means.
 _SHOWN = {("clock", "clock")}

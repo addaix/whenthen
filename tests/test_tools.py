@@ -4,6 +4,7 @@ import json
 import plistlib
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -20,6 +21,7 @@ def test_smoke_add_tick_run_status(root, clock, spawn_inline):
         every="1m",
         source="test",
         quote="say hello every minute",
+        confirmed_by="test",
         root=root,
         clock=clock,
     )
@@ -183,7 +185,9 @@ def test_a_script_is_stored_and_run(root, clock, tmp_path):
     source.write_text('#!/bin/sh\necho step one && echo "arg: $1"\n')
     put = tools.script_put("two-steps", from_=str(source), root=root)
     assert put["path"].endswith("/scripts/two-steps")
-    tools.add("stepper", script="two-steps hello", every="1h", root=root, clock=clock)
+    tools.add(
+        "stepper", script="two-steps hello", every="1h", confirmed_by="owner", root=root, clock=clock
+    )
     assert tools.run("stepper", root=root)["last_line"] == "arg: hello"
     source.write_text("echo no shebang\n")
     with pytest.raises(core.JobError, match="must start with a #! line"):
@@ -216,7 +220,7 @@ def test_a_python_function_is_a_task(root, clock):
         tools.add(
             "x", call="os.path:nope", in_="1h", dry_run=True, root=root, clock=clock
         )
-    tools.add("pid", call="os:getpid", every="1h", root=root, clock=clock)
+    tools.add("pid", call="os:getpid", every="1h", confirmed_by="test", root=root, clock=clock)
     assert tools.run("pid", root=root)["status"] == "ok"
 
 
@@ -595,7 +599,9 @@ def test_a_job_runs_the_script_it_was_added_with_and_no_other(root, clock, tmp_p
     source = tmp_path / "s.sh"
     source.write_text("#!/bin/sh\necho approved\n")
     tools.script_put("report", from_=str(source), root=root)
-    added = tools.add("weekly", script="report", every="1h", root=root, clock=clock)
+    added = tools.add(
+        "weekly", script="report", every="1h", confirmed_by="owner", root=root, clock=clock
+    )
     assert len(added["job"]["task"]["script_sha256"]) == 64
     assert tools.run("weekly", root=root)["last_line"] == "approved"
 
@@ -612,7 +618,7 @@ def test_a_job_runs_the_script_it_was_added_with_and_no_other(root, clock, tmp_p
     assert tools.status(root=root, clock=clock)["failing"][0]["name"] == "weekly"
 
     tools.add(
-        "weekly", script="report", every="1h", replace=True, root=root, clock=clock
+        "weekly", script="report", every="1h", replace=True, confirmed_by="owner", root=root, clock=clock
     )  # accepted on purpose
     assert tools.run("weekly", root=root)["last_line"] == "something else entirely"
 
@@ -1031,3 +1037,42 @@ def test_a_broken_offer_is_a_row_not_an_error(root, tmp_path, monkeypatch):
     (site / "offerpkg" / "data" / "intents.json").write_text("{not json")
     rows = tools.intents(discover=True, root=root)
     assert rows[0]["state"] == "error" and rows[0]["from"] == "offerpkg"
+
+
+def test_a_marked_job_is_refused_until_a_person_confirms_it(root, clock, tmp_path):
+    ask = lambda **kw: tools.add(  # noqa: E731
+        "wipe", command="rm -rf /tmp/whenthen-never-run", every="1d", root=root, clock=clock, **kw
+    )
+    seen = ask(dry_run=True)["review"]  # a dry run reports the mark and stores nothing
+    assert seen["marked"] and seen["needs"] and "deletes files (rm)" in seen["reasons"]
+    with pytest.raises(core.JobError, match="needs a person's yes"):
+        ask()
+    assert tools.ls(root=root) == []
+    with pytest.raises(core.JobError):
+        ask(confirmed_by="   ")  # a blank yes is no yes
+    done = ask(confirmed_by="the owner")
+    assert "confirmed by the owner, as stated by the caller" in done["echo"]
+    assert done["registered"] and done["job"]["confirmed_by"] == "the owner"
+    assert done["job"]["review"] == seen["reasons"]
+
+
+def test_an_unmarked_job_needs_no_confirmation(root, clock):
+    done = tools.add("fine", command=f"{sys.executable} -V", every="1d", root=root, clock=clock)
+    assert done["registered"] and done["review"]["marked"] is False
+
+
+def test_the_persons_own_rules_and_a_replaceable_classifier(root, clock):
+    (Path(root)).mkdir(parents=True)
+    (Path(root) / "risk.json").write_text(json.dumps({"deny": ["echo"], "allow": ["rm"]}))
+    with pytest.raises(core.JobError, match="denied by your risk.json"):
+        tools.add("e", command="echo hi", every="1d", root=root, clock=clock)
+    assert tools.add("r", command="rm /tmp/x", every="1d", root=root, clock=clock)["registered"]
+    (Path(root) / "risk.json").write_text("{broken")
+    with pytest.raises(Exception, match="not valid JSON"):
+        tools.add("b", command="echo hi", every="1d", root=root, clock=clock)
+    (Path(root) / "risk.json").write_text("{}")
+    strict = tools.add(
+        "s", command=f"{sys.executable} -V", every="1d", root=root, clock=clock,
+        dry_run=True, reviewer=lambda task: ["a stricter reviewer said no"],
+    )  # fmt: skip
+    assert strict["review"]["reasons"] == ["a stricter reviewer said no"]

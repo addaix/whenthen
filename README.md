@@ -115,6 +115,12 @@ A job belongs to the machine it was added on (`whenthen add --machine '*'` makes
 
 With an editable install the clock runs `python -m whenthen tick` from the working tree, so a half-edited checkout stops every job on the machine until it is whole again. Two ways to avoid it: change whenthen in a git worktree, never in the checkout the clock runs from; or run `whenthen clock install --pin`, which makes the clock run a copy of the package kept under the data root. The copy changes only when `whenthen clock install --pin` is run again, and `whenthen clock status` shows it as `pinned`. A plain `whenthen clock install` goes back to the installed code.
 
+## A person's yes before anything consequential
+
+A command that deletes, publishes, sends, spends or runs elsewhere (`rm`, `git push`, `ssh`, `gh issue close`, `curl -X POST`, `npm publish`, `sudo`, `rsync` to a host...), inline code (`bash -c`, `python -c`, `perl -e`), a shell given a file, a stored script, a `--call` and an agent run are *marked*, also when wrapped in `env`, `timeout`, `xargs`, `find -exec` and the like. `whenthen add` refuses a marked job unless `--confirmed-by <who>` names the person who saw the exact command and agreed; the job record and the echo keep who, as stated by the caller, and why. `--dry-run` shows the mark (`review`) without storing anything, which is how an agent learns it must ask first.
+
+This is a floor, not a verdict: an unmarked command is not thereby safe, and the confirmation is what the caller says. Your own rules go in `risk.json` in the data root, `{"deny": ["terraform", "gh issue"], "allow": ["rsync"]}`; `deny` wins, `allow` unmarks only that program's own rule, and a file that is not valid is an error, not "no rules". From Python, `add(reviewer=fn)` adds a stronger review (a model, say) on top of the floor; it cannot take any of it away.
+
 ## Agents on a subscription, never on an API key
 
 A job that runs `claude -p` unwatched is billed per token if an API-key route is reachable: Claude Code tries it before the subscription login. A job whose program is `claude` (or any job added with `--subscription-only true`) therefore refuses to start, and records a failed run with the reason, while any of these exists:
