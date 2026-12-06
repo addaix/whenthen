@@ -82,12 +82,12 @@ REPORT_ENV = {
 # --------------------------------------------------------------------------- settings
 
 
-def settings_path(root: str | os.PathLike | None = None) -> Path:
+def settings_path(root: str | os.PathLike[str] | None = None) -> Path:
     """The installation's settings file."""
     return data_dir(root) / "settings.json"
 
 
-def read_settings(root: str | os.PathLike | None = None) -> dict:
+def read_settings(root: str | os.PathLike[str] | None = None) -> dict[str, Any]:
     """The installation's settings (``{}`` when there are none, or the file cannot be read)."""
     try:
         found = json.loads(settings_path(root).read_text(encoding="utf-8"))
@@ -96,13 +96,15 @@ def read_settings(root: str | os.PathLike | None = None) -> dict:
     return found if isinstance(found, dict) else {}
 
 
-def _write_settings(settings: Mapping, root) -> None:
+def _write_settings(settings: Mapping[str, Any], root) -> None:
     write_atomic(
         settings_path(root), json.dumps(settings, indent=2, sort_keys=True) + "\n"
     )
 
 
-def on_failure_setting(root: str | os.PathLike | None = None) -> dict | None:
+def on_failure_setting(
+    root: str | os.PathLike[str] | None = None,
+) -> dict[str, Any] | None:
     """The ``on_failure`` section: ``{"task", "streak", "timeout_s"}``, or ``None`` when unset."""
     section = read_settings(root).get("on_failure")
     if not isinstance(section, dict) or not isinstance(section.get("task"), dict):
@@ -110,12 +112,12 @@ def on_failure_setting(root: str | os.PathLike | None = None) -> dict | None:
     return section
 
 
-def installation_path(root: str | os.PathLike | None = None) -> Path:
+def installation_path(root: str | os.PathLike[str] | None = None) -> Path:
     """The file that holds this installation's random id."""
     return data_dir(root) / "installation-id"
 
 
-def installation_id(root: str | os.PathLike | None = None) -> str:
+def installation_id(root: str | os.PathLike[str] | None = None) -> str:
     """A random id for this installation, made the first time it is asked for.
 
     A report command uses it to tell this installation's issue for a job from another
@@ -148,14 +150,14 @@ def installation_id(root: str | os.PathLike | None = None) -> str:
 
 
 def set_on_failure(
-    task: Mapping | None,
+    task: Mapping[str, Any] | None,
     *,
-    review: Mapping | None = None,
+    review: Mapping[str, Any] | None = None,
     streak: int = DFLT_STREAK,
     timeout_s: float = DFLT_REPORT_TIMEOUT_S,
-    root: str | os.PathLike | None = None,
+    root: str | os.PathLike[str] | None = None,
     now: datetime | None = None,
-) -> dict | None:
+) -> dict[str, Any] | None:
     """Store the report command (a command task), or remove it with ``task=None``.
 
     Refuses to write over a settings file it cannot read.
@@ -202,7 +204,10 @@ def set_on_failure(
 
 
 def set_section(
-    name: str, value: Mapping | None, *, root: str | os.PathLike | None = None
+    name: str,
+    value: Mapping[str, Any] | None,
+    *,
+    root: str | os.PathLike[str] | None = None,
 ) -> None:
     """Store (or, with ``None``, remove) one named section of the settings file.
 
@@ -237,25 +242,30 @@ def set_section(
 # ----------------------------------------------------------------------------- alerts
 
 
-def alerts_store(root: str | os.PathLike | None = None) -> MutableMapping:
+def alerts_store(
+    root: str | os.PathLike[str] | None = None,
+) -> MutableMapping[str, Any]:
     """Per job, the report that is pending or the failure that is still open."""
     return JsonFiles(data_dir(root) / "alerts")
 
 
-def _read(alerts: MutableMapping, name: str) -> dict | None:
+def _read(alerts: MutableMapping[str, Any], name: str) -> dict[str, Any] | None:
     """The alert of ``name`` when it is a readable record, else ``None``."""
     alert = alerts.get(name)
     return alert if isinstance(alert, dict) and alert.get("event") in EVENTS else None
 
 
-def report_log_path(name: str, root: str | os.PathLike | None = None) -> Path:
+def report_log_path(name: str, root: str | os.PathLike[str] | None = None) -> Path:
     """Where the output of the latest report command for one job is kept."""
     return data_dir(root) / "alerts" / f"{name}.log"
 
 
 def health(
-    records: Iterable[Mapping], *, since: str | None = None, enough: int | None = None
-) -> dict:
+    records: Iterable[Mapping[str, Any]],
+    *,
+    since: str | None = None,
+    enough: int | None = None,
+) -> dict[str, Any]:
     """What a job's runs (newest first) say: ``streak``, ``since``, ``recovered``.
 
     Only runs that tried the task count: a run skipped because the previous one was
@@ -294,7 +304,7 @@ def health(
     }
 
 
-def threshold(job: Mapping, setting: Mapping) -> int:
+def threshold(job: Mapping[str, Any], setting: Mapping[str, Any]) -> int:
     """Failed runs in a row before ``job`` is reported; ``0`` means never.
 
     The job's own number, else the installation's; except that a job which runs once
@@ -314,7 +324,9 @@ def threshold(job: Mapping, setting: Mapping) -> int:
     return 1 if once else int(setting.get("streak", DFLT_STREAK))
 
 
-def make_alert(event: str, job: Mapping, found: Mapping, now: datetime) -> dict:
+def make_alert(
+    event: str, job: Mapping[str, Any], found: Mapping[str, Any], now: datetime
+) -> dict[str, Any]:
     """The record of one thing to report about ``job``: what happened, and what the report needs."""
     return {
         "job": job["name"],
@@ -330,7 +342,7 @@ def make_alert(event: str, job: Mapping, found: Mapping, now: datetime) -> dict:
     }
 
 
-def _was_told(alert: Mapping) -> bool:
+def _was_told(alert: Mapping[str, Any]) -> bool:
     """Whether the failure behind ``alert`` may have reached the report command.
 
     True once a try was started, however it was recorded as ending (a command killed
@@ -347,10 +359,10 @@ def _was_told(alert: Mapping) -> bool:
 def watch(
     name: str,
     *,
-    root: str | os.PathLike | None = None,
+    root: str | os.PathLike[str] | None = None,
     now: datetime | None = None,
-    setting: Mapping | None = None,
-) -> dict | None:
+    setting: Mapping[str, Any] | None = None,
+) -> dict[str, Any] | None:
     """Raise or clear the alert of job ``name`` if its latest runs call for it.
 
     Returns the alert written, or ``None`` when nothing is to be reported. Does nothing
@@ -411,8 +423,8 @@ def watch(
 
 
 def watch_all(
-    *, root: str | os.PathLike | None = None, now: datetime | None = None
-) -> list[dict]:
+    *, root: str | os.PathLike[str] | None = None, now: datetime | None = None
+) -> list[dict[str, Any]]:
     """:func:`watch` every job: for when the report command is first set.
 
     A job that will never run again (a one-off that has run) is left out: its old
@@ -439,7 +451,7 @@ def watch_all(
 
 
 def mark_removed(
-    *, root: str | os.PathLike | None = None, now: datetime | None = None
+    *, root: str | os.PathLike[str] | None = None, now: datetime | None = None
 ) -> list[str]:
     """Turn the open alert of a job that no longer exists into a ``removed`` report.
 
@@ -469,14 +481,14 @@ def mark_removed(
     return marked
 
 
-def retry_seconds(setting: Mapping) -> float:
+def retry_seconds(setting: Mapping[str, Any]) -> float:
     """Seconds between two tries of a report: never sooner than its command can still be running."""
     timeout = float(setting.get("timeout_s") or DFLT_REPORT_TIMEOUT_S)
     return max(REPORT_RETRY_SECONDS, timeout + RETRY_MARGIN_SECONDS)
 
 
 def claim_due(
-    *, root: str | os.PathLike | None = None, now: datetime | None = None
+    *, root: str | os.PathLike[str] | None = None, now: datetime | None = None
 ) -> list[str]:
     """The jobs whose report should be sent now; each is claimed, so two ticks send it once.
 
@@ -516,7 +528,10 @@ def claim_due(
 
 
 def report_environment(
-    alert: Mapping, task: Mapping, *, root: str | os.PathLike | None = None
+    alert: Mapping[str, Any],
+    task: Mapping[str, Any],
+    *,
+    root: str | os.PathLike[str] | None = None,
 ) -> dict[str, str]:
     """The environment the report command runs with, for one alert."""
     env = core.task_environment(task, name=alert["job"], occurrence=alert["event"])
@@ -542,10 +557,10 @@ def report_environment(
 def deliver(
     name: str,
     *,
-    root: str | os.PathLike | None = None,
-    alert: Mapping | None = None,
+    root: str | os.PathLike[str] | None = None,
+    alert: Mapping[str, Any] | None = None,
     run: Callable[..., tuple[str, int | None, str]] | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """Run the report command for job ``name``'s alert and record how it went.
 
     ``alert`` sends that alert instead of the stored one and records nothing (a trial
@@ -629,14 +644,14 @@ def deliver(
     return outcome
 
 
-def spawn_report(name: str, *, root: str | os.PathLike | None = None) -> None:
+def spawn_report(name: str, *, root: str | os.PathLike[str] | None = None) -> None:
     """Start ``whenthen report <name>`` detached, so the tick does not wait for it."""
     core.spawn_detached([sys.executable, "-m", "whenthen", "report", name], root=root)
 
 
 def deliver_due(
     *,
-    root: str | os.PathLike | None = None,
+    root: str | os.PathLike[str] | None = None,
     now: datetime | None = None,
     spawn: Callable[..., None] | None = None,
 ) -> list[str]:
@@ -651,7 +666,7 @@ def deliver_due(
     return started
 
 
-def undelivered(root: str | os.PathLike | None = None) -> list[dict[str, Any]]:
+def undelivered(root: str | os.PathLike[str] | None = None) -> list[dict[str, Any]]:
     """Alerts whose report did not get through: what ``status`` shows as a problem.
 
     That is a report whose command failed, and one whose tries are used up without
