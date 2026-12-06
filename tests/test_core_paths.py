@@ -191,3 +191,13 @@ def test_the_local_host_name_is_only_asked_of_macos(monkeypatch):
     monkeypatch.setattr(core.subprocess, "run", missing)
     assert core._local_host_name() is None
     core._local_host_name.cache_clear()
+
+
+def test_running_skips_a_run_file_that_is_json_but_not_a_record(root):
+    """#72: a list, a string or a number in a run file must not crash the tick."""
+    name = _job(root)
+    folder = core.runs_dir(name, root)
+    folder.mkdir(parents=True, exist_ok=True)
+    for i, text in enumerate(("[1]", '"x"', "3", "null")):
+        (folder / f"bad{i}.json").write_text(text)
+    assert core.running(name, root=root) is None
