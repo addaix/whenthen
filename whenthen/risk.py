@@ -91,10 +91,22 @@ SHELLS = ("sh", "bash", "zsh", "dash", "fish", "ksh", "csh", "tcsh")
 
 #: Interpreters, with the flags that give them code inline.
 INLINE: dict[str, tuple[str, ...]] = {
-    "python": ("-c",), "python3": ("-c",), "perl": ("-e", "-E"), "ruby": ("-e",),
-    "node": ("-e", "-p", "--eval"), "deno": ("eval",), "bun": ("-e", "--eval"),
-    "php": ("-r",), "lua": ("-e",), "pwsh": ("-c", "-command", "-encodedcommand"),
-    "nu": ("-c",), "osascript": ("-e",),
+    "python": ("-c", "-"), "python3": ("-c", "-"), "pypy": ("-c", "-"),
+    "perl": ("-e", "-E", "-"), "ruby": ("-e", "-"),
+    "node": ("-e", "-p", "--eval", "--print", "-"), "deno": ("eval",),
+    "bun": ("-e", "-p", "--eval", "--print"),
+    "php": ("-r",), "lua": ("-e", "-"), "pwsh": ("-c", "-command", "-encodedcommand"),
+    "nu": ("-c",), "osascript": ("-e",), "rscript": ("-e",),
+}  # fmt: skip
+
+#: Interpreters whose options are case-insensitive (the flags are compared in lower case).
+_CASELESS = ("pwsh",)
+
+#: Per interpreter, the option letters that take a value (attached, ``-dx=1``, or as the
+#: next word): they end a bundle of letters, so what follows is a value, not more options.
+_VALUE_LETTERS: dict[str, str] = {
+    "python": "WXQm", "python3": "WXQm", "pypy": "WXQm", "perl": "IMmCxi",
+    "ruby": "rIFCEKx", "node": "r", "php": "dcnzf", "lua": "l",
 }  # fmt: skip
 
 #: Programs that run another program given after their own options: every part after
@@ -113,7 +125,9 @@ _HOST_PATH = re.compile(r"^[^/\s]+:|^[^/\s]*@")
 _SHORT_C = re.compile(r"^-[A-Za-z]*c[A-Za-z]*$")
 
 
-def _is_inline_flag(arg: str, flags: tuple[str, ...]) -> bool:
+def _is_inline_flag(
+    arg: str, flags: tuple[str, ...], *, value_letters: str = ""
+) -> bool:
     """Is ``arg`` one of the inline-code ``flags``: alone, bundled (``-Sc``, ``-we``), with
     its code attached (``-cprint(1)``, ``-e1``, #88) or a long one given ``=`` (``--eval=x``)?
 
@@ -121,14 +135,56 @@ def _is_inline_flag(arg: str, flags: tuple[str, ...]) -> bool:
     [True, True, True, False, False]
     >>> _is_inline_flag("--eval=1", ("-e", "--eval")), _is_inline_flag("-pi.bak", ("-e",))
     (True, False)
+
+    A letter that takes a value ends a bundle (``-dmemory_limit=-1`` is not ``-r``), and
+    digits may sit among the letters (perl's ``-0777ne``):
+
+    >>> _is_inline_flag("-dmemory_limit=-1", ("-r",), value_letters="d")
+    False
+    >>> _is_inline_flag("-0777ne", ("-e",)), _is_inline_flag("--print", ("--print",))
+    (True, True)
     """
     if arg in flags:
         return True
     if any(f.startswith("--") and arg.startswith(f + "=") for f in flags):
         return True
-    short = "".join(f[1] for f in flags if len(f) == 2 and f[0] == "-" and f[1] != "-")
+    short = "".join(
+        f[1] for f in flags if len(f) == 2 and f[0] == "-" and f[1] != "-"
+    )
+    if not short:
+        return False
+    before = "[A-Za-z0-9]" if not value_letters else f"[^\\W_{re.escape(value_letters)}]"
     # option letters, then an inline flag's letter; whatever follows it is the code
-    return bool(short) and bool(re.match(rf"-[A-Za-z]*?[{re.escape(short)}]", arg))
+    return bool(re.match(rf"-{before}*?[{re.escape(short)}]", arg))
+
+
+def _inline_in(program: str, args: list[str]) -> str | None:
+    """The argument that gives ``program`` code inline, looking only at its own options.
+
+    The scan stops at the first word that is neither an option nor the value of one: what
+    follows is the script's own arguments (``python3 app.py -config=x``).
+    """
+    base = re.sub(r"[\d.]+$", "", program)
+    flags = INLINE.get(program) or INLINE.get(base, ())
+    if not flags:
+        return None
+    letters = _VALUE_LETTERS.get(program) or _VALUE_LETTERS.get(base, "")
+    caseless = program in _CASELESS or base in _CASELESS
+    skip = False
+    for arg in args:
+        seen = arg.casefold() if caseless else arg
+        if skip:
+            skip = False
+            continue
+        if _is_inline_flag(seen, flags, value_letters=letters):
+            return arg
+        if arg == "-" or not arg.startswith("-"):
+            return None  # the script (or stdin, which "-" flags above): its arguments follow
+        if arg == "-m" and base in ("python", "pypy"):
+            return None  # a module runs: its arguments are its own
+        if len(arg) == 2 and arg[1] in letters:
+            skip = True  # ``-W ignore``: the next word is this option's value
+    return None
 
 
 def _program(argv: list[str]) -> str:
@@ -230,8 +286,7 @@ def _builtin(argv: list[str]) -> list[str]:
         _SHORT_C.match(a) or not a.startswith("-") for a in argv[1:]
     ):
         found.append(f"runs a shell command line or script ({program})")
-    flags = INLINE.get(program) or INLINE.get(re.sub(r"[\d.]+$", "", program), ())
-    if inline := next((a for a in argv[1:] if _is_inline_flag(a, flags)), None):
+    if inline := _inline_in(program, argv[1:]):
         found.append(f"runs inline code ({program} {inline})")
     if program in ("curl", "wget") and any(_WRITING_CURL.match(a) for a in argv[1:]):
         found.append(f"sends data ({program})")

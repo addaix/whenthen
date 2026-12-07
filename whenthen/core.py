@@ -643,13 +643,14 @@ def unstarted(
         not isinstance(key, str)
         or not key
         or not claimed
-        or not _readable_instant(claimed)
         or _record_path(job["name"], key, root).exists()
     ):
-        return (
-            None  # no claim, or one that does not parse: a damaged state says nothing
-        )
-    age = ((now or utcnow()) - triggers.instant(claimed)).total_seconds()
+        return None  # no claim, or one that never named a run
+    # A claim time that does not parse is a claim of unknown age: read it as old enough,
+    # so the occurrence is started again rather than lost (as a retry's claim is, #91).
+    age = (
+        (now or utcnow()) - triggers.instant(claimed)
+    ).total_seconds() if _readable_instant(claimed) else UNSTARTED_SECONDS + 1
     return (
         {"job": job["name"], "occurrence": key, "claimed_at": claimed}
         if age > UNSTARTED_SECONDS
