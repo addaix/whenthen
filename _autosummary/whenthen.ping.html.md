@@ -29,7 +29,7 @@ The request has a short timeout and never breaks a tick; its outcome is remember
 | [`check_url`](#whenthen.ping.check_url)(url)                  | The URL when it is an http(s) address with a host; an error that says so otherwise.        |
 |----------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
 | [`last`](#whenthen.ping.last)([root])                    | The outcome of the latest ping: `{"at", "ok", "error"}` (empty when none was sent).        |
-| `last_path`([root])                                                              |                                                                                            |
+| [`last_path`](#whenthen.ping.last_path)([root])               | Where the latest ping's outcome is kept: `ping.json` in the data directory of `root`.      |
 | [`masked`](#whenthen.ping.masked)(url)                     | `scheme://host/…`: where the ping goes, without the part that is the credential.           |
 | [`request`](#whenthen.ping.request)(url, \*[, now, opener]) | Request `url` once; `{"at", "ok", "error"}`, never raising (the error text hides the URL). |
 | [`send`](#whenthen.ping.send)(\*[, root, now, opener])   | Request the ping URL if one is set; remember and return the outcome (`None`: none is set). |
@@ -61,6 +61,13 @@ The outcome of the latest ping: `{"at", "ok", "error"}` (empty when none was sen
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### whenthen.ping.last_path(root=None)
+
+Where the latest ping’s outcome is kept: `ping.json` in the data directory of `root`.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
 ### whenthen.ping.masked(url)
 

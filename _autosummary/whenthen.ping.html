@@ -162,8 +162,8 @@ The request has a short timeout and never breaks a tick; its outcome is remember
 <tr class="row-even"><td><p><a class="reference internal" href="#whenthen.ping.last" title="whenthen.ping.last"><code class="xref py py-obj docutils literal notranslate"><span class="pre">last</span></code></a>([root])</p></td>
 <td><p>The outcome of the latest ping: <code class="docutils literal notranslate"><span class="pre">{"at",</span> <span class="pre">"ok",</span> <span class="pre">"error"}</span></code> (empty when none was sent).</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="xref py py-obj docutils literal notranslate"><span class="pre">last_path</span></code>([root])</p></td>
-<td><p></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.ping.last_path" title="whenthen.ping.last_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">last_path</span></code></a>([root])</p></td>
+<td><p>Where the latest ping's outcome is kept: <code class="docutils literal notranslate"><span class="pre">ping.json</span></code> in the data directory of <code class="docutils literal notranslate"><span class="pre">root</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#whenthen.ping.masked" title="whenthen.ping.masked"><code class="xref py py-obj docutils literal notranslate"><span class="pre">masked</span></code></a>(url)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">scheme://host/…</span></code>: where the ping goes, without the part that is the credential.</p></td>
@@ -216,6 +216,16 @@ The request has a short timeout and never breaks a tick; its outcome is remember
 </dl>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="whenthen.ping.last_path">
+<span class="sig-prename descclassname"><span class="pre">whenthen.ping.</span></span><span class="sig-name descname"><span class="pre">last_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/ping.html#last_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.ping.last_path" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.ping.last_path'">¶</a></dt>
+<dd><p>Where the latest ping’s outcome is kept: <code class="docutils literal notranslate"><span class="pre">ping.json</span></code> in the data directory of <code class="docutils literal notranslate"><span class="pre">root</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="whenthen.ping.masked">
 <span class="sig-prename descclassname"><span class="pre">whenthen.ping.</span></span><span class="sig-name descname"><span class="pre">masked</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/ping.html#masked"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.ping.masked" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.ping.masked'">¶</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">scheme://host/…</span></code>: where the ping goes, without the part that is the credential.</p>
@@ -263,6 +273,7 @@ The request has a short timeout and never breaks a tick; its outcome is remember
 <li><a :data-current="activeSection === '#whenthen.ping.TIMEOUT_S'" class="reference internal" href="#whenthen.ping.TIMEOUT_S"><code class="docutils literal notranslate"><span class="pre">TIMEOUT_S</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.ping.check_url'" class="reference internal" href="#whenthen.ping.check_url"><code class="docutils literal notranslate"><span class="pre">check_url()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.ping.last'" class="reference internal" href="#whenthen.ping.last"><code class="docutils literal notranslate"><span class="pre">last()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.ping.last_path'" class="reference internal" href="#whenthen.ping.last_path"><code class="docutils literal notranslate"><span class="pre">last_path()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.ping.masked'" class="reference internal" href="#whenthen.ping.masked"><code class="docutils literal notranslate"><span class="pre">masked()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.ping.request'" class="reference internal" href="#whenthen.ping.request"><code class="docutils literal notranslate"><span class="pre">request()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.ping.send'" class="reference internal" href="#whenthen.ping.send"><code class="docutils literal notranslate"><span class="pre">send()</span></code></a></li>
@@ -280,7 +291,7 @@ The request has a short timeout and never breaks a tick; its outcome is remember
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=dcb4eb81"></script>
+<script src="../_static/documentation_options.js?v=eb4c61eb"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

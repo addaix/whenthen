@@ -22,7 +22,7 @@
 - [whenthen.triggers](_autosummary/whenthen.triggers.html.md): Triggers: the “when” of a job, as plain data, and the maths that says when it is due.
 - [whenthen.vocabulary](_autosummary/whenthen.vocabulary.html.md): The vocabulary: names for tasks that come back, each one a command template.
 - [For AI agents](ai-agents.html.md): &#96;whenthen&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-06 22:25 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-07 00:16 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
 
 ## Optional
 

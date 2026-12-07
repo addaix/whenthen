@@ -5,7 +5,7 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-06 22:25 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/19c5fe66cb89f3fed5e3a26daad18f23b88b8773"><code>19c5fe6</code></a> on branch <code>main</code>, for **whenthen 0.0.45** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-07 00:16 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/11acd46f8b78856c9afe3650d3d1dd25b25ac237"><code>11acd46</code></a> on branch <code>main</code>, for **whenthen 0.0.46** (from <code>pyproject.toml</code>).
 
 :::{note}
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -15,7 +15,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/whenthen/commit/19c5fe66cb89f3fed5e3a26daad18f23b88b8773"><code>19c5fe66cb89f3fed5e3a26daad18f23b88b8773</code></a> |
+| Commit | <a href="https://github.com/addaix/whenthen/commit/11acd46f8b78856c9afe3650d3d1dd25b25ac237"><code>11acd46f8b78856c9afe3650d3d1dd25b25ac237</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +26,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/whenthen</code> |
-| Run | <a href="https://github.com/addaix/whenthen/actions/runs/47709854752">47709854752</a> |
+| Run | <a href="https://github.com/addaix/whenthen/actions/runs/47721046693">47721046693</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>19c5fe66cb89f3fed5e3a26daad18f23b88b8773</code> (in the history of the built commit) |
+| Event commit | <code>11acd46f8b78856c9afe3650d3d1dd25b25ac237</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +53,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.45/">0.0.45</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.46/">0.0.46</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 19c5fe66cb89f3fed5e3a26daad18f23b88b8773
+git checkout 11acd46f8b78856c9afe3650d3d1dd25b25ac237
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -1,4 +1,4 @@
-> built 2026-12-06 22:25 UTC from 19c5fe6 (main) · whenthen 0.0.45. Details: build_info.json
+> built 2026-12-07 00:16 UTC from 11acd46 (main) · whenthen 0.0.46. Details: build_info.json
 
 # index.html.md
 
@@ -2200,7 +2200,7 @@ The request has a short timeout and never breaks a tick; its outcome is remember
 | [`check_url`](_autosummary/whenthen.ping.html.md#whenthen.ping.check_url)(url)                  | The URL when it is an http(s) address with a host; an error that says so otherwise.        |
 |----------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
 | [`last`](_autosummary/whenthen.ping.html.md#whenthen.ping.last)([root])                    | The outcome of the latest ping: `{"at", "ok", "error"}` (empty when none was sent).        |
-| `last_path`([root])                                                              |                                                                                            |
+| [`last_path`](_autosummary/whenthen.ping.html.md#whenthen.ping.last_path)([root])               | Where the latest ping's outcome is kept: `ping.json` in the data directory of `root`.      |
 | [`masked`](_autosummary/whenthen.ping.html.md#whenthen.ping.masked)(url)                     | `scheme://host/…`: where the ping goes, without the part that is the credential.           |
 | [`request`](_autosummary/whenthen.ping.html.md#whenthen.ping.request)(url, \*[, now, opener]) | Request `url` once; `{"at", "ok", "error"}`, never raising (the error text hides the URL). |
 | [`send`](_autosummary/whenthen.ping.html.md#whenthen.ping.send)(\*[, root, now, opener])   | Request the ping URL if one is set; remember and return the outcome (`None`: none is set). |
@@ -2232,6 +2232,13 @@ The outcome of the latest ping: `{"at", "ok", "error"}` (empty when none was sen
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### whenthen.ping.last_path(root=None)
+
+Where the latest ping’s outcome is kept: `ping.json` in the data directory of `root`.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
 ### whenthen.ping.masked(url)
 
@@ -3473,7 +3480,7 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-06 22:25 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/19c5fe66cb89f3fed5e3a26daad18f23b88b8773"><code>19c5fe6</code></a> on branch <code>main</code>, for **whenthen 0.0.45** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-07 00:16 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/11acd46f8b78856c9afe3650d3d1dd25b25ac237"><code>11acd46</code></a> on branch <code>main</code>, for **whenthen 0.0.46** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3482,7 +3489,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/19c5fe66cb89f3fed5e3a26daad18f23b88b8773"><code>19c5fe66cb89f3fed5e3a26daad18f23b88b8773</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/11acd46f8b78856c9afe3650d3d1dd25b25ac237"><code>11acd46f8b78856c9afe3650d3d1dd25b25ac237</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3493,9 +3500,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47709854752">47709854752</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47721046693">47721046693</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>19c5fe66cb89f3fed5e3a26daad18f23b88b8773</code> (in the history of the built commit) |
+| Event commit | <code>11acd46f8b78856c9afe3650d3d1dd25b25ac237</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3520,13 +3527,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.45/">0.0.45</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.46/">0.0.46</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 19c5fe66cb89f3fed5e3a26daad18f23b88b8773
+git checkout 11acd46f8b78856c9afe3650d3d1dd25b25ac237
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
