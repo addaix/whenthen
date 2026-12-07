@@ -87,7 +87,7 @@ Seconds a watch or a delivery waits for a job’s alert lock before giving up.
 
 A report whose command failed is tried again at most this many times in all.
 
-### whenthen.alerts.REPORT_ENV *= {'WHENTHEN_EVENT': 'failing, recovered or removed', 'WHENTHEN_INSTALLATION': 'a random id of this installation, made once: tells two machines apart, names neither', 'WHENTHEN_JOB': "the job's name", 'WHENTHEN_LAST_LINE': 'the last line the latest failed run wrote; treat it as private', 'WHENTHEN_OWNER_REPO': 'the repository the job declares (owner/name), or empty', 'WHENTHEN_SINCE': 'when the first failed run of the streak started (ISO, UTC)', 'WHENTHEN_STATUS': "the latest run's status (failed, timeout, error, interrupted, ok)", 'WHENTHEN_STREAK': 'failed runs in a row when the report was raised', 'WHENTHEN_TRIAL': '1 when the report was asked for by hand as a trial: say what would be done, change nothing', 'WHENTHEN_WHEN': "the job's schedule, in words"}*
+### whenthen.alerts.REPORT_ENV *= {'WHENTHEN_DETAIL': 'why the latest failed run failed, when whenthen knows (a refused run has no log, so no last line); treat it as private, it can name paths', 'WHENTHEN_EVENT': 'failing, recovered or removed', 'WHENTHEN_INSTALLATION': 'a random id of this installation, made once: tells two machines apart, names neither', 'WHENTHEN_JOB': "the job's name", 'WHENTHEN_LAST_LINE': 'the last line the latest failed run wrote; treat it as private', 'WHENTHEN_OWNER_REPO': 'the repository the job declares (owner/name), or empty', 'WHENTHEN_SINCE': 'when the first failed run of the streak started (ISO, UTC)', 'WHENTHEN_STATUS': "the latest run's status (failed, timeout, error, interrupted, ok)", 'WHENTHEN_STREAK': 'failed runs in a row when the report was raised', 'WHENTHEN_TRIAL': '1 when the report was asked for by hand as a trial: say what would be done, change nothing', 'WHENTHEN_WHEN': "the job's schedule, in words"}*
 
 What the report command finds in its environment, besides the setting’s own.
 
@@ -151,7 +151,7 @@ may be a lazy iterable, read only as far as needed.
 
 ```pycon
 >>> health([{'status': 'ok'}, {'status': 'failed'}])
-{'streak': 0, 'since': None, 'recovered': True, 'status': 'ok', 'last_line': ''}
+{'streak': 0, 'since': None, 'recovered': True, 'status': 'ok', 'last_line': '', 'detail': ''}
 ```
 
 * **Return type:**

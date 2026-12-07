@@ -1,4 +1,4 @@
-> built 2026-12-07 01:17 UTC from ecfad9f (main) · whenthen 0.0.47. Details: build_info.json
+> built 2026-12-07 01:24 UTC from e818ce7 (main) · whenthen 0.0.48. Details: build_info.json
 
 # index.html.md
 
@@ -117,7 +117,7 @@ whenthen on-failure                 # what is set, and the reports that are open
 whenthen on-failure --off
 ```
 
-The command reads what happened from its environment: `WHENTHEN_EVENT` (`failing`, `recovered`, `removed`), `WHENTHEN_JOB`, `WHENTHEN_STATUS`, `WHENTHEN_STREAK`, `WHENTHEN_SINCE`, `WHENTHEN_LAST_LINE`, `WHENTHEN_WHEN`, `WHENTHEN_OWNER_REPO`. `{python}` in the command stands for the interpreter whenthen runs in. `--streak 5` changes the number for every job; `--on-failure-streak N` on `whenthen add` changes it for one (0: never report this job; 20 at most). A job that runs once (`--at`, `--in`) is reported at its first failure. A paused job is not newly reported. An open report stays open while its job is paused. A job that works again before any report about it was started is not reported at all. When the command is first set, jobs already failing are reported, except a one-off that has already run.
+The command reads what happened from its environment: `WHENTHEN_EVENT` (`failing`, `recovered`, `removed`), `WHENTHEN_JOB`, `WHENTHEN_STATUS`, `WHENTHEN_STREAK`, `WHENTHEN_SINCE`, `WHENTHEN_LAST_LINE`, `WHENTHEN_DETAIL` (why the run failed, when it left no log, e.g. a refused run), `WHENTHEN_WHEN`, `WHENTHEN_OWNER_REPO`. `{python}` in the command stands for the interpreter whenthen runs in. `--streak 5` changes the number for every job; `--on-failure-streak N` on `whenthen add` changes it for one (0: never report this job; 20 at most). A job that runs once (`--at`, `--in`) is reported at its first failure. A paused job is not newly reported. An open report stays open while its job is paused. A job that works again before any report about it was started is not reported at all. When the command is first set, jobs already failing are reported, except a one-off that has already run.
 
 A report whose command fails is tried again ten minutes later (longer when the report’s own `--timeout` is longer), five times in all, and `whenthen status` says it could not be delivered. `whenthen report <job> --event failing` runs the command by hand as a trial: the command gets `WHENTHEN_TRIAL=1`, and a command of your own that ignores it acts for real.
 
@@ -477,7 +477,7 @@ Seconds a watch or a delivery waits for a job’s alert lock before giving up.
 
 A report whose command failed is tried again at most this many times in all.
 
-### whenthen.alerts.REPORT_ENV *= {'WHENTHEN_EVENT': 'failing, recovered or removed', 'WHENTHEN_INSTALLATION': 'a random id of this installation, made once: tells two machines apart, names neither', 'WHENTHEN_JOB': "the job's name", 'WHENTHEN_LAST_LINE': 'the last line the latest failed run wrote; treat it as private', 'WHENTHEN_OWNER_REPO': 'the repository the job declares (owner/name), or empty', 'WHENTHEN_SINCE': 'when the first failed run of the streak started (ISO, UTC)', 'WHENTHEN_STATUS': "the latest run's status (failed, timeout, error, interrupted, ok)", 'WHENTHEN_STREAK': 'failed runs in a row when the report was raised', 'WHENTHEN_TRIAL': '1 when the report was asked for by hand as a trial: say what would be done, change nothing', 'WHENTHEN_WHEN': "the job's schedule, in words"}*
+### whenthen.alerts.REPORT_ENV *= {'WHENTHEN_DETAIL': 'why the latest failed run failed, when whenthen knows (a refused run has no log, so no last line); treat it as private, it can name paths', 'WHENTHEN_EVENT': 'failing, recovered or removed', 'WHENTHEN_INSTALLATION': 'a random id of this installation, made once: tells two machines apart, names neither', 'WHENTHEN_JOB': "the job's name", 'WHENTHEN_LAST_LINE': 'the last line the latest failed run wrote; treat it as private', 'WHENTHEN_OWNER_REPO': 'the repository the job declares (owner/name), or empty', 'WHENTHEN_SINCE': 'when the first failed run of the streak started (ISO, UTC)', 'WHENTHEN_STATUS': "the latest run's status (failed, timeout, error, interrupted, ok)", 'WHENTHEN_STREAK': 'failed runs in a row when the report was raised', 'WHENTHEN_TRIAL': '1 when the report was asked for by hand as a trial: say what would be done, change nothing', 'WHENTHEN_WHEN': "the job's schedule, in words"}*
 
 What the report command finds in its environment, besides the setting’s own.
 
@@ -541,7 +541,7 @@ may be a lazy iterable, read only as far as needed.
 
 ```pycon
 >>> health([{'status': 'ok'}, {'status': 'failed'}])
-{'streak': 0, 'since': None, 'recovered': True, 'status': 'ok', 'last_line': ''}
+{'streak': 0, 'since': None, 'recovered': True, 'status': 'ok', 'last_line': '', 'detail': ''}
 ```
 
 * **Return type:**
@@ -1607,7 +1607,7 @@ nothing the second time, and two machines with a job of the same name keep two i
 
 **What is written.** The job’s name, its schedule, the status and the number of failed
 runs. Never the command line, a path or the machine’s name. The last line of the
-job’s log is included only when the repository is private (`--last-line`), and
+job’s log (and why a run was refused, when there is no log) is included only when the repository is private (`--last-line`), and
 `--if-public owner/name` sends the report for a public repository to another one
 instead, with the declared repository named in the title.
 
@@ -3480,7 +3480,7 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-07 01:17 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/ecfad9ff123a9b7832757c3ddd3833ee8de3f573"><code>ecfad9f</code></a> on branch <code>main</code>, for **whenthen 0.0.47** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-07 01:24 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/e818ce7608622764f5a11ce3732f356d9c1d374c"><code>e818ce7</code></a> on branch <code>main</code>, for **whenthen 0.0.48** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3489,7 +3489,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/ecfad9ff123a9b7832757c3ddd3833ee8de3f573"><code>ecfad9ff123a9b7832757c3ddd3833ee8de3f573</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/e818ce7608622764f5a11ce3732f356d9c1d374c"><code>e818ce7608622764f5a11ce3732f356d9c1d374c</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3500,9 +3500,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47727849310">47727849310</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47728658031">47728658031</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>ecfad9ff123a9b7832757c3ddd3833ee8de3f573</code> (in the history of the built commit) |
+| Event commit | <code>e818ce7608622764f5a11ce3732f356d9c1d374c</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3527,13 +3527,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.47/">0.0.47</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.48/">0.0.48</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout ecfad9ff123a9b7832757c3ddd3833ee8de3f573
+git checkout e818ce7608622764f5a11ce3732f356d9c1d374c
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

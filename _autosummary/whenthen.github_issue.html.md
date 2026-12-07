@@ -22,7 +22,7 @@ nothing the second time, and two machines with a job of the same name keep two i
 
 **What is written.** The job’s name, its schedule, the status and the number of failed
 runs. Never the command line, a path or the machine’s name. The last line of the
-job’s log is included only when the repository is private (`--last-line`), and
+job’s log (and why a run was refused, when there is no log) is included only when the repository is private (`--last-line`), and
 `--if-public owner/name` sends the report for a public repository to another one
 instead, with the declared repository named in the title.
 

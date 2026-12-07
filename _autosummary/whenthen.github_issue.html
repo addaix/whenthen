@@ -146,7 +146,7 @@ the installation’s random id, so running the command twice for the same event 
 nothing the second time, and two machines with a job of the same name keep two issues.</p>
 <p><strong>What is written.</strong> The job’s name, its schedule, the status and the number of failed
 runs. Never the command line, a path or the machine’s name. The last line of the
-job’s log is included only when the repository is private (<code class="docutils literal notranslate"><span class="pre">--last-line</span></code>), and
+job’s log (and why a run was refused, when there is no log) is included only when the repository is private (<code class="docutils literal notranslate"><span class="pre">--last-line</span></code>), and
 <code class="docutils literal notranslate"><span class="pre">--if-public</span> <span class="pre">owner/name</span></code> sends the report for a public repository to another one
 instead, with the declared repository named in the title.</p>
 <p>A trial (<code class="docutils literal notranslate"><span class="pre">WHENTHEN_TRIAL=1</span></code>, from <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">report</span> <span class="pre">&lt;job&gt;</span> <span class="pre">--event</span> <span class="pre">...</span></code>) reads and
@@ -335,7 +335,7 @@ says what would be.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=4f34e5f2"></script>
+<script src="../_static/documentation_options.js?v=a72e4630"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
