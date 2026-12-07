@@ -881,6 +881,9 @@ def tick(
                     claimed = pending.get("claimed_at")
                     if (
                         not claimed
+                        or not _readable_instant(
+                            claimed
+                        )  # does not parse: no claim (#87)
                         or (now - triggers.instant(claimed)).total_seconds()
                         > UNSTARTED_SECONDS
                     ):
