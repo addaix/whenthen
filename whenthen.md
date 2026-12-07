@@ -1,4 +1,4 @@
-> built 2026-12-07 06:22 UTC from 955e84d (main) · whenthen 0.0.53. Details: build_info.json
+> built 2026-12-07 06:27 UTC from 78730bb (main) · whenthen 0.0.55. Details: build_info.json
 
 # index.html.md
 
@@ -3495,18 +3495,16 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-07 06:22 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/955e84d7be2a7387856c4b0cfec10507b73adf53"><code>955e84d</code></a> on branch <code>main</code>, for **whenthen 0.0.53** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-07 06:27 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/78730bb6c45ea32d87c815eb304f4c98e49407ce"><code>78730bb</code></a> on branch <code>main</code>, for **whenthen 0.0.55** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.53) is behind the latest release on PyPI (0.0.54): `pip install whenthen` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/955e84d7be2a7387856c4b0cfec10507b73adf53"><code>955e84d7be2a7387856c4b0cfec10507b73adf53</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/78730bb6c45ea32d87c815eb304f4c98e49407ce"><code>78730bb6c45ea32d87c815eb304f4c98e49407ce</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3517,9 +3515,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47763063440">47763063440</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47763637742">47763637742</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>b2eaa8c86791c090984873b8abc419b461b79c7f</code> (in the history of the built commit) |
+| Event commit | <code>78730bb6c45ea32d87c815eb304f4c98e49407ce</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3544,13 +3542,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.54/">0.0.54</a>, newer than the documented version (0.0.53).
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.55/">0.0.55</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 955e84d7be2a7387856c4b0cfec10507b73adf53
+git checkout 78730bb6c45ea32d87c815eb304f4c98e49407ce
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

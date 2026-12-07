@@ -943,7 +943,7 @@
 </span><span id="line-698"><span class="sd">    """</span>
 </span><span id="line-699">    <span class="k">return</span> <span class="p">(</span>
 </span><span id="line-700">        <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"started"</span>
-</span><span id="line-701">        <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"machine"</span><span class="p">)</span> <span class="o">==</span> <span class="n">socket</span><span class="o">.</span><span class="n">gethostname</span><span class="p">()</span>
+</span><span id="line-701">        <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"machine"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="n">this_machine</span><span class="p">(),</span> <span class="n">socket</span><span class="o">.</span><span class="n">gethostname</span><span class="p">())</span>
 </span><span id="line-702">        <span class="ow">and</span> <span class="n">_alive</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pid"</span><span class="p">))</span>
 </span><span id="line-703">        <span class="ow">and</span> <span class="n">lock_held</span><span class="p">(</span>
 </span><span id="line-704">            <span class="n">run_lock_path</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"job"</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"occurrence"</span><span class="p">)))</span>
@@ -1739,7 +1739,7 @@
 </span><span id="line-1464">        <span class="s2">"started_at"</span><span class="p">:</span> <span class="n">iso</span><span class="p">(</span><span class="n">started</span><span class="p">),</span>
 </span><span id="line-1465">        <span class="s2">"scheduled_for"</span><span class="p">:</span> <span class="n">scheduled_for</span><span class="p">,</span>
 </span><span id="line-1466">        <span class="s2">"coalesced"</span><span class="p">:</span> <span class="n">coalesced</span><span class="p">,</span>
-</span><span id="line-1467">        <span class="s2">"machine"</span><span class="p">:</span> <span class="n">socket</span><span class="o">.</span><span class="n">gethostname</span><span class="p">(),</span>
+</span><span id="line-1467">        <span class="s2">"machine"</span><span class="p">:</span> <span class="n">this_machine</span><span class="p">(),</span>  <span class="c1"># stable: the host name follows the network (#94)</span>
 </span><span id="line-1468">        <span class="s2">"pid"</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">getpid</span><span class="p">(),</span>
 </span><span id="line-1469">        <span class="s2">"task"</span><span class="p">:</span> <span class="n">describe_task</span><span class="p">(</span><span class="n">job</span><span class="p">[</span><span class="s2">"task"</span><span class="p">]),</span>
 </span><span id="line-1470">        <span class="s2">"argv"</span><span class="p">:</span> <span class="n">job</span><span class="p">[</span><span class="s2">"task"</span><span class="p">][</span><span class="s2">"argv"</span><span class="p">],</span>
@@ -1762,7 +1762,7 @@
 </span><span id="line-1487">            <span class="o">**</span><span class="n">previous</span><span class="p">,</span>
 </span><span id="line-1488">            <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"started"</span><span class="p">,</span>
 </span><span id="line-1489">            <span class="s2">"pid"</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">getpid</span><span class="p">(),</span>
-</span><span id="line-1490">            <span class="s2">"machine"</span><span class="p">:</span> <span class="n">socket</span><span class="o">.</span><span class="n">gethostname</span><span class="p">(),</span>
+</span><span id="line-1490">            <span class="s2">"machine"</span><span class="p">:</span> <span class="n">this_machine</span><span class="p">(),</span>  <span class="c1"># stable: the host name follows the network (#94)</span>
 </span><span id="line-1491">        <span class="p">}</span>
 </span><span id="line-1492">        <span class="n">_write_record</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span>
 </span><span id="line-1493">    <span class="k">elif</span> <span class="ow">not</span> <span class="n">_claim</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">record</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">):</span>
@@ -2044,7 +2044,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=d78a2f11"></script>
+    <script src="../../_static/documentation_options.js?v=b87b3bc5"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
