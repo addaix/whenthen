@@ -698,7 +698,7 @@ def _in_flight(record: Mapping[str, Any], *, root) -> bool:
     """
     return (
         record.get("status") == "started"
-        and record.get("machine") == socket.gethostname()
+        and record.get("machine") in (this_machine(), socket.gethostname())
         and _alive(record.get("pid"))
         and lock_held(
             run_lock_path(root, record.get("job"), str(record.get("occurrence")))
@@ -1464,7 +1464,7 @@ def _fire(
         "started_at": iso(started),
         "scheduled_for": scheduled_for,
         "coalesced": coalesced,
-        "machine": socket.gethostname(),
+        "machine": this_machine(),  # stable: the host name follows the network (#94)
         "pid": os.getpid(),
         "task": describe_task(job["task"]),
         "argv": job["task"]["argv"],
@@ -1487,7 +1487,7 @@ def _fire(
             **previous,
             "status": "started",
             "pid": os.getpid(),
-            "machine": socket.gethostname(),
+            "machine": this_machine(),  # stable: the host name follows the network (#94)
         }
         _write_record(name, key, record, root=root)
     elif not _claim(name, key, record, root=root):

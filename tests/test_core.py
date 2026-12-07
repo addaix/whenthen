@@ -1220,3 +1220,15 @@ def test_a_damaged_retry_entry_is_dropped_and_the_job_runs(root, retry):
     core.state_store(root)["j"] = {"retry": retry}
     found = core.tick(root=root, now=t0 + timedelta(minutes=10), spawn=lambda o, *, root: None)
     assert found["errors"] == [] and [f["job"] for f in found["fired"]] == ["j"]
+def test_a_run_is_still_going_after_the_host_name_changes(root, monkeypatch):
+    """A record names the stable machine, so a network that renames the host does not end a live run (#94)."""
+    record = {"job": "j", "occurrence": "k", "status": "started", "pid": os.getpid()}
+    with file_lock(core.run_lock_path(root, "j", "k")):
+        record["machine"] = core.this_machine()
+        monkeypatch.setattr(core.socket, "gethostname", lambda: "renamed-by-dhcp.example")
+        assert core._in_flight(record, root=root)
+
+
+def test_a_run_record_names_the_stable_machine(root):
+    core.put_job(core.make_job("m", trigger=triggers.build(now=core.utcnow(), every="10m"), task=core.command_task(["true"])), root=root)
+    assert core.fire("m", root=root)["machine"] == core.this_machine()
