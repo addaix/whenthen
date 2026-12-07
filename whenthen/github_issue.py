@@ -18,7 +18,7 @@ nothing the second time, and two machines with a job of the same name keep two i
 
 **What is written.** The job's name, its schedule, the status and the number of failed
 runs. Never the command line, a path or the machine's name. The last line of the
-job's log is included only when the repository is private (``--last-line``), and
+job's log (and why a run was refused, when there is no log) is included only when the repository is private (``--last-line``), and
 ``--if-public owner/name`` sends the report for a public repository to another one
 instead, with the declared repository named in the title.
 
@@ -39,6 +39,7 @@ from typing import Any
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable, Mapping
@@ -138,6 +139,14 @@ def find_issue(repo: str, mark: str, *, gh: Gh) -> dict[str, Any] | None:
     return None
 
 
+def _code(text: str, *, limit: int = 300) -> str:
+    """``text`` as one line in a Markdown code span that nothing inside it can close."""
+    line = " ".join(text.split())[:limit]
+    fence = "`" * (max((len(r) for r in re.findall("`+", line)), default=0) + 1)
+    pad = " " if line.startswith("`") or line.endswith("`") else ""
+    return f"{fence}{pad}{line}{pad}{fence}"
+
+
 def _facts(event: Mapping[str, str], *, with_last_line: bool) -> str:
     lines = [f"- Status of the latest run: `{event['status'] or 'unknown'}`"]
     if event["streak"] not in ("", "0"):
@@ -147,9 +156,9 @@ def _facts(event: Mapping[str, str], *, with_last_line: bool) -> str:
     if event["when"]:
         lines.append(f"- Schedule: {event['when']}")
     if with_last_line and event["last_line"]:
-        lines.append(f"- Last line of its log: `{event['last_line'][:300]}`")
+        lines.append(f"- Last line of its log: {_code(event['last_line'])}")
     elif with_last_line and event.get("detail"):
-        lines.append(f"- Why it failed: `{event['detail'][:300]}`")
+        lines.append(f"- Why it failed: {_code(event['detail'])}")
     return "\n".join(lines)
 
 
@@ -260,7 +269,7 @@ def main(
     )  # fmt: skip
     parser.add_argument(
         "--last-line", choices=LAST_LINE_MODES, default="private",
-        help="when to include the last line of the job's log (default: only in a private repository)",
+        help="when to include the last line of the job's log, or the reason of a run that left none (default: only in a private repository)",
     )  # fmt: skip
     args = parser.parse_args(argv)
     event = event_from_environment(os.environ if env is None else env)

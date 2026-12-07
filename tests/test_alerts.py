@@ -82,6 +82,19 @@ def test_health_counts_only_runs_that_tried_the_task():
     assert alerts.health(records, since="2026-12-04T10:01:00+00:00")["streak"] == 1
 
 
+@pytest.mark.parametrize(
+    "detail, want",
+    [(5, "5"), (["x"], "['x']"), ("a\x00b", "ab"), ("x" * 5000, "x" * 300), ("one\ntwo", "one"), (None, "")],
+)
+def test_a_damaged_detail_still_reaches_a_report_as_text(root, detail, want):
+    found = alerts.health([{"status": "error", "started_at": "2026-12-04T10:00:00+00:00", "detail": detail}])
+    assert found["detail"] == want
+    alert = alerts.make_alert("failing", {"name": "j", "trigger": {}}, {**found, "detail": detail}, datetime(2026, 12, 4, tzinfo=timezone.utc))
+    task = core.command_task([sys.executable, "-c", "pass"])
+    env = alerts.report_environment(alert, task, root=root)
+    assert env["WHENTHEN_DETAIL"] == want  # a str, no NUL, short: the report command can start
+
+
 def test_a_refused_run_hands_its_detail_to_the_report():
     """A run that was refused has no log, so no last line: its detail says why (#28)."""
     refused = {
@@ -716,6 +729,23 @@ def test_an_issue_gives_the_reason_when_there_is_no_last_line():
     assert github_issue.main([], env=env, gh=gh) == 0
     (issue,) = gh.issues["octo/tool"]
     assert "Why it failed: `refused: guard on`" in issue["body"]  # a private repository
+
+
+def test_an_issue_keeps_a_detail_on_one_line_inside_its_code_span():
+    gh = FakeGh()
+    nasty = "first `@octocat` ping\nsecond line"
+    env = _env("failing", WHENTHEN_LAST_LINE="", WHENTHEN_DETAIL=nasty)
+    assert github_issue.main([], env=env, gh=gh) == 0
+    body = gh.issues["octo/tool"][0]["body"]
+    assert "``first `@octocat` ping second line``" in body and "\nsecond" not in body
+
+
+def test_a_detail_stays_out_of_an_issue_in_a_public_repository():
+    event = github_issue.event_from_environment(
+        _env("failing", WHENTHEN_LAST_LINE="", WHENTHEN_DETAIL="refused: guard on")
+    )
+    assert "refused: guard on" not in github_issue._facts(event, with_last_line=False)
+    assert "refused: guard on" in github_issue._facts(event, with_last_line=True)
 
 
 def test_one_issue_per_job_updated_and_closed(capsys):
