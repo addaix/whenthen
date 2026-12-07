@@ -783,7 +783,7 @@
 </span><span id="line-554">            <span class="s2">"WHENTHEN_STATUS"</span><span class="p">:</span> <span class="n">alert</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
 </span><span id="line-555">            <span class="s2">"WHENTHEN_STREAK"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">alert</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"streak"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">),</span>
 </span><span id="line-556">            <span class="s2">"WHENTHEN_SINCE"</span><span class="p">:</span> <span class="n">alert</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"since"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
-</span><span id="line-557">            <span class="s2">"WHENTHEN_LAST_LINE"</span><span class="p">:</span> <span class="n">alert</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_line"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+</span><span id="line-557">            <span class="s2">"WHENTHEN_LAST_LINE"</span><span class="p">:</span> <span class="n">_one_line</span><span class="p">(</span><span class="n">alert</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_line"</span><span class="p">)),</span>  <span class="c1"># a NUL would stop the report starting (#95)</span>
 </span><span id="line-558">            <span class="s2">"WHENTHEN_DETAIL"</span><span class="p">:</span> <span class="n">_one_line</span><span class="p">(</span><span class="n">alert</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"detail"</span><span class="p">)),</span>
 </span><span id="line-559">            <span class="s2">"WHENTHEN_WHEN"</span><span class="p">:</span> <span class="n">alert</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"when"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
 </span><span id="line-560">            <span class="s2">"WHENTHEN_OWNER_REPO"</span><span class="p">:</span> <span class="n">alert</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"owner_repo"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
@@ -966,7 +966,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=440a2162"></script>
+    <script src="../../_static/documentation_options.js?v=73f2ab08"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
