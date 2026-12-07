@@ -1,4 +1,4 @@
-> built 2026-12-07 01:24 UTC from e818ce7 (main) · whenthen 0.0.48. Details: build_info.json
+> built 2026-12-07 01:34 UTC from 71e9773 (main) · whenthen 0.0.49. Details: build_info.json
 
 # index.html.md
 
@@ -1146,6 +1146,7 @@ that embeds the tick; default a detached process).
 | [`runs_dir`](_autosummary/whenthen.core.html.md#whenthen.core.runs_dir)(name[, root])                            | The folder of one job's run records and logs.                                                      |
 | [`set_paused`](_autosummary/whenthen.core.html.md#whenthen.core.set_paused)(name, paused, \*[, root, now])         | Pause or resume a job.                                                                             |
 | [`spawn_detached`](_autosummary/whenthen.core.html.md#whenthen.core.spawn_detached)(argv, \*, root)                    | Start `argv` in a session of its own, pointed at `root`; what it cannot say goes to the clock log. |
+| [`state_problem`](_autosummary/whenthen.core.html.md#whenthen.core.state_problem)(name, \*[, root])                   | What is wrong with job `name`'s state file, in words; `None` when it is fine or absent.            |
 | [`state_store`](_autosummary/whenthen.core.html.md#whenthen.core.state_store)([root])                               | Per job, the last occurrence the tick handled.                                                     |
 | [`tail`](_autosummary/whenthen.core.html.md#whenthen.core.tail)(path, \*[, limit])                           | The last non-empty line of a log, read from its tail only.                                         |
 | [`task_environment`](_autosummary/whenthen.core.html.md#whenthen.core.task_environment)(task, \*, name, occurrence)      | The environment a task runs with: a small base, the task's own, the file's, ours.                  |
@@ -1157,8 +1158,9 @@ that embeds the tick; default a detached process).
 
 ### Exceptions
 
-| [`JobError`](_autosummary/whenthen.core.html.md#whenthen.core.JobError)   | A job could not be made, found or run as asked.   |
-|-------------------------------------------------------------|---------------------------------------------------|
+| [`JobError`](_autosummary/whenthen.core.html.md#whenthen.core.JobError)       | A job could not be made, found or run as asked.              |
+|-----------------------------------------------------------------|--------------------------------------------------------------|
+| [`StateFileError`](_autosummary/whenthen.core.html.md#whenthen.core.StateFileError) | A job's state file holds something the scheduler cannot use. |
 
 ### whenthen.core.AGENT_LOG_BYTES *= 1000000*
 
@@ -1234,6 +1236,12 @@ longer than a probe (`store.lock_held`) holds a shared lock, far shorter than an
 ### whenthen.core.STALE_CLOCK_SECONDS *= 180*
 
 The clock is called stale when its last tick is older than this many seconds.
+
+### *exception* whenthen.core.StateFileError
+
+Bases: [`WhenthenError`](_autosummary/whenthen.errors.html.md#whenthen.errors.WhenthenError)
+
+A job’s state file holds something the scheduler cannot use.
 
 ### whenthen.core.UNSTARTED_SECONDS *= 120*
 
@@ -1488,6 +1496,13 @@ Start `argv` in a session of its own, pointed at `root`; what it cannot say goes
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.core.state_problem(name, , root=None)
+
+What is wrong with job `name`’s state file, in words; `None` when it is fine or absent.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.core.state_store(root=None)
 
@@ -3480,16 +3495,18 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-07 01:24 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/e818ce7608622764f5a11ce3732f356d9c1d374c"><code>e818ce7</code></a> on branch <code>main</code>, for **whenthen 0.0.48** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-07 01:34 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/71e97738aed2cf04f51e7e18dbe465650db39423"><code>71e9773</code></a> on branch <code>main</code>, for **whenthen 0.0.49** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.49) is behind the latest release on PyPI (0.0.50): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/e818ce7608622764f5a11ce3732f356d9c1d374c"><code>e818ce7608622764f5a11ce3732f356d9c1d374c</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/71e97738aed2cf04f51e7e18dbe465650db39423"><code>71e97738aed2cf04f51e7e18dbe465650db39423</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3500,9 +3517,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47728658031">47728658031</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/47729668381">47729668381</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>e818ce7608622764f5a11ce3732f356d9c1d374c</code> (in the history of the built commit) |
+| Event commit | <code>71e97738aed2cf04f51e7e18dbe465650db39423</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3527,13 +3544,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.48/">0.0.48</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.50/">0.0.50</a>, newer than the documented version (0.0.49).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout e818ce7608622764f5a11ce3732f356d9c1d374c
+git checkout 71e97738aed2cf04f51e7e18dbe465650db39423
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

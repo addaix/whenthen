@@ -55,6 +55,7 @@ whenthen.core
       runs_dir
       set_paused
       spawn_detached
+      state_problem
       state_store
       tail
       task_environment
@@ -69,4 +70,5 @@ whenthen.core
    .. autosummary::
    
       JobError
+      StateFileError
    

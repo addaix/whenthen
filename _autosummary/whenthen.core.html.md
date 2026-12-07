@@ -75,6 +75,7 @@ that embeds the tick; default a detached process).
 | [`runs_dir`](#whenthen.core.runs_dir)(name[, root])                            | The folder of one job's run records and logs.                                                      |
 | [`set_paused`](#whenthen.core.set_paused)(name, paused, \*[, root, now])         | Pause or resume a job.                                                                             |
 | [`spawn_detached`](#whenthen.core.spawn_detached)(argv, \*, root)                    | Start `argv` in a session of its own, pointed at `root`; what it cannot say goes to the clock log. |
+| [`state_problem`](#whenthen.core.state_problem)(name, \*[, root])                   | What is wrong with job `name`'s state file, in words; `None` when it is fine or absent.            |
 | [`state_store`](#whenthen.core.state_store)([root])                               | Per job, the last occurrence the tick handled.                                                     |
 | [`tail`](#whenthen.core.tail)(path, \*[, limit])                           | The last non-empty line of a log, read from its tail only.                                         |
 | [`task_environment`](#whenthen.core.task_environment)(task, \*, name, occurrence)      | The environment a task runs with: a small base, the task's own, the file's, ours.                  |
@@ -86,8 +87,9 @@ that embeds the tick; default a detached process).
 
 ### Exceptions
 
-| [`JobError`](#whenthen.core.JobError)   | A job could not be made, found or run as asked.   |
-|-------------------------------------------------------------|---------------------------------------------------|
+| [`JobError`](#whenthen.core.JobError)       | A job could not be made, found or run as asked.              |
+|-----------------------------------------------------------------|--------------------------------------------------------------|
+| [`StateFileError`](#whenthen.core.StateFileError) | A job's state file holds something the scheduler cannot use. |
 
 ### whenthen.core.AGENT_LOG_BYTES *= 1000000*
 
@@ -163,6 +165,12 @@ longer than a probe (`store.lock_held`) holds a shared lock, far shorter than an
 ### whenthen.core.STALE_CLOCK_SECONDS *= 180*
 
 The clock is called stale when its last tick is older than this many seconds.
+
+### *exception* whenthen.core.StateFileError
+
+Bases: [`WhenthenError`](whenthen.errors.html.md#whenthen.errors.WhenthenError)
+
+A job’s state file holds something the scheduler cannot use.
 
 ### whenthen.core.UNSTARTED_SECONDS *= 120*
 
@@ -417,6 +425,13 @@ Start `argv` in a session of its own, pointed at `root`; what it cannot say goes
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.core.state_problem(name, , root=None)
+
+What is wrong with job `name`’s state file, in words; `None` when it is fine or absent.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.core.state_store(root=None)
 
