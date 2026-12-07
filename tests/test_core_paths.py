@@ -413,18 +413,38 @@ def test_a_run_file_removed_during_a_listing_does_not_stop_the_run(tmp_path):
 @pytest.mark.parametrize(
     "state",
     [
-        {"last_key": "k", "claimed_at": "garbage"},
         {"last_key": 5, "claimed_at": "x"},
-        {"last_key": "k", "claimed_at": 7},
+        {"last_key": "", "claimed_at": "x"},
+        {"last_key": "k"},
     ],
 )
-def test_a_claim_that_does_not_parse_counts_as_no_claim(root, state):
+def test_a_claim_that_names_no_run_counts_as_no_claim(root, state):
     name = _job(root)
     core.state_store(root)[name] = state
     job = core.get_job(name, root=root)
     assert core.unstarted(job, root=root, now=T0 + timedelta(days=1)) is None
     assert core.job_state(job, root=root, now=T0 + timedelta(minutes=1)) == "active"
     assert core.next_run(job, root=root, now=T0 + timedelta(minutes=1)) is not None
+
+
+@pytest.mark.parametrize("claimed", ["garbage", 7, ["x"]])
+def test_a_claim_of_unknown_age_is_started_again_not_lost(root, claimed):
+    """A claimed run with no record, whose claim time is damaged, is respawned (#91)."""
+    name = _job(root)
+    core.state_store(root)[name] = {
+        "last_key": "k1", "last_occurrence": T0.isoformat(), "claimed_at": claimed,
+    }  # fmt: skip
+    job = core.get_job(name, root=root)
+    lost = core.unstarted(job, root=root, now=T0 + timedelta(minutes=1))
+    assert lost and lost["occurrence"] == "k1"
+    spawned = []
+    core.tick(root=root, now=T0 + timedelta(minutes=5), spawn=lambda o, *, root: spawned.append(o))
+    assert [o["key"] for o in spawned] == ["k1"]
+    repaired = core.state_store(root)[name]
+    assert triggers.instant(repaired["claimed_at"]) and repaired["respawns"] == 1
+    # and not again at once: the claim is fresh now
+    core.tick(root=root, now=T0 + timedelta(minutes=6), spawn=lambda o, *, root: spawned.append(o))
+    assert len(spawned) == 1
 
 
 @pytest.mark.parametrize(
@@ -555,3 +575,15 @@ def test_a_write_that_fails_in_the_fallback_removes_the_empty_claim(root, monkey
     with pytest.raises(OSError):
         core._claim("j", "a", {"status": "started", "occurrence": "a"}, root=root)
     assert not (core.runs_dir("j", root) / "a.json").exists()
+
+
+@pytest.mark.parametrize("respawns", ["x", None, 2.5, True, [1]])
+def test_a_damaged_respawn_count_does_not_stop_the_tick(root, respawns):
+    name = _job(root)
+    core.state_store(root)[name] = {
+        "last_key": "k1", "last_occurrence": T0.isoformat(), "claimed_at": "garbage", "respawns": respawns,
+    }  # fmt: skip
+    spawned = []
+    core.tick(root=root, now=T0 + timedelta(minutes=5), spawn=lambda o, *, root: spawned.append(o))
+    assert [o["key"] for o in spawned] == ["k1"]
+    assert core.state_store(root)[name]["respawns"] == 1

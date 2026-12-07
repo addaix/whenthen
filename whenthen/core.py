@@ -643,18 +643,25 @@ def unstarted(
         not isinstance(key, str)
         or not key
         or not claimed
-        or not _readable_instant(claimed)
         or _record_path(job["name"], key, root).exists()
     ):
-        return (
-            None  # no claim, or one that does not parse: a damaged state says nothing
-        )
-    age = ((now or utcnow()) - triggers.instant(claimed)).total_seconds()
+        return None  # no claim, or one that never named a run
+    # A claim time that does not parse is a claim of unknown age: read it as old enough,
+    # so the occurrence is started again rather than lost (as a retry's claim is, #91).
+    age = (
+        (now or utcnow()) - triggers.instant(claimed)
+    ).total_seconds() if _readable_instant(claimed) else UNSTARTED_SECONDS + 1
     return (
         {"job": job["name"], "occurrence": key, "claimed_at": claimed}
         if age > UNSTARTED_SECONDS
         else None
     )
+
+
+def _respawns(state: Any) -> int:
+    """How many times the tick started a claimed run again (0 when the state holds anything else)."""
+    found = state.get("respawns") if isinstance(state, dict) else None
+    return found if isinstance(found, int) and not isinstance(found, bool) else 0
 
 
 def _alive(pid: Any) -> bool:
@@ -846,13 +853,13 @@ def tick(
                     continue
                 before = state.get(name)
                 lost = unstarted(job, root=root, now=now)
-                if lost and (before or {}).get("respawns", 0) < MAX_RESPAWNS:
+                if lost and _respawns(before) < MAX_RESPAWNS:
                     # Claimed, and its run never came up (or found the job busy): start it again.
                     # `fire` refuses a key that has a record, so this cannot run it twice.
                     state[name] = {
                         **before,
                         "claimed_at": iso(now),
-                        "respawns": before.get("respawns", 0) + 1,
+                        "respawns": _respawns(before) + 1,
                     }
                     again = {
                         "job": name,
