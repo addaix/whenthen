@@ -1223,9 +1223,10 @@ def test_a_damaged_retry_entry_is_dropped_and_the_job_runs(root, retry):
 def test_a_run_is_still_going_after_the_host_name_changes(root, monkeypatch):
     """A record names the stable machine, so a network that renames the host does not end a live run (#94)."""
     record = {"job": "j", "occurrence": "k", "status": "started", "pid": os.getpid()}
+    monkeypatch.setattr(core, "this_machine", lambda: "stable-name")  # macOS LocalHostName
+    monkeypatch.setattr(core.socket, "gethostname", lambda: "renamed-by-dhcp.example")
+    record["machine"] = "stable-name"
     with file_lock(core.run_lock_path(root, "j", "k")):
-        record["machine"] = core.this_machine()
-        monkeypatch.setattr(core.socket, "gethostname", lambda: "renamed-by-dhcp.example")
         assert core._in_flight(record, root=root)
 
 
