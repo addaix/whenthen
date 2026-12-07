@@ -61,6 +61,7 @@ def setting(root: str | os.PathLike[str] | None = None) -> str | None:
 
 
 def last_path(root: str | os.PathLike[str] | None = None) -> Path:
+    """Where the latest ping's outcome is kept: ``ping.json`` in the data directory of ``root``."""
     return data_dir(root) / "ping.json"
 
 

@@ -112,12 +112,14 @@ class JsonFiles(MutableMapping[str, Any]):
     """
 
     def __init__(self, rootdir: str | os.PathLike[str]) -> None:
+        """Keep the documents as files under ``rootdir`` (not created until the first write)."""
         self.rootdir: Path = Path(rootdir)
 
     def _path(self, key: str) -> Path:
         return self.rootdir / f"{check_name(key, what='key')}.json"
 
     def __getitem__(self, key: str) -> Any:
+        """The document stored under ``key``; ``KeyError`` if there is none or the key is not a valid name."""
         try:
             return json.loads(self._path(key).read_text(encoding="utf-8"))
         except (FileNotFoundError, BadName):
@@ -138,17 +140,20 @@ class JsonFiles(MutableMapping[str, Any]):
             return default
 
     def __setitem__(self, key: str, value: Any) -> None:
+        """Write ``value`` as JSON to ``key``, atomically: a reader never sees half a file."""
         write_atomic(
             self._path(key), json.dumps(value, indent=2, sort_keys=True) + "\n"
         )
 
     def __delitem__(self, key: str) -> None:
+        """Remove the document at ``key``; ``KeyError`` if there is none."""
         try:
             self._path(key).unlink()
         except (FileNotFoundError, BadName):
             raise KeyError(key) from None
 
     def __iter__(self) -> Iterator[str]:
+        """The keys, sorted, leaving out hidden files."""
         if self.rootdir.is_dir():
             yield from sorted(
                 p.stem
@@ -157,6 +162,7 @@ class JsonFiles(MutableMapping[str, Any]):
             )
 
     def __len__(self) -> int:
+        """The number of documents."""
         return sum(1 for _ in self)
 
 

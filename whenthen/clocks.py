@@ -279,6 +279,7 @@ class CronClock:
         root: str | os.PathLike[str] | None = None,
         pythonpath: str | os.PathLike[str] | None = None,
     ) -> None:
+        """Use ``python`` (default: this interpreter) to run jobs; ``root`` is the store the jobs belong to (its marker keeps their crontab lines apart) and ``pythonpath`` is exported to the job as ``PYTHONPATH``."""
         self.python: str = python or sys.executable
         self.root = root
         self.pythonpath = pythonpath
@@ -428,6 +429,7 @@ class LaunchdClock:
         agents_dir: str | os.PathLike[str] | None = None,
         pythonpath: str | os.PathLike[str] | None = None,
     ) -> None:
+        """Use ``python`` (default: this interpreter) to run jobs; ``root`` names the store the plist label comes from, ``agents_dir`` is where plists are written (default: the user's LaunchAgents folder) and ``pythonpath`` is exported to the job as ``PYTHONPATH``."""
         self.python: str = python or sys.executable
         self.root = root
         self.pythonpath = pythonpath
