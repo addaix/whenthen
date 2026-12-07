@@ -66,7 +66,7 @@ it (words that follow the program; `()` means the program alone).
 * **Type:**
   Built-in rules
 
-### whenthen.risk.INLINE *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]]* *= {'bun': ('-e', '--eval'), 'deno': ('eval',), 'lua': ('-e',), 'node': ('-e', '-p', '--eval'), 'nu': ('-c',), 'osascript': ('-e',), 'perl': ('-e', '-E'), 'php': ('-r',), 'pwsh': ('-c', '-command', '-encodedcommand'), 'python': ('-c',), 'python3': ('-c',), 'ruby': ('-e',)}*
+### whenthen.risk.INLINE *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]]* *= {'bun': ('-e', '-p', '--eval', '--print'), 'deno': ('eval',), 'lua': ('-e', '-'), 'node': ('-e', '-p', '--eval', '--print', '-'), 'nu': ('-c',), 'osascript': ('-e',), 'perl': ('-e', '-E', '-'), 'php': ('-r',), 'pwsh': ('-c', '-command', '-encodedcommand'), 'pypy': ('-c', '-'), 'python': ('-c', '-'), 'python3': ('-c', '-'), 'rscript': ('-e',), 'ruby': ('-e', '-')}*
 
 Interpreters, with the flags that give them code inline.
 
