@@ -554,7 +554,9 @@ def report_environment(
             "WHENTHEN_STATUS": alert.get("status") or "",
             "WHENTHEN_STREAK": str(alert.get("streak") or 0),
             "WHENTHEN_SINCE": alert.get("since") or "",
-            "WHENTHEN_LAST_LINE": _one_line(alert.get("last_line")),  # a NUL would stop the report starting (#95)
+            "WHENTHEN_LAST_LINE": _one_line(
+                alert.get("last_line")
+            ),  # a NUL would stop the report starting (#95)
             "WHENTHEN_DETAIL": _one_line(alert.get("detail")),
             "WHENTHEN_WHEN": alert.get("when") or "",
             "WHENTHEN_OWNER_REPO": alert.get("owner_repo") or "",

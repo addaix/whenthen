@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "whenthen"
-version = "0.0.52"
+version = "0.0.55"
 description = "When a condition holds, then run a task: one light interface for one-off and recurring commands over the OS scheduler, made to be driven by AI agents."
 readme = "README.md"
 requires-python = ">=3.10"
