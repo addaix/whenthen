@@ -148,17 +148,19 @@ def _is_inline_flag(
         return True
     if any(f.startswith("--") and arg.startswith(f + "=") for f in flags):
         return True
-    short = "".join(
-        f[1] for f in flags if len(f) == 2 and f[0] == "-" and f[1] != "-"
-    )
+    short = "".join(f[1] for f in flags if len(f) == 2 and f[0] == "-" and f[1] != "-")
     if not short:
         return False
-    before = "[A-Za-z0-9]" if not value_letters else f"[^\\W_{re.escape(value_letters)}]"
+    before = (
+        "[A-Za-z0-9]" if not value_letters else f"[^\\W_{re.escape(value_letters)}]"
+    )
     # option letters, then an inline flag's letter; whatever follows it is the code
     return bool(re.match(rf"-{before}*?[{re.escape(short)}]", arg))
 
 
-_SCRIPT_FILE = re.compile(r"\.(py|pyw|rb|js|mjs|cjs|ts|pl|pm|php|lua|ps1|r|sh)$", re.IGNORECASE)
+_SCRIPT_FILE = re.compile(
+    r"\.(py|pyw|rb|js|mjs|cjs|ts|pl|pm|php|lua|ps1|r|sh)$", re.IGNORECASE
+)
 
 
 def _inline_in(program: str, args: list[str]) -> str | None:
