@@ -660,6 +660,16 @@ def unstarted(
     )
 
 
+def _is_retry(found: Any) -> bool:
+    """Whether a state's ``retry`` entry is one the tick can run: a text key and a readable time."""
+    return (
+        isinstance(found, dict)
+        and isinstance(found.get("key"), str)
+        and bool(found.get("at"))
+        and _readable_instant(found.get("at"))
+    )
+
+
 def _respawns(state: Any) -> int:
     """How many times the tick started a claimed run again (0 when the state holds anything else)."""
     found = state.get("respawns") if isinstance(state, dict) else None
@@ -879,8 +889,8 @@ def tick(
                     )
                     continue
                 pending = before.get("retry") if isinstance(before, dict) else None
-                if pending is not None and not isinstance(pending, dict):
-                    _set_retry(name, None, root=root)  # damaged: it cannot run
+                if pending is not None and not _is_retry(pending):
+                    _set_retry(name, None, root=root)  # damaged: it cannot run (#96)
                     before, pending = state.get(name), None
                 if pending and _retry_ended(name, pending, root=root):
                     # it was skipped, refused, killed or stopped: its occurrence is over (#57)

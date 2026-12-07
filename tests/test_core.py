@@ -1207,3 +1207,16 @@ def test_replace_signals_the_live_run_not_a_newer_stale_record_s_reused_pid(root
         for pr in (live, bystander):
             pr.kill()
             pr.wait()
+
+
+@pytest.mark.parametrize(
+    "retry",
+    [{"at": "2026-12-07T09:00:00+00:00", "attempt": 2}, {"key": "k", "attempt": 2}, {"key": "k", "at": "soon"}, {"key": 3, "at": "2026-12-07T09:00:00+00:00"}],
+)
+def test_a_damaged_retry_entry_is_dropped_and_the_job_runs(root, retry):
+    """A retry entry without a text key or a readable time is dropped, not raised on every tick (#96)."""
+    t0 = datetime(2026, 12, 7, 9, 0, tzinfo=timezone.utc)
+    core.put_job(core.make_job("j", trigger=triggers.build(now=t0, every="10m"), task=core.command_task(["true"]), now=t0), root=root)
+    core.state_store(root)["j"] = {"retry": retry}
+    found = core.tick(root=root, now=t0 + timedelta(minutes=10), spawn=lambda o, *, root: None)
+    assert found["errors"] == [] and [f["job"] for f in found["fired"]] == ["j"]
