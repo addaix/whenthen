@@ -658,6 +658,12 @@ def unstarted(
     )
 
 
+def _respawns(state: Any) -> int:
+    """How many times the tick started a claimed run again (0 when the state holds anything else)."""
+    found = state.get("respawns") if isinstance(state, dict) else None
+    return found if isinstance(found, int) and not isinstance(found, bool) else 0
+
+
 def _alive(pid: Any) -> bool:
     """Whether a process with this id exists on this machine."""
     if not isinstance(pid, int) or pid <= 0:
@@ -847,13 +853,13 @@ def tick(
                     continue
                 before = state.get(name)
                 lost = unstarted(job, root=root, now=now)
-                if lost and (before or {}).get("respawns", 0) < MAX_RESPAWNS:
+                if lost and _respawns(before) < MAX_RESPAWNS:
                     # Claimed, and its run never came up (or found the job busy): start it again.
                     # `fire` refuses a key that has a record, so this cannot run it twice.
                     state[name] = {
                         **before,
                         "claimed_at": iso(now),
-                        "respawns": before.get("respawns", 0) + 1,
+                        "respawns": _respawns(before) + 1,
                     }
                     again = {
                         "job": name,

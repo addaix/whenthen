@@ -575,3 +575,15 @@ def test_a_write_that_fails_in_the_fallback_removes_the_empty_claim(root, monkey
     with pytest.raises(OSError):
         core._claim("j", "a", {"status": "started", "occurrence": "a"}, root=root)
     assert not (core.runs_dir("j", root) / "a.json").exists()
+
+
+@pytest.mark.parametrize("respawns", ["x", None, 2.5, True, [1]])
+def test_a_damaged_respawn_count_does_not_stop_the_tick(root, respawns):
+    name = _job(root)
+    core.state_store(root)[name] = {
+        "last_key": "k1", "last_occurrence": T0.isoformat(), "claimed_at": "garbage", "respawns": respawns,
+    }  # fmt: skip
+    spawned = []
+    core.tick(root=root, now=T0 + timedelta(minutes=5), spawn=lambda o, *, root: spawned.append(o))
+    assert [o["key"] for o in spawned] == ["k1"]
+    assert core.state_store(root)[name]["respawns"] == 1

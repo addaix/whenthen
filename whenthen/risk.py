@@ -106,7 +106,7 @@ _CASELESS = ("pwsh",)
 #: next word): they end a bundle of letters, so what follows is a value, not more options.
 _VALUE_LETTERS: dict[str, str] = {
     "python": "WXQm", "python3": "WXQm", "pypy": "WXQm", "perl": "IMmCxi",
-    "ruby": "rIFCEKx", "node": "r", "php": "dcnzf", "lua": "l",
+    "ruby": "rIFCEKx", "node": "r", "php": "dcfz", "lua": "l",
 }  # fmt: skip
 
 #: Programs that run another program given after their own options: every part after
@@ -158,11 +158,16 @@ def _is_inline_flag(
     return bool(re.match(rf"-{before}*?[{re.escape(short)}]", arg))
 
 
+_SCRIPT_FILE = re.compile(r"\.(py|pyw|rb|js|mjs|cjs|ts|pl|pm|php|lua|ps1|r|sh)$", re.IGNORECASE)
+
+
 def _inline_in(program: str, args: list[str]) -> str | None:
     """The argument that gives ``program`` code inline, looking only at its own options.
 
-    The scan stops at the first word that is neither an option nor the value of one: what
-    follows is the script's own arguments (``python3 app.py -config=x``).
+    A word that names a script file (``app.py``) ends the scan: what follows is the
+    script's own arguments (``python3 app.py -config=x``). Any other word is looked past,
+    since it may be the value of an option (``-W ignore``, ``--require x``): the floor
+    errs towards marking.
     """
     base = re.sub(r"[\d.]+$", "", program)
     flags = INLINE.get(program) or INLINE.get(base, ())
@@ -170,20 +175,14 @@ def _inline_in(program: str, args: list[str]) -> str | None:
         return None
     letters = _VALUE_LETTERS.get(program) or _VALUE_LETTERS.get(base, "")
     caseless = program in _CASELESS or base in _CASELESS
-    skip = False
     for arg in args:
         seen = arg.casefold() if caseless else arg
-        if skip:
-            skip = False
-            continue
         if _is_inline_flag(seen, flags, value_letters=letters):
             return arg
-        if arg == "-" or not arg.startswith("-"):
-            return None  # the script (or stdin, which "-" flags above): its arguments follow
         if arg == "-m" and base in ("python", "pypy"):
             return None  # a module runs: its arguments are its own
-        if len(arg) == 2 and arg[1] in letters:
-            skip = True  # ``-W ignore``: the next word is this option's value
+        if not arg.startswith("-") and _SCRIPT_FILE.search(arg):
+            return None
     return None
 
 
