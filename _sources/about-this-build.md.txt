@@ -28,9 +28,9 @@ The documentation and the package may be misaligned:
 | | |
 |---|---|
 | Repository | <code>addaix/whenthen</code> |
-| Run | <a href="https://github.com/addaix/whenthen/actions/runs/47763042747">47763042747</a> |
+| Run | <a href="https://github.com/addaix/whenthen/actions/runs/47763063440">47763063440</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>ea6889078f73af3d813ec2aee48699bb9c648451</code> (in the history of the built commit) |
+| Event commit | <code>b2eaa8c86791c090984873b8abc419b461b79c7f</code> (in the history of the built commit) |
 
 ## Tools
 
