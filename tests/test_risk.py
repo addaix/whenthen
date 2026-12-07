@@ -36,6 +36,8 @@ def marked(*argv, **kw):
         ["pwsh", "-WindowStyle", "Hidden", "-Command", "x"], ["timeout", "5", "perl", "-i", "-pe", "1", "f"], ["perl", "-we", "1"], ["perl", "-lne", "1"], ["python", "-Ic", "1"],
         ["python3", "-cprint(1)"], ["python3", "-Scprint(1)"], ["perl", "-e1"], ["perl", "-Mstrict", "-e1"],
         ["ruby", "-e1"], ["php", "-r1"], ["node", "-pprocess.exit()"], ["node", "--eval=require('fs')"],
+        ["node", "-r", "./preload.js", "-e", "1"], ["node", "--require", "./preload.js", "-e", "1"],
+        ["ruby", "-r", "./x.rb", "-e", "1"], ["lua", "-l", "mod.lua", "-e", "1"], ["bun", "--preload", "./p.ts", "-e", "1"],
         ["curl", "-X", "POST", "u"], ["curl", "-XPOST", "u"], ["curl", "-sSd", "@f", "u"],
         ["curl", "--data-binary", "@f", "u"], ["wget", "--post-data=a", "u"], ["http", "POST", "u"],
         ["find", ".", "-delete"], ["find", ".", "-exec", "rm", "{}", ";"],
@@ -61,7 +63,7 @@ def test_consequential_commands_are_marked(argv):
         ["rsync", "-a", "/a/", "/b/"], ["find", ".", "-name", "x"], ["find", ".", "-exec", "grep", "x", "{}", ";"],
         ["env", "FOO=1", "python3", "-V"], ["python3", "-Bs", "-m", "pytest"], ["php", "-dmemory_limit=-1", "artisan", "x"],
         ["ruby", "-rbundler/setup", "s.rb"], ["python3", "-Xpycache_prefix=/t", "s.py"],
-        ["python3", "app.py", "-config=x"], ["python3", "-m", "pytest", "-c", "x.ini"], ["perl", "-pi.bak", "x"],
+        ["python3", "app.py", "-config=x"], ["python3", "-u", "app.py", "-config=x"], ["node", "-r", "./x.js", "app.js", "-e"], ["python3", "-m", "pytest", "-c", "x.ini"], ["perl", "-pi.bak", "x"],
     ],
 )  # fmt: skip
 def test_ordinary_commands_are_not_marked(argv):

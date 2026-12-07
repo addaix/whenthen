@@ -177,14 +177,18 @@ def _inline_in(program: str, args: list[str]) -> str | None:
         return None
     letters = _VALUE_LETTERS.get(program) or _VALUE_LETTERS.get(base, "")
     caseless = program in _CASELESS or base in _CASELESS
+    takes_value = False  # the word before may take this one as its value (`-r ./x.js`, #93)
     for arg in args:
         seen = arg.casefold() if caseless else arg
         if _is_inline_flag(seen, flags, value_letters=letters):
             return arg
         if arg == "-m" and base in ("python", "pypy"):
             return None  # a module runs: its arguments are its own
-        if not arg.startswith("-") and _SCRIPT_FILE.search(arg):
+        if not arg.startswith("-") and _SCRIPT_FILE.search(arg) and not takes_value:
             return None
+        takes_value = (arg.startswith("--") and arg != "--" and "=" not in arg) or bool(
+            letters and re.fullmatch(rf"-[A-Za-z0-9]*[{re.escape(letters)}]", arg)
+        )
     return None
 
 
@@ -219,7 +223,7 @@ def _commands(argv: list[str]) -> Iterator[list[str]]:
         for i, word in enumerate(argv):
             if word in ("-exec", "-execdir", "-ok", "-okdir"):
                 end = next(
-                    (j for j in range(i + 1, len(argv)) if argv[j] in (";", "+", "\;")),
+                    (j for j in range(i + 1, len(argv)) if argv[j] in (";", "+", r"\;")),
                     len(argv),
                 )
                 yield argv[i + 1 : end]
