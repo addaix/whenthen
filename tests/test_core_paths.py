@@ -302,3 +302,79 @@ def test_a_failure_while_ending_old_retries_is_recorded_not_left_started(root, m
 
 def test_a_run_file_removed_during_a_listing_does_not_stop_the_run(tmp_path):
     assert core._mtime(tmp_path / "gone.json") == 0.0
+
+
+# ----- a damaged state file or claim (#79)
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        {"last_key": "k", "claimed_at": "garbage"},
+        {"last_key": 5, "claimed_at": "x"},
+        {"last_key": "k", "claimed_at": 7},
+        ["not", "a", "dict"],
+    ],
+)
+def test_a_claim_that_does_not_parse_counts_as_no_claim(root, state):
+    name = _job(root)
+    core.state_store(root)[name] = state
+    job = core.get_job(name, root=root)
+    assert core.unstarted(job, root=root, now=T0 + timedelta(days=1)) is None
+    assert core.job_state(job, root=root, now=T0 + timedelta(minutes=1)) == "active"
+    assert core.next_run(job, root=root, now=T0 + timedelta(minutes=1)) is not None
+
+
+@pytest.mark.parametrize(
+    "state, word",
+    [
+        ({"last_occurrence": "garbage"}, "last_occurrence"),
+        ({"claimed_at": ["x"]}, "claimed_at"),
+        ({"fired": "two"}, "fired"),
+        (["x"], "JSON object"),
+    ],
+)
+def test_state_problem_names_what_is_wrong(root, state, word):
+    name = _job(root)
+    assert core.state_problem(name, root=root) is None
+    core.state_store(root)[name] = state
+    assert word in core.state_problem(name, root=root)
+    assert core.state_problem("absent", root=root) is None
+
+
+def test_status_names_a_damaged_state_file(root, clock):
+    from whenthen import tools
+
+    name = _job(root)
+    core.state_store(root)[name] = {"last_occurrence": "garbage"}
+    shown = tools.status(root=root, clock=clock)
+    mine = [p for p in shown["problems"] if p.startswith(f"{name}:")]
+    assert len(mine) == 1 and f"state/{name}.json" in mine[0] and "last_occurrence" in mine[0]
+    assert "--replace" not in mine[0]
+
+
+def test_a_claim_is_whole_or_absent(root, monkeypatch):
+    record = {"status": "started", "occurrence": "a"}
+    assert core._claim("j", "a", record, root=root) is True
+    assert core._claim("j", "a", record, root=root) is False  # the dedupe
+    folder = core.runs_dir("j", root)
+    assert [p.name for p in folder.iterdir()] == ["a.json"]  # no temp file left
+    # a crash while writing leaves no record behind, so the occurrence can still run
+    def boom(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(core.json, "dumps", boom)
+    with pytest.raises(OSError):
+        core._claim("j", "b", record, root=root)
+    assert not (folder / "b.json").exists()
+
+
+def test_a_claim_falls_back_where_hard_links_are_refused(root, monkeypatch):
+    def refused(*a, **k):
+        raise PermissionError("no links here")
+
+    monkeypatch.setattr(os, "link", refused)
+    record = {"status": "started", "occurrence": "a"}
+    assert core._claim("j", "a", record, root=root) is True
+    assert core._claim("j", "a", record, root=root) is False
+    assert [p.name for p in core.runs_dir("j", root).iterdir()] == ["a.json"]

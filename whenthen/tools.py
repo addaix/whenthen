@@ -567,13 +567,18 @@ def _read_jobs(root) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
             core.describe_task(job["task"])
             good.append(job)
         except Exception as e:  # a damaged record must not hide the others
-            unreadable.append(
-                {
-                    "name": name,
-                    "state": "unreadable",
-                    "error": f"{type(e).__name__}: {e}",
-                }
-            )
+            row = {
+                "name": name,
+                "state": "unreadable",
+                "error": f"{type(e).__name__}: {e}",
+            }
+            try:
+                if problem := core.state_problem(name, root=root):
+                    row["state_file"] = f"state/{name}.json"
+                    row["error"] = problem
+            except Exception:  # the check itself must not hide the others either
+                pass
+            unreadable.append(row)
     return good, unreadable
 
 
@@ -745,6 +750,11 @@ def status(
             f"two clocks are installed ({', '.join(several)}), so the tick is woken twice a minute: `whenthen clock install --clock <one of them>` keeps that one"
         )
     for row in unreadable:
+        if row.get("state_file"):
+            problems.append(
+                f"{row['name']}: its state file ({row['state_file']} in the data directory) is damaged ({row['error']}), so the job will not run. Remove that file: the job starts again from where its run records say it is"
+            )
+            continue
         problems.append(
             f"{row['name']}: this job's record cannot be read or evaluated ({row['error']}); it will not run. Add it again with --replace, or remove its file"
         )
