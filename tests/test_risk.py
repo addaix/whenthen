@@ -28,6 +28,8 @@ def marked(*argv, **kw):
         ["bash", "deploy.sh"], ["python3", "-c", "print(1)"], ["perl", "-e", "1"],
         ["node", "-e", "1"], ["osascript", "-e", "x"],
         ["python3", "-Sc", "print(1)"], ["perl", "-we", "1"], ["perl", "-lne", "1"], ["python", "-Ic", "1"],
+        ["python3", "-cprint(1)"], ["python3", "-Scprint(1)"], ["perl", "-e1"], ["perl", "-Mstrict", "-e1"],
+        ["ruby", "-e1"], ["php", "-r1"], ["node", "-pprocess.exit()"], ["node", "--eval=require('fs')"],
         ["curl", "-X", "POST", "u"], ["curl", "-XPOST", "u"], ["curl", "-sSd", "@f", "u"],
         ["curl", "--data-binary", "@f", "u"], ["wget", "--post-data=a", "u"], ["http", "POST", "u"],
         ["find", ".", "-delete"], ["find", ".", "-exec", "rm", "{}", ";"],
