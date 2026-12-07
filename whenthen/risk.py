@@ -114,12 +114,21 @@ _SHORT_C = re.compile(r"^-[A-Za-z]*c[A-Za-z]*$")
 
 
 def _is_inline_flag(arg: str, flags: tuple[str, ...]) -> bool:
-    """Is ``arg`` one of the inline-code ``flags``, alone or bundled (``-Sc``, ``-we``)?"""
+    """Is ``arg`` one of the inline-code ``flags``: alone, bundled (``-Sc``, ``-we``), with
+    its code attached (``-cprint(1)``, ``-e1``, #88) or a long one given ``=`` (``--eval=x``)?
+
+    >>> [_is_inline_flag(a, ("-c",)) for a in ("-c", "-Sc", "-cprint(1)", "-Bs", "--c")]
+    [True, True, True, False, False]
+    >>> _is_inline_flag("--eval=1", ("-e", "--eval")), _is_inline_flag("-pi.bak", ("-e",))
+    (True, False)
+    """
     if arg in flags:
         return True
-    if not re.fullmatch(r"-[A-Za-z]{2,}", arg):
-        return False
-    return any(len(f) == 2 and f[1] in arg[1:] for f in flags if f.startswith("-"))
+    if any(f.startswith("--") and arg.startswith(f + "=") for f in flags):
+        return True
+    short = "".join(f[1] for f in flags if len(f) == 2 and f[0] == "-" and f[1] != "-")
+    # option letters, then an inline flag's letter; whatever follows it is the code
+    return bool(short) and bool(re.match(rf"-[A-Za-z]*?[{re.escape(short)}]", arg))
 
 
 def _program(argv: list[str]) -> str:
