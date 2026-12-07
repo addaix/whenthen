@@ -113,6 +113,15 @@ _HOST_PATH = re.compile(r"^[^/\s]+:|^[^/\s]*@")
 _SHORT_C = re.compile(r"^-[A-Za-z]*c[A-Za-z]*$")
 
 
+def _is_inline_flag(arg: str, flags: tuple[str, ...]) -> bool:
+    """Is ``arg`` one of the inline-code ``flags``, alone or bundled (``-Sc``, ``-we``)?"""
+    if arg in flags:
+        return True
+    if not re.fullmatch(r"-[A-Za-z]{2,}", arg):
+        return False
+    return any(len(f) == 2 and f[1] in arg[1:] for f in flags if f.startswith("-"))
+
+
 def _program(argv: list[str]) -> str:
     return os.path.basename(argv[0]).casefold()
 
@@ -213,7 +222,7 @@ def _builtin(argv: list[str]) -> list[str]:
     ):
         found.append(f"runs a shell command line or script ({program})")
     flags = INLINE.get(program) or INLINE.get(re.sub(r"[\d.]+$", "", program), ())
-    if inline := next((a for a in argv[1:] if a in flags), None):
+    if inline := next((a for a in argv[1:] if _is_inline_flag(a, flags)), None):
         found.append(f"runs inline code ({program} {inline})")
     if program in ("curl", "wget") and any(_WRITING_CURL.match(a) for a in argv[1:]):
         found.append(f"sends data ({program})")

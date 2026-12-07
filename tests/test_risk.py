@@ -27,6 +27,7 @@ def marked(*argv, **kw):
         ["bash", "-c", "echo hi"], ["bash", "-e", "-x", "-c", "rm x"], ["sh", "-lc", "echo hi"],
         ["bash", "deploy.sh"], ["python3", "-c", "print(1)"], ["perl", "-e", "1"],
         ["node", "-e", "1"], ["osascript", "-e", "x"],
+        ["python3", "-Sc", "print(1)"], ["perl", "-we", "1"], ["perl", "-lne", "1"], ["python", "-Ic", "1"],
         ["curl", "-X", "POST", "u"], ["curl", "-XPOST", "u"], ["curl", "-sSd", "@f", "u"],
         ["curl", "--data-binary", "@f", "u"], ["wget", "--post-data=a", "u"], ["http", "POST", "u"],
         ["find", ".", "-delete"], ["find", ".", "-exec", "rm", "{}", ";"],
@@ -50,7 +51,7 @@ def test_consequential_commands_are_marked(argv):
         ["gh", "pr", "list"], ["gh", "issue", "list"], ["gh", "api", "repos/o/r"],
         ["echo", "hi"], ["timeout", "30", "python3", "-V"], ["npm", "test"], ["cargo", "build"],
         ["rsync", "-a", "/a/", "/b/"], ["find", ".", "-name", "x"], ["find", ".", "-exec", "grep", "x", "{}", ";"],
-        ["env", "FOO=1", "python3", "-V"],
+        ["env", "FOO=1", "python3", "-V"], ["python3", "-Bs", "-m", "pytest"], ["perl", "-pi.bak", "x"],
     ],
 )  # fmt: skip
 def test_ordinary_commands_are_not_marked(argv):
