@@ -735,9 +735,12 @@ def state_problem(
         return None
     if not isinstance(found, dict):
         return "it does not hold a JSON object"
-    for field in ("last_occurrence", "claimed_at"):
-        if found.get(field) not in (None, "") and not _readable_instant(found[field]):
-            return f"{field} is not an instant"
+    # (an unreadable ``claimed_at`` is not one: the tick reads it as no claim and runs
+    # the job, which writes it afresh, #90)
+    if found.get("last_occurrence") not in (None, "") and not _readable_instant(
+        found["last_occurrence"]
+    ):
+        return "last_occurrence is not an instant"
     if "fired" in found and (
         not isinstance(found["fired"], int) or isinstance(found["fired"], bool)
     ):

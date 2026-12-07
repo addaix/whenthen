@@ -18,12 +18,22 @@ T0 = datetime(2026, 12, 7, tzinfo=timezone.utc)
 
 def _job(root, name="j", argv=None, **kw):
     task = core.command_task(argv or [sys.executable, "-c", "pass"])
-    core.put_job(core.make_job(name, trigger=triggers.build(now=T0, every="1h"), task=task, now=T0, **kw), root=root)
+    core.put_job(
+        core.make_job(
+            name, trigger=triggers.build(now=T0, every="1h"), task=task, now=T0, **kw
+        ),
+        root=root,
+    )
     return name
 
 
 def test_alive_is_false_for_what_is_not_a_pid_and_true_for_this_process():
-    assert not core._alive(None) and not core._alive(0) and not core._alive("12") and not core._alive(-3)
+    assert (
+        not core._alive(None)
+        and not core._alive(0)
+        and not core._alive("12")
+        and not core._alive(-3)
+    )
     assert core._alive(os.getpid())
     assert not core._alive(2**22 + 999_999)
 
@@ -71,34 +81,75 @@ def test_unreadable_run_files_are_skipped_not_fatal(root):
 
 def test_a_script_that_cannot_be_read_is_reported(tmp_path):
     gone = tmp_path / "gone.py"
-    assert "could not be read" in core._script_changed({"argv": [str(gone)], "script_sha256": "abc"})
+    assert "could not be read" in core._script_changed(
+        {"argv": [str(gone)], "script_sha256": "abc"}
+    )
     assert core._script_changed({"argv": [str(gone)]}) is None
     gone.write_text("print(1)")
-    assert "changed after" in core._script_changed({"argv": [str(gone)], "script_sha256": "abc"})
+    assert "changed after" in core._script_changed(
+        {"argv": [str(gone)], "script_sha256": "abc"}
+    )
 
 
 def test_the_tick_does_nothing_while_another_tick_holds_its_lock(root):
     _job(root)
     with file_lock(lock_path(root, "tick")):
-        done = core.tick(root=root, now=T0 + timedelta(hours=2), spawn=lambda o, *, root: pytest.fail("fired"))
+        done = core.tick(
+            root=root,
+            now=T0 + timedelta(hours=2),
+            spawn=lambda o, *, root: pytest.fail("fired"),
+        )
     assert done["skipped"] == "another tick is running"
 
 
-def test_the_tick_spawns_fire_with_every_argument_the_occurrence_carries(root, monkeypatch):
+def test_the_tick_spawns_fire_with_every_argument_the_occurrence_carries(
+    root, monkeypatch
+):
     seen = []
     monkeypatch.setattr(core, "spawn_detached", lambda argv, *, root: seen.append(argv))
-    core._spawn_fire({"job": "j", "key": "k", "scheduled_for": "2026-12-07T01:00:00+00:00", "coalesced": True, "attempt": 3}, root=root)
+    core._spawn_fire(
+        {
+            "job": "j",
+            "key": "k",
+            "scheduled_for": "2026-12-07T01:00:00+00:00",
+            "coalesced": True,
+            "attempt": 3,
+        },
+        root=root,
+    )
     (argv,) = seen
-    assert argv[-7:] == ["--source", "tick", "--scheduled-for", "2026-12-07T01:00:00+00:00", "--coalesced", "--attempt", "3"]
-    assert argv[argv.index("fire") + 1] == "j" and argv[argv.index("--occurrence") + 1] == "k"
+    assert argv[-7:] == [
+        "--source",
+        "tick",
+        "--scheduled-for",
+        "2026-12-07T01:00:00+00:00",
+        "--coalesced",
+        "--attempt",
+        "3",
+    ]
+    assert (
+        argv[argv.index("fire") + 1] == "j"
+        and argv[argv.index("--occurrence") + 1] == "k"
+    )
     assert "--coalesced" in argv and argv[argv.index("--attempt") + 1] == "3"
     core._spawn_fire({"job": "j", "key": "k", "scheduled_for": None}, root=root)
-    assert "--coalesced" not in seen[-1] and "--attempt" not in seen[-1] and "--scheduled-for" not in seen[-1]
+    assert (
+        "--coalesced" not in seen[-1]
+        and "--attempt" not in seen[-1]
+        and "--scheduled-for" not in seen[-1]
+    )
 
 
 def test_spawn_detached_points_the_child_at_the_data_root(root, tmp_path):
     out = tmp_path / "out.txt"
-    core.spawn_detached([sys.executable, "-c", f"import os; open({str(out)!r}, 'w').write(os.environ['WHENTHEN_DATA_DIR'])"], root=root)
+    core.spawn_detached(
+        [
+            sys.executable,
+            "-c",
+            f"import os; open({str(out)!r}, 'w').write(os.environ['WHENTHEN_DATA_DIR'])",
+        ],
+        root=root,
+    )
     import time
 
     for _ in range(100):
@@ -114,14 +165,22 @@ def test_the_same_occurrence_run_twice_at_once_is_a_duplicate(root):
         assert core.fire(name, occurrence="k", root=root)["status"] == "duplicate"
     assert core.fire(name, occurrence="k", root=root)["status"] == "ok"
     assert core.fire(name, occurrence="k", root=root)["status"] == "duplicate"
-    assert not core.run_lock_path(root, name, "k").exists()  # a lock does not outlive its run
+    assert not core.run_lock_path(
+        root, name, "k"
+    ).exists()  # a lock does not outlive its run
 
 
 def test_a_retry_that_is_not_waiting_is_a_duplicate(root):
     name = _job(root)
-    assert core.fire(name, occurrence="nope", attempt=2, root=root)["status"] == "duplicate"
+    assert (
+        core.fire(name, occurrence="nope", attempt=2, root=root)["status"]
+        == "duplicate"
+    )
     core.fire(name, occurrence="done", root=root)
-    assert core.fire(name, occurrence="done", attempt=2, root=root)["status"] == "duplicate"
+    assert (
+        core.fire(name, occurrence="done", attempt=2, root=root)["status"]
+        == "duplicate"
+    )
 
 
 def test_an_unexpected_failure_in_a_run_is_recorded_not_left_started(root, monkeypatch):
@@ -163,8 +222,12 @@ def test_stop_previous_ignores_a_run_that_is_already_gone(root, monkeypatch):
     code = "import sys; from whenthen import core; core._stop_previous(sys.argv[1], root=sys.argv[2])"
     import subprocess
 
-    with file_lock(lock_path(root, f"job.{name}")):  # a run holds the job, but the pid it names is gone
-        monkeypatch.setattr(os, "kill", lambda pid, sig: (_ for _ in ()).throw(ProcessLookupError()))
+    with file_lock(
+        lock_path(root, f"job.{name}")
+    ):  # a run holds the job, but the pid it names is gone
+        monkeypatch.setattr(
+            os, "kill", lambda pid, sig: (_ for _ in ()).throw(ProcessLookupError())
+        )
         # same process: the probe sees the lock taken by another descriptor
         core._stop_previous(name, root=root)  # must not raise
 
@@ -207,7 +270,9 @@ def test_running_skips_a_run_file_that_is_json_but_not_a_record(root):
 # ---- damaged files (#76): each one is skipped or reported, none uses up an occurrence ----
 
 
-@pytest.mark.parametrize("damage", ['{"retry": null}', '"x"', "[1]", '{"retry": "x"}', '{"retry": [1]}'])
+@pytest.mark.parametrize(
+    "damage", ['{"retry": null}', '"x"', "[1]", '{"retry": "x"}', '{"retry": [1]}']
+)
 def test_a_damaged_state_file_does_not_stop_the_job_running(root, damage):
     name = _job(root)
     path = core.data_dir(root) / "state" / f"{name}.json"
@@ -219,12 +284,31 @@ def test_a_damaged_state_file_does_not_stop_the_job_running(root, damage):
 
 def test_a_retrying_record_with_damaged_attempts_does_not_stop_the_next_run(root):
     name = _job(root)
-    core._write_record(name, "old", {"job": name, "occurrence": "old", "status": "retrying", "started_at": core.iso(T0), "attempts": [1]}, root=root)
+    core._write_record(
+        name,
+        "old",
+        {
+            "job": name,
+            "occurrence": "old",
+            "status": "retrying",
+            "started_at": core.iso(T0),
+            "attempts": [1],
+        },
+        root=root,
+    )
     assert core.fire(name, occurrence="new", root=root)["status"] == "ok"
     assert core._read_record(core._record_path(name, "old", root))["status"] == "failed"
 
 
-@pytest.mark.parametrize("damage", ["{}", '{"status": "ok"}', '{"status": 3, "occurrence": "x"}', '{"status": "failed", "occurrence": "x", "started_at": 5}'])
+@pytest.mark.parametrize(
+    "damage",
+    [
+        "{}",
+        '{"status": "ok"}',
+        '{"status": 3, "occurrence": "x"}',
+        '{"status": "failed", "occurrence": "x", "started_at": 5}',
+    ],
+)
 def test_a_run_file_without_the_fields_readers_need_is_skipped(root, clock, damage):
     name = _job(root)
     folder = core.runs_dir(name, root)
@@ -235,17 +319,25 @@ def test_a_run_file_without_the_fields_readers_need_is_skipped(root, clock, dama
     assert core.running(name, root=root) is None
     from whenthen import tools
 
-    assert tools.status(root=root, clock=clock)["jobs"]["total"] == 1  # the health check itself survives
+    assert (
+        tools.status(root=root, clock=clock)["jobs"]["total"] == 1
+    )  # the health check itself survives
 
 
 def test_a_damaged_heartbeat_reports_what_it_can(root):
     path = core.heartbeat_path(root)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f'{{"last_tick": "{core.iso(core.utcnow())}", "errors": "boom", "elsewhere": [1, "a"]}}')
+    path.write_text(
+        f'{{"last_tick": "{core.iso(core.utcnow())}", "errors": "boom", "elsewhere": [1, "a"]}}'
+    )
     beat = core.clock_heartbeat(root=root)
     assert beat["tick_errors"] == [] and beat["elsewhere"] == ["a"]
-    path.write_text(f'{{"last_tick": "{core.iso(core.utcnow())}", "errors": [{{"job": "j", "error": "e"}}, 3]}}')
-    assert core.clock_heartbeat(root=root)["tick_errors"] == [{"job": "j", "error": "e"}]
+    path.write_text(
+        f'{{"last_tick": "{core.iso(core.utcnow())}", "errors": [{{"job": "j", "error": "e"}}, 3]}}'
+    )
+    assert core.clock_heartbeat(root=root)["tick_errors"] == [
+        {"job": "j", "error": "e"}
+    ]
 
 
 @pytest.mark.parametrize("stamp", ["garbage", "2026-12-07T00:00:00"])
@@ -255,7 +347,9 @@ def test_a_run_record_with_an_unreadable_start_is_skipped(root, clock, stamp):
     name = _job(root)
     folder = core.runs_dir(name, root)
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "bad.json").write_text(f'{{"status": "ok", "occurrence": "x", "started_at": "{stamp}"}}')
+    (folder / "bad.json").write_text(
+        f'{{"status": "ok", "occurrence": "x", "started_at": "{stamp}"}}'
+    )
     assert core.runs(name, root=root) == []
     assert tools.status(root=root, clock=clock)["jobs"]["total"] == 1
 
@@ -273,8 +367,12 @@ def test_tick_errors_of_the_wrong_shape_do_not_reach_status(root, clock):
 
     path = core.heartbeat_path(root)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f'{{"last_tick": "{core.iso(core.utcnow())}", "errors": [{{"job": ["a"], "error": "x"}}, {{"job": "j", "error": "boom"}}]}}')
-    assert core.clock_heartbeat(root=root)["tick_errors"] == [{"job": "j", "error": "boom"}]
+    path.write_text(
+        f'{{"last_tick": "{core.iso(core.utcnow())}", "errors": [{{"job": ["a"], "error": "x"}}, {{"job": "j", "error": "boom"}}]}}'
+    )
+    assert core.clock_heartbeat(root=root)["tick_errors"] == [
+        {"job": "j", "error": "boom"}
+    ]
     assert any("boom" in p for p in tools.status(root=root, clock=clock)["problems"])
 
 
@@ -283,13 +381,17 @@ def test_a_damaged_retry_is_dropped_by_the_tick_and_the_job_runs_on(root, spawn_
     path = core.data_dir(root) / "state" / f"{name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text('{"retry": "x", "last_key": "20261207T000000Z"}')
-    done = core.tick(root=root, now=T0 + timedelta(hours=2, minutes=1), spawn=spawn_inline)
+    done = core.tick(
+        root=root, now=T0 + timedelta(hours=2, minutes=1), spawn=spawn_inline
+    )
     assert not done["errors"], done
     assert done["fired"]
     assert "retry" not in core.state_store(root)[name]
 
 
-def test_a_failure_while_ending_old_retries_is_recorded_not_left_started(root, monkeypatch):
+def test_a_failure_while_ending_old_retries_is_recorded_not_left_started(
+    root, monkeypatch
+):
     name = _job(root)
 
     def boom(*a, **k):
@@ -329,7 +431,6 @@ def test_a_claim_that_does_not_parse_counts_as_no_claim(root, state):
     "state, word",
     [
         ({"last_occurrence": "garbage"}, "last_occurrence"),
-        ({"claimed_at": ["x"]}, "claimed_at"),
         ({"fired": "two"}, "fired"),
         (["x"], "JSON object"),
     ],
@@ -342,6 +443,15 @@ def test_state_problem_names_what_is_wrong(root, state, word):
     assert core.state_problem("absent", root=root) is None
 
 
+@pytest.mark.parametrize("claimed_at", ["garbage", ["x"], 3])
+def test_an_unreadable_claim_time_is_not_a_damaged_state(root, claimed_at):
+    """The tick reads it as no claim and runs the job (#90), so status must not say
+    the job will not run, nor send the owner to remove the file and its count."""
+    name = _job(root)
+    core.state_store(root)[name] = {"fired": 1, "claimed_at": claimed_at}
+    assert core.state_problem(name, root=root) is None
+
+
 def test_status_names_a_damaged_state_file(root, clock):
     from whenthen import tools
 
@@ -349,7 +459,11 @@ def test_status_names_a_damaged_state_file(root, clock):
     core.state_store(root)[name] = {"last_occurrence": "garbage"}
     shown = tools.status(root=root, clock=clock)
     mine = [p for p in shown["problems"] if p.startswith(f"{name}:")]
-    assert len(mine) == 1 and f"state/{name}.json" in mine[0] and "last_occurrence" in mine[0]
+    assert (
+        len(mine) == 1
+        and f"state/{name}.json" in mine[0]
+        and "last_occurrence" in mine[0]
+    )
     assert "--replace" not in mine[0] and "count" in mine[0]
 
 
@@ -357,9 +471,15 @@ def test_status_does_not_call_a_state_that_is_not_an_object_healthy(root, clock)
     from whenthen import tools
 
     name = _job(root)
-    core.state_store(root)[name] = ["not", "a", "dict"]  # the tick cannot read this either
+    core.state_store(root)[name] = [
+        "not",
+        "a",
+        "dict",
+    ]  # the tick cannot read this either
     shown = tools.status(root=root, clock=clock)
-    assert any(p.startswith(f"{name}:") and "JSON object" in p for p in shown["problems"])
+    assert any(
+        p.startswith(f"{name}:") and "JSON object" in p for p in shown["problems"]
+    )
 
 
 def test_a_claim_is_whole_or_absent(root, monkeypatch):
@@ -368,6 +488,7 @@ def test_a_claim_is_whole_or_absent(root, monkeypatch):
     assert core._claim("j", "a", record, root=root) is False  # the dedupe
     folder = core.runs_dir("j", root)
     assert [p.name for p in folder.iterdir()] == ["a.json"]  # no temp file left
+
     # a crash while writing leaves no record behind, so the occurrence can still run
     def boom(*a, **k):
         raise OSError("disk full")
@@ -389,7 +510,9 @@ def test_a_claim_falls_back_where_hard_links_are_refused(root, monkeypatch):
     assert [p.name for p in core.runs_dir("j", root).iterdir()] == ["a.json"]
 
 
-def test_a_failure_after_the_temp_file_leaves_nothing_and_no_empty_claim(root, monkeypatch):
+def test_a_failure_after_the_temp_file_leaves_nothing_and_no_empty_claim(
+    root, monkeypatch
+):
     import errno
 
     def full(*a, **k):
