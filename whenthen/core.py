@@ -28,6 +28,7 @@ that embeds the tick; default a detached process).
 from __future__ import annotations
 
 import contextlib
+import errno
 import functools
 import hashlib
 import itertools
@@ -719,6 +720,10 @@ def _state_of(states: Mapping[str, Any], name: str) -> dict[str, Any]:
     return dict(found) if isinstance(found, dict) else {}
 
 
+class StateFileError(WhenthenError):
+    """A job's state file holds something the scheduler cannot use."""
+
+
 def state_problem(name: str, *, root: str | os.PathLike[str] | None = None) -> str | None:
     """What is wrong with job ``name``'s state file, in words; ``None`` when it is fine or absent."""
     found = state_store(root).get(name)
@@ -1047,6 +1052,14 @@ def _write_record(
     )
 
 
+#: What ``os.link`` answers on a file system that cannot make hard links.
+_NO_HARD_LINKS = {
+    code
+    for name in ("EPERM", "ENOTSUP", "EOPNOTSUPP", "EXDEV", "ENOSYS", "EMLINK")
+    if (code := getattr(errno, name, None))
+}
+
+
 def _claim(name: str, occurrence: str, record: Mapping[str, Any], *, root) -> bool:
     """Create the run record, failing if it exists: the dedupe by occurrence key."""
     path = _record_path(name, occurrence, root)
@@ -1058,17 +1071,27 @@ def _claim(name: str, occurrence: str, record: Mapping[str, Any], *, root) -> bo
     try:
         with open(temp, "x", encoding="utf-8") as f:
             f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
         os.chmod(temp, 0o600)
         try:
             os.link(temp, path)
         except FileExistsError:
             return False
-        except OSError:  # a file system without hard links: the plain exclusive create
-            try:
+        except OSError as e:
+            if e.errno not in _NO_HARD_LINKS:
+                raise  # a full disk or a failing one is not "no links here"
+            try:  # a file system without hard links: the plain exclusive create
                 with open(path, "x", encoding="utf-8") as f:
                     f.write(text)
             except FileExistsError:
                 return False
+            except BaseException:
+                try:
+                    os.unlink(path)  # never leave an empty record: it answers "duplicate"
+                except OSError:
+                    pass
+                raise
             os.chmod(path, 0o600)
         return True
     finally:
