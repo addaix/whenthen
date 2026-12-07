@@ -2,6 +2,7 @@
 
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -93,6 +94,16 @@ def test_a_damaged_detail_still_reaches_a_report_as_text(root, detail, want):
     task = core.command_task([sys.executable, "-c", "pass"])
     env = alerts.report_environment(alert, task, root=root)
     assert env["WHENTHEN_DETAIL"] == want  # a str, no NUL, short: the report command can start
+
+
+def test_a_last_line_with_a_nul_does_not_stop_the_report(root):
+    """A log whose last line holds a NUL still gets its failure reported (#95)."""
+    found = {"streak": 1, "since": None, "status": "failed", "last_line": "x\x00y", "detail": ""}
+    alert = alerts.make_alert("failing", {"name": "j", "trigger": {}}, found, datetime(2026, 12, 4, tzinfo=timezone.utc))
+    task = core.command_task([sys.executable, "-c", "pass"])
+    env = alerts.report_environment(alert, task, root=root)
+    assert env["WHENTHEN_LAST_LINE"] == "xy"
+    subprocess.run(task["argv"], env=env, check=True)  # an env value with a NUL is refused here
 
 
 def test_a_refused_run_hands_its_detail_to_the_report():
