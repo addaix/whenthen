@@ -28,6 +28,7 @@ that embeds the tick; default a detached process).
 from __future__ import annotations
 
 import contextlib
+import errno
 import functools
 import hashlib
 import itertools
@@ -571,7 +572,7 @@ def next_run(
     """
     if job.get("paused"):
         return None
-    state = state_store(root).get(job["name"]) or {}
+    state = _state_of(state_store(root), job["name"])
     if _ended(job, state):
         return None
     first = triggers.first_unhandled(
@@ -616,7 +617,7 @@ def job_state(
         return "paused"
     if not triggers.can_forecast(job["trigger"]):
         return "waiting"
-    state = state_store(root).get(job["name"]) or {}
+    state = _state_of(state_store(root), job["name"])
     if _ended(job, state, when=now or utcnow()) or triggers.finished(
         job["trigger"], state=state, since=_since(job), now=now
     ):
@@ -636,10 +637,16 @@ def unstarted(
     The tick claims an occurrence, then starts its run in another process. If that
     process never came up (a broken interpreter, a bad flag), nothing else would say.
     """
-    state = state_store(root).get(job["name"]) or {}
+    state = _state_of(state_store(root), job["name"])
     key, claimed = state.get("last_key"), state.get("claimed_at")
-    if not key or not claimed or _record_path(job["name"], key, root).exists():
-        return None
+    if (
+        not isinstance(key, str)
+        or not key
+        or not claimed
+        or not _readable_instant(claimed)
+        or _record_path(job["name"], key, root).exists()
+    ):
+        return None  # no claim, or one that does not parse: a damaged state says nothing
     age = ((now or utcnow()) - triggers.instant(claimed)).total_seconds()
     return (
         {"job": job["name"], "occurrence": key, "claimed_at": claimed}
@@ -711,6 +718,27 @@ def _state_of(states: Mapping[str, Any], name: str) -> dict[str, Any]:
     """A job's state, or an empty one when the file holds something else."""
     found = states.get(name)
     return dict(found) if isinstance(found, dict) else {}
+
+
+class StateFileError(WhenthenError):
+    """A job's state file holds something the scheduler cannot use."""
+
+
+def state_problem(name: str, *, root: str | os.PathLike[str] | None = None) -> str | None:
+    """What is wrong with job ``name``'s state file, in words; ``None`` when it is fine or absent."""
+    found = state_store(root).get(name)
+    if found is None:
+        return None
+    if not isinstance(found, dict):
+        return "it does not hold a JSON object"
+    for field in ("last_occurrence", "claimed_at"):
+        if found.get(field) not in (None, "") and not _readable_instant(found[field]):
+            return f"{field} is not an instant"
+    if "fired" in found and (
+        not isinstance(found["fired"], int) or isinstance(found["fired"], bool)
+    ):
+        return "fired is not a number"
+    return None
 
 
 def running(
@@ -1024,17 +1052,53 @@ def _write_record(
     )
 
 
+#: What ``os.link`` answers on a file system that cannot make hard links.
+_NO_HARD_LINKS = {
+    code
+    for name in ("EPERM", "ENOTSUP", "EOPNOTSUPP", "EXDEV", "ENOSYS", "EMLINK")
+    if (code := getattr(errno, name, None))
+}
+
+
 def _claim(name: str, occurrence: str, record: Mapping[str, Any], *, root) -> bool:
     """Create the run record, failing if it exists: the dedupe by occurrence key."""
     path = _record_path(name, occurrence, root)
     path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(record, indent=2, sort_keys=True) + "\n"
+    # Written whole under another name, then linked into place: a crash or a full disk
+    # leaves a stray temp file, never an empty record that would answer "duplicate".
+    temp = path.with_name(f".claim.{os.getpid()}.{secrets.token_hex(4)}.tmp")
     try:
-        with open(path, "x", encoding="utf-8") as f:
-            f.write(json.dumps(record, indent=2, sort_keys=True) + "\n")
-    except FileExistsError:
-        return False
-    os.chmod(path, 0o600)
-    return True
+        with open(temp, "x", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(temp, 0o600)
+        try:
+            os.link(temp, path)
+        except FileExistsError:
+            return False
+        except OSError as e:
+            if e.errno not in _NO_HARD_LINKS:
+                raise  # a full disk or a failing one is not "no links here"
+            try:  # a file system without hard links: the plain exclusive create
+                with open(path, "x", encoding="utf-8") as f:
+                    f.write(text)
+            except FileExistsError:
+                return False
+            except BaseException:
+                try:
+                    os.unlink(path)  # never leave an empty record: it answers "duplicate"
+                except OSError:
+                    pass
+                raise
+            os.chmod(path, 0o600)
+        return True
+    finally:
+        try:
+            os.unlink(temp)
+        except OSError:
+            pass
 
 
 def tail(path: Path, *, limit: int = 4096) -> str:

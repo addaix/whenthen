@@ -564,16 +564,27 @@ def _read_jobs(root) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         try:
             job = store[name]
             core.job_state(job, root=root)
+            if problem := core.state_problem(name, root=root):
+                raise core.StateFileError(problem)
             core.describe_task(job["task"])
             good.append(job)
         except Exception as e:  # a damaged record must not hide the others
-            unreadable.append(
-                {
-                    "name": name,
-                    "state": "unreadable",
-                    "error": f"{type(e).__name__}: {e}",
-                }
-            )
+            row = {
+                "name": name,
+                "state": "unreadable",
+                "error": f"{type(e).__name__}: {e}",
+            }
+            if isinstance(e, core.StateFileError):
+                row["state_file"] = f"state/{name}.json"
+                row["error"] = str(e)
+            else:
+                try:  # a record that evaluates badly because of its state file
+                    if problem := core.state_problem(name, root=root):
+                        row["state_file"] = f"state/{name}.json"
+                        row["error"] = problem
+                except Exception:  # the check itself must not hide the others either
+                    pass
+            unreadable.append(row)
     return good, unreadable
 
 
@@ -745,6 +756,11 @@ def status(
             f"two clocks are installed ({', '.join(several)}), so the tick is woken twice a minute: `whenthen clock install --clock <one of them>` keeps that one"
         )
     for row in unreadable:
+        if row.get("state_file"):
+            problems.append(
+                f"{row['name']}: its state file ({row['state_file']} in the data directory) is damaged ({row['error']}), so the job will not run. Remove that file to start the job afresh: it forgets how many times the job has run, so a job with a count or an end may run again"
+            )
+            continue
         problems.append(
             f"{row['name']}: this job's record cannot be read or evaluated ({row['error']}); it will not run. Add it again with --replace, or remove its file"
         )
