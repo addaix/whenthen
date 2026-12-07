@@ -646,7 +646,9 @@ def unstarted(
         or not _readable_instant(claimed)
         or _record_path(job["name"], key, root).exists()
     ):
-        return None  # no claim, or one that does not parse: a damaged state says nothing
+        return (
+            None  # no claim, or one that does not parse: a damaged state says nothing
+        )
     age = ((now or utcnow()) - triggers.instant(claimed)).total_seconds()
     return (
         {"job": job["name"], "occurrence": key, "claimed_at": claimed}
@@ -724,7 +726,9 @@ class StateFileError(WhenthenError):
     """A job's state file holds something the scheduler cannot use."""
 
 
-def state_problem(name: str, *, root: str | os.PathLike[str] | None = None) -> str | None:
+def state_problem(
+    name: str, *, root: str | os.PathLike[str] | None = None
+) -> str | None:
     """What is wrong with job ``name``'s state file, in words; ``None`` when it is fine or absent."""
     found = state_store(root).get(name)
     if found is None:
@@ -1088,7 +1092,9 @@ def _claim(name: str, occurrence: str, record: Mapping[str, Any], *, root) -> bo
                 return False
             except BaseException:
                 try:
-                    os.unlink(path)  # never leave an empty record: it answers "duplicate"
+                    os.unlink(
+                        path
+                    )  # never leave an empty record: it answers "duplicate"
                 except OSError:
                     pass
                 raise
