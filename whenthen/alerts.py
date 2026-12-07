@@ -73,6 +73,7 @@ REPORT_ENV = {
     "WHENTHEN_STREAK": "failed runs in a row when the report was raised",
     "WHENTHEN_SINCE": "when the first failed run of the streak started (ISO, UTC)",
     "WHENTHEN_LAST_LINE": "the last line the latest failed run wrote; treat it as private",
+    "WHENTHEN_DETAIL": "why the latest failed run failed, when whenthen knows (a refused run has no log, so no last line)",
     "WHENTHEN_WHEN": "the job's schedule, in words",
     "WHENTHEN_OWNER_REPO": "the repository the job declares (owner/name), or empty",
     "WHENTHEN_INSTALLATION": "a random id of this installation, made once: tells two machines apart, names neither",
@@ -276,7 +277,7 @@ def health(
     may be a lazy iterable, read only as far as needed.
 
     >>> health([{'status': 'ok'}, {'status': 'failed'}])
-    {'streak': 0, 'since': None, 'recovered': True, 'status': 'ok', 'last_line': ''}
+    {'streak': 0, 'since': None, 'recovered': True, 'status': 'ok', 'last_line': '', 'detail': ''}
     """
     floor = triggers.instant(since) if since else None
     streak, first, latest, recovered = 0, None, None, False
@@ -301,6 +302,7 @@ def health(
         "recovered": recovered,
         "status": (latest or {}).get("status"),
         "last_line": (latest or {}).get("last_line", "") or "",
+        "detail": (latest or {}).get("detail", "") or "",
     }
 
 
@@ -336,6 +338,7 @@ def make_alert(
         "since": found.get("since"),
         "status": found.get("status"),
         "last_line": found.get("last_line", ""),
+        "detail": found.get("detail", ""),
         "when": triggers.describe(job["trigger"]) if job.get("trigger") else "",
         "owner_repo": (job.get("policy") or {}).get("owner_repo"),
         "report": {"status": "pending", "tries": 0, "last_try": None},
@@ -544,6 +547,7 @@ def report_environment(
             "WHENTHEN_STREAK": str(alert.get("streak") or 0),
             "WHENTHEN_SINCE": alert.get("since") or "",
             "WHENTHEN_LAST_LINE": alert.get("last_line") or "",
+            "WHENTHEN_DETAIL": alert.get("detail") or "",
             "WHENTHEN_WHEN": alert.get("when") or "",
             "WHENTHEN_OWNER_REPO": alert.get("owner_repo") or "",
             "WHENTHEN_INSTALLATION": installation_id(root),

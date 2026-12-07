@@ -148,6 +148,8 @@ def _facts(event: Mapping[str, str], *, with_last_line: bool) -> str:
         lines.append(f"- Schedule: {event['when']}")
     if with_last_line and event["last_line"]:
         lines.append(f"- Last line of its log: `{event['last_line'][:300]}`")
+    elif with_last_line and event.get("detail"):
+        lines.append(f"- Why it failed: `{event['detail'][:300]}`")
     return "\n".join(lines)
 
 
@@ -232,7 +234,7 @@ def report(
 def event_from_environment(env: Mapping[str, str]) -> dict[str, str]:
     """The event the report command was started for, read from ``WHENTHEN_*``."""
     names = (
-        "event", "job", "status", "streak", "since", "last_line", "when", "owner_repo",
+        "event", "job", "status", "streak", "since", "last_line", "detail", "when", "owner_repo",
         "installation", "trial",
     )  # fmt: skip
     return {name: env.get(f"WHENTHEN_{name.upper()}", "") for name in names}
