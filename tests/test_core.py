@@ -783,7 +783,7 @@ def _tick(root, when):
     return core.tick(root=root, now=when, spawn=spawn)
 
 
-def _retry_job(root, tmp_path, *, retry=2, no_retry_on=None, fail_times=1, code=1, after=120):
+def _retry_job(root, tmp_path, *, retry=2, no_retry_on=None, retry_on=None, fail_times=1, code=1, after=120):
     """A job that fails ``fail_times`` times (counted in a file), then succeeds."""
     counter = tmp_path / "n"
     counter.write_text("0")
@@ -794,7 +794,7 @@ def _retry_job(root, tmp_path, *, retry=2, no_retry_on=None, fail_times=1, code=
     task = core.command_task([sys.executable, "-c", script])
     made = core.make_job(
         "flaky", trigger=triggers.build(now=NOW, every="1h"), task=task, now=NOW,
-        retry=retry, retry_after_s=after, no_retry_on=no_retry_on,
+        retry=retry, retry_after_s=after, no_retry_on=no_retry_on, retry_on=retry_on,
     )  # fmt: skip
     core.put_job(made, root=root)
     return counter
@@ -841,6 +841,46 @@ def test_an_exit_code_that_means_do_not_retry_is_not_retried(root, tmp_path):
     assert counter.read_text() == "1"
 
 
+def test_retry_on_retries_only_the_codes_it_names(root, tmp_path):
+    # exit 2 ("busy, nothing was done"): retried
+    counter = _retry_job(root, tmp_path, retry_on=[2], fail_times=1, code=2)
+    t = NOW + timedelta(hours=1, seconds=5)
+    _tick(root, t)
+    (first,) = core.runs("flaky", root=root)
+    assert first["status"] == "retrying"
+    _tick(root, t + timedelta(seconds=130))
+    (final,) = core.runs("flaky", root=root)
+    assert final["status"] == "ok" and counter.read_text() == "2"
+
+
+def test_retry_on_does_not_retry_another_code(root, tmp_path):
+    # exit 1 may come after the work was done: not retried (whenthen#102)
+    counter = _retry_job(root, tmp_path, retry_on=[2], fail_times=9, code=1)
+    t = NOW + timedelta(hours=1, seconds=5)
+    _tick(root, t)
+    (final,) = core.runs("flaky", root=root)
+    assert final["status"] == "failed"
+    assert "exit code 1 is not one this job retries (it retries only exit 2)" in final["detail"]
+    _tick(root, t + timedelta(seconds=200))
+    assert counter.read_text() == "1"
+
+
+def test_retry_on_does_not_retry_a_timeout():
+    policy = {"retry": 2, "retry_after_s": 60, "retry_on": [2]}
+    wait, why = core._retry_after(policy, "timeout", None, 1)
+    assert wait is None and "a run stopped by its timeout is not one this job retries" in why
+    assert core._retry_after(policy, "failed", 2, 1)[0] == 60
+    _, why = core._retry_after(policy, "error", None, 1)
+    assert "a run with no exit code (error)" in why  # not blamed on a timeout
+    # without retry_on, a timeout is retried as before
+    assert core._retry_after({"retry": 2, "retry_after_s": 60}, "timeout", None, 1)[0] == 60
+
+
+def test_a_job_stored_before_retry_on_reads_as_before():
+    old = {"retry": 1, "retry_after_s": 30, "no_retry_on": []}  # no "retry_on" key
+    assert core._retry_after(old, "failed", 1, 1)[0] == 30
+
+
 def test_a_newer_occurrence_ends_the_retries_of_an_older_one(root, tmp_path):
     _retry_job(root, tmp_path, fail_times=1, after=3 * 3600)
     _tick(root, NOW + timedelta(hours=1, seconds=5))  # fails; its retry is 3 hours away
@@ -857,6 +897,8 @@ def test_retry_options_are_checked():
     for bad in (
         dict(retry=11), dict(retry_after_s=60), dict(no_retry_on=[2]),
         dict(retry=1, no_retry_on=[0]), dict(retry=1, retry_after_s=-1),
+        dict(retry_on=[2]), dict(retry=1, retry_on=[0]), dict(retry=1, retry_on=[True]),
+        dict(retry=1, retry_on=[2], no_retry_on=[3]),
     ):  # fmt: skip
         with pytest.raises(core.JobError):
             core.make_job("x", trigger=when, task=task, now=NOW, **bad)

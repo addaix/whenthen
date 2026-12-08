@@ -1128,3 +1128,18 @@ def test_an_editable_install_is_discovered_too(root, tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(src))
     rows = tools.intents(discover=True, root=root)
     assert [(r["key"], r["state"]) for r in rows] == [("demo-sync", "new")]
+
+
+def test_the_echo_says_how_a_failed_run_is_retried(root):
+    # a wrong --retry-on must be visible before the job is trusted (whenthen#102)
+    added = tools.add(
+        "tell",
+        command=f"{sys.executable} -c pass",
+        every="1h",
+        retry=2,
+        retry_after="10m",
+        retry_on="2",
+        dry_run=True,
+        root=root,
+    )
+    assert "a failed run retried up to 2 times (only on exit 2)" in added["echo"]
