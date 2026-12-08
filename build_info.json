@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-07T06:27:19Z",
+  "built_at": "2026-12-08T11:15:23Z",
   "package": {
     "name": "whenthen",
-    "version": "0.0.55",
+    "version": "0.0.56",
     "display_name": "whenthen",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "78730bb6c45ea32d87c815eb304f4c98e49407ce",
-    "short_commit": "78730bb",
+    "commit": "98a76eedfa4eb3119e0bc8754195ede785d9873c",
+    "short_commit": "98a76ee",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/whenthen",
-    "commit_url": "https://github.com/addaix/whenthen/commit/78730bb6c45ea32d87c815eb304f4c98e49407ce",
+    "commit_url": "https://github.com/addaix/whenthen/commit/98a76eedfa4eb3119e0bc8754195ede785d9873c",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/whenthen",
-    "sha": "78730bb6c45ea32d87c815eb304f4c98e49407ce",
+    "sha": "98a76eedfa4eb3119e0bc8754195ede785d9873c",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "47763637742",
-    "run_url": "https://github.com/addaix/whenthen/actions/runs/47763637742",
+    "run_id": "48047629491",
+    "run_url": "https://github.com/addaix/whenthen/actions/runs/48047629491",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,15 +56,15 @@
   },
   "site": {
     "modules_documented": 14,
-    "objects_documented": 276
+    "objects_documented": 287
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.55",
+    "latest": "0.0.56",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/whenthen && cd whenthen\ngit checkout 78730bb6c45ea32d87c815eb304f4c98e49407ce\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/whenthen && cd whenthen\ngit checkout 98a76eedfa4eb3119e0bc8754195ede785d9873c\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

@@ -95,7 +95,7 @@ whenthen run <name>         # run it now, exactly as the clock would
 whenthen runs <name>        # history
 whenthen log <name>         # the end of the latest run's log
 whenthen pause <name>       # resume <name>, rm <name>
-whenthen clock              # what wakes the tick: status | install | remove (--clock cron | launchd)
+whenthen clock              # what wakes the tick: status | install | remove (--clock cron | launchd | systemd)
 ```
 
 `whenthen status` reports the things that go wrong silently: a clock that stopped ticking, a job that keeps failing, a job that is overdue, an occurrence skipped as too late or whose run never started, a job record that cannot be read.
@@ -192,7 +192,7 @@ A job is `(trigger, task, policy)`. One function, `fire(job, occurrence)`, runs 
 | Seam                                                           | Default                                                                  | Could be                                                   |
 |----------------------------------------------------------------|--------------------------------------------------------------------------|------------------------------------------------------------|
 | `triggers.KINDS`: a kind of trigger and its answer to the tick | `at`, `every`, `calendar`, `event`                                       | a condition polled each minute, recurrence rules           |
-| `clock=` (an object, or a name in `clocks.CLOCKS`)             | `launchd` on macOS (one agent file), `cron` elsewhere (one crontab line) | a systemd user timer                                       |
+| `clock=` (an object, or a name in `clocks.CLOCKS`)             | `launchd` on macOS (one agent file), `cron` elsewhere (one crontab line) | another scheduler                                          |
 | `fire <job> --occurrence <key>`, from any program              | the tick                                                                 | a webhook, a file watcher, a phone reporting a named place |
 | `root=`                                                        | the data directory: `~/.local/share/whenthen/` (or `$WHENTHEN_DATA_DIR`) | another directory                                          |
 | `spawn=` on `tick`                                             | a detached process on this machine                                       | a Python program that embeds the tick                      |
@@ -209,7 +209,8 @@ A package that installs its own launchd agent, systemd timer or crontab line can
 - Jobs run on the machine where they were added.
 - Two data roots on one machine each get their own clock entry.
 - The guards (a run cannot reschedule; a job is bound to its script) protect against accidents and careless agents. They are not a security boundary: anything running as the same user can edit the records.
-- The clock is launchd on macOS and cron on Linux. The cron clock also works on macOS (`whenthen clock install --clock cron`), but a job it starts there cannot read the login Keychain, so `gh` and other tools that keep a token in it fail; that is why it is not the default. Installing one clock removes the other.
+- The clock can also be a systemd user timer (`whenthen clock install --clock systemd`; needs systemd 240 or later). It is the default only on a Linux with no `crontab` command. Unless lingering is on (`loginctl enable-linger`), it stops, with its running jobs, when you log out.
+- The clock is launchd on macOS and cron on Linux. The cron clock also works on macOS (`whenthen clock install --clock cron`), but a job it starts there cannot read the login Keychain, so `gh` and other tools that keep a token in it fail; that is why it is not the default. Installing one clock removes the others.
 - A failure is reported unasked only once an `on-failure` command is set, and only while the clock ticks: a clock that stopped can report nothing, so something outside has to notice that: `whenthen ping --url <address>` makes the tick request that address after each run, for a monitor that alerts when the requests stop (the address is the monitor’s credential: it is kept with the settings and only its host is ever shown; `whenthen ping --test` sends one now, `whenthen status` says when a request failed). `whenthen status --exit-code` from another machine’s check is another way.
 - Requires Python 3.10 or later. One dependency: [`cw`](https://pypi.org/project/cw/), which generates the command line.
 

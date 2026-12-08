@@ -420,6 +420,8 @@
       <ul style="list-style-type:none">
         <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.LaunchdClock.install">(whenthen.clocks.LaunchdClock method)</a>
 </li>
+        <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.SystemdClock.install">(whenthen.clocks.SystemdClock method)</a>
+</li>
       </ul></li>
       <li><a href="_autosummary/whenthen.tools.html#whenthen.tools.install_skills">install_skills() (in module whenthen.tools)</a>
 </li>
@@ -542,6 +544,8 @@
         <li><a href="_autosummary/whenthen.tools.html#whenthen.tools.log">(in module whenthen.tools)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.SystemdClock.loginctl">loginctl() (whenthen.clocks.SystemdClock method)</a>
+</li>
       <li><a href="_autosummary/whenthen.html#whenthen.ls">ls() (in module whenthen)</a>
 
       <ul style="list-style-type:none">
@@ -733,6 +737,8 @@
       <ul style="list-style-type:none">
         <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.LaunchdClock.remove">(whenthen.clocks.LaunchdClock method)</a>
 </li>
+        <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.SystemdClock.remove">(whenthen.clocks.SystemdClock method)</a>
+</li>
       </ul></li>
       <li><a href="_autosummary/whenthen.core.html#whenthen.core.remove_job">remove_job() (in module whenthen.core)</a>
 </li>
@@ -855,12 +861,12 @@
       </ul></li>
       <li><a href="_autosummary/whenthen.triggers.html#whenthen.triggers.skip_to">skip_to() (in module whenthen.triggers)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/whenthen.core.html#whenthen.core.spawn_detached">spawn_detached() (in module whenthen.core)</a>
 </li>
       <li><a href="_autosummary/whenthen.alerts.html#whenthen.alerts.spawn_report">spawn_report() (in module whenthen.alerts)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/whenthen.agents.html#whenthen.agents.split_tools">split_tools() (in module whenthen.agents)</a>
 </li>
       <li><a href="_autosummary/whenthen.core.html#whenthen.core.STALE_CLOCK_SECONDS">STALE_CLOCK_SECONDS (in module whenthen.core)</a>
@@ -880,10 +886,20 @@
 </li>
         <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.LaunchdClock.status">(whenthen.clocks.LaunchdClock method)</a>
 </li>
+        <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.SystemdClock.status">(whenthen.clocks.SystemdClock method)</a>
+</li>
       </ul></li>
       <li><a href="_autosummary/whenthen.guards.html#whenthen.guards.STATUS_TIMEOUT_S">STATUS_TIMEOUT_S (in module whenthen.guards)</a>
 </li>
       <li><a href="_autosummary/whenthen.github_issue.html#whenthen.github_issue.streak_marker">streak_marker() (in module whenthen.github_issue)</a>
+</li>
+      <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.SystemdClock.systemctl">systemctl() (whenthen.clocks.SystemdClock method)</a>
+</li>
+      <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.SYSTEMD_UNIT">SYSTEMD_UNIT (in module whenthen.clocks)</a>
+</li>
+      <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.systemd_units">systemd_units() (in module whenthen.clocks)</a>
+</li>
+      <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.SystemdClock">SystemdClock (class in whenthen.clocks)</a>
 </li>
   </ul></td>
   </tr>
@@ -931,10 +947,16 @@
 </li>
       <li><a href="_autosummary/whenthen.alerts.html#whenthen.alerts.undelivered">undelivered() (in module whenthen.alerts)</a>
 </li>
-      <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.UNLOAD_WAIT_S">UNLOAD_WAIT_S (in module whenthen.clocks)</a>
+      <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.unit_name_for">unit_name_for() (in module whenthen.clocks)</a>
+</li>
+      <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.SystemdClock.units">units() (whenthen.clocks.SystemdClock method)</a>
+</li>
+      <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.units_dir">units_dir() (in module whenthen.clocks)</a>
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/whenthen.clocks.html#whenthen.clocks.UNLOAD_WAIT_S">UNLOAD_WAIT_S (in module whenthen.clocks)</a>
+</li>
       <li><a href="_autosummary/whenthen.core.html#whenthen.core.unstarted">unstarted() (in module whenthen.core)</a>
 </li>
       <li><a href="_autosummary/whenthen.core.html#whenthen.core.UNSTARTED_SECONDS">UNSTARTED_SECONDS (in module whenthen.core)</a>
@@ -1116,7 +1138,7 @@
 </footer>
     </div>
     
-    <script src="_static/documentation_options.js?v=b87b3bc5"></script>
+    <script src="_static/documentation_options.js?v=8f83b1af"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>

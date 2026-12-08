@@ -11,6 +11,7 @@ whenthen.clocks
       MARKER
       LAUNCHD_LABEL
       DFLT_AGENTS_DIR
+      SYSTEMD_UNIT
       TICK_SECONDS
       PYTHONPATH_ENV
       PINNED_FOLDER
@@ -32,8 +33,11 @@ whenthen.clocks
       marker_for
       pin_package
       pinned_dir
+      systemd_units
       tick_command
       tick_spec
+      unit_name_for
+      units_dir
       with_line
       without_line
    
@@ -43,6 +47,7 @@ whenthen.clocks
    
       CronClock
       LaunchdClock
+      SystemdClock
    
    .. rubric:: Exceptions
 

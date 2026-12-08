@@ -290,7 +290,7 @@
 </span><span id="line-114">        <span class="k">if</span> <span class="n">removed</span><span class="p">:</span>
 </span><span id="line-115">            <span class="n">done</span><span class="p">[</span><span class="s2">"replaced"</span><span class="p">]</span> <span class="o">=</span> <span class="n">removed</span>
 </span><span id="line-116">        <span class="k">if</span> <span class="n">warnings</span><span class="p">:</span>
-</span><span id="line-117">            <span class="n">done</span><span class="p">[</span><span class="s2">"warnings"</span><span class="p">]</span> <span class="o">=</span> <span class="n">warnings</span>
+</span><span id="line-117">            <span class="n">done</span><span class="p">[</span><span class="s2">"warnings"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">done</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"warnings"</span><span class="p">,</span> <span class="p">[]),</span> <span class="o">*</span><span class="n">warnings</span><span class="p">]</span>
 </span><span id="line-118">    <span class="k">return</span> <span class="n">done</span>
 </span><span id="line-119">
 </span><span id="line-120">
@@ -1172,8 +1172,8 @@
 </span><span id="line-952"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 </span><span id="line-953"><span class="w">    </span><span class="sd">"""The clock that wakes whenthen each minute: ``status``, ``install`` or ``remove``.</span>
 </span><span id="line-954">
-</span><span id="line-955"><span class="sd">    ``clock`` names which one (``cron``, ``launchd``); without it, the one installed, and</span>
-</span><span id="line-956"><span class="sd">    on a machine with none, the one that suits it. Installing one removes the other;</span>
+</span><span id="line-955"><span class="sd">    ``clock`` names which one (``cron``, ``launchd``, ``systemd``); without it, the one installed, and</span>
+</span><span id="line-956"><span class="sd">    on a machine with none, the one that suits it. Installing one removes the others;</span>
 </span><span id="line-957"><span class="sd">    ``remove`` with none named removes whichever is installed. ``pin`` (with</span>
 </span><span id="line-958"><span class="sd">    ``install``) makes the clock run a copy of whenthen kept under the data root instead</span>
 </span><span id="line-959"><span class="sd">    of the code that is installed, so that an edit in progress in a checkout (an editable</span>
@@ -1611,7 +1611,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=b87b3bc5"></script>
+    <script src="../../_static/documentation_options.js?v=8f83b1af"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

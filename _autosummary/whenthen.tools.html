@@ -322,8 +322,8 @@ words.</p>
 <dt class="sig sig-object py" id="whenthen.tools.clock">
 <span class="sig-prename descclassname"><span class="pre">whenthen.tools.</span></span><span class="sig-name descname"><span class="pre">clock</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">action</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'status'</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">pin</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">clock</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/tools.html#clock"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.tools.clock" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.tools.clock'">¶</a></dt>
 <dd><p>The clock that wakes whenthen each minute: <code class="docutils literal notranslate"><span class="pre">status</span></code>, <code class="docutils literal notranslate"><span class="pre">install</span></code> or <code class="docutils literal notranslate"><span class="pre">remove</span></code>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">clock</span></code> names which one (<code class="docutils literal notranslate"><span class="pre">cron</span></code>, <code class="docutils literal notranslate"><span class="pre">launchd</span></code>); without it, the one installed, and
-on a machine with none, the one that suits it. Installing one removes the other;
+<p><code class="docutils literal notranslate"><span class="pre">clock</span></code> names which one (<code class="docutils literal notranslate"><span class="pre">cron</span></code>, <code class="docutils literal notranslate"><span class="pre">launchd</span></code>, <code class="docutils literal notranslate"><span class="pre">systemd</span></code>); without it, the one installed, and
+on a machine with none, the one that suits it. Installing one removes the others;
 <code class="docutils literal notranslate"><span class="pre">remove</span></code> with none named removes whichever is installed. <code class="docutils literal notranslate"><span class="pre">pin</span></code> (with
 <code class="docutils literal notranslate"><span class="pre">install</span></code>) makes the clock run a copy of whenthen kept under the data root instead
 of the code that is installed, so that an edit in progress in a checkout (an editable
@@ -640,7 +640,7 @@ server, an HTTP service): the single list they are generated from.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=b87b3bc5"></script>
+<script src="../_static/documentation_options.js?v=8f83b1af"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

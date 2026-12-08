@@ -239,7 +239,7 @@
 </span><span id="line-4">whenthen<span class="w"> </span>runs<span class="w"> </span>&lt;name&gt;<span class="w">        </span><span class="c1"># history</span>
 </span><span id="line-5">whenthen<span class="w"> </span>log<span class="w"> </span>&lt;name&gt;<span class="w">         </span><span class="c1"># the end of the latest run's log</span>
 </span><span id="line-6">whenthen<span class="w"> </span>pause<span class="w"> </span>&lt;name&gt;<span class="w">       </span><span class="c1"># resume &lt;name&gt;, rm &lt;name&gt;</span>
-</span><span id="line-7">whenthen<span class="w"> </span>clock<span class="w">              </span><span class="c1"># what wakes the tick: status | install | remove (--clock cron | launchd)</span>
+</span><span id="line-7">whenthen<span class="w"> </span>clock<span class="w">              </span><span class="c1"># what wakes the tick: status | install | remove (--clock cron | launchd | systemd)</span>
 </span></code></pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">status</span></code> reports the things that go wrong silently: a clock that stopped ticking, a job that keeps failing, a job that is overdue, an occurrence skipped as too late or whose run never started, a job record that cannot be read.</p>
@@ -332,7 +332,7 @@
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">clock=</span></code> (an object, or a name in <code class="docutils literal notranslate"><span class="pre">clocks.CLOCKS</span></code>)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">launchd</span></code> on macOS (one agent file), <code class="docutils literal notranslate"><span class="pre">cron</span></code> elsewhere (one crontab line)</p></td>
-<td><p>a systemd user timer</p></td>
+<td><p>another scheduler</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fire</span> <span class="pre">&lt;job&gt;</span> <span class="pre">--occurrence</span> <span class="pre">&lt;key&gt;</span></code>, from any program</p></td>
 <td><p>the tick</p></td>
@@ -359,7 +359,8 @@
 <li><p>Jobs run on the machine where they were added.</p></li>
 <li><p>Two data roots on one machine each get their own clock entry.</p></li>
 <li><p>The guards (a run cannot reschedule; a job is bound to its script) protect against accidents and careless agents. They are not a security boundary: anything running as the same user can edit the records.</p></li>
-<li><p>The clock is launchd on macOS and cron on Linux. The cron clock also works on macOS (<code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">clock</span> <span class="pre">install</span> <span class="pre">--clock</span> <span class="pre">cron</span></code>), but a job it starts there cannot read the login Keychain, so <code class="docutils literal notranslate"><span class="pre">gh</span></code> and other tools that keep a token in it fail; that is why it is not the default. Installing one clock removes the other.</p></li>
+<li><p>The clock can also be a systemd user timer (<code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">clock</span> <span class="pre">install</span> <span class="pre">--clock</span> <span class="pre">systemd</span></code>; needs systemd 240 or later). It is the default only on a Linux with no <code class="docutils literal notranslate"><span class="pre">crontab</span></code> command. Unless lingering is on (<code class="docutils literal notranslate"><span class="pre">loginctl</span> <span class="pre">enable-linger</span></code>), it stops, with its running jobs, when you log out.</p></li>
+<li><p>The clock is launchd on macOS and cron on Linux. The cron clock also works on macOS (<code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">clock</span> <span class="pre">install</span> <span class="pre">--clock</span> <span class="pre">cron</span></code>), but a job it starts there cannot read the login Keychain, so <code class="docutils literal notranslate"><span class="pre">gh</span></code> and other tools that keep a token in it fail; that is why it is not the default. Installing one clock removes the others.</p></li>
 <li><p>A failure is reported unasked only once an <code class="docutils literal notranslate"><span class="pre">on-failure</span></code> command is set, and only while the clock ticks: a clock that stopped can report nothing, so something outside has to notice that: <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">ping</span> <span class="pre">--url</span> <span class="pre">&lt;address&gt;</span></code> makes the tick request that address after each run, for a monitor that alerts when the requests stop (the address is the monitor’s credential: it is kept with the settings and only its host is ever shown; <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">ping</span> <span class="pre">--test</span></code> sends one now, <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">status</span></code> says when a request failed). <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">status</span> <span class="pre">--exit-code</span></code> from another machine’s check is another way.</p></li>
 <li><p>Requires Python 3.10 or later. One dependency: <a class="reference external" href="https://pypi.org/project/cw/" rel="nofollow noopener"><code class="docutils literal notranslate"><span class="pre">cw</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, which generates the command line.</p></li>
 </ul>
@@ -367,7 +368,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-07 06:27 UTC from <a href="https://github.com/addaix/whenthen/commit/78730bb6c45ea32d87c815eb304f4c98e49407ce">78730bb</a> (main) · whenthen 0.0.55 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-08 11:15 UTC from <a href="https://github.com/addaix/whenthen/commit/98a76eedfa4eb3119e0bc8754195ede785d9873c">98a76ee</a> (main) · whenthen 0.0.56 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -400,7 +401,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=b87b3bc5"></script>
+<script src="_static/documentation_options.js?v=8f83b1af"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

@@ -9,14 +9,15 @@ records that the tick reads, which is why a one-off, an “every 90 minutes” a
 catch-up after sleep all work on a scheduler (cron) that offers none of them.
 
 A clock is any object with `install()`, `remove()` and `status()` returning a
-JSON-ready dict. Two are here: cron (one marked crontab line) and launchd (one agent
-file under `~/Library/LaunchAgents`). A systemd user timer that runs the same
-`tick` command would be a third behind the same three methods.
+JSON-ready dict. Three are here: cron (one marked crontab line), launchd (one agent
+file under `~/Library/LaunchAgents`) and systemd (a user service and its timer).
 
 Which one is the default depends on the machine ([`default_name()`](#whenthen.clocks.default_name)). On macOS it is
 launchd, for a measured reason: a process started by cron there cannot read the login
 Keychain, so neither can `gh` nor any tool that keeps its token in it, while an agent
-in the user’s own launchd domain can.
+in the user’s own launchd domain can. Elsewhere it is cron, because a systemd user
+timer stops at logout unless lingering is on; systemd is picked only where there is no
+`crontab` command.
 
 The line is self-contained on purpose: an absolute interpreter (cron resolves
 nothing against the shell’s `PATH`), the data root pinned when it was set in the
@@ -30,6 +31,7 @@ to a log, the ordinary result is discarded.
 |------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
 | [`LAUNCHD_LABEL`](#whenthen.clocks.LAUNCHD_LABEL)   | The label of whenthen's launchd agent, and the name of its file.                           |
 | [`DFLT_AGENTS_DIR`](#whenthen.clocks.DFLT_AGENTS_DIR) | Where a user's own launchd agents live.                                                    |
+| [`SYSTEMD_UNIT`](#whenthen.clocks.SYSTEMD_UNIT)    | `<name>.service` and `<name>.timer`.                                                       |
 | [`TICK_SECONDS`](#whenthen.clocks.TICK_SECONDS)    | How often a clock runs the tick.                                                           |
 | [`PYTHONPATH_ENV`](#whenthen.clocks.PYTHONPATH_ENV)  | The variable that puts a folder ahead of the installed packages on the import path.        |
 | [`PINNED_FOLDER`](#whenthen.clocks.PINNED_FOLDER)   | The folder, under the data root, that holds the copies of the package a pinned clock runs. |
@@ -50,8 +52,11 @@ to a log, the ordinary result is discarded.
 | [`marker_for`](#whenthen.clocks.marker_for)([root])                            | The comment that marks the crontab line of one data root.                                 |
 | [`pin_package`](#whenthen.clocks.pin_package)([root])                           | Copy the running package under the data root; return the folder to put on `PYTHONPATH`.   |
 | [`pinned_dir`](#whenthen.clocks.pinned_dir)([root])                            | The folder under the data root that holds the pinned copies of the package.               |
+| [`systemd_units`](#whenthen.clocks.systemd_units)(\*[, python, root, pythonpath]) | whenthen's service and timer, as `file name -> text`: the tick, on every minute.          |
 | [`tick_command`](#whenthen.clocks.tick_command)(\*[, python, root, pythonpath])  | The shell command the cron clock runs each minute.                                        |
 | [`tick_spec`](#whenthen.clocks.tick_spec)(\*[, python, root, pythonpath])     | What a clock must run each minute, in parts: `argv`, `env` and the `log` path.            |
+| [`unit_name_for`](#whenthen.clocks.unit_name_for)([root])                         | The name of one data root's units: the plain one, or one with the root's digest.          |
+| [`units_dir`](#whenthen.clocks.units_dir)()                                   | Where the user's own systemd units live.                                                  |
 | [`with_line`](#whenthen.clocks.with_line)(crontab, line[, marker])            | `crontab` with the line marked `marker` replaced by (or appended as) `line`.              |
 | [`without_line`](#whenthen.clocks.without_line)(crontab[, marker])               | `crontab` with the line marked `marker` removed; every other line untouched.              |
 
@@ -60,13 +65,14 @@ to a log, the ordinary result is discarded.
 | [`CronClock`](#whenthen.clocks.CronClock)(\*[, python, root, pythonpath])         | The default clock: one marked line in the invoking user's crontab.                |
 |----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
 | [`LaunchdClock`](#whenthen.clocks.LaunchdClock)(\*[, python, root, agents_dir, ...]) | One agent file in the user's own launchd domain, which runs the tick each minute. |
+| [`SystemdClock`](#whenthen.clocks.SystemdClock)(\*[, python, root, unit_dir, ...])   | A systemd user service and timer that run the tick each minute.                   |
 
 ### Exceptions
 
 | [`ClockError`](#whenthen.clocks.ClockError)   | The clock could not be read or written on this machine.   |
 |---------------------------------------------------------------|-----------------------------------------------------------|
 
-### whenthen.clocks.CLOCKS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [type](https://docs.python.org/3/builtins/functions.html#type)[[CronClock](#whenthen.clocks.CronClock)] | [type](https://docs.python.org/3/builtins/functions.html#type)[[LaunchdClock](#whenthen.clocks.LaunchdClock)]]* *= {'cron': <class 'whenthen.clocks.CronClock'>, 'launchd': <class 'whenthen.clocks.LaunchdClock'>}*
+### whenthen.clocks.CLOCKS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [type](https://docs.python.org/3/builtins/functions.html#type)[[CronClock](#whenthen.clocks.CronClock)] | [type](https://docs.python.org/3/builtins/functions.html#type)[[LaunchdClock](#whenthen.clocks.LaunchdClock)] | [type](https://docs.python.org/3/builtins/functions.html#type)[[SystemdClock](#whenthen.clocks.SystemdClock)]]* *= {'cron': <class 'whenthen.clocks.CronClock'>, 'launchd': <class 'whenthen.clocks.LaunchdClock'>, 'systemd': <class 'whenthen.clocks.SystemdClock'>}*
 
 name -> clock class. Each takes `root=` and has `install()`, `remove()`, `status()`.
 
@@ -200,6 +206,68 @@ The variable that puts a folder ahead of the installed packages on the import pa
 
 How long one call to the machine’s scheduler may take before it counts as failed.
 
+### whenthen.clocks.SYSTEMD_UNIT *= 'whenthen-clock'*
+
+`<name>.service` and `<name>.timer`.
+
+* **Type:**
+  The name of whenthen’s systemd units
+
+### *class* whenthen.clocks.SystemdClock(, python=None, root=None, unit_dir=None, pythonpath=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A systemd user service and timer that run the tick each minute.
+
+#### install()
+
+Write both units, then enable and start the timer. Idempotent.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+#### loginctl(\*args)
+
+Run `loginctl` with `args`.
+
+* **Return type:**
+  [`CompletedProcess`](https://docs.python.org/3/library/subprocess.html#subprocess.CompletedProcess)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+#### remove()
+
+Stop and disable the timer and remove both units. Idempotent.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+#### status()
+
+Whether the timer is running, and what stands in its way.
+
+systemd is asked even with no unit file here, since it may be running one from
+another unit folder. A machine without `systemctl` has no such clock, whatever a
+shared home folder holds.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+#### systemctl(\*args)
+
+Run `systemctl --user` with `args`.
+
+cron, `su` and `docker exec` give no `XDG_RUNTIME_DIR`, without which
+the user’s running manager is not found; its usual place is tried then.
+
+* **Return type:**
+  [`CompletedProcess`](https://docs.python.org/3/library/subprocess.html#subprocess.CompletedProcess)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+#### units(, pythonpath=None)
+
+The files this clock would install (`pythonpath`: the pinned copy it runs).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 ### whenthen.clocks.TICK_SECONDS *= 60*
 
 How often a clock runs the tick.
@@ -222,7 +290,8 @@ cron turns an unescaped `%` into a newline, so each one is escaped.
 The clock to install on this machine when none is named.
 
 launchd on a Mac whose user is logged in at the screen (an agent loads only into
-that session), cron everywhere else: Linux, and a Mac reached only over ssh.
+that session), cron everywhere else: Linux, and a Mac reached only over ssh. On a
+Linux with no `crontab` command but a reachable systemd user manager, systemd.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -322,6 +391,24 @@ The folder under the data root that holds the pinned copies of the package.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
+### whenthen.clocks.systemd_units(, python=None, root=None, pythonpath=None)
+
+whenthen’s service and timer, as `file name -> text`: the tick, on every minute.
+
+`KillMode=process` keeps systemd from ending the runs a tick started when the tick
+itself exits a moment later. `AccuracySec` is set because its default lets a timer
+fire up to a minute late. `Persistent` runs a missed tick once on waking.
+
+```pycon
+>>> units = systemd_units(python='/usr/bin/python3', root='/data/wt')
+>>> service, timer = units.values()
+>>> print([l for l in service.splitlines() if l.startswith(('Exec', 'Env'))])
+['Environment="WHENTHEN_DATA_DIR=/data/wt"', 'ExecStart="/usr/bin/python3" "-m" "whenthen" "tick"']
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 ### whenthen.clocks.tick_command(, python=None, root=None, pythonpath=None)
 
 The shell command the cron clock runs each minute.
@@ -346,6 +433,25 @@ the tick import whenthen from that folder, ahead of an editable install.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### whenthen.clocks.unit_name_for(root=None)
+
+The name of one data root’s units: the plain one, or one with the root’s digest.
+
+```pycon
+>>> unit_name_for('/data/wt') == unit_name_for('/data/wt') != unit_name_for('/data/other')
+True
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### whenthen.clocks.units_dir()
+
+Where the user’s own systemd units live.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
 ### whenthen.clocks.with_line(crontab, line, marker='# whenthen:clock')
 
