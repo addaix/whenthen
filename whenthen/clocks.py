@@ -737,8 +737,8 @@ class SystemdClock:
     def status(self) -> dict[str, Any]:
         """Whether the timer is running, and what stands in its way.
 
-        systemd is asked even with no unit file, since it keeps running a timer whose
-        file is gone. A machine without ``systemctl`` has no such clock, whatever a
+        systemd is asked even with no unit file here, since it may be running one from
+        another unit folder. A machine without ``systemctl`` has no such clock, whatever a
         shared home folder holds.
         """
         status: dict[str, Any] = {
@@ -860,11 +860,12 @@ class SystemdClock:
         active = reachable and self._is("active")
         if not present and not active:
             return {**done, "action": "unchanged"}
-        stops = [("disable", "--now")] if self.timer in present else []
-        if active and not stops:
-            stops = [("stop",)]
-        for verb in stops:
-            stop = self.systemctl(*verb, self.timer.name)
+        if self.timer in present or active:
+            # by name, so that a timer enabled from another unit folder is disabled
+            # too, or it would be back at the next login
+            stop = self.systemctl("disable", "--now", self.timer.name)
+            if stop.returncode != 0 and self.timer not in present:
+                stop = self.systemctl("stop", self.timer.name)
             if stop.returncode != 0:
                 raise ClockError(
                     f"systemd did not stop the timer ({stop.stderr.strip() or stop.returncode})"

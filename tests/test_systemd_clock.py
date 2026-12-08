@@ -120,13 +120,14 @@ def test_awkward_paths_are_quoted_and_the_pin_is_read_back(tmp_path):
     assert clocks.installed_pin(clocks._unit_env(text), root) == pin
 
 
-def test_a_timer_whose_file_is_gone_is_still_seen_and_stopped(tmp_path):
+def test_a_timer_from_another_unit_folder_is_seen_stopped_and_disabled(tmp_path):
     clock = _clock(tmp_path)
     clock.install()
     clock.timer.unlink()
     clock.service.unlink()
     assert clock.status()["installed"] and "note" in clock.status()
-    assert clock.remove()["action"] == "removed" and not clock.active
+    assert clock.remove()["action"] == "removed"
+    assert not clock.active and not clock.enabled
 
 
 def test_a_shared_home_on_a_machine_without_systemd_holds_no_clock(tmp_path):
