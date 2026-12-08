@@ -677,8 +677,17 @@ class SystemdClock:
 
     # The two methods below are the whole contact with systemd; a test replaces them.
     def systemctl(self, *args: str) -> subprocess.CompletedProcess[str]:
-        """Run ``systemctl --user`` with ``args``."""
-        return _run(["systemctl", "--user", *args])
+        """Run ``systemctl --user`` with ``args``.
+
+        cron, ``su`` and ``docker exec`` give no ``XDG_RUNTIME_DIR``, without which
+        the user's running manager is not found; its usual place is tried then.
+        """
+        env = None
+        if not os.environ.get("XDG_RUNTIME_DIR") and hasattr(os, "getuid"):
+            runtime = f"/run/user/{os.getuid()}"
+            if os.path.isdir(runtime):
+                env = {**os.environ, "XDG_RUNTIME_DIR": runtime}
+        return _run(["systemctl", "--user", *args], env=env)
 
     def loginctl(self, *args: str) -> subprocess.CompletedProcess[str]:
         """Run ``loginctl`` with ``args``."""
@@ -705,11 +714,12 @@ class SystemdClock:
     def _pin(self) -> str | None:
         return installed_pin(_unit_env(self._on_disk()[self.service] or ""), self.root)
 
+    def _is(self, state: str) -> bool:
+        """Whether systemd says the timer is ``state`` (``active`` or ``enabled``)."""
+        return self.systemctl(f"is-{state}", self.timer.name).returncode == 0
+
     def _running(self) -> bool:
-        return all(
-            self.systemctl(verb, self.timer.name).returncode == 0
-            for verb in ("is-enabled", "is-active")
-        )
+        return self._is("enabled") and self._is("active")
 
     def _enabled_on_disk(self) -> bool:
         """Whether the timer is linked to start, which can be read without systemd."""
@@ -725,27 +735,46 @@ class SystemdClock:
         return None
 
     def status(self) -> dict[str, Any]:
-        """Whether the timer is enabled and active, and what stands in its way."""
+        """Whether the timer is running, and what stands in its way.
+
+        systemd is asked even with no unit file, since it keeps running a timer whose
+        file is gone. A machine without ``systemctl`` has no such clock, whatever a
+        shared home folder holds.
+        """
         status: dict[str, Any] = {
             "clock": self.name,
             "installed": False,
             "unit": None,
         }
-        if not self.timer.exists():
+        probe = self.systemctl("show-environment")
+        if probe.returncode == _NO_SUCH_TOOL:
             return status
-        status["unit"] = str(self.timer)
-        if self._pin():
-            status["pinned"] = self._pin()
-        if self.systemctl("show-environment").returncode != 0:
-            status["installed"] = self._enabled_on_disk()
-            status["problem"] = (
-                "systemd's user manager cannot be reached from here, so whether the timer runs is not known"
-            )
+        has_file = self.timer.exists()
+        if has_file:
+            status["unit"] = str(self.timer)
+            if self._pin():
+                status["pinned"] = self._pin()
+        if probe.returncode != 0:
+            if has_file:
+                status["installed"] = self._enabled_on_disk()
+                status["problem"] = (
+                    "systemd's user manager cannot be reached from here, so whether the timer runs is not known"
+                )
             return status
-        status["installed"] = self._running()
+        status["installed"] = self._is("active")
         if not status["installed"]:
+            if has_file:
+                status["problem"] = (
+                    "the timer file is there but systemd is not running it: `whenthen clock install` starts it"
+                )
+            return status
+        if not has_file:
+            status["note"] = (
+                "systemd is running a timer whose file is not in this unit folder; `whenthen clock install` writes it, `whenthen clock remove --clock systemd` stops it"
+            )
+        elif not self._is("enabled"):
             status["problem"] = (
-                "the timer file is there but systemd is not running it: `whenthen clock install` starts it"
+                "the timer runs but is not enabled, so it will not survive a restart: `whenthen clock install` enables it"
             )
         elif self._on_disk() != self.units(pythonpath=self._pin()):
             status["note"] = (
@@ -766,10 +795,14 @@ class SystemdClock:
             raise ClockError(
                 f"systemd's user manager cannot be reached ({probe.stderr.strip() or probe.returncode}); `whenthen clock install --clock cron` needs none"
             )
+        if "$" in self.python:
+            raise ClockError(
+                "systemd rewrites a `$` in the program's path, so this interpreter cannot be used by the systemd clock"
+            )
         wanted, before = self.units(), self._on_disk()
         done = {"clock": self.name, "installed": True, "unit": str(self.timer)}
         if advice := self._lingering_advice():
-            done["advice"] = advice
+            done["warnings"] = [advice]
         if before == wanted and self._running():
             return {**done, "action": "unchanged"}
         try:
@@ -780,6 +813,7 @@ class SystemdClock:
                 write_atomic(path, text, mode=0o644)
         except OSError as e:
             raise ClockError(f"could not write the unit files: {e}") from e
+        was = {state: self._is(state) for state in ("enabled", "active")}
         # restart, not start: an already running timer keeps its old definition otherwise
         for args in (
             ("daemon-reload",),
@@ -788,16 +822,20 @@ class SystemdClock:
         ):
             step = self.systemctl(*args)
             if step.returncode != 0:
-                self._put_back(before)
+                self._put_back(before, **was)
                 raise ClockError(
                     f"systemd did not start the timer ({step.stderr.strip() or step.returncode})"
                 )
         return {**done, "action": "installed"}
 
-    def _put_back(self, before: dict[Path, str | None]) -> None:
-        """Return the unit files to what they were before a failed install."""
-        if before[self.timer] is None:
-            self.systemctl("disable", "--now", self.timer.name)
+    def _put_back(
+        self, before: dict[Path, str | None], *, enabled: bool, active: bool
+    ) -> None:
+        """Return the units, and the timer's state, to what they were before a failed install."""
+        if not enabled:
+            self.systemctl("disable", self.timer.name)
+        if not active:
+            self.systemctl("stop", self.timer.name)
         for path, text in before.items():
             with contextlib.suppress(OSError):
                 if text is None:
@@ -805,15 +843,28 @@ class SystemdClock:
                 else:
                     write_atomic(path, text, mode=0o644)
         self.systemctl("daemon-reload")
+        if enabled:
+            self.systemctl("enable", self.timer.name)
+        if active:
+            # a failed restart has stopped the old timer: start it again
+            self.systemctl("restart", self.timer.name)
 
     def remove(self) -> dict[str, Any]:
         """Stop and disable the timer and remove both units. Idempotent."""
         done = {"clock": self.name, "installed": False}
-        present = [p for p in (self.timer, self.service) if p.exists()]
-        if not present:
+        probe = self.systemctl("show-environment")
+        if probe.returncode == _NO_SUCH_TOOL:
             return {**done, "action": "unchanged"}
-        if self.timer in present:
-            stop = self.systemctl("disable", "--now", self.timer.name)
+        present = [p for p in (self.timer, self.service) if p.exists()]
+        reachable = probe.returncode == 0
+        active = reachable and self._is("active")
+        if not present and not active:
+            return {**done, "action": "unchanged"}
+        stops = [("disable", "--now")] if self.timer in present else []
+        if active and not stops:
+            stops = [("stop",)]
+        for verb in stops:
+            stop = self.systemctl(*verb, self.timer.name)
             if stop.returncode != 0:
                 raise ClockError(
                     f"systemd did not stop the timer ({stop.stderr.strip() or stop.returncode})"
@@ -828,7 +879,7 @@ class SystemdClock:
 
 
 def _run(
-    argv: list[str], *, stdin: str | None = None
+    argv: list[str], *, stdin: str | None = None, env: dict[str, str] | None = None
 ) -> subprocess.CompletedProcess[str]:
     """Run ``argv`` capturing text; a missing tool is exit 127 and a hung one 124, not an exception."""
     if shutil.which(argv[0]) is None:
@@ -843,6 +894,7 @@ def _run(
             input=None if stdin is None else stdin.encode("utf-8", "surrogateescape"),
             capture_output=True,
             check=False,
+            env=env,
             timeout=RUN_TIMEOUT_S,
         )
     except subprocess.TimeoutExpired:

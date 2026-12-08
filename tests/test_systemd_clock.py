@@ -34,7 +34,10 @@ class FakeSystemd(clocks.SystemdClock):
         elif verb == "restart":
             self.active = True
         elif verb == "disable":
-            self.enabled = self.active = False
+            self.enabled = False
+            self.active = self.active and "--now" not in args
+        elif verb == "stop":
+            self.active = False
         elif verb == "is-enabled":
             code = 0 if self.enabled else 1
         elif verb == "is-active":
@@ -54,7 +57,7 @@ def _clock(tmp_path, **kwargs):
 
 def test_install_status_and_remove(tmp_path):
     clock = _clock(tmp_path)
-    assert clock.status()["installed"] is False and clock.calls == []
+    assert clock.status()["installed"] is False
     assert clock.install()["action"] == "installed"
     assert clock.service.exists() and clock.timer.exists()
     status = clock.status()
@@ -67,7 +70,7 @@ def test_install_status_and_remove(tmp_path):
 
 def test_lingering_off_is_said(tmp_path):
     clock = _clock(tmp_path, linger="no")
-    assert "enable-linger" in clock.install()["advice"]
+    assert "enable-linger" in clock.install()["warnings"][0]
     assert "enable-linger" in clock.status()["advice"]
 
 
@@ -110,11 +113,59 @@ def test_an_unreachable_manager_does_not_hide_an_enabled_timer(tmp_path):
 def test_awkward_paths_are_quoted_and_the_pin_is_read_back(tmp_path):
     root = str(tmp_path / 'da ta %h "x" $Y')
     pin = str(clocks.pinned_dir(root) / "abc")
-    service = clocks.systemd_units(python="/a b/$py", root=root, pythonpath=pin)
+    service = clocks.systemd_units(python="/a b/py", root=root, pythonpath=pin)
     text = next(iter(service.values()))
-    assert 'ExecStart="/a b/$py"' in text and "%%h" in text
+    assert 'ExecStart="/a b/py"' in text and "%%h" in text
     assert clocks._unit_env(text)["WHENTHEN_DATA_DIR"] == root
     assert clocks.installed_pin(clocks._unit_env(text), root) == pin
+
+
+def test_a_timer_whose_file_is_gone_is_still_seen_and_stopped(tmp_path):
+    clock = _clock(tmp_path)
+    clock.install()
+    clock.timer.unlink()
+    clock.service.unlink()
+    assert clock.status()["installed"] and "note" in clock.status()
+    assert clock.remove()["action"] == "removed" and not clock.active
+
+
+def test_a_shared_home_on_a_machine_without_systemd_holds_no_clock(tmp_path):
+    _clock(tmp_path).install()
+    elsewhere = _clock(tmp_path, missing=True)
+    assert elsewhere.status()["installed"] is False
+    assert elsewhere.remove()["action"] == "unchanged" and elsewhere.timer.exists()
+
+
+def test_a_running_but_disabled_timer_counts_as_installed(tmp_path):
+    clock = _clock(tmp_path)
+    clock.install()
+    clock.enabled = False
+    assert clock.status()["installed"] and "restart" in clock.status()["problem"]
+
+
+def test_a_failed_reinstall_restarts_the_timer_that_was_running(tmp_path):
+    clock = _clock(tmp_path)
+    clock.install()
+    clock.python = "/new"
+    restart = clock.systemctl
+    failed = []
+
+    def fail_once(*args):
+        if args[0] == "restart" and not failed:
+            failed.append(True)
+            clock.active = False  # a restart stops before it starts
+            return subprocess.CompletedProcess(args, 1, "", "boom")
+        return restart(*args)
+
+    clock.systemctl = fail_once
+    with pytest.raises(clocks.ClockError):
+        clock.install()
+    assert clock.active and clock.enabled
+
+
+def test_a_dollar_in_the_interpreter_path_is_refused(tmp_path):
+    with pytest.raises(clocks.ClockError, match="rewrites"):
+        _clock(tmp_path, python="/a/$py").install()
 
 
 def test_systemd_is_the_default_only_without_cron(monkeypatch):

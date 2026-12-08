@@ -114,7 +114,7 @@ def _install_clock(
         if removed:
             done["replaced"] = removed
         if warnings:
-            done["warnings"] = warnings
+            done["warnings"] = [*done.get("warnings", []), *warnings]
     return done
 
 
