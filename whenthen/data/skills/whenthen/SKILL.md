@@ -88,7 +88,7 @@ whenthen show <name>     # the full record and the last three runs
 whenthen runs <name>     # history, newest first
 whenthen log <name>      # the end of the latest run's log
 whenthen pause <name>    # and: resume <name>, rm <name> (the definition is kept aside)
-whenthen clock           # the clock itself: status | install | remove   (--clock cron | launchd)
+whenthen clock           # the clock itself: status | install | remove   (--clock cron | launchd | systemd)
 whenthen on-failure      # the command run when a job keeps failing, and the reports that are open
 ```
 
@@ -115,7 +115,7 @@ whenthen intent-add update-correspondences \
 
 - Times are honoured to the minute, and only while the machine is awake; what came due during sleep runs once on waking (`late_s` in the run record says how late).
 - Jobs run on the machine where they were added. Another machine is the same command run there.
-- The clock is launchd on macOS and cron elsewhere. A run has the owner's files and, under launchd, the login Keychain; under the cron clock on macOS it has no Keychain, so `gh` and tools that keep a token there fail (`whenthen clock` shows which clock is installed and says so; `whenthen clock install --clock launchd` switches). Tasks are commands. whenthen watches no condition other than time yet; a job can wait for an event that an outside program sends (`--on-event`, then `whenthen fire <name> --occurrence <unique-id>`).
+- The clock is launchd on macOS and cron elsewhere (a systemd user timer on a Linux without `crontab`, or with `--clock systemd`; without lingering it stops at logout). A run has the owner's files and, under launchd, the login Keychain; under the cron clock on macOS it has no Keychain, so `gh` and tools that keep a token there fail (`whenthen clock` shows which clock is installed and says so; `whenthen clock install --clock launchd` switches). Tasks are commands. whenthen watches no condition other than time yet; a job can wait for an event that an outside program sends (`--on-event`, then `whenthen fire <name> --occurrence <unique-id>`).
 - A one-off that comes due while the same job is running waits for it. A recurring job's occurrence is skipped instead, and recorded.
 - Nothing tells the owner about a failure by itself until an `on-failure` command is set (`whenthen on-failure` shows whether one is). A clock that stopped reports nothing either way.
 

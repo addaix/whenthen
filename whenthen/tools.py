@@ -114,7 +114,7 @@ def _install_clock(
         if removed:
             done["replaced"] = removed
         if warnings:
-            done["warnings"] = warnings
+            done["warnings"] = [*done.get("warnings", []), *warnings]
     return done
 
 
@@ -952,8 +952,8 @@ def clock(
 ) -> dict[str, Any]:
     """The clock that wakes whenthen each minute: ``status``, ``install`` or ``remove``.
 
-    ``clock`` names which one (``cron``, ``launchd``); without it, the one installed, and
-    on a machine with none, the one that suits it. Installing one removes the other;
+    ``clock`` names which one (``cron``, ``launchd``, ``systemd``); without it, the one installed, and
+    on a machine with none, the one that suits it. Installing one removes the others;
     ``remove`` with none named removes whichever is installed. ``pin`` (with
     ``install``) makes the clock run a copy of whenthen kept under the data root instead
     of the code that is installed, so that an edit in progress in a checkout (an editable
