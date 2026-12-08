@@ -188,6 +188,15 @@ def _echo(job: dict[str, Any], upcoming: list[datetime], now: datetime) -> str:
         text += f", until {triggers.format_instant(triggers.instant(policy['until']))}"
     if policy.get("count"):
         text += f", {policy['count']} run{'s' if policy['count'] > 1 else ''} at most"
+    if policy.get("retry"):
+        n = policy["retry"]
+        text += f", a failed run retried up to {n} time{'s' if n > 1 else ''}"
+        if policy.get("retry_on"):
+            text += " (only on exit " + " or ".join(map(str, policy["retry_on"])) + ")"
+        elif policy.get("no_retry_on"):
+            text += (
+                " (never on exit " + " or ".join(map(str, policy["no_retry_on"])) + ")"
+            )
     text += f"; next {_when_text(upcoming[0], now)}"
     if len(upcoming) > 1:
         text += ", then " + ", ".join(triggers.format_instant(w) for w in upcoming[1:])
@@ -285,16 +294,14 @@ def _check_call_where_it_runs(ref: str, task: dict[str, Any]) -> None:
         )
 
 
-def _exit_codes(text: str | None) -> list[int] | None:
+def _exit_codes(text: str | None, *, flag: str = "--no-retry-on") -> list[int] | None:
     """``2,3`` as exit codes."""
     if not text:
         return None
     try:
         return [int(c) for c in re.split(r"[,\s]+", str(text).strip()) if c]
     except ValueError:
-        raise core.JobError(
-            f"--no-retry-on is exit codes such as 2,3; got {text!r}"
-        ) from None
+        raise core.JobError(f"{flag} is exit codes such as 2,3; got {text!r}") from None
 
 
 def _truth(value: bool | str | None, *, what: str) -> bool | None:
@@ -357,6 +364,7 @@ def add(
     retry: int | None = None,
     retry_after: str | None = None,
     no_retry_on: str | None = None,
+    retry_on: str | None = None,
     confirmed_by: str | None = None,
     source: str | None = None,
     quote: str | None = None,
@@ -408,8 +416,9 @@ def add(
     tick, oldest first (default ``latest``: only the last, once). ``until`` (a date-time, as ``at``) and ``count`` end the job: nothing runs after that
     instant, and at most ``count`` runs start. ``retry`` N gives a failed run N more
     attempts within the same occurrence, ``retry_after`` (default 1m) apart, and
-    ``no_retry_on`` (``2,3``) lists exit codes that mean a retry will not help; the
-    run record keeps every attempt. A command that deletes, publishes, sends,
+    ``no_retry_on`` (``2,3``) lists exit codes that mean a retry will not help, or
+    ``retry_on`` (``2``) the only ones that do (a run stopped by its timeout is then not
+    retried: its command may have done its work); the run record keeps every attempt. A command that deletes, publishes, sends,
     spends or runs elsewhere, a stored script and an agent run are *marked*
     (:mod:`whenthen.risk`): ``add`` refuses them unless ``confirmed_by`` names who saw
     the exact command and agreed, and ``dry_run`` reports the mark (``review``) so that
@@ -515,6 +524,7 @@ def add(
         if retry_after
         else None,
         no_retry_on=_exit_codes(no_retry_on),
+        retry_on=_exit_codes(retry_on, flag="--retry-on"),
         confirmed_by=confirmed_by,
         review=reasons,
         source=source,

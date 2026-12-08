@@ -334,6 +334,7 @@ def make_job(
     retry: int | None = None,
     retry_after_s: float | None = None,
     no_retry_on: list[int] | None = None,
+    retry_on: list[int] | None = None,
     confirmed_by: str | None = None,
     review: list[str] | None = None,
     source: str | None = None,
@@ -358,7 +359,8 @@ def make_job(
     (``misfire_grace_s`` still drops the ones that are too late). ``until`` (an ISO instant) and ``count`` end the job: no occurrence after the instant
     runs, and no more than ``count`` do. ``retry`` is how many more attempts a failed run gets within the same occurrence,
     ``retry_after_s`` the wait before each, and ``no_retry_on`` the exit codes that mean
-    a retry will not help. ``machine`` is the machine whose tick runs the job (default: this one; ``*`` for
+    a retry will not help; ``retry_on`` instead lists the only exit codes that are
+    retried (a run stopped by its timeout has no code, so it is not retried either). ``machine`` is the machine whose tick runs the job (default: this one; ``*`` for
     whichever machine ticks, which is what a root that only one machine uses needs
     when its host name may change). ``confirmed_by`` is who saw the command and said yes,
     and ``review`` the reasons it was marked (:mod:`whenthen.risk`). ``source`` and
@@ -436,12 +438,18 @@ def make_job(
         raise JobError(f"retry is a number of extra attempts, from 0 to {MAX_RETRIES}")
     if retry_after_s is not None and retry_after_s <= 0:
         raise JobError("the wait before a retry must be a positive number of seconds")
-    if (retry_after_s is not None or no_retry_on) and not retry:
-        raise JobError("--retry-after and --no-retry-on go with --retry")
-    if no_retry_on is not None and not all(
-        isinstance(c, int) and 0 < c < 256 for c in no_retry_on
-    ):
-        raise JobError("--no-retry-on is a list of exit codes, 1 to 255")
+    if (retry_after_s is not None or no_retry_on or retry_on) and not retry:
+        raise JobError("--retry-after, --no-retry-on and --retry-on go with --retry")
+    if no_retry_on and retry_on:
+        raise JobError(
+            "--retry-on and --no-retry-on are two ways to say the same thing: give one"
+        )
+    for flag, codes in (("--no-retry-on", no_retry_on), ("--retry-on", retry_on)):
+        if codes is not None and not all(
+            isinstance(c, int) and not isinstance(c, bool) and 0 < c < 256
+            for c in codes
+        ):
+            raise JobError(f"{flag} is a list of exit codes, 1 to 255")
     if owner_repo is not None and not _OWNER_REPO.fullmatch(owner_repo):
         raise JobError(f"a repository is written owner/name; got {owner_repo!r}")
     return {
@@ -465,6 +473,7 @@ def make_job(
             "retry": retry or 0,
             "retry_after_s": retry_after_s,
             "no_retry_on": sorted(set(no_retry_on or [])),
+            "retry_on": sorted(set(retry_on or [])),
         },
         "paused": False,
         "created_at": iso(now),
@@ -1320,9 +1329,27 @@ def _retry_after(
         return None, ""
     if code in (policy.get("no_retry_on") or ()):
         return None, f"exit code {code} means a retry will not help (the job says so)"
+    only = policy.get("retry_on") or ()
+    if only and code not in only:
+        said = (
+            f"exit code {code}"
+            if code is not None
+            else "a run stopped by its timeout"
+            if status == "timeout"
+            else f"a run with no exit code ({status})"
+        )
+        return (
+            None,
+            f"{said} is not one this job retries (it retries only {_codes(only)})",
+        )
     if attempt > policy["retry"]:
         return None, f"gave up after {attempt} attempts"
     return policy.get("retry_after_s") or DFLT_RETRY_AFTER_S, ""
+
+
+def _codes(codes) -> str:
+    """``[2, 75]`` as ``exit 2 or 75``."""
+    return "exit " + " or ".join(str(c) for c in codes)
 
 
 def _retry_ended(name: str, pending: Mapping[str, Any], *, root) -> bool:
