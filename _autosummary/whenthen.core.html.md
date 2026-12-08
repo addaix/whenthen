@@ -277,7 +277,7 @@ Job definitions by name.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, jitter_s=None, on_failure_streak=None, ping_url=None, on_failure_task=None, owner_repo=None, subscription_only=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after_s=None, no_retry_on=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
+### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, jitter_s=None, on_failure_streak=None, ping_url=None, on_failure_task=None, owner_repo=None, subscription_only=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after_s=None, no_retry_on=None, retry_on=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
 
 A checked job record, not yet stored.
 
@@ -296,7 +296,8 @@ job belongs to, for a report that goes to one ([`whenthen.alerts`](whenthen.aler
 (`misfire_grace_s` still drops the ones that are too late). `until` (an ISO instant) and `count` end the job: no occurrence after the instant
 runs, and no more than `count` do. `retry` is how many more attempts a failed run gets within the same occurrence,
 `retry_after_s` the wait before each, and `no_retry_on` the exit codes that mean
-a retry will not help. `machine` is the machine whose tick runs the job (default: this one; `*` for
+a retry will not help; `retry_on` instead lists the only exit codes that are
+retried (a run stopped by its timeout has no code, so it is not retried either). `machine` is the machine whose tick runs the job (default: this one; `*` for
 whichever machine ticks, which is what a root that only one machine uses needs
 when its host name may change). `confirmed_by` is who saw the command and said yes,
 and `review` the reasons it was marked ([`whenthen.risk`](whenthen.risk.html.md#module-whenthen.risk)). `source` and

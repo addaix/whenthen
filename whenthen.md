@@ -1,4 +1,4 @@
-> built 2026-12-08 11:15 UTC from 98a76ee (main) · whenthen 0.0.56. Details: build_info.json
+> built 2026-12-08 12:41 UTC from 32ad03f (main) · whenthen 0.0.57. Details: build_info.json
 
 # index.html.md
 
@@ -86,7 +86,7 @@ Catch-up: when a machine sleeps through several occurrences a job runs the lates
 
 Jitter: `--jitter 5m` (with `--delay`, at most half the gap between runs: the wait holds the job’s lock, so a longer one is refused unless `--overlap allow`) adds a wait between 0 and 5 minutes to each tick-started run, fixed for the machine, job and occurrence, so many jobs or machines do not start together.
 
-Retries: `--retry 3 --retry-after 10m` gives a failed run up to three more attempts within the same occurrence (the run record keeps each attempt, and `status` shows `retrying` until the last one), and `--no-retry-on 2,3` lists exit codes that mean a retry will not help. A retry is started by the tick, so it survives a reboot or a sleep; a newer occurrence ends the retries of an older one. One occurrence counts as one failure in a streak, however many attempts it took.
+Retries: `--retry 3 --retry-after 10m` gives a failed run up to three more attempts within the same occurrence (the run record keeps each attempt, and `status` shows `retrying` until the last one), and `--no-retry-on 2,3` lists exit codes that mean a retry will not help. `--retry-on 2` says the opposite: only those exit codes are retried, for a job whose other failures may come after its work was done (a message sent, then an error). A run stopped by its timeout has no exit code, so under `--retry-on` it is not retried either. A retry is started by the tick, so it survives a reboot or a sleep; a newer occurrence ends the retries of an older one. One occurrence counts as one failure in a streak, however many attempts it took.
 
 Policy: `--timeout 30m` stops a long run and everything it started; `--grace 1h` skips an occurrence that would start later than that (default: run it once, however late); `--overlap allow` lets a run start while the previous one is going `--overlap replace` stops the previous run first (SIGTERM, then the task’s group is killed) and then starts (default: skip and record it); `--delay 20s` makes each run wait that long before it starts, so that several jobs due in the same minute do not all start in the same second.
 
@@ -1455,7 +1455,7 @@ Job definitions by name.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, jitter_s=None, on_failure_streak=None, ping_url=None, on_failure_task=None, owner_repo=None, subscription_only=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after_s=None, no_retry_on=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
+### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, jitter_s=None, on_failure_streak=None, ping_url=None, on_failure_task=None, owner_repo=None, subscription_only=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after_s=None, no_retry_on=None, retry_on=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
 
 A checked job record, not yet stored.
 
@@ -1474,7 +1474,8 @@ job belongs to, for a report that goes to one ([`whenthen.alerts`](_autosummary/
 (`misfire_grace_s` still drops the ones that are too late). `until` (an ISO instant) and `count` end the job: no occurrence after the instant
 runs, and no more than `count` do. `retry` is how many more attempts a failed run gets within the same occurrence,
 `retry_after_s` the wait before each, and `no_retry_on` the exit codes that mean
-a retry will not help. `machine` is the machine whose tick runs the job (default: this one; `*` for
+a retry will not help; `retry_on` instead lists the only exit codes that are
+retried (a run stopped by its timeout has no code, so it is not retried either). `machine` is the machine whose tick runs the job (default: this one; `*` for
 whichever machine ticks, which is what a root that only one machine uses needs
 when its host name may change). `confirmed_by` is who saw the command and said yes,
 and `review` the reasons it was marked ([`whenthen.risk`](_autosummary/whenthen.risk.html.md#module-whenthen.risk)). `source` and
@@ -2084,7 +2085,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 What was asked cannot be done; the message says why and what to do.
 
-### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
+### whenthen.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after=None, no_retry_on=None, retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -2128,8 +2129,9 @@ this one; `*`: whichever machine ticks). `catch_up` `all` runs every occurrence 
 tick, oldest first (default `latest`: only the last, once). `until` (a date-time, as `at`) and `count` end the job: nothing runs after that
 instant, and at most `count` runs start. `retry` N gives a failed run N more
 attempts within the same occurrence, `retry_after` (default 1m) apart, and
-`no_retry_on` (`2,3`) lists exit codes that mean a retry will not help; the
-run record keeps every attempt. A command that deletes, publishes, sends,
+`no_retry_on` (`2,3`) lists exit codes that mean a retry will not help, or
+`retry_on` (`2`) the only ones that do (a run stopped by its timeout is then not
+retried: its command may have done its work); the run record keeps every attempt. A command that deletes, publishes, sends,
 spends or runs elsewhere, a stored script and an agent run are *marked*
 ([`whenthen.risk`](_autosummary/whenthen.risk.html.md#module-whenthen.risk)): `add` refuses them unless `confirmed_by` names who saw
 the exact command and agreed, and `dry_run` reports the mark (`review`) so that
@@ -2747,7 +2749,7 @@ Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](h
 
 A verb’s result that also says how a command line should exit (`exit_status`).
 
-### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after=None, no_retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
+### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after=None, no_retry_on=None, retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -2791,8 +2793,9 @@ this one; `*`: whichever machine ticks). `catch_up` `all` runs every occurrence 
 tick, oldest first (default `latest`: only the last, once). `until` (a date-time, as `at`) and `count` end the job: nothing runs after that
 instant, and at most `count` runs start. `retry` N gives a failed run N more
 attempts within the same occurrence, `retry_after` (default 1m) apart, and
-`no_retry_on` (`2,3`) lists exit codes that mean a retry will not help; the
-run record keeps every attempt. A command that deletes, publishes, sends,
+`no_retry_on` (`2,3`) lists exit codes that mean a retry will not help, or
+`retry_on` (`2`) the only ones that do (a run stopped by its timeout is then not
+retried: its command may have done its work); the run record keeps every attempt. A command that deletes, publishes, sends,
 spends or runs elsewhere, a stored script and an agent run are *marked*
 ([`whenthen.risk`](_autosummary/whenthen.risk.html.md#module-whenthen.risk)): `add` refuses them unless `confirmed_by` names who saw
 the exact command and agreed, and `dry_run` reports the mark (`review`) so that
@@ -3602,16 +3605,18 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-08 11:15 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/98a76eedfa4eb3119e0bc8754195ede785d9873c"><code>98a76ee</code></a> on branch <code>main</code>, for **whenthen 0.0.56** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 12:41 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/32ad03f73e572931d234edaf27fd00bf4b8e38a7"><code>32ad03f</code></a> on branch <code>main</code>, for **whenthen 0.0.57** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.57) is behind the latest release on PyPI (0.0.58): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/98a76eedfa4eb3119e0bc8754195ede785d9873c"><code>98a76eedfa4eb3119e0bc8754195ede785d9873c</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/32ad03f73e572931d234edaf27fd00bf4b8e38a7"><code>32ad03f73e572931d234edaf27fd00bf4b8e38a7</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3622,9 +3627,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/48047629491">48047629491</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/48061940301">48061940301</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>98a76eedfa4eb3119e0bc8754195ede785d9873c</code> (in the history of the built commit) |
+| Event commit | <code>32ad03f73e572931d234edaf27fd00bf4b8e38a7</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3649,13 +3654,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.56/">0.0.56</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.58/">0.0.58</a>, newer than the documented version (0.0.57).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 98a76eedfa4eb3119e0bc8754195ede785d9873c
+git checkout 32ad03f73e572931d234edaf27fd00bf4b8e38a7
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
