@@ -33,6 +33,7 @@ def no_real_scheduler(tmp_path, monkeypatch):
         raise AssertionError(f"a test ran {argv[0]} on the real machine")
 
     monkeypatch.setattr(clocks, "_run", refuse)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     monkeypatch.setattr(clocks, "DFLT_AGENTS_DIR", str(tmp_path / "LaunchAgents"))
     monkeypatch.setattr(clocks, "default_name", lambda: "cron")
     monkeypatch.setattr(clocks, "UNLOAD_WAIT_S", 0.0)

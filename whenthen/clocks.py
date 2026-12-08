@@ -7,14 +7,15 @@ records that the tick reads, which is why a one-off, an "every 90 minutes" and a
 catch-up after sleep all work on a scheduler (cron) that offers none of them.
 
 A clock is any object with ``install()``, ``remove()`` and ``status()`` returning a
-JSON-ready dict. Two are here: cron (one marked crontab line) and launchd (one agent
-file under ``~/Library/LaunchAgents``). A systemd user timer that runs the same
-``tick`` command would be a third behind the same three methods.
+JSON-ready dict. Three are here: cron (one marked crontab line), launchd (one agent
+file under ``~/Library/LaunchAgents``) and systemd (a user service and its timer).
 
 Which one is the default depends on the machine (:func:`default_name`). On macOS it is
 launchd, for a measured reason: a process started by cron there cannot read the login
 Keychain, so neither can ``gh`` nor any tool that keeps its token in it, while an agent
-in the user's own launchd domain can.
+in the user's own launchd domain can. Elsewhere it is cron, because a systemd user
+timer stops at logout unless lingering is on; systemd is picked only where there is no
+``crontab`` command.
 
 The line is self-contained on purpose: an absolute interpreter (cron resolves
 nothing against the shell's ``PATH``), the data root pinned when it was set in the
@@ -30,6 +31,7 @@ import contextlib
 import hashlib
 import os
 import plistlib
+import re
 import shlex
 import shutil
 import subprocess
@@ -55,6 +57,9 @@ LAUNCHD_LABEL = "com.whenthen.clock"
 
 #: Where a user's own launchd agents live.
 DFLT_AGENTS_DIR = "~/Library/LaunchAgents"
+
+#: The name of whenthen's systemd units: ``<name>.service`` and ``<name>.timer``.
+SYSTEMD_UNIT = "whenthen-clock"
 
 #: How often a clock runs the tick.
 TICK_SECONDS = 60
@@ -563,6 +568,265 @@ class LaunchdClock:
         }
 
 
+def units_dir() -> Path:
+    """Where the user's own systemd units live."""
+    config = os.environ.get("XDG_CONFIG_HOME") or "~/.config"
+    return Path(config).expanduser() / "systemd" / "user"
+
+
+def unit_name_for(root: str | os.PathLike[str] | None = None) -> str:
+    """The name of one data root's units: the plain one, or one with the root's digest.
+
+    >>> unit_name_for('/data/wt') == unit_name_for('/data/wt') != unit_name_for('/data/other')
+    True
+    """
+    digest = marker_for(root)[len(MARKER) :].lstrip(":")
+    return f"{SYSTEMD_UNIT}-{digest}" if digest else SYSTEMD_UNIT
+
+
+def _unit_quote(text: str) -> str:
+    """``text`` as one quoted word of a unit file: no escape or ``%`` specifier is read in it."""
+    escaped = text.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%")
+    return f'"{escaped}"'
+
+
+def _unit_env(service: str) -> dict[str, str]:
+    """The variables a service file written by :func:`systemd_units` sets."""
+    found = {}
+    for line in service.split("\n"):
+        key, _, quoted = line.partition("=")
+        if key == "Environment" and quoted[:1] == quoted[-1:] == '"':
+            plain = re.sub(r"\\(.)", r"\1", quoted[1:-1]).replace("%%", "%")
+            name, _, value = plain.partition("=")
+            found[name] = value
+    return found
+
+
+def systemd_units(
+    *,
+    python: str | None = None,
+    root: str | os.PathLike[str] | None = None,
+    pythonpath: str | os.PathLike[str] | None = None,
+) -> dict[str, str]:
+    """whenthen's service and timer, as ``file name -> text``: the tick, on every minute.
+
+    ``KillMode=process`` keeps systemd from ending the runs a tick started when the tick
+    itself exits a moment later. ``AccuracySec`` is set because its default lets a timer
+    fire up to a minute late. ``Persistent`` runs a missed tick once on waking.
+
+    >>> units = systemd_units(python='/usr/bin/python3', root='/data/wt')
+    >>> service, timer = units.values()
+    >>> print([l for l in service.splitlines() if l.startswith(('Exec', 'Env'))])
+    ['Environment="WHENTHEN_DATA_DIR=/data/wt"', 'ExecStart="/usr/bin/python3" "-m" "whenthen" "tick"']
+    """
+    spec = tick_spec(python=python, root=root, pythonpath=pythonpath)
+    name = unit_name_for(root)
+    program, *args = spec["argv"]
+    # systemd expands $VARIABLES in the arguments, though not in the program itself.
+    command = [_unit_quote(program), *(_unit_quote(a.replace("$", "$$")) for a in args)]
+    service = [
+        "[Unit]",
+        "Description=whenthen tick",
+        "",
+        "[Service]",
+        "Type=oneshot",
+        "KillMode=process",
+        *(f"Environment={_unit_quote(f'{k}={v}')}" for k, v in spec["env"].items()),
+        f"ExecStart={' '.join(command)}",
+        "StandardOutput=null",
+        f"StandardError=append:{spec['log'].replace('%', '%%')}",
+        "",
+    ]
+    timer = [
+        "[Unit]",
+        "Description=Wake whenthen every minute",
+        "",
+        "[Timer]",
+        "OnCalendar=*-*-* *:*:00",
+        "AccuracySec=1s",
+        "Persistent=true",
+        "",
+        "[Install]",
+        "WantedBy=timers.target",
+        "",
+    ]
+    return {f"{name}.service": "\n".join(service), f"{name}.timer": "\n".join(timer)}
+
+
+class SystemdClock:
+    """A systemd user service and timer that run the tick each minute."""
+
+    name = "systemd"
+
+    def __init__(
+        self,
+        *,
+        python: str | None = None,
+        root: str | os.PathLike[str] | None = None,
+        unit_dir: str | os.PathLike[str] | None = None,
+        pythonpath: str | os.PathLike[str] | None = None,
+    ) -> None:
+        """Like the launchd clock; ``unit_dir`` is where the units are written (default: the user's)."""
+        self.python: str = python or sys.executable
+        self.root = root
+        self.pythonpath = pythonpath
+        folder = Path(unit_dir).expanduser() if unit_dir else units_dir()
+        unit = unit_name_for(root)
+        self.service: Path = folder / f"{unit}.service"
+        self.timer: Path = folder / f"{unit}.timer"
+
+    # The two methods below are the whole contact with systemd; a test replaces them.
+    def systemctl(self, *args: str) -> subprocess.CompletedProcess[str]:
+        """Run ``systemctl --user`` with ``args``."""
+        return _run(["systemctl", "--user", *args])
+
+    def loginctl(self, *args: str) -> subprocess.CompletedProcess[str]:
+        """Run ``loginctl`` with ``args``."""
+        return _run(["loginctl", *args])
+
+    def units(
+        self, *, pythonpath: str | os.PathLike[str] | None = None
+    ) -> dict[Path, str]:
+        """The files this clock would install (``pythonpath``: the pinned copy it runs)."""
+        made = systemd_units(
+            python=self.python, root=self.root, pythonpath=pythonpath or self.pythonpath
+        )
+        return {self.service.parent / name: text for name, text in made.items()}
+
+    def _on_disk(self) -> dict[Path, str | None]:
+        found: dict[Path, str | None] = {}
+        for path in (self.service, self.timer):
+            try:
+                found[path] = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeError):
+                found[path] = None
+        return found
+
+    def _pin(self) -> str | None:
+        return installed_pin(_unit_env(self._on_disk()[self.service] or ""), self.root)
+
+    def _running(self) -> bool:
+        return all(
+            self.systemctl(verb, self.timer.name).returncode == 0
+            for verb in ("is-enabled", "is-active")
+        )
+
+    def _enabled_on_disk(self) -> bool:
+        """Whether the timer is linked to start, which can be read without systemd."""
+        link = self.timer.parent / "timers.target.wants" / self.timer.name
+        return link.is_symlink() or link.exists()
+
+    def _lingering_advice(self) -> str | None:
+        done = self.loginctl(
+            "show-user", str(os.getuid()), "--property=Linger", "--value"
+        )
+        if done.returncode == 0 and done.stdout.strip() == "no":
+            return "lingering is off, so the timer stops when you log out: `loginctl enable-linger` keeps it running"
+        return None
+
+    def status(self) -> dict[str, Any]:
+        """Whether the timer is enabled and active, and what stands in its way."""
+        status: dict[str, Any] = {
+            "clock": self.name,
+            "installed": False,
+            "unit": None,
+        }
+        if not self.timer.exists():
+            return status
+        status["unit"] = str(self.timer)
+        if self._pin():
+            status["pinned"] = self._pin()
+        if self.systemctl("show-environment").returncode != 0:
+            status["installed"] = self._enabled_on_disk()
+            status["problem"] = (
+                "systemd's user manager cannot be reached from here, so whether the timer runs is not known"
+            )
+            return status
+        status["installed"] = self._running()
+        if not status["installed"]:
+            status["problem"] = (
+                "the timer file is there but systemd is not running it: `whenthen clock install` starts it"
+            )
+        elif self._on_disk() != self.units(pythonpath=self._pin()):
+            status["note"] = (
+                "the installed units differ from the ones this environment would write; `whenthen clock install` replaces them, hand edits included"
+            )
+        if advice := self._lingering_advice():
+            status["advice"] = advice
+        return status
+
+    def install(self) -> dict[str, Any]:
+        """Write both units, then enable and start the timer. Idempotent."""
+        probe = self.systemctl("show-environment")
+        if probe.returncode == _NO_SUCH_TOOL:
+            raise ClockError(
+                "this machine has no `systemctl` command, so the systemd clock cannot be used here"
+            )
+        if probe.returncode != 0:
+            raise ClockError(
+                f"systemd's user manager cannot be reached ({probe.stderr.strip() or probe.returncode}); `whenthen clock install --clock cron` needs none"
+            )
+        wanted, before = self.units(), self._on_disk()
+        done = {"clock": self.name, "installed": True, "unit": str(self.timer)}
+        if advice := self._lingering_advice():
+            done["advice"] = advice
+        if before == wanted and self._running():
+            return {**done, "action": "unchanged"}
+        try:
+            Path(tick_spec(root=self.root)["log"]).parent.mkdir(
+                parents=True, exist_ok=True
+            )
+            for path, text in wanted.items():
+                write_atomic(path, text, mode=0o644)
+        except OSError as e:
+            raise ClockError(f"could not write the unit files: {e}") from e
+        # restart, not start: an already running timer keeps its old definition otherwise
+        for args in (
+            ("daemon-reload",),
+            ("enable", self.timer.name),
+            ("restart", self.timer.name),
+        ):
+            step = self.systemctl(*args)
+            if step.returncode != 0:
+                self._put_back(before)
+                raise ClockError(
+                    f"systemd did not start the timer ({step.stderr.strip() or step.returncode})"
+                )
+        return {**done, "action": "installed"}
+
+    def _put_back(self, before: dict[Path, str | None]) -> None:
+        """Return the unit files to what they were before a failed install."""
+        if before[self.timer] is None:
+            self.systemctl("disable", "--now", self.timer.name)
+        for path, text in before.items():
+            with contextlib.suppress(OSError):
+                if text is None:
+                    path.unlink()
+                else:
+                    write_atomic(path, text, mode=0o644)
+        self.systemctl("daemon-reload")
+
+    def remove(self) -> dict[str, Any]:
+        """Stop and disable the timer and remove both units. Idempotent."""
+        done = {"clock": self.name, "installed": False}
+        present = [p for p in (self.timer, self.service) if p.exists()]
+        if not present:
+            return {**done, "action": "unchanged"}
+        if self.timer in present:
+            stop = self.systemctl("disable", "--now", self.timer.name)
+            if stop.returncode != 0:
+                raise ClockError(
+                    f"systemd did not stop the timer ({stop.stderr.strip() or stop.returncode})"
+                )
+        try:
+            for path in present:
+                path.unlink()
+        except OSError as e:
+            raise ClockError(f"could not remove the unit files: {e}") from e
+        self.systemctl("daemon-reload")
+        return {**done, "action": "removed"}
+
+
 def _run(
     argv: list[str], *, stdin: str | None = None
 ) -> subprocess.CompletedProcess[str]:
@@ -594,9 +858,10 @@ def _run(
 
 
 #: name -> clock class. Each takes ``root=`` and has ``install()``, ``remove()``, ``status()``.
-CLOCKS: dict[str, type[CronClock] | type[LaunchdClock]] = {
+CLOCKS: dict[str, type[CronClock] | type[LaunchdClock] | type[SystemdClock]] = {
     CronClock.name: CronClock,
     LaunchdClock.name: LaunchdClock,
+    SystemdClock.name: SystemdClock,
 }
 
 
@@ -604,9 +869,13 @@ def default_name() -> str:
     """The clock to install on this machine when none is named.
 
     launchd on a Mac whose user is logged in at the screen (an agent loads only into
-    that session), cron everywhere else: Linux, and a Mac reached only over ssh.
+    that session), cron everywhere else: Linux, and a Mac reached only over ssh. On a
+    Linux with no ``crontab`` command but a reachable systemd user manager, systemd.
     """
     if sys.platform != "darwin":
+        if shutil.which("crontab") is None:
+            if _run(["systemctl", "--user", "show-environment"]).returncode == 0:
+                return SystemdClock.name
         return CronClock.name
     session = _run(["launchctl", "print", f"gui/{os.getuid()}"])
     return LaunchdClock.name if session.returncode == 0 else CronClock.name

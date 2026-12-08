@@ -93,7 +93,7 @@ whenthen run <name>         # run it now, exactly as the clock would
 whenthen runs <name>        # history
 whenthen log <name>         # the end of the latest run's log
 whenthen pause <name>       # resume <name>, rm <name>
-whenthen clock              # what wakes the tick: status | install | remove (--clock cron | launchd)
+whenthen clock              # what wakes the tick: status | install | remove (--clock cron | launchd | systemd)
 ```
 
 `whenthen status` reports the things that go wrong silently: a clock that stopped ticking, a job that keeps failing, a job that is overdue, an occurrence skipped as too late or whose run never started, a job record that cannot be read.

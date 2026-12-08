@@ -88,7 +88,7 @@ whenthen show <name>     # the full record and the last three runs
 whenthen runs <name>     # history, newest first
 whenthen log <name>      # the end of the latest run's log
 whenthen pause <name>    # and: resume <name>, rm <name> (the definition is kept aside)
-whenthen clock           # the clock itself: status | install | remove   (--clock cron | launchd)
+whenthen clock           # the clock itself: status | install | remove   (--clock cron | launchd | systemd)
 whenthen on-failure      # the command run when a job keeps failing, and the reports that are open
 ```
 
