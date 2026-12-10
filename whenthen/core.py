@@ -1597,7 +1597,9 @@ def _fire(
             if facts:  # on disk before the start, so a run that is killed keeps them
                 record.update(facts, argv=task["argv"])
                 _write_record(name, key, record, root=root)
-            before = _log_size(log_path)  # the log holds every attempt of the occurrence
+            before = _log_size(
+                log_path
+            )  # the log holds every attempt of the occurrence
             status, code, detail = run_command(
                 task, env, log_path, job["policy"].get("timeout_s")
             )

@@ -193,8 +193,9 @@ class Runner:
 
     argv: Callable[..., list[str]]
     result: Callable[[str], dict[str, Any] | None]
-    one_run: Callable[[Sequence[str]], tuple[list[str], dict[str, str]]] = (
-        lambda argv: (list(argv), {})
+    one_run: Callable[[Sequence[str]], tuple[list[str], dict[str, str]]] = lambda argv: (
+        list(argv),
+        {},
     )
 
 
