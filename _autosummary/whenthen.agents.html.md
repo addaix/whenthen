@@ -114,14 +114,14 @@ One agent program: how its command is built, and how its output is read.
 
 `--permission-mode` values under which a tool that is not allowed is denied, not asked about.
 
-### whenthen.agents.build(prompt, , runner='claude', tools=None, budget_usd=None, model=None)
+### whenthen.agents.build(prompt, , runner='claude', tools=None, budget_usd=None, model=None, name=None)
 
 `(argv, marker)`: the command for a prompt, and what to put under `task["agent"]`.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### whenthen.agents.claude_argv(prompt, , tools=('Read', 'Grep', 'Glob'), budget_usd=2.0, model=None, program=None)
+### whenthen.agents.claude_argv(prompt, , tools=('Read', 'Grep', 'Glob'), budget_usd=2.0, model=None, name=None, program=None)
 
 The `claude -p` command for `prompt`: JSON output, deny-by-default, an allowlist and a cap.
 
@@ -132,7 +132,7 @@ The `claude -p` command for `prompt`: JSON output, deny-by-default, an allowlist
 
 The task with its command rebuilt to today’s safe defaults (a task that is not an agent’s is returned as is).
 
-The prompt, tools, spend cap and model are read back from the command stored when the job
+The prompt, tools, spend cap, model and session name are read back from the command stored when the job
 was added, so a fix to the defaults reaches jobs added before it. The program’s path is kept.
 A command that cannot be rebuilt (tools refused today) comes back with `refused`, the
 reason [`whenthen.core.fire()`](whenthen.core.html.md#whenthen.core.fire) records instead of running it.

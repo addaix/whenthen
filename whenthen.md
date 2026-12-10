@@ -1,4 +1,4 @@
-> built 2026-12-08 12:41 UTC from 32ad03f (main) · whenthen 0.0.57. Details: build_info.json
+> built 2026-12-10 00:16 UTC from e4fe79b (main) · whenthen 0.0.58. Details: build_info.json
 
 # index.html.md
 
@@ -141,7 +141,7 @@ This is a floor, not a verdict: an unmarked command is not thereby safe, and the
 
 ## Scheduling an agent
 
-`whenthen add digest --agent "Summarise yesterday's commits in this folder" --cwd ~/proj/x --times 07:00 --confirmed-by me` stores a headless `claude -p` run with defaults that are safe unattended: a permission mode that denies instead of asking, a read-only tool allowlist (`--agent-tools "Read,Grep,Bash(git log:*)"` changes it), a spend cap (`--agent-budget 2`, dollars at list price) and a 30-minute time limit (`--timeout`). `--agent-from prompt.md` reads the prompt from a file when the job is added, and `--agent-model` names a model. The final message, the cost, the turns and how the run ended go in the run record under `result`, and a run that reports an error counts as failed even when the exit status is 0. Measured on one trivial prompt: the budget cap ends a run with exit status 1 and `error_max_budget_usd`, it is checked after a turn (a cap of 0.01 USD let 0.27 through), and the start-up context alone cost about 0.3 USD at list price, so a cap below that stops every run. Tools are restricted with `--tools` plus `--strict-mcp-config` (no connectors), not only `--allowedTools`: measured, an allow rule in the user’s settings let a run started with `--allowedTools Read` run a shell command. The runner is one entry in `whenthen.agents.RUNNERS`; another agent program adds one.
+`whenthen add digest --agent "Summarise yesterday's commits in this folder" --cwd ~/proj/x --times 07:00 --confirmed-by me` stores a headless `claude -p` run with defaults that are safe unattended: a permission mode that denies instead of asking, a read-only tool allowlist (`--agent-tools "Read,Grep,Bash(git log:*)"` changes it), a spend cap (`--agent-budget 2`, dollars at list price) and a 30-minute time limit (`--timeout`). `--agent-from prompt.md` reads the prompt from a file when the job is added, and `--agent-model` names a model. The final message, the cost, the turns and how the run ended go in the run record under `result`, and a run that reports an error counts as failed even when the exit status is 0. Measured on one trivial prompt: the budget cap ends a run with exit status 1 and `error_max_budget_usd`, it is checked after a turn (a cap of 0.01 USD let 0.27 through), and the start-up context alone cost about 0.3 USD at list price, so a cap below that stops every run. Tools are restricted with `--tools` plus `--strict-mcp-config` (no connectors), not only `--allowedTools`: measured, an allow rule in the user’s settings let a run started with `--allowedTools Read` run a shell command. Each run is a saved Claude Code session named after the job (`--name`), and the record keeps its `result.session_id` (a run stopped before it prints a result, at its time limit for instance, records none): to go on from what a run did, `claude --resume <session_id>` in the job’s working folder. That resumed session is an ordinary one, with your own settings and rights, not the job’s restrictions, and its history holds whatever the unattended run read: treat it as untrusted input. A job added before runs were named records the id too, without the name. The runner is one entry in `whenthen.agents.RUNNERS`; another agent program adds one.
 
 ## Agents on a subscription, never on an API key
 
@@ -339,14 +339,14 @@ One agent program: how its command is built, and how its output is read.
 
 `--permission-mode` values under which a tool that is not allowed is denied, not asked about.
 
-### whenthen.agents.build(prompt, , runner='claude', tools=None, budget_usd=None, model=None)
+### whenthen.agents.build(prompt, , runner='claude', tools=None, budget_usd=None, model=None, name=None)
 
 `(argv, marker)`: the command for a prompt, and what to put under `task["agent"]`.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### whenthen.agents.claude_argv(prompt, , tools=('Read', 'Grep', 'Glob'), budget_usd=2.0, model=None, program=None)
+### whenthen.agents.claude_argv(prompt, , tools=('Read', 'Grep', 'Glob'), budget_usd=2.0, model=None, name=None, program=None)
 
 The `claude -p` command for `prompt`: JSON output, deny-by-default, an allowlist and a cap.
 
@@ -357,7 +357,7 @@ The `claude -p` command for `prompt`: JSON output, deny-by-default, an allowlist
 
 The task with its command rebuilt to today’s safe defaults (a task that is not an agent’s is returned as is).
 
-The prompt, tools, spend cap and model are read back from the command stored when the job
+The prompt, tools, spend cap, model and session name are read back from the command stored when the job
 was added, so a fix to the defaults reaches jobs added before it. The program’s path is kept.
 A command that cannot be rebuilt (tools refused today) comes back with `refused`, the
 reason [`whenthen.core.fire()`](_autosummary/whenthen.core.html.md#whenthen.core.fire) records instead of running it.
@@ -3605,18 +3605,18 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-08 12:41 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/32ad03f73e572931d234edaf27fd00bf4b8e38a7"><code>32ad03f</code></a> on branch <code>main</code>, for **whenthen 0.0.57** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-10 00:16 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/e4fe79bef994da0ed8291ef7ab00099c4570dca2"><code>e4fe79b</code></a> on branch <code>main</code>, for **whenthen 0.0.58** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.57) is behind the latest release on PyPI (0.0.58): `pip install whenthen` gives newer code than these docs describe.
+- The documented version (0.0.58) is behind the latest release on PyPI (0.0.59): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/32ad03f73e572931d234edaf27fd00bf4b8e38a7"><code>32ad03f73e572931d234edaf27fd00bf4b8e38a7</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/e4fe79bef994da0ed8291ef7ab00099c4570dca2"><code>e4fe79bef994da0ed8291ef7ab00099c4570dca2</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3627,9 +3627,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/48061940301">48061940301</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/48437914842">48437914842</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>32ad03f73e572931d234edaf27fd00bf4b8e38a7</code> (in the history of the built commit) |
+| Event commit | <code>e4fe79bef994da0ed8291ef7ab00099c4570dca2</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3654,13 +3654,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.58/">0.0.58</a>, newer than the documented version (0.0.57).
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.59/">0.0.59</a>, newer than the documented version (0.0.58).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 32ad03f73e572931d234edaf27fd00bf4b8e38a7
+git checkout e4fe79bef994da0ed8291ef7ab00099c4570dca2
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
