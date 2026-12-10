@@ -1170,12 +1170,19 @@ def _stop_previous(name: str, *, root) -> None:
             pass
 
 
-def _log_end(path: Path, limit: int) -> str:
-    """The last ``limit`` bytes of a log, as text (empty when it cannot be read)."""
+def _log_size(path: Path) -> int:
+    try:
+        return path.stat().st_size
+    except OSError:
+        return 0
+
+
+def _log_end(path: Path, limit: int, *, since: int = 0) -> str:
+    """The last ``limit`` bytes of a log written after byte ``since``, as text (empty when it cannot be read)."""
     try:
         with open(path, "rb") as f:
             f.seek(0, os.SEEK_END)
-            f.seek(max(0, f.tell() - limit))
+            f.seek(max(since, f.tell() - limit))
             return f.read().decode("utf-8", "replace")
     except OSError:
         return ""
@@ -1511,7 +1518,9 @@ def _fire(
                 "detail": "this occurrence has no retry waiting",
             }
         record = {
-            **previous,
+            # what the last attempt alone said does not carry over to this one
+            **{k: v for k, v in previous.items() if k not in ("result", "session_id")},
+            "argv": job["task"]["argv"],
             "status": "started",
             "pid": os.getpid(),
             "machine": this_machine(),  # stable: the host name follows the network (#94)
@@ -1588,6 +1597,7 @@ def _fire(
             if facts:  # on disk before the start, so a run that is killed keeps them
                 record.update(facts, argv=task["argv"])
                 _write_record(name, key, record, root=root)
+            before = _log_size(log_path)  # the log holds every attempt of the occurrence
             status, code, detail = run_command(
                 task, env, log_path, job["policy"].get("timeout_s")
             )
@@ -1605,7 +1615,7 @@ def _fire(
                 else {}
             )
             if outcome := agents.read_run(
-                job["task"], _log_end(log_path, AGENT_LOG_BYTES)
+                job["task"], _log_end(log_path, AGENT_LOG_BYTES, since=before)
             ):
                 more["result"] = outcome
                 if outcome["is_error"] and status == "ok":
