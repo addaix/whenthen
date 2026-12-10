@@ -37,13 +37,17 @@ For a package that installs its own launchd agent, systemd timer or crontab line
      --source "mypackage install-schedule" --quote "<the request, in the words it was made>" --dry-run
    ```
 
-   Read the `echo` line of the dry run, then run it again without `--dry-run`. In this order: stop the package's old OS entry (boot it out), add the job, run it once (`whenthen run mypackage-refresh`) when running it now is harmless, and only then remove the old entry's file. If the run fails, remove the job and load the old entry again. "whenthen is there" means `python -m whenthen --help` succeeds under the interpreter the package runs in; do not make whenthen a hard dependency for this.
+   Read the `echo` line of the dry run, then run it again without `--dry-run`. In this order: stop the package's old OS entry (boot it out), add the job, run it once (`whenthen run mypackage-refresh`) when running it now is harmless, and only then remove the old entry's file. If the run fails, remove the job and load the old entry again. "whenthen is there" means `python -m whenthen --help` succeeds under the interpreter the package runs in; do not make whenthen a hard dependency for this (a package that later does may drop its own installer: see below).
 
 4. **The status verb asks whenthen**: `whenthen show mypackage-refresh` gives the state, the next time and the latest runs; `whenthen runs` and `whenthen log` the rest. Report "scheduled by whenthen" and those facts in place of the launchd or systemd state.
 
 5. **Remove what would put the old entry back.** Search the package, its skills and its setup verbs for anything that installs or re-loads the old entry when it is missing (a `setup` that installs the timer as a side effect, a skill line saying "if `launchctl list` shows nothing, run install", a doctor that reports the label as absent). Each must look for the whenthen job first. Two schedulers running the same command is the failure this step prevents.
 
 6. **Tests**: the install verb with whenthen present registers exactly one job with the expected trigger and removes the old entry; without whenthen it behaves as before; the status verb reads the job. Fake the OS scheduler and give whenthen a scratch data root (`WHENTHEN_DATA_DIR`); never touch the real one in a test.
+
+## When the package's own installer may go
+
+Keep it while whenthen is not a dependency of the package: it is what a user without whenthen has. A package may delete its plist, unit and crontab templates once whenthen is a declared dependency of whatever offers the install verb (the package itself, or the extra that verb asks for by name) and every machine you know it runs on has its job under whenthen. The release that deletes them keeps a verb that unloads an old entry (launchd boot out, `systemctl --user disable --now`, the crontab line) and then removes its files, so an upgrade does not leave two schedulers: removing a file alone does not stop what is already loaded. The move is the same on Linux: the first `whenthen add` installs a crontab line, or a systemd user timer where there is no `crontab`, so a package needs no platform branch of its own. Without lingering (`loginctl enable-linger`) a systemd user timer stops at logout.
 
 ## What a job gets when it runs
 
