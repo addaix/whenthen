@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-10T00:28:13Z",
+  "built_at": "2026-12-10T00:28:23Z",
   "package": {
     "name": "whenthen",
     "version": "0.0.59",
@@ -21,12 +21,12 @@
   "ci": {
     "provider": "github",
     "repository": "addaix/whenthen",
-    "sha": "83205df8ba06d20f69db45ad460d482d67ed6a01",
+    "sha": "da2939736f75e947a88cbfee1b1800eb189c831b",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "48439739009",
-    "run_url": "https://github.com/addaix/whenthen/actions/runs/48439739009",
+    "run_id": "48439764787",
+    "run_url": "https://github.com/addaix/whenthen/actions/runs/48439764787",
     "server_url": "https://github.com"
   },
   "tools": {
