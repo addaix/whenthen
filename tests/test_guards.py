@@ -352,6 +352,44 @@ def test_an_agent_run_is_a_named_session_the_record_can_resume(root, clock, fake
     assert record["result"]["session_id"] == "abc-123"
 
 
+def test_each_agent_run_has_its_session_id_even_when_it_prints_nothing(root, clock, fake_agent):
+    from whenthen import tools
+
+    fake_agent.write_text("killed before it could say anything")
+    tools.add("digest", agent="summarise", every="1d", confirmed_by="owner", root=root, clock=clock)
+    first = core.fire("digest", occurrence="a", root=root)
+    second = core.fire("digest", occurrence="b", root=root)
+    assert "result" not in first and first["session_id"] != second["session_id"]
+    assert first["argv"][first["argv"].index("--session-id") + 1] == first["session_id"]
+    assert "--session-id" not in core.get_job("digest", root=root)["task"]["argv"]  # per run, never stored
+
+
+def test_a_retry_does_not_take_the_earlier_attempts_result(root, clock, fake_agent, tmp_path):
+    from whenthen import tools
+
+    # the stand-in answers on its first run only, then says whether its id was already on disk
+    (tmp_path / "bin" / "claude").write_text(f"""#!{sys.executable}
+import json, pathlib, sys
+sid = sys.argv[sys.argv.index("--session-id") + 1]
+on_disk = any(sid in p.read_text() for p in pathlib.Path({str(root)!r}).rglob("*.json"))
+seen = pathlib.Path({str(tmp_path / "seen")!r})
+if not seen.exists():
+    seen.write_text("x")
+    print(json.dumps({{"type": "result", "is_error": True, "subtype": "boom", "session_id": sid}}))
+    sys.exit(1)
+print("on disk" if on_disk else "missing")
+""")
+    tools.add("digest", agent="summarise", every="1d", retry=1, confirmed_by="owner", root=root, clock=clock)
+    first = core.fire("digest", occurrence="a", root=root)
+    assert first["status"] == "retrying" and first["result"]["session_id"] == first["session_id"]
+    earlier = first["session_id"]
+    second = core.fire("digest", occurrence="a", attempt=2, root=root)
+    assert second["status"] == "ok" and "result" not in second  # not attempt 1's error
+    assert second["last_line"] == "on disk"  # the id was written before the start
+    assert second["session_id"] != earlier
+    assert [a["session_id"] for a in second["attempts"]] == [earlier, second["session_id"]]
+
+
 def test_an_agent_job_whose_command_cannot_be_rebuilt_does_not_run(root, clock, fake_agent):
     """A job stored before a tool was refused must not run its old, unrestricted command (#50)."""
     from whenthen import tools
