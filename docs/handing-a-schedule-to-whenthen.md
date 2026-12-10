@@ -45,6 +45,10 @@ For a package that installs its own launchd agent, systemd timer or crontab line
 
 6. **Tests**: the install verb with whenthen present registers exactly one job with the expected trigger and removes the old entry; without whenthen it behaves as before; the status verb reads the job. Fake the OS scheduler and give whenthen a scratch data root (`WHENTHEN_DATA_DIR`); never touch the real one in a test.
 
+## When the package's own installer may go
+
+Keep it while whenthen is not a dependency of the package: it is what a user without whenthen has. A package may delete its plist, unit and crontab templates once whenthen is a declared dependency of whatever offers the install verb (the package itself, or the extra that verb asks for by name) and every machine the owner of that install runs it on has its job under whenthen. The release that deletes them keeps a verb that removes an old entry still on disk, so an upgrade does not leave two schedulers. The move is the same on Linux: `whenthen add` installs a crontab line or a systemd user timer, so a package needs no platform branch of its own.
+
 ## What a job gets when it runs
 
 `HOME`, `USER`, the `PATH` of whoever added the job, and what `--env NAME=value` and `--env-file <path>` add. Nothing from a shell profile. So:
