@@ -60,15 +60,17 @@ True
 | [`build`](#whenthen.agents.build)(prompt, \*[, runner, tools, ...])           | `(argv, marker)`: the command for a prompt, and what to put under `task["agent"]`.                            |
 |----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
 | [`claude_argv`](#whenthen.agents.claude_argv)(prompt, \*[, tools, budget_usd, ...]) | The `claude -p` command for `prompt`: JSON output, deny-by-default, an allowlist and a cap.                   |
+| [`claude_one_run`](#whenthen.agents.claude_one_run)(argv)                              | The command for one run, with a session id chosen before it starts.                                           |
 | [`current`](#whenthen.agents.current)(task)                                     | The task with its command rebuilt to today's safe defaults (a task that is not an agent's is returned as is). |
+| [`one_run`](#whenthen.agents.one_run)(task)                                     | `(task, facts)` for a single run of `task`; a task that is not an agent's is returned as is.                  |
 | [`read_result`](#whenthen.agents.read_result)(text)                                 | The result object a run printed: its message (cut), cost, turns, and how it ended.                            |
 | [`read_run`](#whenthen.agents.read_run)(task, log_text)                          | The result of a finished agent run, read from its log; `None` for a task that is not an agent's.              |
 | [`split_tools`](#whenthen.agents.split_tools)(text)                                 | `Read,Bash(git log:*, x)` -> `['Read', 'Bash(git log:*, x)']`: commas inside parentheses stay.                |
 
 ### Classes
 
-| [`Runner`](#whenthen.agents.Runner)(argv, result)   | One agent program: how its command is built, and how its output is read.   |
-|-------------------------------------------------------------------------|----------------------------------------------------------------------------|
+| [`Runner`](#whenthen.agents.Runner)(argv, result[, one_run])   | One agent program: how its command is built, and how its output is read.   |
+|------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
 
 ### Exceptions
 
@@ -100,15 +102,18 @@ read-only ones.
 
 The longest final message kept in a run record, in characters.
 
-### whenthen.agents.RUNNERS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Runner](#whenthen.agents.Runner)]* *= {'claude': Runner(argv=<function claude_argv>, result=<function read_result>)}*
+### whenthen.agents.RUNNERS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Runner](#whenthen.agents.Runner)]* *= {'claude': Runner(argv=<function claude_argv>, result=<function read_result>, one_run=<function claude_one_run>)}*
 
 The agent programs a task can name, by the name stored in `task["agent"]["runner"]`.
 
-### *class* whenthen.agents.Runner(argv, result)
+### *class* whenthen.agents.Runner(argv, result, one_run=<function Runner.<lambda>>)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One agent program: how its command is built, and how its output is read.
+
+`argv` builds the stored command (it is passed the job’s `name`); `one_run`
+turns it into the command of a single run and says what to record before it starts.
 
 ### whenthen.agents.UNATTENDED_MODES *= ('dontAsk',)*
 
@@ -128,6 +133,21 @@ The `claude -p` command for `prompt`: JSON output, deny-by-default, an allowlist
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
+### whenthen.agents.claude_one_run(argv)
+
+The command for one run, with a session id chosen before it starts.
+
+A run stopped before it prints a result can then still be found and resumed.
+
+```pycon
+>>> argv, facts = claude_one_run(['claude', '-p', 'x'])
+>>> argv[-2:] == ['--session-id', facts['session_id']]
+True
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
 ### whenthen.agents.current(task)
 
 The task with its command rebuilt to today’s safe defaults (a task that is not an agent’s is returned as is).
@@ -139,6 +159,13 @@ reason [`whenthen.core.fire()`](whenthen.core.html.md#whenthen.core.fire) record
 
 * **Return type:**
   [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### whenthen.agents.one_run(task)
+
+`(task, facts)` for a single run of `task`; a task that is not an agent’s is returned as is.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 ### whenthen.agents.read_result(text)
 

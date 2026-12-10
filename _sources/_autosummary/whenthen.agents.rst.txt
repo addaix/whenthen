@@ -21,7 +21,9 @@ whenthen.agents
    
       build
       claude_argv
+      claude_one_run
       current
+      one_run
       read_result
       read_run
       split_tools

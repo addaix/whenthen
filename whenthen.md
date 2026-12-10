@@ -1,4 +1,4 @@
-> built 2026-12-10 00:28 UTC from da29397 (main) · whenthen 0.0.59. Details: build_info.json
+> built 2026-12-10 00:39 UTC from 384706a (main) · whenthen 0.0.61. Details: build_info.json
 
 # index.html.md
 
@@ -141,7 +141,7 @@ This is a floor, not a verdict: an unmarked command is not thereby safe, and the
 
 ## Scheduling an agent
 
-`whenthen add digest --agent "Summarise yesterday's commits in this folder" --cwd ~/proj/x --times 07:00 --confirmed-by me` stores a headless `claude -p` run with defaults that are safe unattended: a permission mode that denies instead of asking, a read-only tool allowlist (`--agent-tools "Read,Grep,Bash(git log:*)"` changes it), a spend cap (`--agent-budget 2`, dollars at list price) and a 30-minute time limit (`--timeout`). `--agent-from prompt.md` reads the prompt from a file when the job is added, and `--agent-model` names a model. The final message, the cost, the turns and how the run ended go in the run record under `result`, and a run that reports an error counts as failed even when the exit status is 0. Measured on one trivial prompt: the budget cap ends a run with exit status 1 and `error_max_budget_usd`, it is checked after a turn (a cap of 0.01 USD let 0.27 through), and the start-up context alone cost about 0.3 USD at list price, so a cap below that stops every run. Tools are restricted with `--tools` plus `--strict-mcp-config` (no connectors), not only `--allowedTools`: measured, an allow rule in the user’s settings let a run started with `--allowedTools Read` run a shell command. Each run is a saved Claude Code session named after the job (`--name`), and the record keeps its `result.session_id` (a run stopped before it prints a result, at its time limit for instance, records none): to go on from what a run did, `claude --resume <session_id>` in the job’s working folder. That resumed session is an ordinary one, with your own settings and rights, not the job’s restrictions, and its history holds whatever the unattended run read: treat it as untrusted input. A job added before runs were named records the id too, without the name. The runner is one entry in `whenthen.agents.RUNNERS`; another agent program adds one.
+`whenthen add digest --agent "Summarise yesterday's commits in this folder" --cwd ~/proj/x --times 07:00 --confirmed-by me` stores a headless `claude -p` run with defaults that are safe unattended: a permission mode that denies instead of asking, a read-only tool allowlist (`--agent-tools "Read,Grep,Bash(git log:*)"` changes it), a spend cap (`--agent-budget 2`, dollars at list price) and a 30-minute time limit (`--timeout`). `--agent-from prompt.md` reads the prompt from a file when the job is added, and `--agent-model` names a model. The final message, the cost, the turns and how the run ended go in the run record under `result`, and a run that reports an error counts as failed even when the exit status is 0. Measured on one trivial prompt: the budget cap ends a run with exit status 1 and `error_max_budget_usd`, it is checked after a turn (a cap of 0.01 USD let 0.27 through), and the start-up context alone cost about 0.3 USD at list price, so a cap below that stops every run. Tools are restricted with `--tools` plus `--strict-mcp-config` (no connectors), not only `--allowedTools`: measured, an allow rule in the user’s settings let a run started with `--allowedTools Read` run a shell command. Each run is a saved Claude Code session named after the job (`--name`), and the record keeps its `session_id`, chosen and written before the run starts, so a run stopped at its time limit has one too (each retry gets its own, listed under `attempts`): to go on from what a run did, `claude --resume <session_id>` in the job’s working folder. That resumed session is an ordinary one, with your own settings and rights, not the job’s restrictions, and its history holds whatever the unattended run read: treat it as untrusted input. A job added before runs were named records the id too, without the name. The runner is one entry in `whenthen.agents.RUNNERS`; another agent program adds one.
 
 ## Agents on a subscription, never on an API key
 
@@ -285,15 +285,17 @@ True
 | [`build`](_autosummary/whenthen.agents.html.md#whenthen.agents.build)(prompt, \*[, runner, tools, ...])           | `(argv, marker)`: the command for a prompt, and what to put under `task["agent"]`.                            |
 |----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
 | [`claude_argv`](_autosummary/whenthen.agents.html.md#whenthen.agents.claude_argv)(prompt, \*[, tools, budget_usd, ...]) | The `claude -p` command for `prompt`: JSON output, deny-by-default, an allowlist and a cap.                   |
+| [`claude_one_run`](_autosummary/whenthen.agents.html.md#whenthen.agents.claude_one_run)(argv)                              | The command for one run, with a session id chosen before it starts.                                           |
 | [`current`](_autosummary/whenthen.agents.html.md#whenthen.agents.current)(task)                                     | The task with its command rebuilt to today's safe defaults (a task that is not an agent's is returned as is). |
+| [`one_run`](_autosummary/whenthen.agents.html.md#whenthen.agents.one_run)(task)                                     | `(task, facts)` for a single run of `task`; a task that is not an agent's is returned as is.                  |
 | [`read_result`](_autosummary/whenthen.agents.html.md#whenthen.agents.read_result)(text)                                 | The result object a run printed: its message (cut), cost, turns, and how it ended.                            |
 | [`read_run`](_autosummary/whenthen.agents.html.md#whenthen.agents.read_run)(task, log_text)                          | The result of a finished agent run, read from its log; `None` for a task that is not an agent's.              |
 | [`split_tools`](_autosummary/whenthen.agents.html.md#whenthen.agents.split_tools)(text)                                 | `Read,Bash(git log:*, x)` -> `['Read', 'Bash(git log:*, x)']`: commas inside parentheses stay.                |
 
 ### Classes
 
-| [`Runner`](_autosummary/whenthen.agents.html.md#whenthen.agents.Runner)(argv, result)   | One agent program: how its command is built, and how its output is read.   |
-|-------------------------------------------------------------------------|----------------------------------------------------------------------------|
+| [`Runner`](_autosummary/whenthen.agents.html.md#whenthen.agents.Runner)(argv, result[, one_run])   | One agent program: how its command is built, and how its output is read.   |
+|------------------------------------------------------------------------------------|----------------------------------------------------------------------------|
 
 ### Exceptions
 
@@ -325,15 +327,18 @@ read-only ones.
 
 The longest final message kept in a run record, in characters.
 
-### whenthen.agents.RUNNERS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Runner](_autosummary/whenthen.agents.html.md#whenthen.agents.Runner)]* *= {'claude': Runner(argv=<function claude_argv>, result=<function read_result>)}*
+### whenthen.agents.RUNNERS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Runner](_autosummary/whenthen.agents.html.md#whenthen.agents.Runner)]* *= {'claude': Runner(argv=<function claude_argv>, result=<function read_result>, one_run=<function claude_one_run>)}*
 
 The agent programs a task can name, by the name stored in `task["agent"]["runner"]`.
 
-### *class* whenthen.agents.Runner(argv, result)
+### *class* whenthen.agents.Runner(argv, result, one_run=<function Runner.<lambda>>)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One agent program: how its command is built, and how its output is read.
+
+`argv` builds the stored command (it is passed the job’s `name`); `one_run`
+turns it into the command of a single run and says what to record before it starts.
 
 ### whenthen.agents.UNATTENDED_MODES *= ('dontAsk',)*
 
@@ -353,6 +358,21 @@ The `claude -p` command for `prompt`: JSON output, deny-by-default, an allowlist
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
+### whenthen.agents.claude_one_run(argv)
+
+The command for one run, with a session id chosen before it starts.
+
+A run stopped before it prints a result can then still be found and resumed.
+
+```pycon
+>>> argv, facts = claude_one_run(['claude', '-p', 'x'])
+>>> argv[-2:] == ['--session-id', facts['session_id']]
+True
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
 ### whenthen.agents.current(task)
 
 The task with its command rebuilt to today’s safe defaults (a task that is not an agent’s is returned as is).
@@ -364,6 +384,13 @@ reason [`whenthen.core.fire()`](_autosummary/whenthen.core.html.md#whenthen.core
 
 * **Return type:**
   [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### whenthen.agents.one_run(task)
+
+`(task, facts)` for a single run of `task`; a task that is not an agent’s is returned as is.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 ### whenthen.agents.read_result(text)
 
@@ -3605,7 +3632,7 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-10 00:28 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/da2939736f75e947a88cbfee1b1800eb189c831b"><code>da29397</code></a> on branch <code>main</code>, for **whenthen 0.0.59** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-10 00:39 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/384706ac1161ec44025972c6ab97c33af713e764"><code>384706a</code></a> on branch <code>main</code>, for **whenthen 0.0.61** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3614,7 +3641,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/da2939736f75e947a88cbfee1b1800eb189c831b"><code>da2939736f75e947a88cbfee1b1800eb189c831b</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/384706ac1161ec44025972c6ab97c33af713e764"><code>384706ac1161ec44025972c6ab97c33af713e764</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3625,9 +3652,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/48439764787">48439764787</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/48441335774">48441335774</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>da2939736f75e947a88cbfee1b1800eb189c831b</code> (in the history of the built commit) |
+| Event commit | <code>384706ac1161ec44025972c6ab97c33af713e764</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3652,13 +3679,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.59/">0.0.59</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.61/">0.0.61</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout da2939736f75e947a88cbfee1b1800eb189c831b
+git checkout 384706ac1161ec44025972c6ab97c33af713e764
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
