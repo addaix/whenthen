@@ -56,8 +56,8 @@ You do the reading; the command does not parse English. Use exactly one form.
 | Mondays in summer at 8 | `--times 08:00 --weekdays mon --months jun-aug` |
 | the first Monday, the last Friday of the month | `--times 09:00 --weekdays mon --nth 1`, `--times 17:00 --weekdays fri --nth last` |
 | the last day of the month | `--times 23:00 --days last` |
-| every other Friday, every third day | `--times 16:00 --weekdays fri --every-weeks 2`, `--times 09:00 --every-days 3`; add `--anchor YYYY-MM-DD` (a day of a week that runs) when it matters which one comes first (default: counted from today) |
-| every day except Christmas | `--times 07:00 --except 12-25` |
+| every other Friday, every third day | `--times 16:00 --weekdays fri --every-weeks 2`, `--times 09:00 --every-days 3`; add `--anchor YYYY-MM-DD` when it matters which one comes first: for weeks, any day of the first week that runs; for days, the first day that runs (default: today) |
+| every day except Christmas | `--times 07:00 --except-days 12-25` |
 | a cron expression the owner wrote | `--cron "0 6 * * 1-6"` (it is converted; check the echo) |
 
 Add `--tz Europe/Paris` (an IANA name) only when the owner named a place or a zone; without it the job stores this machine's zone, by name, when it is added. Two rhythms in one request ("at 9, and at 17 on Fridays") are two jobs. What cannot be said yet: a condition that whenthen itself would have to watch ("when the build finishes", "when I get home"). Say so in one line and offer the nearest thing that can be said; do not approximate silently.

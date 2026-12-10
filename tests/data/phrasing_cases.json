@@ -28,7 +28,7 @@
   {"id": 24, "said": "on the last day of every month at 11pm", "expect": "--times 23:00 --days last"},
   {"id": 25, "said": "every other Friday at 4pm, starting this Friday", "expect": "--times 16:00 --weekdays fri --every-weeks 2 --anchor 2026-12-04"},
   {"id": 26, "said": "every third day at 9, counting from tomorrow", "expect": "--times 09:00 --every-days 3 --anchor 2026-12-03"},
-  {"id": 27, "said": "every day at 7 except Christmas Day", "expect": "--times 07:00 --except 12-25"},
+  {"id": 27, "said": "every day at 7 except Christmas Day", "expect": "--times 07:00 --except-days 12-25"},
   {"id": 28, "said": "every day at 9, Tokyo time", "expect": "--times 09:00 --tz Asia/Tokyo"},
   {"id": 29, "said": "tomorrow at 8, New York time", "expect": "--at 2026-12-03T08:00 --tz America/New_York"},
   {"id": 30, "said": "on the cron schedule 0 6 * * 1-6", "expect": "--cron \"0 6 * * 1-6\""},

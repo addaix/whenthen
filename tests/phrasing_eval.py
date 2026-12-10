@@ -17,7 +17,8 @@ import argparse
 import json
 import shlex
 import sys
-from datetime import datetime
+from collections import Counter
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from whenthen import triggers
@@ -25,12 +26,14 @@ from whenthen import triggers
 CASES = Path(__file__).parent / "data" / "phrasing_cases.json"
 SKILL = Path(__file__).parents[1] / "whenthen" / "data" / "skills" / "whenthen" / "SKILL.md"
 
-#: How many coming occurrences two schedules must share to count as the same.
-COMPARED_FIRES = 12
+#: Two schedules are the same when they fire at the same instants this far ahead
+#: (more than a year, so a month, a season or a holiday cannot hide beyond it).
+HORIZON = timedelta(days=400)
 
 _FLAGS = ("at", "in", "every", "cron", "times", "weekdays", "days", "months", "tz",
-          "on-event", "nth", "every-weeks", "every-days", "except", "anchor")  # fmt: skip
-_KEYWORDS = {"in": "in_", "except": "except_days"}
+          "on-event", "nth", "every-weeks", "every-days", "except-days", "anchor")  # fmt: skip
+_KEYWORDS = {"in": "in_"}
+_ALIASES = {"except-days": ("--except",)}  # `add` takes the short spelling too
 
 
 class _Parser(argparse.ArgumentParser):
@@ -38,8 +41,8 @@ class _Parser(argparse.ArgumentParser):
         raise ValueError(message)
 
 
-def schedule(answer: str, *, now: datetime, tz: str) -> frozenset:
-    """What ``answer`` would do, as a set comparable between two spellings.
+def schedule(answer: str, *, now: datetime, tz: str) -> Counter:
+    """What ``answer`` would do: how often it runs at each instant (``event``: by event).
 
     >>> now = datetime.fromisoformat('2026-12-02T10:00:00+01:00')
     >>> a = schedule('--times 07:00 --weekdays mon-fri', now=now, tz='Europe/Paris')
@@ -47,20 +50,27 @@ def schedule(answer: str, *, now: datetime, tz: str) -> frozenset:
     True
     """
     if answer.strip().lower() == "none":
-        return frozenset()
+        return Counter()
     parser = _Parser(add_help=False, allow_abbrev=False)
     for flag in _FLAGS:
-        parser.add_argument(f"--{flag}", dest=_KEYWORDS.get(flag, flag.replace("-", "_")))
-    found = set()
+        parser.add_argument(
+            f"--{flag}",
+            *_ALIASES.get(flag, ()),
+            dest=_KEYWORDS.get(flag, flag.replace("-", "_")),
+        )
+    found: Counter = Counter()
     for job in answer.split(" ; "):
         given = vars(parser.parse_args(shlex.split(job)))
         given["tz"] = given["tz"] or tz
         trigger = triggers.build(now=now, **given)
         if trigger["kind"] == "event":  # the name is the caller's choice
-            found.add("event")
-        else:
-            found.update(triggers.upcoming(trigger, after=now, count=COMPARED_FIRES))
-    return frozenset(found)
+            found["event"] += 1
+            continue
+        when = triggers.next_fire(trigger, now)
+        while when is not None and when <= now + HORIZON:
+            found[when] += 1
+            when = triggers.next_fire(trigger, when)
+    return found
 
 
 def load() -> tuple[datetime, str, list[dict]]:
@@ -76,7 +86,7 @@ def score(answers: dict) -> list[dict]:
     for case in cases:
         got = answers.get(str(case["id"]))
         try:
-            ok = got is not None and schedule(got, now=now, tz=tz) == schedule(
+            ok = isinstance(got, str) and schedule(got, now=now, tz=tz) == schedule(
                 case["expect"], now=now, tz=tz
             )
         except ValueError:
