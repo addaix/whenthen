@@ -47,6 +47,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -169,16 +170,38 @@ def read_result(text: str) -> dict[str, Any] | None:
     return None
 
 
+def claude_one_run(argv: Sequence[str]) -> tuple[list[str], dict[str, str]]:
+    """The command for one run, with a session id chosen before it starts.
+
+    A run stopped before it prints a result can then still be found and resumed.
+
+    >>> argv, facts = claude_one_run(['claude', '-p', 'x'])
+    >>> argv[-2:] == ['--session-id', facts['session_id']]
+    True
+    """
+    session_id = str(uuid.uuid4())
+    return [*argv, "--session-id", session_id], {"session_id": session_id}
+
+
 @dataclass(frozen=True)
 class Runner:
-    """One agent program: how its command is built, and how its output is read."""
+    """One agent program: how its command is built, and how its output is read.
+
+    ``argv`` builds the stored command (it is passed the job's ``name``); ``one_run``
+    turns it into the command of a single run and says what to record before it starts.
+    """
 
     argv: Callable[..., list[str]]
     result: Callable[[str], dict[str, Any] | None]
+    one_run: Callable[[Sequence[str]], tuple[list[str], dict[str, str]]] = (
+        lambda argv: (list(argv), {})
+    )
 
 
 #: The agent programs a task can name, by the name stored in ``task["agent"]["runner"]``.
-RUNNERS: dict[str, Runner] = {"claude": Runner(claude_argv, read_result)}
+RUNNERS: dict[str, Runner] = {
+    "claude": Runner(claude_argv, read_result, claude_one_run)
+}
 
 
 def build(
@@ -207,6 +230,15 @@ def build(
         name=name,
     )
     return argv, {"runner": runner}
+
+
+def one_run(task: Mapping[str, Any]) -> tuple[Mapping[str, Any], dict[str, str]]:
+    """``(task, facts)`` for a single run of ``task``; a task that is not an agent's is returned as is."""
+    marker = task.get("agent")
+    if not marker or marker.get("runner") not in RUNNERS:
+        return task, {}
+    argv, facts = RUNNERS[marker["runner"]].one_run(task["argv"])
+    return {**task, "argv": argv}, facts
 
 
 def read_run(task: Mapping[str, Any], log_text: str) -> dict[str, Any] | None:

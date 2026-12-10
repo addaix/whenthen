@@ -1584,8 +1584,12 @@ def _fire(
                 return finish("error", exit_code=None, detail=reason)
             env = guards.job_env(job, env)
             attempt_began = iso(utcnow())
+            task, facts = agents.one_run(job["task"])
+            if facts:  # on disk before the start, so a run that is killed keeps them
+                record.update(facts, argv=task["argv"])
+                _write_record(name, key, record, root=root)
             status, code, detail = run_command(
-                job["task"], env, log_path, job["policy"].get("timeout_s")
+                task, env, log_path, job["policy"].get("timeout_s")
             )
             ended = started + timedelta(
                 seconds=time.monotonic() - began
@@ -1593,7 +1597,7 @@ def _fire(
             tried = [
                 *record.get("attempts", []),
                 {"attempt": attempt, "status": status, "exit_code": code,
-                 "started_at": attempt_began, "ended_at": iso(ended)},
+                 "started_at": attempt_began, "ended_at": iso(ended), **facts},
             ]  # fmt: skip
             more: dict[str, Any] = (
                 {"attempts": tried}

@@ -352,6 +352,18 @@ def test_an_agent_run_is_a_named_session_the_record_can_resume(root, clock, fake
     assert record["result"]["session_id"] == "abc-123"
 
 
+def test_each_agent_run_has_its_session_id_even_when_it_prints_nothing(root, clock, fake_agent):
+    from whenthen import tools
+
+    fake_agent.write_text("killed before it could say anything")
+    tools.add("digest", agent="summarise", every="1d", confirmed_by="owner", root=root, clock=clock)
+    first = core.fire("digest", occurrence="a", root=root)
+    second = core.fire("digest", occurrence="b", root=root)
+    assert "result" not in first and first["session_id"] != second["session_id"]
+    assert first["argv"][first["argv"].index("--session-id") + 1] == first["session_id"]
+    assert "--session-id" not in core.get_job("digest", root=root)["task"]["argv"]  # per run, never stored
+
+
 def test_an_agent_job_whose_command_cannot_be_rebuilt_does_not_run(root, clock, fake_agent):
     """A job stored before a tool was refused must not run its old, unrestricted command (#50)."""
     from whenthen import tools
