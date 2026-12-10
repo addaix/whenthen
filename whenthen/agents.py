@@ -115,6 +115,7 @@ def claude_argv(
     tools: Sequence[str] = DFLT_TOOLS,
     budget_usd: float = DFLT_BUDGET_USD,
     model: str | None = None,
+    name: str | None = None,
     program: str | None = None,
 ) -> list[str]:
     """The ``claude -p`` command for ``prompt``: JSON output, deny-by-default, an allowlist and a cap."""
@@ -136,6 +137,8 @@ def claude_argv(
     ]  # fmt: skip
     if model:
         argv += ["--model", model]
+    if name:
+        argv += ["--name", name]  # the session is saved under it, and can be resumed
     return argv
 
 
@@ -161,6 +164,7 @@ def read_result(text: str) -> dict[str, Any] | None:
                 "turns": found.get("num_turns"),
                 "cost_usd": found.get("total_cost_usd"),
                 "errors": found.get("errors") or [],
+                **({"session_id": sid} if (sid := found.get("session_id")) else {}),
             }
     return None
 
@@ -184,6 +188,7 @@ def build(
     tools: Sequence[str] | None = None,
     budget_usd: float | None = None,
     model: str | None = None,
+    name: str | None = None,
 ) -> tuple[list[str], dict[str, Any]]:
     """``(argv, marker)``: the command for a prompt, and what to put under ``task["agent"]``."""
     if runner not in RUNNERS:
@@ -199,6 +204,7 @@ def build(
         tools=tuple(tools) if tools else DFLT_TOOLS,
         budget_usd=budget_usd or DFLT_BUDGET_USD,
         model=model,
+        name=name,
     )
     return argv, {"runner": runner}
 
@@ -214,7 +220,7 @@ def read_run(task: Mapping[str, Any], log_text: str) -> dict[str, Any] | None:
 def current(task: Mapping[str, Any]) -> Mapping[str, Any]:
     """The task with its command rebuilt to today's safe defaults (a task that is not an agent's is returned as is).
 
-    The prompt, tools, spend cap and model are read back from the command stored when the job
+    The prompt, tools, spend cap, model and session name are read back from the command stored when the job
     was added, so a fix to the defaults reaches jobs added before it. The program's path is kept.
     A command that cannot be rebuilt (tools refused today) comes back with ``refused``, the
     reason :func:`whenthen.core.fire` records instead of running it.
@@ -233,6 +239,7 @@ def current(task: Mapping[str, Any]) -> Mapping[str, Any]:
             tools=split_tools(after("--allowedTools") or "") or DFLT_TOOLS,
             budget_usd=float(after("--max-budget-usd") or DFLT_BUDGET_USD),
             model=after("--model"),
+            name=after("--name"),
             program=argv[0],
         )
     except (ValueError, AgentError) as e:
