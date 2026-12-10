@@ -439,6 +439,7 @@ def add(
             tools=agents.split_tools(agent_tools) if agent_tools else None,
             budget_usd=agent_budget,
             model=agent_model,
+            name=name,
         )
         intent_cwd = script_hash = None
         timeout = timeout or f"{agents.DFLT_TIMEOUT_S}s"

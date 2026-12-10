@@ -340,6 +340,18 @@ def test_an_agent_job_added_with_old_flags_runs_with_todays(root, clock, fake_ag
     assert "--strict-mcp-config" in record["argv"]
 
 
+def test_an_agent_run_is_a_named_session_the_record_can_resume(root, clock, fake_agent):
+    from whenthen import agents, tools
+
+    fake_agent.write_text(json.dumps({"type": "result", "is_error": False, "result": "ok", "session_id": "abc-123"}))
+    tools.add("digest", agent="summarise", every="1d", confirmed_by="owner", root=root, clock=clock)
+    argv = agents.current(core.get_job("digest", root=root)["task"])["argv"]  # the name survives the rebuild
+    assert argv[argv.index("--name") + 1] == "digest"
+    record = core.fire("digest", occurrence="a", root=root)
+    assert record["argv"][record["argv"].index("--name") + 1] == "digest"
+    assert record["result"]["session_id"] == "abc-123"
+
+
 def test_an_agent_job_whose_command_cannot_be_rebuilt_does_not_run(root, clock, fake_agent):
     """A job stored before a tool was refused must not run its old, unrestricted command (#50)."""
     from whenthen import tools
