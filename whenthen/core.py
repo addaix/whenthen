@@ -1141,10 +1141,12 @@ def _claim(name: str, occurrence: str, record: Mapping[str, Any], *, root) -> bo
             pass
 
 
-#: Record keys that describe one attempt, so a retry's record starts without them.
-_ATTEMPT_KEYS = frozenset(
-    {"result", "session_id", "exit_code", "detail", "ended_at", "duration_s", "last_line", "retry_at"}
-)
+#: Record keys that belong to the occurrence, not to one attempt: a retry's record keeps these
+#: and starts every other key afresh, so a key added for a new kind of attempt never carries over.
+_OCCURRENCE_KEYS = frozenset(
+    {"job", "occurrence", "source", "started_at", "scheduled_for", "coalesced", "late_s",
+     "machine", "task", "argv", "log", "attempts"}
+)  # fmt: skip
 
 
 def tail(path: Path, *, limit: int = 4096, since: int = 0) -> str:
@@ -1152,7 +1154,8 @@ def tail(path: Path, *, limit: int = 4096, since: int = 0) -> str:
     try:
         with open(path, "rb") as f:
             f.seek(0, os.SEEK_END)
-            f.seek(max(since, f.tell() - limit))
+            size = f.tell()
+            f.seek(max(since if since <= size else 0, size - limit))
             lines = f.read().decode("utf-8", "replace").strip().splitlines()
     except OSError:
         return ""
@@ -1188,7 +1191,8 @@ def _log_end(path: Path, limit: int, *, since: int = 0) -> str:
     try:
         with open(path, "rb") as f:
             f.seek(0, os.SEEK_END)
-            f.seek(max(since, f.tell() - limit))
+            size = f.tell()
+            f.seek(max(since if since <= size else 0, size - limit))
             return f.read().decode("utf-8", "replace")
     except OSError:
         return ""
@@ -1526,7 +1530,7 @@ def _fire(
         record = {
             # what the last attempt alone said does not carry over to this one: a retry that
             # is killed or refused must not show the earlier attempt's outcome as its own
-            **{k: v for k, v in previous.items() if k not in _ATTEMPT_KEYS},
+            **{k: v for k, v in previous.items() if k in _OCCURRENCE_KEYS},
             "argv": job["task"]["argv"],
             "status": "started",
             "pid": os.getpid(),

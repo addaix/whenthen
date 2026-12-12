@@ -1300,5 +1300,27 @@ def test_a_retry_that_prints_nothing_does_not_show_the_earlier_last_line(root, t
     assert final["last_line"] == ""  # the retry printed nothing
 
 
-def test_a_retry_record_starts_without_the_attempt_before_it():
-    assert {"exit_code", "detail", "ended_at", "duration_s", "last_line", "retry_at"} <= core._ATTEMPT_KEYS
+def test_a_retry_that_fails_to_run_shows_nothing_of_the_attempt_before_it(root, tmp_path, monkeypatch):
+    _retry_job(root, tmp_path, fail_times=9)
+    t = NOW + timedelta(hours=1, seconds=5)
+    _tick(root, t)
+    (first,) = core.runs("flaky", root=root)
+    assert first["status"] == "retrying" and first["exit_code"] == 1 and first["ended_at"]
+
+    def boom(*a, **k):
+        raise RuntimeError("could not start")
+
+    monkeypatch.setattr(core, "run_command", boom)
+    _tick(root, t + timedelta(seconds=130))
+    (final,) = core.runs("flaky", root=root)
+    assert final["status"] == "error" and "could not start" in final["detail"]
+    assert final.get("exit_code") is None  # not the earlier attempt's 1
+    for key in ("ended_at", "duration_s", "last_line", "retry_at"):
+        assert key not in final, key
+    assert len(final["attempts"]) == 1  # what attempt 1 did is still there
+
+
+def test_tail_reads_from_the_start_when_the_log_shrank(tmp_path):
+    log = tmp_path / "a.log"
+    log.write_text("short\n")
+    assert core.tail(log, since=500) == "short"
