@@ -77,7 +77,7 @@ that embeds the tick; default a detached process).
 | [`spawn_detached`](#whenthen.core.spawn_detached)(argv, \*, root)                    | Start `argv` in a session of its own, pointed at `root`; what it cannot say goes to the clock log. |
 | [`state_problem`](#whenthen.core.state_problem)(name, \*[, root])                   | What is wrong with job `name`'s state file, in words; `None` when it is fine or absent.            |
 | [`state_store`](#whenthen.core.state_store)([root])                               | Per job, the last occurrence the tick handled.                                                     |
-| [`tail`](#whenthen.core.tail)(path, \*[, limit])                           | The last non-empty line of a log, read from its tail only.                                         |
+| [`tail`](#whenthen.core.tail)(path, \*[, limit, since])                    | The last non-empty line of a log written after byte `since`, read from its tail only.              |
 | [`task_environment`](#whenthen.core.task_environment)(task, \*, name, occurrence)      | The environment a task runs with: a small base, the task's own, the file's, ours.                  |
 | [`this_machine`](#whenthen.core.this_machine)()                                    | The name a new job is bound to: a stable one (on macOS the host name changes with the network).    |
 | [`tick`](#whenthen.core.tick)(\*[, root, now, spawn])                      | Fire every job that is due at `now`; return what was done.                                         |
@@ -441,9 +441,9 @@ Per job, the last occurrence the tick handled.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.core.tail(path, , limit=4096)
+### whenthen.core.tail(path, , limit=4096, since=0)
 
-The last non-empty line of a log, read from its tail only.
+The last non-empty line of a log written after byte `since`, read from its tail only.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

@@ -1,4 +1,4 @@
-> built 2026-12-10 14:45 UTC from e977664 (main) · whenthen 0.0.62. Details: build_info.json
+> built 2026-12-12 16:00 UTC from afb8ab6 (main) · whenthen 0.0.63. Details: build_info.json
 
 # index.html.md
 
@@ -1282,7 +1282,7 @@ that embeds the tick; default a detached process).
 | [`spawn_detached`](_autosummary/whenthen.core.html.md#whenthen.core.spawn_detached)(argv, \*, root)                    | Start `argv` in a session of its own, pointed at `root`; what it cannot say goes to the clock log. |
 | [`state_problem`](_autosummary/whenthen.core.html.md#whenthen.core.state_problem)(name, \*[, root])                   | What is wrong with job `name`'s state file, in words; `None` when it is fine or absent.            |
 | [`state_store`](_autosummary/whenthen.core.html.md#whenthen.core.state_store)([root])                               | Per job, the last occurrence the tick handled.                                                     |
-| [`tail`](_autosummary/whenthen.core.html.md#whenthen.core.tail)(path, \*[, limit])                           | The last non-empty line of a log, read from its tail only.                                         |
+| [`tail`](_autosummary/whenthen.core.html.md#whenthen.core.tail)(path, \*[, limit, since])                    | The last non-empty line of a log written after byte `since`, read from its tail only.              |
 | [`task_environment`](_autosummary/whenthen.core.html.md#whenthen.core.task_environment)(task, \*, name, occurrence)      | The environment a task runs with: a small base, the task's own, the file's, ours.                  |
 | [`this_machine`](_autosummary/whenthen.core.html.md#whenthen.core.this_machine)()                                    | The name a new job is bound to: a stable one (on macOS the host name changes with the network).    |
 | [`tick`](_autosummary/whenthen.core.html.md#whenthen.core.tick)(\*[, root, now, spawn])                      | Fire every job that is due at `now`; return what was done.                                         |
@@ -1646,9 +1646,9 @@ Per job, the last occurrence the tick handled.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.core.tail(path, , limit=4096)
+### whenthen.core.tail(path, , limit=4096, since=0)
 
-The last non-empty line of a log, read from its tail only.
+The last non-empty line of a log written after byte `since`, read from its tail only.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -3632,7 +3632,7 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-10 14:45 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/e97766442e1d758a30904fe6c47725e93c824cf0"><code>e977664</code></a> on branch <code>main</code>, for **whenthen 0.0.62** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-12 16:00 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/afb8ab6aeb2802f13f7ce509ea89384b0b0d6fdf"><code>afb8ab6</code></a> on branch <code>main</code>, for **whenthen 0.0.63** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3641,7 +3641,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/e97766442e1d758a30904fe6c47725e93c824cf0"><code>e97766442e1d758a30904fe6c47725e93c824cf0</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/afb8ab6aeb2802f13f7ce509ea89384b0b0d6fdf"><code>afb8ab6aeb2802f13f7ce509ea89384b0b0d6fdf</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3652,9 +3652,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/48571318930">48571318930</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/48994631429">48994631429</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>e97766442e1d758a30904fe6c47725e93c824cf0</code> (in the history of the built commit) |
+| Event commit | <code>afb8ab6aeb2802f13f7ce509ea89384b0b0d6fdf</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3679,13 +3679,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.62/">0.0.62</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.63/">0.0.63</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout e97766442e1d758a30904fe6c47725e93c824cf0
+git checkout afb8ab6aeb2802f13f7ce509ea89384b0b0d6fdf
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
