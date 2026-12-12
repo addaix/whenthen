@@ -1145,7 +1145,7 @@ def _claim(name: str, occurrence: str, record: Mapping[str, Any], *, root) -> bo
 #: and starts every other key afresh, so a key added for a new kind of attempt never carries over.
 _OCCURRENCE_KEYS = frozenset(
     {"job", "occurrence", "source", "started_at", "scheduled_for", "coalesced", "late_s",
-     "machine", "task", "argv", "log", "attempts"}
+     "machine", "log", "attempts"}
 )  # fmt: skip
 
 
@@ -1531,6 +1531,7 @@ def _fire(
             # what the last attempt alone said does not carry over to this one: a retry that
             # is killed or refused must not show the earlier attempt's outcome as its own
             **{k: v for k, v in previous.items() if k in _OCCURRENCE_KEYS},
+            "task": describe_task(job["task"]),
             "argv": job["task"]["argv"],
             "status": "started",
             "pid": os.getpid(),

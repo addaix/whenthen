@@ -1324,3 +1324,4 @@ def test_tail_reads_from_the_start_when_the_log_shrank(tmp_path):
     log = tmp_path / "a.log"
     log.write_text("short\n")
     assert core.tail(log, since=500) == "short"
+    assert core._log_end(log, 100, since=500) == "short\n"
