@@ -1275,3 +1275,30 @@ def test_a_run_is_still_going_after_the_host_name_changes(root, monkeypatch):
 def test_a_run_record_names_the_stable_machine(root):
     core.put_job(core.make_job("m", trigger=triggers.build(now=core.utcnow(), every="10m"), task=core.command_task(["true"])), root=root)
     assert core.fire("m", root=root)["machine"] == core.this_machine()
+
+
+def test_a_retry_that_prints_nothing_does_not_show_the_earlier_last_line(root, tmp_path):
+    counter = tmp_path / "n"
+    counter.write_text("0")
+    script = (
+        f"import sys; p={str(counter)!r}; n=int(open(p).read())+1; open(p,'w').write(str(n))\n"
+        "if n == 1: print('first attempt says boom'); sys.exit(1)\n"
+        "sys.exit(1)"
+    )
+    made = core.make_job(
+        "quiet", trigger=triggers.build(now=NOW, every="1h"),
+        task=core.command_task([sys.executable, "-c", script]), now=NOW, retry=1, retry_after_s=60,
+    )  # fmt: skip
+    core.put_job(made, root=root)
+    t = NOW + timedelta(hours=1, seconds=5)
+    _tick(root, t)
+    (first,) = core.runs("quiet", root=root)
+    assert first["last_line"] == "first attempt says boom"
+    _tick(root, t + timedelta(seconds=130))
+    (final,) = core.runs("quiet", root=root)
+    assert final["status"] == "failed" and len(final["attempts"]) == 2
+    assert final["last_line"] == ""  # the retry printed nothing
+
+
+def test_a_retry_record_starts_without_the_attempt_before_it():
+    assert {"exit_code", "detail", "ended_at", "duration_s", "last_line", "retry_at"} <= core._ATTEMPT_KEYS

@@ -1141,12 +1141,18 @@ def _claim(name: str, occurrence: str, record: Mapping[str, Any], *, root) -> bo
             pass
 
 
-def tail(path: Path, *, limit: int = 4096) -> str:
-    """The last non-empty line of a log, read from its tail only."""
+#: Record keys that describe one attempt, so a retry's record starts without them.
+_ATTEMPT_KEYS = frozenset(
+    {"result", "session_id", "exit_code", "detail", "ended_at", "duration_s", "last_line", "retry_at"}
+)
+
+
+def tail(path: Path, *, limit: int = 4096, since: int = 0) -> str:
+    """The last non-empty line of a log written after byte ``since``, read from its tail only."""
     try:
         with open(path, "rb") as f:
             f.seek(0, os.SEEK_END)
-            f.seek(max(0, f.tell() - limit))
+            f.seek(max(since, f.tell() - limit))
             lines = f.read().decode("utf-8", "replace").strip().splitlines()
     except OSError:
         return ""
@@ -1518,8 +1524,9 @@ def _fire(
                 "detail": "this occurrence has no retry waiting",
             }
         record = {
-            # what the last attempt alone said does not carry over to this one
-            **{k: v for k, v in previous.items() if k not in ("result", "session_id")},
+            # what the last attempt alone said does not carry over to this one: a retry that
+            # is killed or refused must not show the earlier attempt's outcome as its own
+            **{k: v for k, v in previous.items() if k not in _ATTEMPT_KEYS},
             "argv": job["task"]["argv"],
             "status": "started",
             "pid": os.getpid(),
@@ -1642,7 +1649,7 @@ def _fire(
                 detail=detail,
                 ended_at=iso(ended),
                 duration_s=round(time.monotonic() - clock, 1),
-                last_line=tail(log_path),
+                last_line=tail(log_path, since=before),
                 **more,
             )
     except _Stopped:
