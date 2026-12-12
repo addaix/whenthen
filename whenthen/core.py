@@ -1141,12 +1141,21 @@ def _claim(name: str, occurrence: str, record: Mapping[str, Any], *, root) -> bo
             pass
 
 
-def tail(path: Path, *, limit: int = 4096) -> str:
-    """The last non-empty line of a log, read from its tail only."""
+#: Record keys that belong to the occurrence, not to one attempt: a retry's record keeps these
+#: and starts every other key afresh, so a key added for a new kind of attempt never carries over.
+_OCCURRENCE_KEYS = frozenset(
+    {"job", "occurrence", "source", "started_at", "scheduled_for", "coalesced", "late_s",
+     "machine", "log", "attempts"}
+)  # fmt: skip
+
+
+def tail(path: Path, *, limit: int = 4096, since: int = 0) -> str:
+    """The last non-empty line of a log written after byte ``since``, read from its tail only."""
     try:
         with open(path, "rb") as f:
             f.seek(0, os.SEEK_END)
-            f.seek(max(0, f.tell() - limit))
+            size = f.tell()
+            f.seek(max(since if since <= size else 0, size - limit))
             lines = f.read().decode("utf-8", "replace").strip().splitlines()
     except OSError:
         return ""
@@ -1182,7 +1191,8 @@ def _log_end(path: Path, limit: int, *, since: int = 0) -> str:
     try:
         with open(path, "rb") as f:
             f.seek(0, os.SEEK_END)
-            f.seek(max(since, f.tell() - limit))
+            size = f.tell()
+            f.seek(max(since if since <= size else 0, size - limit))
             return f.read().decode("utf-8", "replace")
     except OSError:
         return ""
@@ -1518,8 +1528,10 @@ def _fire(
                 "detail": "this occurrence has no retry waiting",
             }
         record = {
-            # what the last attempt alone said does not carry over to this one
-            **{k: v for k, v in previous.items() if k not in ("result", "session_id")},
+            # what the last attempt alone said does not carry over to this one: a retry that
+            # is killed or refused must not show the earlier attempt's outcome as its own
+            **{k: v for k, v in previous.items() if k in _OCCURRENCE_KEYS},
+            "task": describe_task(job["task"]),
             "argv": job["task"]["argv"],
             "status": "started",
             "pid": os.getpid(),
@@ -1642,7 +1654,7 @@ def _fire(
                 detail=detail,
                 ended_at=iso(ended),
                 duration_s=round(time.monotonic() - clock, 1),
-                last_line=tail(log_path),
+                last_line=tail(log_path, since=before),
                 **more,
             )
     except _Stopped:
