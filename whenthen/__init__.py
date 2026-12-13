@@ -1,4 +1,4 @@
-"""whenthen: when a condition holds, then run a task.
+"""whenthen: run a task at a time, on a schedule or on an event.
 
 One light interface for scheduling commands, made to be driven by AI agents:
 

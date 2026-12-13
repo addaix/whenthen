@@ -7,7 +7,7 @@ metadata:
   research: references/research.md
 ---
 
-# whenthen: when a condition holds, then run a task
+# whenthen: run a task at a time, on a schedule or on an event
 
 `whenthen` keeps **jobs**: a job is a trigger (when), a task (what) and a policy (how late, how long, overlapping or not). One entry in the machine's own scheduler, the **clock** (a launchd agent on macOS, a crontab line elsewhere), runs `whenthen tick` every minute; the tick works out what is due and runs it. Jobs are records under `~/.local/share/whenthen/`, not scheduler entries, which is why "in 10 hours" and "every 90 minutes" work, and why a laptop that slept runs what it missed when it wakes.
 
