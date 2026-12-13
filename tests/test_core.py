@@ -1788,3 +1788,104 @@ def test_a_first_record_is_the_occurrence_keys_and_an_attempts(root, monkeypatch
     attempt_keys = set(core._attempt_part(core.get_job("k", root=root)))
     assert set(seen) and set(seen) <= core._OCCURRENCE_KEYS | attempt_keys
     assert not core._OCCURRENCE_KEYS & attempt_keys  # each key has one owner
+
+
+def _first_attempt_fails(root, tmp_path):
+    """The flaky job's first attempt, failed and waiting for its retry; returns the retry's time."""
+    _retry_job(root, tmp_path, fail_times=9)
+    t = NOW + timedelta(hours=1, seconds=5)
+    _tick(root, t)
+    (first,) = core.runs("flaky", root=root)
+    assert first["status"] == "retrying"
+    return t + timedelta(seconds=130)
+
+
+def test_a_retry_that_fails_after_its_command_ran_keeps_the_commands_exit_code(
+    root, tmp_path, monkeypatch
+):
+    """An exception once the command has returned (reading its output) keeps the attempt's code (#115)."""
+    retry_at = _first_attempt_fails(root, tmp_path)
+
+    def boom(*a, **k):
+        raise RuntimeError("could not read the output")
+
+    monkeypatch.setattr(core.agents, "read_run", boom)
+    _tick(root, retry_at)
+    (final,) = core.runs("flaky", root=root)
+    assert final["status"] == "error" and "could not read the output" in final["detail"]
+    first_try, second_try = final["attempts"]
+    assert first_try["exit_code"] == 1 and second_try["attempt"] == 2
+    assert (
+        second_try["exit_code"] == 1 and second_try["ended_at"]
+    )  # the command did run
+
+
+def _refused_task(monkeypatch):
+    current = core.agents.current
+    monkeypatch.setattr(
+        core.agents, "current", lambda t: {**current(t), "refused": "tools refused"}
+    )
+
+
+def _changed_script(monkeypatch):
+    monkeypatch.setattr(
+        core, "_script_changed", lambda task: "the script changed since it was added"
+    )
+
+
+def _unreadable_env(monkeypatch):
+    def unreadable(*a, **k):
+        raise OSError(13, "Permission denied")
+
+    monkeypatch.setattr(core, "task_environment", unreadable)
+
+
+def _stopped(monkeypatch):
+    def stop(*a, **k):
+        raise core._Stopped(15)
+
+    monkeypatch.setattr(core, "run_command", stop)
+
+
+@pytest.mark.parametrize(
+    ("make", "status", "detail"),
+    [
+        (_refused_task, "error", "tools refused"),
+        (_changed_script, "error", "the script changed"),
+        (_unreadable_env, "error", "Permission denied"),
+        (_stopped, "interrupted", "told to stop"),
+    ],
+    ids=["refused", "script-changed", "env-unreadable", "interrupted"],
+)
+def test_a_retry_that_ends_before_its_command_has_its_own_entry(
+    root, tmp_path, monkeypatch, make, status, detail
+):
+    retry_at = _first_attempt_fails(root, tmp_path)
+    make(monkeypatch)
+    _tick(root, retry_at)
+    (final,) = core.runs("flaky", root=root)
+    assert final["status"] == status and detail in final["detail"]
+    assert final.get("exit_code") is None  # not the first attempt's 1
+    first_try, second_try = final["attempts"]
+    assert first_try["exit_code"] == 1
+    assert (second_try["attempt"], second_try["status"]) == (2, status)
+    assert "exit_code" not in second_try and second_try["ended_at"]
+    _tick(root, retry_at + timedelta(seconds=core.UNSTARTED_SECONDS + 1))
+    assert "retry" not in core.state_store(root).get("flaky")  # the next tick ends it
+    assert (
+        len(core.runs("flaky", root=root)[0]["attempts"]) == 2
+    )  # without running it again
+
+
+def test_a_retry_of_a_recurring_job_that_finds_it_busy_is_skipped_with_its_own_entry(
+    root, tmp_path
+):
+    retry_at = _first_attempt_fails(root, tmp_path)
+    with file_lock(lock_path(root, "job.flaky")):
+        _tick(root, retry_at)
+    (final,) = core.runs("flaky", root=root)
+    assert final["status"] == "skipped_overlap" and final.get("exit_code") is None
+    assert [(a["attempt"], a["status"]) for a in final["attempts"]] == [
+        (1, "failed"),
+        (2, "skipped_overlap"),
+    ]
