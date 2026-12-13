@@ -1669,6 +1669,10 @@ def _fire(
                 if len(tried) > 1 or attempt > 1 or job["policy"].get("retry")
                 else {}
             )
+            if (
+                more
+            ):  # in the record now: an exception from here on keeps what the run did
+                record["attempts"] = tried
             if outcome := agents.read_run(
                 job["task"], _log_end(log_path, AGENT_LOG_BYTES, since=before)
             ):
