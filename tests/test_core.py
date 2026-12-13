@@ -465,7 +465,9 @@ def test_a_one_off_is_not_used_up_while_the_job_is_busy(root, spawn_inline):
     core._claim(
         "once", "manual-x", busy, root=root
     )  # a run of this job, by this very process, is going
-    with file_lock(core.run_lock_path(root, "once", "manual-x")):  # a run holds its own lock
+    with file_lock(
+        core.run_lock_path(root, "once", "manual-x")
+    ):  # a run holds its own lock
         assert core.running("once", root=root)["occurrence"] == "manual-x"
         assert core.tick(root=root, now=due, spawn=spawn_inline)["fired"] == []
     assert (
@@ -699,7 +701,9 @@ def test_a_delay_spreads_the_runs_the_clock_starts(
         )
 
 
-def test_the_tick_runs_only_the_jobs_of_its_own_machine(root, spawn_inline, monkeypatch):
+def test_the_tick_runs_only_the_jobs_of_its_own_machine(
+    root, spawn_inline, monkeypatch
+):
     monkeypatch.setattr(core.socket, "gethostname", lambda: "My-Box.local")
     for name, machine in (("mine", None), ("theirs", "other-box"), ("anywhere", "*")):
         task = core.command_task([sys.executable, "-c", "print('ran')"])
@@ -718,14 +722,18 @@ def test_the_tick_runs_only_the_jobs_of_its_own_machine(root, spawn_inline, monk
         ),
         root=root,
     )
-    done = core.tick(root=root, now=NOW + timedelta(hours=1, seconds=5), spawn=spawn_inline)
+    done = core.tick(
+        root=root, now=NOW + timedelta(hours=1, seconds=5), spawn=spawn_inline
+    )
     assert sorted(f["job"] for f in done["fired"]) == ["anywhere", "mine", "same-host"]
     assert done["elsewhere"] == ["theirs"]
     assert core.clock_heartbeat(root=root, now=NOW)["elsewhere"] == ["theirs"]
     assert core.belongs_here({"name": "old"})  # a record from before the field
 
 
-def test_a_record_from_before_jobs_were_bound_runs_anywhere(root, spawn_inline, monkeypatch):
+def test_a_record_from_before_jobs_were_bound_runs_anywhere(
+    root, spawn_inline, monkeypatch
+):
     """Records written before #30 carry the host name of the day for information only (#46).
 
     On macOS that name follows the network (``Laptop.local`` at home, ``laptop-2.home``
@@ -739,7 +747,9 @@ def test_a_record_from_before_jobs_were_bound_runs_anywhere(root, spawn_inline, 
     old = {k: v for k, v in old.items() if k != "machine_bound"}
     old["machine"] = "laptop-2.home"  # the name it had on the day it was added
     core.put_job(old, root=root)
-    done = core.tick(root=root, now=NOW + timedelta(hours=1, seconds=5), spawn=spawn_inline)
+    done = core.tick(
+        root=root, now=NOW + timedelta(hours=1, seconds=5), spawn=spawn_inline
+    )
     assert [f["job"] for f in done["fired"]] == ["old"] and done["elsewhere"] == []
 
 
@@ -783,7 +793,17 @@ def _tick(root, when):
     return core.tick(root=root, now=when, spawn=spawn)
 
 
-def _retry_job(root, tmp_path, *, retry=2, no_retry_on=None, retry_on=None, fail_times=1, code=1, after=120):
+def _retry_job(
+    root,
+    tmp_path,
+    *,
+    retry=2,
+    no_retry_on=None,
+    retry_on=None,
+    fail_times=1,
+    code=1,
+    after=120,
+):
     """A job that fails ``fail_times`` times (counted in a file), then succeeds."""
     counter = tmp_path / "n"
     counter.write_text("0")
@@ -860,7 +880,10 @@ def test_retry_on_does_not_retry_another_code(root, tmp_path):
     _tick(root, t)
     (final,) = core.runs("flaky", root=root)
     assert final["status"] == "failed"
-    assert "exit code 1 is not one this job retries (it retries only exit 2)" in final["detail"]
+    assert (
+        "exit code 1 is not one this job retries (it retries only exit 2)"
+        in final["detail"]
+    )
     _tick(root, t + timedelta(seconds=200))
     assert counter.read_text() == "1"
 
@@ -868,12 +891,18 @@ def test_retry_on_does_not_retry_another_code(root, tmp_path):
 def test_retry_on_does_not_retry_a_timeout():
     policy = {"retry": 2, "retry_after_s": 60, "retry_on": [2]}
     wait, why = core._retry_after(policy, "timeout", None, 1)
-    assert wait is None and "a run stopped by its timeout is not one this job retries" in why
+    assert (
+        wait is None
+        and "a run stopped by its timeout is not one this job retries" in why
+    )
     assert core._retry_after(policy, "failed", 2, 1)[0] == 60
     _, why = core._retry_after(policy, "error", None, 1)
     assert "a run with no exit code (error)" in why  # not blamed on a timeout
     # without retry_on, a timeout is retried as before
-    assert core._retry_after({"retry": 2, "retry_after_s": 60}, "timeout", None, 1)[0] == 60
+    assert (
+        core._retry_after({"retry": 2, "retry_after_s": 60}, "timeout", None, 1)[0]
+        == 60
+    )
 
 
 def test_a_job_stored_before_retry_on_reads_as_before():
@@ -906,22 +935,52 @@ def test_retry_options_are_checked():
 
 def test_count_ends_a_job_after_that_many_runs(root, spawn_inline):
     task = core.command_task([sys.executable, "-c", "pass"])
-    core.put_job(core.make_job("thrice", trigger=triggers.build(now=NOW, every="1h"), task=task, count=3, now=NOW), root=root)
+    core.put_job(
+        core.make_job(
+            "thrice",
+            trigger=triggers.build(now=NOW, every="1h"),
+            task=task,
+            count=3,
+            now=NOW,
+        ),
+        root=root,
+    )
     for hours in range(1, 7):
-        core.tick(root=root, now=NOW + timedelta(hours=hours, seconds=5), spawn=spawn_inline)
+        core.tick(
+            root=root, now=NOW + timedelta(hours=hours, seconds=5), spawn=spawn_inline
+        )
     assert len(core.runs("thrice", root=root)) == 3
     job_ = core.get_job("thrice", root=root)
-    assert core.job_state(job_, root=root) == "done" and core.next_run(job_, root=root) is None
+    assert (
+        core.job_state(job_, root=root) == "done"
+        and core.next_run(job_, root=root) is None
+    )
 
 
 def test_until_ends_a_job_at_that_instant(root, spawn_inline):
     task = core.command_task([sys.executable, "-c", "pass"])
     until = (NOW + timedelta(hours=3, minutes=30)).isoformat()
-    core.put_job(core.make_job("brief", trigger=triggers.build(now=NOW, every="1h"), task=task, until=until, now=NOW), root=root)
+    core.put_job(
+        core.make_job(
+            "brief",
+            trigger=triggers.build(now=NOW, every="1h"),
+            task=task,
+            until=until,
+            now=NOW,
+        ),
+        root=root,
+    )
     for hours in range(1, 7):
-        core.tick(root=root, now=NOW + timedelta(hours=hours, seconds=5), spawn=spawn_inline)
+        core.tick(
+            root=root, now=NOW + timedelta(hours=hours, seconds=5), spawn=spawn_inline
+        )
     assert len(core.runs("brief", root=root)) == 3  # 11:00, 12:00, 13:00; not 14:00
-    assert core.job_state(core.get_job("brief", root=root), root=root, now=NOW + timedelta(hours=7)) == "done"
+    assert (
+        core.job_state(
+            core.get_job("brief", root=root), root=root, now=NOW + timedelta(hours=7)
+        )
+        == "done"
+    )
 
 
 def test_end_conditions_are_checked_and_shown(root, clock):
@@ -930,26 +989,57 @@ def test_end_conditions_are_checked_and_shown(root, clock):
     for bad in (dict(count=0), dict(until=(NOW - timedelta(hours=1)).isoformat())):
         with pytest.raises(core.JobError):
             core.make_job("x", trigger=when, task=task, now=NOW, **bad)
-    added = tools.add("e", command="echo a", every="1h", count=2, until="2099-01-01T00:00", dry_run=True, root=root, clock=clock)
+    added = tools.add(
+        "e",
+        command="echo a",
+        every="1h",
+        count=2,
+        until="2099-01-01T00:00",
+        dry_run=True,
+        root=root,
+        clock=clock,
+    )
     assert "until" in added["echo"] and "2 runs at most" in added["echo"]
+
 
 def test_jitter_is_a_stable_spread_per_machine_job_and_occurrence(root):
     task = core.command_task([sys.executable, "-c", "pass"])
-    made = core.make_job("j", trigger=triggers.build(now=NOW, every="1h"), task=task, jitter_s=300, now=NOW)
+    made = core.make_job(
+        "j",
+        trigger=triggers.build(now=NOW, every="1h"),
+        task=task,
+        jitter_s=300,
+        now=NOW,
+    )
     waits = {core._jitter(made, f"k{i}") for i in range(50)}
     assert all(0 <= w < 300 for w in waits) and len(waits) > 40  # spread out
     assert core._jitter(made, "k1") == core._jitter(made, "k1")  # and repeatable
-    plain = core.make_job("p", trigger=triggers.build(now=NOW, every="1h"), task=task, now=NOW)
+    plain = core.make_job(
+        "p", trigger=triggers.build(now=NOW, every="1h"), task=task, now=NOW
+    )
     assert core._jitter(plain, "k1") == 0
     with pytest.raises(core.JobError, match="jitter"):
-        core.make_job("x", trigger=triggers.build(now=NOW, every="1h"), task=task, jitter_s=99999, now=NOW)
+        core.make_job(
+            "x",
+            trigger=triggers.build(now=NOW, every="1h"),
+            task=task,
+            jitter_s=99999,
+            now=NOW,
+        )
 
 
 def test_a_tick_run_waits_its_jitter(root, monkeypatch):
     waits = []
     monkeypatch.setattr(core.time, "sleep", waits.append)
     task = core.command_task([sys.executable, "-c", "pass"])
-    made = core.make_job("j", trigger=triggers.build(now=NOW, every="1h"), task=task, jitter_s=60, delay_s=10, now=NOW)
+    made = core.make_job(
+        "j",
+        trigger=triggers.build(now=NOW, every="1h"),
+        task=task,
+        jitter_s=60,
+        delay_s=10,
+        now=NOW,
+    )
     core.put_job(made, root=root)
     core.fire("j", occurrence="k", source="tick", root=root)
     assert len(waits) == 1 and 10 <= waits[0] < 70
@@ -964,11 +1054,25 @@ def test_overlap_replace_stops_the_previous_run_and_starts_the_new_one(root, tmp
     script = tmp_path / "slow.py"
     marker = tmp_path / "done"
     began = tmp_path / "began"
-    script.write_text(f"import time, pathlib\npathlib.Path({str(began)!r}).write_text('x')\ntime.sleep(60)\npathlib.Path({str(marker)!r}).write_text('x')\n")
+    script.write_text(
+        f"import time, pathlib\npathlib.Path({str(began)!r}).write_text('x')\ntime.sleep(60)\npathlib.Path({str(marker)!r}).write_text('x')\n"
+    )
     task = core.command_task([sys.executable, str(script)])
-    core.put_job(core.make_job("r", trigger=triggers.build(now=NOW, every="1h"), task=task, overlap="replace", now=NOW), root=root)
-    first = subprocess.Popen([sys.executable, "-m", "whenthen", "fire", "r", "--occurrence", "a"], cwd=os.getcwd(),
-                             env={**os.environ, "WHENTHEN_DATA_DIR": str(root), "PYTHONPATH": os.getcwd()})
+    core.put_job(
+        core.make_job(
+            "r",
+            trigger=triggers.build(now=NOW, every="1h"),
+            task=task,
+            overlap="replace",
+            now=NOW,
+        ),
+        root=root,
+    )
+    first = subprocess.Popen(
+        [sys.executable, "-m", "whenthen", "fire", "r", "--occurrence", "a"],
+        cwd=os.getcwd(),
+        env={**os.environ, "WHENTHEN_DATA_DIR": str(root), "PYTHONPATH": os.getcwd()},
+    )
     for _ in range(100):
         if began.exists():  # the task runs, so its fire holds the job's lock
             break
@@ -979,7 +1083,10 @@ def test_overlap_replace_stops_the_previous_run_and_starts_the_new_one(root, tmp
     assert second["status"] == "ok", second
     first.wait(timeout=30)
     assert not marker.exists()  # the first run was stopped before it finished
-    assert {r["occurrence"] if "occurrence" in r else r.get("key") for r in core.runs("r", root=root)} >= {"b"}
+    assert {
+        r["occurrence"] if "occurrence" in r else r.get("key")
+        for r in core.runs("r", root=root)
+    } >= {"b"}
     assert all(r["status"] != "started" for r in core.runs("r", root=root))
 
 
@@ -989,14 +1096,25 @@ def test_overlap_replace_signals_nothing_for_a_record_a_dead_run_left(root, tmp_
     import subprocess
 
     task = core.command_task([sys.executable, "-c", "pass"])
-    core.put_job(core.make_job("r", trigger=triggers.build(now=NOW, every="1h"), task=task, overlap="replace", now=NOW), root=root)
+    core.put_job(
+        core.make_job(
+            "r",
+            trigger=triggers.build(now=NOW, every="1h"),
+            task=task,
+            overlap="replace",
+            now=NOW,
+        ),
+        root=root,
+    )
     bystander = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
     try:
         core._write_record("r", "a", {
             "job": "r", "occurrence": "a", "status": "started", "started_at": core.iso(NOW),
             "machine": socket.gethostname(), "pid": bystander.pid,
         }, root=root)  # fmt: skip
-        assert not core.running("r", root=root)  # its pid is alive, but nobody holds its run's lock (#69)
+        assert not core.running(
+            "r", root=root
+        )  # its pid is alive, but nobody holds its run's lock (#69)
         assert core.fire("r", occurrence="b", root=root)["status"] == "ok"
         assert bystander.poll() is None  # and it was not signalled
     finally:
@@ -1006,29 +1124,62 @@ def test_overlap_replace_signals_nothing_for_a_record_a_dead_run_left(root, tmp_
 
 def test_overlap_replace_is_accepted_and_others_are_not(root):
     task = core.command_task([sys.executable, "-c", "pass"])
-    core.make_job("x", trigger=triggers.build(now=NOW, every="1h"), task=task, overlap="replace", now=NOW)
+    core.make_job(
+        "x",
+        trigger=triggers.build(now=NOW, every="1h"),
+        task=task,
+        overlap="replace",
+        now=NOW,
+    )
     with pytest.raises(core.JobError, match="overlap"):
-        core.make_job("x", trigger=triggers.build(now=NOW, every="1h"), task=task, overlap="kill", now=NOW)
+        core.make_job(
+            "x",
+            trigger=triggers.build(now=NOW, every="1h"),
+            task=task,
+            overlap="kill",
+            now=NOW,
+        )
 
 
 def test_catch_up_all_runs_each_missed_occurrence_oldest_first(root, spawn_inline):
     task = core.command_task([sys.executable, "-c", "pass"])
     for name, mode in (("each", "all"), ("last", "latest")):
-        core.put_job(core.make_job(name, trigger=triggers.build(now=NOW, every="1h"), task=task, catch_up=mode, now=NOW), root=root)
+        core.put_job(
+            core.make_job(
+                name,
+                trigger=triggers.build(now=NOW, every="1h"),
+                task=task,
+                catch_up=mode,
+                now=NOW,
+            ),
+            root=root,
+        )
     for minute in range(5):  # the machine wakes 3.5 hours later and ticks a few times
-        core.tick(root=root, now=NOW + timedelta(hours=3, minutes=30 + minute), spawn=spawn_inline)
+        core.tick(
+            root=root,
+            now=NOW + timedelta(hours=3, minutes=30 + minute),
+            spawn=spawn_inline,
+        )
     keys = lambda n: sorted(r["occurrence"] for r in core.runs(n, root=root))
     assert len(keys("each")) == 3 and len(keys("last")) == 1
     assert keys("each")[-1] == keys("last")[-1]
     with pytest.raises(core.JobError, match="catch_up"):
-        core.make_job("x", trigger=triggers.build(now=NOW, every="1h"), task=task, catch_up="some", now=NOW)
+        core.make_job(
+            "x",
+            trigger=triggers.build(now=NOW, every="1h"),
+            task=task,
+            catch_up="some",
+            now=NOW,
+        )
 
 
 def test_a_retry_that_could_not_run_does_not_block_the_job(root, spawn_inline):
     """A retry skipped for overlap (or refused, killed, stopped) ends its occurrence's retries (#57)."""
     from whenthen.store import file_lock
 
-    start = core.utcnow().replace(microsecond=0) + timedelta(days=1)  # after the real clock: a retry's time is real
+    start = core.utcnow().replace(microsecond=0) + timedelta(
+        days=1
+    )  # after the real clock: a retry's time is real
     core.put_job(core.make_job(
         "j", trigger=triggers.build(now=start, every="10m"), task=core.command_task(["false"]),
         retry=2, retry_after_s=60, now=start,
@@ -1037,20 +1188,36 @@ def test_a_retry_that_could_not_run_does_not_block_the_job(root, spawn_inline):
     core.tick(root=root, now=now, spawn=spawn_inline)  # fails: retrying
     now += timedelta(minutes=1, seconds=5)
     with file_lock(core.lock_path(root, "job.j")):  # another run holds the job
-        core.tick(root=root, now=now, spawn=spawn_inline)  # the retry is skipped for overlap
+        core.tick(
+            root=root, now=now, spawn=spawn_inline
+        )  # the retry is skipped for overlap
     now += timedelta(minutes=10)
     fired = core.tick(root=root, now=now, spawn=spawn_inline)["fired"]
-    assert [f.get("retry") for f in fired] == [None]  # the next occurrence, not the dead retry
+    assert [f.get("retry") for f in fired] == [
+        None
+    ]  # the next occurrence, not the dead retry
     assert core.runs("j", limit=1, root=root)[0]["occurrence"] == fired[0]["occurrence"]
 
 
 def _spawn_now(o, *, root):
-    core.fire(o["job"], occurrence=o["key"], scheduled_for=o["scheduled_for"], source="tick", root=root)
+    core.fire(
+        o["job"],
+        occurrence=o["key"],
+        scheduled_for=o["scheduled_for"],
+        source="tick",
+        root=root,
+    )
 
 
 def test_pause_and_resume_keep_the_count(root):
     t0 = datetime(2026, 12, 7, 9, 0, tzinfo=timezone.utc)
-    job = core.make_job("c", trigger=triggers.build(now=t0, every="10m"), task=core.command_task(["true"]), count=2, now=t0)
+    job = core.make_job(
+        "c",
+        trigger=triggers.build(now=t0, every="10m"),
+        task=core.command_task(["true"]),
+        count=2,
+        now=t0,
+    )
     core.put_job(job, root=root)
     now = t0
     for _ in range(2):
@@ -1068,30 +1235,81 @@ def test_pause_and_resume_keep_the_count(root):
 
 def test_a_sleep_across_until_still_runs_the_last_occurrence_inside_it(root):
     t = datetime(2026, 12, 7, 6, 0, tzinfo=timezone.utc)
-    core.put_job(core.make_job("u", trigger=triggers.build(now=t, times="09:00", tz="UTC"), task=core.command_task(["true"]), until="2026-12-09T12:00:00+00:00", now=t), root=root)
-    fired = core.tick(root=root, now=datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc), spawn=_spawn_now)["fired"]
+    core.put_job(
+        core.make_job(
+            "u",
+            trigger=triggers.build(now=t, times="09:00", tz="UTC"),
+            task=core.command_task(["true"]),
+            until="2026-12-09T12:00:00+00:00",
+            now=t,
+        ),
+        root=root,
+    )
+    fired = core.tick(
+        root=root,
+        now=datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc),
+        spawn=_spawn_now,
+    )["fired"]
     assert [f["occurrence"] for f in fired] == ["20261209T090000Z"]
-    assert core.tick(root=root, now=datetime(2026, 12, 10, 10, 1, tzinfo=timezone.utc), spawn=_spawn_now)["fired"] == []
+    assert (
+        core.tick(
+            root=root,
+            now=datetime(2026, 12, 10, 10, 1, tzinfo=timezone.utc),
+            spawn=_spawn_now,
+        )["fired"]
+        == []
+    )
 
 
 def test_the_echo_and_next_run_stop_at_the_end_conditions(root):
     r = tools.add("e", command="true", every="1h", count=1, dry_run=True, root=root)
     assert len(r["next"]) == 1 and "then" not in r["echo"]
     now = core.utcnow()
-    r = tools.add("f", command="true", every="1h", until=(now + timedelta(minutes=150)).isoformat(timespec="seconds"), dry_run=True, root=root)
+    r = tools.add(
+        "f",
+        command="true",
+        every="1h",
+        until=(now + timedelta(minutes=150)).isoformat(timespec="seconds"),
+        dry_run=True,
+        root=root,
+    )
     assert len(r["next"]) == 2
     with pytest.raises(core.JobError, match="never run"):
-        tools.add("g", command="true", every="1h", until=(now + timedelta(minutes=2)).isoformat(timespec="seconds"), dry_run=True, root=root)
+        tools.add(
+            "g",
+            command="true",
+            every="1h",
+            until=(now + timedelta(minutes=2)).isoformat(timespec="seconds"),
+            dry_run=True,
+            root=root,
+        )
 
 
-def test_catch_up_all_waits_for_the_run_in_progress_instead_of_skipping_the_backlog(root):
+def test_catch_up_all_waits_for_the_run_in_progress_instead_of_skipping_the_backlog(
+    root,
+):
     import threading
 
     def _fire_now(o, *, root):
-        core.fire(o["job"], occurrence=o["key"], scheduled_for=o["scheduled_for"], source="tick", root=root)
+        core.fire(
+            o["job"],
+            occurrence=o["key"],
+            scheduled_for=o["scheduled_for"],
+            source="tick",
+            root=root,
+        )
 
     t0 = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
-    core.put_job(core.make_job("h", trigger=triggers.build(now=t0, every="1h"), task=core.command_task(["sleep", "1.5"]), catch_up="all", now=t0), root=root)
+    core.put_job(
+        core.make_job(
+            "h",
+            trigger=triggers.build(now=t0, every="1h"),
+            task=core.command_task(["sleep", "1.5"]),
+            catch_up="all",
+            now=t0,
+        ),
+        root=root,
+    )
     threads = []
 
     def spawn(o, *, root):
@@ -1112,20 +1330,44 @@ def test_catch_up_all_waits_for_the_run_in_progress_instead_of_skipping_the_back
 
 def test_catch_up_all_drops_everything_beyond_the_grace_in_one_step(root):
     t0 = datetime(2026, 12, 7, tzinfo=timezone.utc)
-    core.put_job(core.make_job("m", trigger=triggers.build(now=t0, every="3m"), task=core.command_task(["true"]), catch_up="all", misfire_grace_s=300, now=t0), root=root)
+    core.put_job(
+        core.make_job(
+            "m",
+            trigger=triggers.build(now=t0, every="3m"),
+            task=core.command_task(["true"]),
+            catch_up="all",
+            misfire_grace_s=300,
+            now=t0,
+        ),
+        root=root,
+    )
     fired = []
     now = t0 + timedelta(days=1)
     out = core.tick(root=root, now=now, spawn=lambda o, root: fired.append(o))
     assert len(out["missed"]) == 1 and fired == []  # one record, the whole day dropped
-    out = core.tick(root=root, now=now + timedelta(minutes=1), spawn=lambda o, root: fired.append(o))
+    out = core.tick(
+        root=root, now=now + timedelta(minutes=1), spawn=lambda o, root: fired.append(o)
+    )
     assert len(fired) == 1  # and the very next tick runs an occurrence inside the grace
 
 
 def test_catch_up_all_needs_gaps_of_two_ticks(root):
     t0 = datetime(2026, 12, 7, tzinfo=timezone.utc)
     with pytest.raises(core.JobError, match="one missed occurrence per tick"):
-        core.make_job("x", trigger=triggers.build(now=t0, every="1m"), task=core.command_task(["true"]), catch_up="all", now=t0)
-    core.make_job("x", trigger=triggers.build(now=t0, every="2m"), task=core.command_task(["true"]), catch_up="all", now=t0)
+        core.make_job(
+            "x",
+            trigger=triggers.build(now=t0, every="1m"),
+            task=core.command_task(["true"]),
+            catch_up="all",
+            now=t0,
+        )
+    core.make_job(
+        "x",
+        trigger=triggers.build(now=t0, every="2m"),
+        task=core.command_task(["true"]),
+        catch_up="all",
+        now=t0,
+    )
 
 
 def test_a_delay_and_jitter_must_be_shorter_than_the_gap_between_runs(root):
@@ -1135,11 +1377,21 @@ def test_a_delay_and_jitter_must_be_shorter_than_the_gap_between_runs(root):
     with pytest.raises(core.JobError, match="at most half"):
         core.make_job("a", trigger=every("1m"), task=task, jitter_s=600, now=t0)
     with pytest.raises(core.JobError, match="at most half"):
-        core.make_job("b", trigger=every("1m"), task=task, delay_s=20, jitter_s=20, now=t0)
+        core.make_job(
+            "b", trigger=every("1m"), task=task, delay_s=20, jitter_s=20, now=t0
+        )
     core.make_job("c", trigger=every("1m"), task=task, delay_s=22, jitter_s=5, now=t0)
-    core.make_job("c2", trigger=every("1m"), task=task, jitter_s=600, overlap="allow", now=t0)
+    core.make_job(
+        "c2", trigger=every("1m"), task=task, jitter_s=600, overlap="allow", now=t0
+    )
     core.make_job("d", trigger=every("1h"), task=task, jitter_s=600, now=t0)
-    core.make_job("e", trigger=triggers.build(now=t0, at="2026-12-08T10:00"), task=task, jitter_s=600, now=t0)  # one run: no gap
+    core.make_job(
+        "e",
+        trigger=triggers.build(now=t0, at="2026-12-08T10:00"),
+        task=task,
+        jitter_s=600,
+        now=t0,
+    )  # one run: no gap
 
 
 def _stale_started(root, name, key, pid):
@@ -1151,7 +1403,9 @@ def _stale_started(root, name, key, pid):
     }, root=root)  # fmt: skip
 
 
-def test_a_stale_started_record_with_a_reused_pid_does_not_stop_a_catch_up_all_job(root, spawn_inline):
+def test_a_stale_started_record_with_a_reused_pid_does_not_stop_a_catch_up_all_job(
+    root, spawn_inline
+):
     """#69: a record a dead run left names a pid that is alive; the job must still be claimed."""
     import subprocess
 
@@ -1183,23 +1437,31 @@ def test_a_retry_whose_attempt_died_is_dropped_even_when_its_pid_is_reused(root)
                      task=core.command_task(["true"]), now=t0), root=root)  # fmt: skip
         _stale_started(root, "h", "k", bystander.pid)
         assert core._retry_ended("h", {"key": "k"}, root=root)
-        with file_lock(core.run_lock_path(root, "h", "k")):  # but while its lock is held, the attempt is alive
+        with file_lock(
+            core.run_lock_path(root, "h", "k")
+        ):  # but while its lock is held, the attempt is alive
             assert not core._retry_ended("h", {"key": "k"}, root=root)
     finally:
         bystander.kill()
         bystander.wait()
 
 
-def test_a_delay_and_jitter_must_also_be_shorter_than_the_gap_with_overlap_replace(root):
+def test_a_delay_and_jitter_must_also_be_shorter_than_the_gap_with_overlap_replace(
+    root,
+):
     """#70: with replace the next occurrence stops a run that is still waiting."""
     t0 = datetime(2026, 12, 7, tzinfo=timezone.utc)
     task = core.command_task(["true"])
     every = triggers.build(now=t0, every="1m")
     for kw in ({"jitter_s": 600}, {"delay_s": 90}):
         with pytest.raises(core.JobError, match="at most half"):
-            core.make_job("x", trigger=every, task=task, overlap="replace", now=t0, **kw)
+            core.make_job(
+                "x", trigger=every, task=task, overlap="replace", now=t0, **kw
+            )
     core.make_job("ok", trigger=every, task=task, overlap="replace", delay_s=20, now=t0)
-    core.make_job("ok2", trigger=every, task=task, overlap="allow", jitter_s=600, now=t0)
+    core.make_job(
+        "ok2", trigger=every, task=task, overlap="allow", jitter_s=600, now=t0
+    )
 
 
 def test_overlapping_allow_runs_each_count_as_going_while_they_last(root):
@@ -1208,12 +1470,29 @@ def test_overlapping_allow_runs_each_count_as_going_while_they_last(root):
 
     t0 = datetime(2026, 12, 7, tzinfo=timezone.utc)
     task = core.command_task([sys.executable, "-c", "import time; time.sleep(8)"])
-    core.put_job(core.make_job("o", trigger=triggers.build(now=t0, every="1h"), task=task, overlap="allow", now=t0), root=root)
+    core.put_job(
+        core.make_job(
+            "o",
+            trigger=triggers.build(now=t0, every="1h"),
+            task=task,
+            overlap="allow",
+            now=t0,
+        ),
+        root=root,
+    )
     env = {**os.environ, "WHENTHEN_DATA_DIR": str(root), "PYTHONPATH": os.getcwd()}
-    procs = [subprocess.Popen([sys.executable, "-m", "whenthen", "fire", "o", "--occurrence", k], env=env) for k in ("one", "two")]
+    procs = [
+        subprocess.Popen(
+            [sys.executable, "-m", "whenthen", "fire", "o", "--occurrence", k], env=env
+        )
+        for k in ("one", "two")
+    ]
     try:
         for _ in range(100):
-            if len([r for r in core.runs("o", root=root) if r["status"] == "started"]) == 2:
+            if (
+                len([r for r in core.runs("o", root=root) if r["status"] == "started"])
+                == 2
+            ):
                 break
             time.sleep(0.1)
         assert {r["status"] for r in core.runs("o", root=root)} == {"started"}
@@ -1224,16 +1503,29 @@ def test_overlapping_allow_runs_each_count_as_going_while_they_last(root):
             pr.wait()
 
 
-def test_replace_signals_the_live_run_not_a_newer_stale_record_s_reused_pid(root, tmp_path):
+def test_replace_signals_the_live_run_not_a_newer_stale_record_s_reused_pid(
+    root, tmp_path
+):
     import subprocess
 
     started = tmp_path / "go"
     script = f"import pathlib,time; pathlib.Path({str(started)!r}).write_text('x'); time.sleep(60)"
     t0 = datetime(2026, 12, 7, tzinfo=timezone.utc)
     task = core.command_task([sys.executable, "-c", script])
-    core.put_job(core.make_job("r", trigger=triggers.build(now=t0, every="1h"), task=task, overlap="replace", now=t0), root=root)
+    core.put_job(
+        core.make_job(
+            "r",
+            trigger=triggers.build(now=t0, every="1h"),
+            task=task,
+            overlap="replace",
+            now=t0,
+        ),
+        root=root,
+    )
     env = {**os.environ, "WHENTHEN_DATA_DIR": str(root), "PYTHONPATH": os.getcwd()}
-    live = subprocess.Popen([sys.executable, "-m", "whenthen", "fire", "r", "--occurrence", "live"], env=env)
+    live = subprocess.Popen(
+        [sys.executable, "-m", "whenthen", "fire", "r", "--occurrence", "live"], env=env
+    )
     bystander = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
     try:
         for _ in range(100):
@@ -1253,19 +1545,38 @@ def test_replace_signals_the_live_run_not_a_newer_stale_record_s_reused_pid(root
 
 @pytest.mark.parametrize(
     "retry",
-    [{"at": "2026-12-07T09:00:00+00:00", "attempt": 2}, {"key": "k", "attempt": 2}, {"key": "k", "at": "soon"}, {"key": 3, "at": "2026-12-07T09:00:00+00:00"}],
+    [
+        {"at": "2026-12-07T09:00:00+00:00", "attempt": 2},
+        {"key": "k", "attempt": 2},
+        {"key": "k", "at": "soon"},
+        {"key": 3, "at": "2026-12-07T09:00:00+00:00"},
+    ],
 )
 def test_a_damaged_retry_entry_is_dropped_and_the_job_runs(root, retry):
     """A retry entry without a text key or a readable time is dropped, not raised on every tick (#96)."""
     t0 = datetime(2026, 12, 7, 9, 0, tzinfo=timezone.utc)
-    core.put_job(core.make_job("j", trigger=triggers.build(now=t0, every="10m"), task=core.command_task(["true"]), now=t0), root=root)
+    core.put_job(
+        core.make_job(
+            "j",
+            trigger=triggers.build(now=t0, every="10m"),
+            task=core.command_task(["true"]),
+            now=t0,
+        ),
+        root=root,
+    )
     core.state_store(root)["j"] = {"retry": retry}
-    found = core.tick(root=root, now=t0 + timedelta(minutes=10), spawn=lambda o, *, root: None)
+    found = core.tick(
+        root=root, now=t0 + timedelta(minutes=10), spawn=lambda o, *, root: None
+    )
     assert found["errors"] == [] and [f["job"] for f in found["fired"]] == ["j"]
+
+
 def test_a_run_is_still_going_after_the_host_name_changes(root, monkeypatch):
     """A record names the stable machine, so a network that renames the host does not end a live run (#94)."""
     record = {"job": "j", "occurrence": "k", "status": "started", "pid": os.getpid()}
-    monkeypatch.setattr(core, "this_machine", lambda: "stable-name")  # macOS LocalHostName
+    monkeypatch.setattr(
+        core, "this_machine", lambda: "stable-name"
+    )  # macOS LocalHostName
     monkeypatch.setattr(core.socket, "gethostname", lambda: "renamed-by-dhcp.example")
     record["machine"] = "stable-name"
     with file_lock(core.run_lock_path(root, "j", "k")):
@@ -1273,11 +1584,20 @@ def test_a_run_is_still_going_after_the_host_name_changes(root, monkeypatch):
 
 
 def test_a_run_record_names_the_stable_machine(root):
-    core.put_job(core.make_job("m", trigger=triggers.build(now=core.utcnow(), every="10m"), task=core.command_task(["true"])), root=root)
+    core.put_job(
+        core.make_job(
+            "m",
+            trigger=triggers.build(now=core.utcnow(), every="10m"),
+            task=core.command_task(["true"]),
+        ),
+        root=root,
+    )
     assert core.fire("m", root=root)["machine"] == core.this_machine()
 
 
-def test_a_retry_that_prints_nothing_does_not_show_the_earlier_last_line(root, tmp_path):
+def test_a_retry_that_prints_nothing_does_not_show_the_earlier_last_line(
+    root, tmp_path
+):
     counter = tmp_path / "n"
     counter.write_text("0")
     script = (
@@ -1300,12 +1620,16 @@ def test_a_retry_that_prints_nothing_does_not_show_the_earlier_last_line(root, t
     assert final["last_line"] == ""  # the retry printed nothing
 
 
-def test_a_retry_that_fails_to_run_shows_nothing_of_the_attempt_before_it(root, tmp_path, monkeypatch):
+def test_a_retry_that_fails_to_run_shows_nothing_of_the_attempt_before_it(
+    root, tmp_path, monkeypatch
+):
     _retry_job(root, tmp_path, fail_times=9)
     t = NOW + timedelta(hours=1, seconds=5)
     _tick(root, t)
     (first,) = core.runs("flaky", root=root)
-    assert first["status"] == "retrying" and first["exit_code"] == 1 and first["ended_at"]
+    assert (
+        first["status"] == "retrying" and first["exit_code"] == 1 and first["ended_at"]
+    )
 
     def boom(*a, **k):
         raise RuntimeError("could not start")
@@ -1328,3 +1652,139 @@ def test_tail_reads_from_the_start_when_the_log_shrank(tmp_path):
     log.write_text("short\n")
     assert core.tail(log, since=500) == "short"
     assert core._log_end(log, 100, since=500) == "short\n"
+
+
+def _event_retry_job(root, tmp_path):
+    """An event job that fails once (counted in a file), then succeeds; one retry allowed."""
+    counter = tmp_path / "n"
+    counter.write_text("0")
+    script = (
+        f"import sys; p={str(counter)!r}; n=int(open(p).read())+1; open(p,'w').write(str(n)); "
+        "sys.exit(1 if n == 1 else 0)"
+    )
+    made = core.make_job(
+        "evt", trigger=triggers.build(now=NOW, on_event="e"),
+        task=core.command_task([sys.executable, "-c", script]), now=NOW, retry=1, retry_after_s=60,
+    )  # fmt: skip
+    core.put_job(made, root=root)
+    return counter
+
+
+def test_a_busy_retry_keeps_its_occurrences_record(root, tmp_path):
+    """A retry that finds the job's lock taken puts back the record it found (#114)."""
+    counter = _event_retry_job(root, tmp_path)
+    first = core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    assert first["status"] == "retrying" and len(first["attempts"]) == 1
+    assert (
+        core.state_store(root).get("evt")["retry"]["key"] == "e-1"
+    )  # the tick holds it
+    with file_lock(lock_path(root, "job.evt")):
+        busy = core.fire(
+            "evt", occurrence="e-1", source="hook", attempt=2, root=root, now=NOW
+        )
+    assert (busy["status"], busy["recorded"]) == ("busy", True)
+    (kept,) = core.runs("evt", root=root)
+    assert kept["status"] == "retrying" and kept["attempts"] == first["attempts"]
+    assert counter.read_text() == "1"  # the retry did not run
+    done = core.fire(
+        "evt", occurrence="e-1", source="hook", attempt=2, root=root, now=NOW
+    )
+    assert done["status"] == "ok" and [a["attempt"] for a in done["attempts"]] == [1, 2]
+
+
+def test_a_busy_retry_is_started_again_by_a_later_tick(root, tmp_path, spawn_inline):
+    counter = _event_retry_job(root, tmp_path)
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    due = NOW + timedelta(minutes=2)
+    with file_lock(lock_path(root, "job.evt")):
+        core.tick(
+            root=root, now=due, spawn=spawn_inline
+        )  # the retry finds the job busy
+    assert core.runs("evt", root=root)[0]["status"] == "retrying"
+    later = due + timedelta(seconds=core.UNSTARTED_SECONDS + 1)  # its claim has lapsed
+    core.tick(root=root, now=later, spawn=spawn_inline)
+    (final,) = core.runs("evt", root=root)
+    assert final["status"] == "ok" and counter.read_text() == "2"
+
+
+def test_a_busy_retry_that_a_newer_occurrence_superseded_ends(
+    root, tmp_path, monkeypatch
+):
+    """The run holding the lock is a newer occurrence: it took the retry away, so the retry ends.
+
+    Between the retry's interim `started` record and its lock probe, event e-2 starts: its
+    supersede skips e-1's record (not `retrying` then) and drops the tick's retry. Putting
+    back `retrying` would leave a retry that nothing ever starts.
+    """
+    counter = _event_retry_job(root, tmp_path)
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    write = core._write_record
+
+    def newer_starts(name, key, record, *, root):
+        write(name, key, record, root=root)
+        if key == "e-1" and record.get("status") == "started":
+            core._supersede_retries(
+                "evt", but="e-2", root=root
+            )  # what e-2's start does
+
+    monkeypatch.setattr(core, "_write_record", newer_starts)
+    with file_lock(lock_path(root, "job.evt")):  # e-2 holds the job's lock
+        busy = core.fire(
+            "evt", occurrence="e-1", source="hook", attempt=2, root=root, now=NOW
+        )
+    monkeypatch.setattr(core, "_write_record", write)
+    (ended,) = core.runs("evt", root=root)
+    assert (
+        busy["status"] == ended["status"] == "failed"
+        and "newer occurrence" in ended["detail"]
+    )
+    assert [a["attempt"] for a in ended["attempts"]] == [
+        1
+    ] and counter.read_text() == "1"
+    assert "retry" not in core.state_store(root).get("evt")
+
+
+def test_a_supersede_right_after_the_write_back_still_ends_the_retry(
+    root, tmp_path, monkeypatch
+):
+    """Round 2 of the review: the newer occurrence's supersede lands just before the write-back."""
+    counter = _event_retry_job(root, tmp_path)
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    write, interim = core._write_record, []
+
+    def newer_starts_late(name, key, record, *, root):
+        if key == "e-1" and record.get("status") == "retrying" and interim:
+            # e-2's start, just before `retrying` is put back: it skips e-1's record (still
+            # `started`) and drops the retry
+            core._supersede_retries("evt", but="e-2", root=root)
+        write(name, key, record, root=root)
+        if key == "e-1" and record.get("status") == "started":
+            interim.append(record)
+
+    monkeypatch.setattr(core, "_write_record", newer_starts_late)
+    with file_lock(lock_path(root, "job.evt")):  # e-2 holds the job's lock
+        core.fire("evt", occurrence="e-1", source="hook", attempt=2, root=root, now=NOW)
+    monkeypatch.setattr(core, "_write_record", write)
+    (ended,) = core.runs("evt", root=root)
+    assert ended["status"] == "failed" and "newer occurrence" in ended["detail"]
+    assert (
+        "retry" not in core.state_store(root).get("evt") and counter.read_text() == "1"
+    )
+
+
+def test_a_first_record_is_the_occurrence_keys_and_an_attempts(root, monkeypatch):
+    """A key of a first record that a retry would neither keep nor write again would be lost."""
+    job(root, "k", "print('x')", now=NOW, every="1h")
+    seen = {}
+    claim = core._claim
+
+    def spy(name, key, record, *, root):
+        seen.update(record)
+        return claim(name, key, record, root=root)
+
+    monkeypatch.setattr(core, "_claim", spy)
+    core.fire("k", occurrence="2026-12-02T11:00:00Z", scheduled_for="2026-12-02T11:00:00Z",
+              source="tick", root=root, now=NOW + timedelta(hours=1))  # fmt: skip
+    attempt_keys = set(core._attempt_part(core.get_job("k", root=root)))
+    assert set(seen) and set(seen) <= core._OCCURRENCE_KEYS | attempt_keys
+    assert not core._OCCURRENCE_KEYS & attempt_keys  # each key has one owner

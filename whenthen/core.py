@@ -1143,10 +1143,22 @@ def _claim(name: str, occurrence: str, record: Mapping[str, Any], *, root) -> bo
 
 #: Record keys that belong to the occurrence, not to one attempt: a retry's record keeps these
 #: and starts every other key afresh, so a key added for a new kind of attempt never carries over.
+#: A first record is these plus :func:`_attempt_part` (a test holds the two in step).
 _OCCURRENCE_KEYS = frozenset(
     {"job", "occurrence", "source", "started_at", "scheduled_for", "coalesced", "late_s",
-     "machine", "log", "attempts"}
+     "log", "attempts"}
 )  # fmt: skip
+
+
+def _attempt_part(job: Mapping[str, Any]) -> dict[str, Any]:
+    """The keys of a run record that each attempt of an occurrence writes afresh."""
+    return {
+        "status": "started",
+        "machine": this_machine(),  # stable: the host name follows the network (#94)
+        "pid": os.getpid(),
+        "task": describe_task(job["task"]),
+        "argv": job["task"]["argv"],
+    }
 
 
 def tail(path: Path, *, limit: int = 4096, since: int = 0) -> str:
@@ -1398,14 +1410,19 @@ def _supersede_retries(name: str, *, but: str, root) -> None:
         _set_retry(name, None, root=root)  # a retry that is not one cannot run: drop it
     for record in runs(name, limit=5, root=root):
         if record.get("status") == "retrying" and record.get("occurrence") != but:
-            tried = record.get("attempts")
-            tried = tried[-1] if isinstance(tried, list) and tried else {}
-            last = tried.get("status") if isinstance(tried, dict) else None
-            last = last if isinstance(last, str) else "failed"
-            _write_record(name, record["occurrence"], {
-                **record, "status": last,
-                "detail": "a newer occurrence started before this one's retry ran",
-            }, root=root)  # fmt: skip
+            _write_record(name, record["occurrence"], _superseded(record), root=root)
+
+
+def _superseded(record: Mapping[str, Any]) -> dict[str, Any]:
+    """A ``retrying`` record as a newer occurrence leaves it: its last attempt's status, and why."""
+    tried = record.get("attempts")
+    tried = tried[-1] if isinstance(tried, list) and tried else {}
+    last = tried.get("status") if isinstance(tried, dict) else None
+    return {
+        **record,
+        "status": last if isinstance(last, str) else "failed",
+        "detail": "a newer occurrence started before this one's retry ran",
+    }
 
 
 def run_lock_path(root: str | os.PathLike[str] | None, name: str, key: str) -> Path:
@@ -1504,15 +1521,11 @@ def _fire(
         "job": name,
         "occurrence": key,
         "source": source,
-        "status": "started",
         "started_at": iso(started),
         "scheduled_for": scheduled_for,
         "coalesced": coalesced,
-        "machine": this_machine(),  # stable: the host name follows the network (#94)
-        "pid": os.getpid(),
-        "task": describe_task(job["task"]),
-        "argv": job["task"]["argv"],
         "log": str(log_path),
+        **_attempt_part(job),
     }
     if scheduled_for:
         record["late_s"] = round(
@@ -1531,11 +1544,7 @@ def _fire(
             # what the last attempt alone said does not carry over to this one: a retry that
             # is killed or refused must not show the earlier attempt's outcome as its own
             **{k: v for k, v in previous.items() if k in _OCCURRENCE_KEYS},
-            "task": describe_task(job["task"]),
-            "argv": job["task"]["argv"],
-            "status": "started",
-            "pid": os.getpid(),
-            "machine": this_machine(),  # stable: the host name follows the network (#94)
+            **_attempt_part(job),
         }
         _write_record(name, key, record, root=root)
     elif not _claim(name, key, record, root=root):
@@ -1580,16 +1589,36 @@ def _fire(
         ):
             if not free and job["policy"].get("overlap", "skip") != "allow":
                 if not triggers.kind_of(job["trigger"]).recurring:
-                    # A one-off or an event is not skipped because the job was busy: give the
-                    # key back, so the tick (or the event's sender) can fire it again.
-                    record_path.unlink(missing_ok=True)
-                    return {
-                        "job": name,
-                        "occurrence": key,
-                        "status": "busy",
-                        "recorded": False,
-                        "detail": "the previous run is still going: fire this occurrence again later",
-                    }
+                    # A one-off or an event is not skipped because the job was busy. A first
+                    # attempt gives the key back, so the tick (or the event's sender) can fire
+                    # it again. A retry puts back the record it found, every attempt kept:
+                    # still `retrying` while the tick still holds its retry (it starts it again
+                    # once the claim lapses), or ended as superseded when a newer occurrence
+                    # (likely the run holding the lock) took the retry away meanwhile.
+                    if attempt == 1:
+                        record_path.unlink(missing_ok=True)
+                        return {
+                            "job": name,
+                            "occurrence": key,
+                            "status": "busy",
+                            "recorded": False,
+                            "detail": "the previous run is still going: fire this occurrence again later",
+                        }
+                    # `retrying` first, then the state: a newer occurrence drops the retry
+                    # before it scans the records, so either its scan sees `retrying` and
+                    # ends the record, or this read sees the retry gone
+                    _write_record(name, key, previous, root=root)
+                    pending = _state_of(state_store(root), name).get("retry")
+                    if isinstance(pending, dict) and pending.get("key") == key:
+                        return {
+                            **previous,
+                            "status": "busy",
+                            "recorded": True,
+                            "detail": "the previous run is still going: the retry waits for a later tick",
+                        }
+                    ended = _superseded(previous)
+                    _write_record(name, key, ended, root=root)
+                    return ended
                 return finish(
                     "skipped_overlap", detail="the previous run is still going"
                 )
