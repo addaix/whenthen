@@ -1558,7 +1558,7 @@ def _fire(
                 record["attempts"] = [
                     *tried,
                     {"attempt": attempt, "status": status, "started_at": iso(started),
-                     "ended_at": iso(utcnow())},
+                     "ended_at": iso(started + timedelta(seconds=time.monotonic() - began))},
                 ]  # fmt: skip
         _write_record(name, key, record, root=root)
         return record
@@ -1637,7 +1637,7 @@ def _fire(
             ]  # fmt: skip
             more: dict[str, Any] = (
                 {"attempts": tried}
-                if len(tried) > 1 or job["policy"].get("retry")
+                if len(tried) > 1 or attempt > 1 or job["policy"].get("retry")
                 else {}
             )
             if outcome := agents.read_run(
