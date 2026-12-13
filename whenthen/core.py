@@ -1143,10 +1143,22 @@ def _claim(name: str, occurrence: str, record: Mapping[str, Any], *, root) -> bo
 
 #: Record keys that belong to the occurrence, not to one attempt: a retry's record keeps these
 #: and starts every other key afresh, so a key added for a new kind of attempt never carries over.
+#: A first record is these plus :func:`_attempt_part` (a test holds the two in step).
 _OCCURRENCE_KEYS = frozenset(
     {"job", "occurrence", "source", "started_at", "scheduled_for", "coalesced", "late_s",
-     "machine", "log", "attempts"}
+     "log", "attempts"}
 )  # fmt: skip
+
+
+def _attempt_part(job: Mapping[str, Any]) -> dict[str, Any]:
+    """The keys of a run record that each attempt of an occurrence writes afresh."""
+    return {
+        "status": "started",
+        "machine": this_machine(),  # stable: the host name follows the network (#94)
+        "pid": os.getpid(),
+        "task": describe_task(job["task"]),
+        "argv": job["task"]["argv"],
+    }
 
 
 def tail(path: Path, *, limit: int = 4096, since: int = 0) -> str:
@@ -1504,15 +1516,11 @@ def _fire(
         "job": name,
         "occurrence": key,
         "source": source,
-        "status": "started",
         "started_at": iso(started),
         "scheduled_for": scheduled_for,
         "coalesced": coalesced,
-        "machine": this_machine(),  # stable: the host name follows the network (#94)
-        "pid": os.getpid(),
-        "task": describe_task(job["task"]),
-        "argv": job["task"]["argv"],
         "log": str(log_path),
+        **_attempt_part(job),
     }
     if scheduled_for:
         record["late_s"] = round(
@@ -1531,11 +1539,7 @@ def _fire(
             # what the last attempt alone said does not carry over to this one: a retry that
             # is killed or refused must not show the earlier attempt's outcome as its own
             **{k: v for k, v in previous.items() if k in _OCCURRENCE_KEYS},
-            "task": describe_task(job["task"]),
-            "argv": job["task"]["argv"],
-            "status": "started",
-            "pid": os.getpid(),
-            "machine": this_machine(),  # stable: the host name follows the network (#94)
+            **_attempt_part(job),
         }
         _write_record(name, key, record, root=root)
     elif not _claim(name, key, record, root=root):
@@ -1580,15 +1584,22 @@ def _fire(
         ):
             if not free and job["policy"].get("overlap", "skip") != "allow":
                 if not triggers.kind_of(job["trigger"]).recurring:
-                    # A one-off or an event is not skipped because the job was busy: give the
-                    # key back, so the tick (or the event's sender) can fire it again.
-                    record_path.unlink(missing_ok=True)
+                    # A one-off or an event is not skipped because the job was busy. A first
+                    # attempt gives the key back, so the tick (or the event's sender) can fire
+                    # it again; a retry puts back the record it found, still `retrying` with
+                    # every attempt so far, so the tick starts it again once its claim expires.
+                    if attempt > 1:
+                        _write_record(name, key, previous, root=root)
+                    else:
+                        record_path.unlink(missing_ok=True)
                     return {
                         "job": name,
                         "occurrence": key,
                         "status": "busy",
-                        "recorded": False,
-                        "detail": "the previous run is still going: fire this occurrence again later",
+                        "recorded": attempt > 1,
+                        "detail": "the previous run is still going: fire this occurrence again later"
+                        if attempt == 1
+                        else "the previous run is still going: the retry waits for a later tick",
                     }
                 return finish(
                     "skipped_overlap", detail="the previous run is still going"
