@@ -1604,9 +1604,12 @@ def _fire(
                             "recorded": False,
                             "detail": "the previous run is still going: fire this occurrence again later",
                         }
+                    # `retrying` first, then the state: a newer occurrence drops the retry
+                    # before it scans the records, so either its scan sees `retrying` and
+                    # ends the record, or this read sees the retry gone
+                    _write_record(name, key, previous, root=root)
                     pending = _state_of(state_store(root), name).get("retry")
                     if isinstance(pending, dict) and pending.get("key") == key:
-                        _write_record(name, key, previous, root=root)
                         return {
                             **previous,
                             "status": "busy",

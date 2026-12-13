@@ -1744,6 +1744,34 @@ def test_a_busy_retry_that_a_newer_occurrence_superseded_ends(
     assert "retry" not in core.state_store(root).get("evt")
 
 
+def test_a_supersede_right_after_the_write_back_still_ends_the_retry(
+    root, tmp_path, monkeypatch
+):
+    """Round 2 of the review: the newer occurrence's supersede lands just before the write-back."""
+    counter = _event_retry_job(root, tmp_path)
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    write, interim = core._write_record, []
+
+    def newer_starts_late(name, key, record, *, root):
+        if key == "e-1" and record.get("status") == "retrying" and interim:
+            # e-2's start, just before `retrying` is put back: it skips e-1's record (still
+            # `started`) and drops the retry
+            core._supersede_retries("evt", but="e-2", root=root)
+        write(name, key, record, root=root)
+        if key == "e-1" and record.get("status") == "started":
+            interim.append(record)
+
+    monkeypatch.setattr(core, "_write_record", newer_starts_late)
+    with file_lock(lock_path(root, "job.evt")):  # e-2 holds the job's lock
+        core.fire("evt", occurrence="e-1", source="hook", attempt=2, root=root, now=NOW)
+    monkeypatch.setattr(core, "_write_record", write)
+    (ended,) = core.runs("evt", root=root)
+    assert ended["status"] == "failed" and "newer occurrence" in ended["detail"]
+    assert (
+        "retry" not in core.state_store(root).get("evt") and counter.read_text() == "1"
+    )
+
+
 def test_a_first_record_is_the_occurrence_keys_and_an_attempts(root, monkeypatch):
     """A key of a first record that a retry would neither keep nor write again would be lost."""
     job(root, "k", "print('x')", now=NOW, every="1h")
