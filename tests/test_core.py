@@ -1675,6 +1675,9 @@ def test_a_busy_retry_keeps_its_occurrences_record(root, tmp_path):
     counter = _event_retry_job(root, tmp_path)
     first = core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
     assert first["status"] == "retrying" and len(first["attempts"]) == 1
+    assert (
+        core.state_store(root).get("evt")["retry"]["key"] == "e-1"
+    )  # the tick holds it
     with file_lock(lock_path(root, "job.evt")):
         busy = core.fire(
             "evt", occurrence="e-1", source="hook", attempt=2, root=root, now=NOW
@@ -1702,6 +1705,43 @@ def test_a_busy_retry_is_started_again_by_a_later_tick(root, tmp_path, spawn_inl
     core.tick(root=root, now=later, spawn=spawn_inline)
     (final,) = core.runs("evt", root=root)
     assert final["status"] == "ok" and counter.read_text() == "2"
+
+
+def test_a_busy_retry_that_a_newer_occurrence_superseded_ends(
+    root, tmp_path, monkeypatch
+):
+    """The run holding the lock is a newer occurrence: it took the retry away, so the retry ends.
+
+    Between the retry's interim `started` record and its lock probe, event e-2 starts: its
+    supersede skips e-1's record (not `retrying` then) and drops the tick's retry. Putting
+    back `retrying` would leave a retry that nothing ever starts.
+    """
+    counter = _event_retry_job(root, tmp_path)
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    write = core._write_record
+
+    def newer_starts(name, key, record, *, root):
+        write(name, key, record, root=root)
+        if key == "e-1" and record.get("status") == "started":
+            core._supersede_retries(
+                "evt", but="e-2", root=root
+            )  # what e-2's start does
+
+    monkeypatch.setattr(core, "_write_record", newer_starts)
+    with file_lock(lock_path(root, "job.evt")):  # e-2 holds the job's lock
+        busy = core.fire(
+            "evt", occurrence="e-1", source="hook", attempt=2, root=root, now=NOW
+        )
+    monkeypatch.setattr(core, "_write_record", write)
+    (ended,) = core.runs("evt", root=root)
+    assert (
+        busy["status"] == ended["status"] == "failed"
+        and "newer occurrence" in ended["detail"]
+    )
+    assert [a["attempt"] for a in ended["attempts"]] == [
+        1
+    ] and counter.read_text() == "1"
+    assert "retry" not in core.state_store(root).get("evt")
 
 
 def test_a_first_record_is_the_occurrence_keys_and_an_attempts(root, monkeypatch):
