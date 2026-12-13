@@ -1548,6 +1548,18 @@ def _fire(
 
     def finish(status: str, **more: Any) -> dict[str, Any]:
         record.update(status=status, **more)
+        tried = record.get("attempts")
+        if attempt > 1 and isinstance(tried, list):
+            if not any(
+                isinstance(t, dict) and t.get("attempt") == attempt for t in tried
+            ):
+                # a retry that ends before it ran (refused, script changed, an exception):
+                # its own entry, so the record does not show one attempt next to its error
+                record["attempts"] = [
+                    *tried,
+                    {"attempt": attempt, "status": status, "started_at": iso(started),
+                     "ended_at": iso(utcnow())},
+                ]  # fmt: skip
         _write_record(name, key, record, root=root)
         return record
 

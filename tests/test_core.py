@@ -1317,7 +1317,10 @@ def test_a_retry_that_fails_to_run_shows_nothing_of_the_attempt_before_it(root, 
     assert final.get("exit_code") is None  # not the earlier attempt's 1
     for key in ("ended_at", "duration_s", "last_line", "retry_at"):
         assert key not in final, key
-    assert len(final["attempts"]) == 1  # what attempt 1 did is still there
+    first_try, second_try = final["attempts"]  # what attempt 1 did is still there
+    assert first_try["attempt"] == 1 and first_try["exit_code"] == 1
+    assert second_try["attempt"] == 2 and second_try["status"] == "error"
+    assert second_try["started_at"] and second_try["ended_at"]
 
 
 def test_tail_reads_from_the_start_when_the_log_shrank(tmp_path):
