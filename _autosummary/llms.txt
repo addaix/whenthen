@@ -1,11 +1,11 @@
 # whenthen
 
-> When a condition holds, then run a task: one light interface for one-off and recurring commands over the OS scheduler, made to be driven by AI agents.
+> Run a task at a time, on a schedule or on an event: one light interface for one-off and recurring commands over the OS scheduler, made to be driven by AI agents.
 
 
 ## Pages in this subsection
 
-- [whenthen](whenthen.html.md): whenthen: when a condition holds, then run a task.
+- [whenthen](whenthen.html.md): whenthen: run a task at a time, on a schedule or on an event.
 - [whenthen.agents](whenthen.agents.html.md): Agent tasks: a headless agent run described by what matters, not by a hand-built command line.
 - [whenthen.alerts](whenthen.alerts.html.md): Telling someone when a job keeps failing, and when it works again.
 - [whenthen.clocks](whenthen.clocks.html.md): The clock: the one OS entry that wakes whenthen once a minute.

@@ -1,4 +1,4 @@
 # API reference
 
-| [`whenthen`](_autosummary/whenthen.html.md#module-whenthen)   | whenthen: when a condition holds, then run a task.   |
-|-----------------------------------------------------------------------------|------------------------------------------------------|
+| [`whenthen`](_autosummary/whenthen.html.md#module-whenthen)   | whenthen: run a task at a time, on a schedule or on an event.   |
+|-----------------------------------------------------------------------------|-----------------------------------------------------------------|

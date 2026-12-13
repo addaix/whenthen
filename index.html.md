@@ -2,7 +2,7 @@
 
 # whenthen
 
-When a condition holds, then run a task: a light scheduler for commands, made to be driven by AI agents.
+Run a task at a time, on a schedule or on an event: a light scheduler for commands, made to be driven by AI agents.
 
 ```bash
 pip install whenthen
