@@ -683,7 +683,11 @@ def _is_retry(found: Any) -> bool:
 def _respawns(state: Any) -> int:
     """How many times the tick started a claimed run again (0 when the state holds anything else)."""
     found = state.get("respawns") if isinstance(state, dict) else None
-    return found if isinstance(found, int) and not isinstance(found, bool) and found > 0 else 0
+    return (
+        found
+        if isinstance(found, int) and not isinstance(found, bool) and found > 0
+        else 0
+    )
 
 
 def _alive(pid: Any) -> bool:
@@ -919,9 +923,9 @@ def tick(
                     ):
                         if claimed and _retry_waiting(name, pending, root=root):
                             # started before, and it never ran
-                            if job["policy"].get("overlap", "skip") == "skip" and running(
-                                name, root=root
-                            ):
+                            if job["policy"].get(
+                                "overlap", "skip"
+                            ) == "skip" and running(name, root=root):
                                 # a run of the job is going on: the retry waits for it,
                                 # uncounted (it would only find the job busy again; `replace`
                                 # stops that run, and `allow` runs beside it)
@@ -1425,7 +1429,9 @@ def _give_up_retry(name: str, pending: Mapping[str, Any], *, root) -> None:
             "by a run that would not stop or by something that is not a run, or the run never "
             "came up): given up"
         )
-        _write_record(name, pending["key"], _superseded(record, detail=detail), root=root)
+        _write_record(
+            name, pending["key"], _superseded(record, detail=detail), root=root
+        )
     _drop_own_retry(name, pending["key"], root=root)
 
 
