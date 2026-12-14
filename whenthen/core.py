@@ -683,7 +683,7 @@ def _is_retry(found: Any) -> bool:
 def _respawns(state: Any) -> int:
     """How many times the tick started a claimed run again (0 when the state holds anything else)."""
     found = state.get("respawns") if isinstance(state, dict) else None
-    return found if isinstance(found, int) and not isinstance(found, bool) else 0
+    return found if isinstance(found, int) and not isinstance(found, bool) and found > 0 else 0
 
 
 def _alive(pid: Any) -> bool:
@@ -858,6 +858,7 @@ def tick(
         "ticked_at": iso(now),
         "fired": [],
         "missed": [],
+        "given_up": [],
         "errors": [],
         "elsewhere": [],
     }
@@ -904,7 +905,7 @@ def tick(
                     before, pending = state.get(name), None
                 if pending and _retry_ended(name, pending, root=root):
                     # it was skipped, refused, killed or stopped: its occurrence is over (#57)
-                    _set_retry(name, None, root=root)
+                    _drop_own_retry(name, pending["key"], root=root)
                     before, pending = state.get(name), None
                 if pending and triggers.instant(pending["at"]) <= now:
                     claimed = pending.get("claimed_at")
@@ -917,11 +918,20 @@ def tick(
                         > UNSTARTED_SECONDS
                     ):
                         if claimed and _retry_waiting(name, pending, root=root):
-                            # started before, and it never ran (the job was busy, or the run
-                            # never came up): started again a few times, then given up (#121)
+                            # started before, and it never ran
+                            if job["policy"].get("overlap", "skip") == "skip" and running(
+                                name, root=root
+                            ):
+                                # a run of the job is going on: the retry waits for it,
+                                # uncounted (it would only find the job busy again; `replace`
+                                # stops that run, and `allow` runs beside it)
+                                continue
+                            # nothing holds the job, so the start never came up or the lock
+                            # is held by something that is not a run: started again a few
+                            # times, then given up (#121)
                             if _respawns(pending) >= MAX_RESPAWNS:
                                 _give_up_retry(name, pending, root=root)
-                                result["missed"].append(
+                                result["given_up"].append(
                                     {"job": name, "occurrence": pending["key"],
                                      "retry": pending["attempt"]}
                                 )  # fmt: skip
@@ -1415,7 +1425,7 @@ def _give_up_retry(name: str, pending: Mapping[str, Any], *, root) -> None:
             "the run never came up): given up"
         )
         _write_record(name, pending["key"], _superseded(record, detail=detail), root=root)
-    _set_retry(name, None, root=root)
+    _drop_own_retry(name, pending["key"], root=root)
 
 
 def _set_retry(name: str, pending: Mapping[str, Any] | None, *, root) -> None:
@@ -1448,11 +1458,14 @@ def _replace_retry(name: str, pending: Mapping[str, Any], *, root) -> None:
     """
     before = _state_of(state_store(root), name).get("retry")
     other = before.get("key") if isinstance(before, dict) else None
+    # the state first, then the other's record: a busy retry of `other` writes `retrying`
+    # back and then reads the state, so either this read sees `retrying` and ends it, or
+    # that read sees its retry gone and ends it itself
+    _set_retry(name, pending, root=root)
     if isinstance(other, str) and other != pending["key"]:
         record = _read_record(_record_path(name, other, root))
         if record and record.get("status") == "retrying":
             _write_record(name, other, _superseded(record, detail=_REPLACED), root=root)
-    _set_retry(name, pending, root=root)
 
 
 def _supersede_retries(name: str, *, but: str, root) -> None:

@@ -1981,9 +1981,8 @@ def test_a_retry_that_stays_busy_is_given_up_after_its_respawns(root, tmp_path):
             assert core.state_store(root).get("evt")["retry"]["respawns"] == n
         t += lapse
         last = core.tick(root=root, now=t, spawn=_inline_at(t))
-    assert last["fired"] == [] and last["missed"] == [
-        {"job": "evt", "occurrence": "e-1", "retry": 2}
-    ]
+    assert last["fired"] == [] and last["missed"] == []
+    assert last["given_up"] == [{"job": "evt", "occurrence": "e-1", "retry": 2}]
     ended = _record(root, "e-1")
     assert ended["status"] == "failed" and "never ran" in ended["detail"]
     assert "retry" not in core.state_store(root).get("evt")
@@ -2011,5 +2010,92 @@ def test_a_retry_whose_attempt_is_running_is_never_given_up(root, tmp_path):
     with file_lock(core.run_lock_path(root, "evt", "e-1")):
         out = core.tick(root=root, now=t, spawn=lambda occ, *, root: started.append(occ))
         assert _record(root, "e-1")["status"] == "started"  # read while it still runs
-    assert out["missed"] == [] and len(started) == 1
+    assert out["given_up"] == [] and len(started) == 1
     assert core.state_store(root).get("evt")["retry"]["respawns"] == core.MAX_RESPAWNS
+
+
+def _in_flight_run(root, key):
+    """A run record of ``key`` that is going on now: ``started``, this process, its lock to hold."""
+    record = {"job": "evt", "occurrence": key, "status": "started", "pid": os.getpid(),
+              "machine": core.this_machine(), "started_at": core.iso(NOW)}  # fmt: skip
+    core._write_record("evt", key, record, root=root)
+    return file_lock(core.run_lock_path(root, "evt", key))
+
+
+def test_a_busy_retry_waits_uncounted_while_a_run_of_the_job_goes_on(root, tmp_path):
+    """Round 1 of #121's review: a long run that is working normally must not give the retry up."""
+    counter = _counting_event_job(root, tmp_path, fail_on={1})
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    t = NOW + timedelta(minutes=2)
+    lapse = timedelta(seconds=core.UNSTARTED_SECONDS + 1)
+    with _in_flight_run(root, "e-2"), file_lock(lock_path(root, "job.evt")):
+        assert core.tick(root=root, now=t, spawn=_inline_at(t))["fired"][0]["retry"] == 2
+        for _ in range(core.MAX_RESPAWNS + 3):
+            t += lapse
+            out = core.tick(root=root, now=t, spawn=_inline_at(t))
+            assert out["fired"] == [] and out["given_up"] == []
+        assert "respawns" not in core.state_store(root).get("evt")["retry"]
+    t += lapse  # e-2 has ended (its record is read as interrupted now): the retry runs
+    assert core.tick(root=root, now=t, spawn=_inline_at(t))["fired"][0]["retry"] == 2
+    assert _record(root, "e-1")["status"] == "ok" and counter.read_text() == "2"
+
+
+def test_a_retry_replaced_while_its_attempt_waits_for_the_lock_still_ends(
+    root, tmp_path, monkeypatch
+):
+    """Round 1 of #121's review: e-1's attempt 2 (interim ``started``) finds the job busy while
+    e-2 sets its own retry. Between e-2's two steps (the state, the other's record), e-1 writes
+    ``retrying`` back and reads the state, as ``_fire``'s busy path does. Whatever the order of
+    e-2's steps, one of the two reads must see the other's write, so e-1 ends.
+    """
+    _counting_event_job(root, tmp_path, fail_on={1})
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    retrying = _record(root, "e-1")
+    core._write_record("evt", "e-1", {**retrying, "status": "started"}, root=root)
+    e2 = {"key": "e-2", "attempt": 2, "scheduled_for": None, "at": core.iso(NOW)}
+    read, state_set, done = core._read_record, core._set_retry, []
+
+    def e1_busy_tail():
+        # _fire's busy path for a retry: `retrying` back first, then the state
+        core._write_record("evt", "e-1", retrying, root=root)
+        pending = core._state_of(core.state_store(root), "evt").get("retry")
+        if not (isinstance(pending, dict) and pending.get("key") == "e-1"):
+            core._write_record("evt", "e-1", core._superseded(retrying), root=root)
+
+    def after_first_step():
+        if not done:
+            done.append(1)
+            e1_busy_tail()
+
+    def read_then(path):
+        found = read(path)
+        after_first_step()
+        return found
+
+    def set_then(name, pending, *, root):
+        state_set(name, pending, root=root)
+        after_first_step()
+
+    monkeypatch.setattr(core, "_read_record", read_then)
+    monkeypatch.setattr(core, "_set_retry", set_then)
+    core._replace_retry("evt", e2, root=root)
+    monkeypatch.setattr(core, "_read_record", read)
+    monkeypatch.setattr(core, "_set_retry", state_set)
+    assert done and _record(root, "e-1")["status"] == "failed"
+    assert core.state_store(root).get("evt")["retry"]["key"] == "e-2"
+
+
+def test_a_give_up_leaves_a_retry_that_replaced_the_one_given_up(root, tmp_path, monkeypatch):
+    """Round 1: e-2 sets its retry between the tick's read and the give-up: e-2's stays."""
+    _counting_event_job(root, tmp_path, fail_on={1})
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    pending = core.state_store(root).get("evt")["retry"]
+    core._set_retry("evt", {**pending, "key": "e-2"}, root=root)  # e-2's, set meanwhile
+    core._give_up_retry("evt", pending, root=root)
+    assert core.state_store(root).get("evt")["retry"]["key"] == "e-2"
+    assert _record(root, "e-1")["status"] == "failed"
+
+
+@pytest.mark.parametrize("respawns", [-50, "3", True, 2.5, None])
+def test_a_damaged_respawn_count_reads_as_none(respawns):
+    assert core._respawns({"respawns": respawns}) == 0
