@@ -1889,3 +1889,127 @@ def test_a_retry_of_a_recurring_job_that_finds_it_busy_is_skipped_with_its_own_e
         (1, "failed"),
         (2, "skipped_overlap"),
     ]
+
+
+def _counting_event_job(root, tmp_path, *, fail_on):
+    """An event job that fails on the runs numbered in ``fail_on`` (counted in a file)."""
+    counter = tmp_path / "n"
+    counter.write_text("0")
+    script = (
+        f"import sys; p={str(counter)!r}; n=int(open(p).read())+1; open(p,'w').write(str(n)); "
+        f"sys.exit(1 if n in {sorted(fail_on)!r} else 0)"
+    )
+    made = core.make_job(
+        "evt", trigger=triggers.build(now=NOW, on_event="e"),
+        task=core.command_task([sys.executable, "-c", script]), now=NOW, retry=1, retry_after_s=60,
+    )  # fmt: skip
+    core.put_job(made, root=root)
+    return counter
+
+
+def _record(root, key):
+    return next(r for r in core.runs("evt", root=root) if r["occurrence"] == key)
+
+
+def test_a_run_that_ends_keeps_another_occurrences_retry(root, tmp_path, monkeypatch):
+    """#121: e-2's supersede ran before e-1 failed; e-2 ending ok must not drop e-1's retry."""
+    counter = _counting_event_job(root, tmp_path, fail_on={1})
+    supersede = core._supersede_retries
+    monkeypatch.setattr(core, "_supersede_retries", lambda *a, **k: None)  # it ran earlier
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    assert _record(root, "e-1")["status"] == "retrying"
+    second = core.fire("evt", occurrence="e-2", source="hook", root=root, now=NOW)
+    monkeypatch.setattr(core, "_supersede_retries", supersede)
+    assert second["status"] == "ok"
+    assert core.state_store(root).get("evt")["retry"]["key"] == "e-1"  # still there
+    done = core.tick(root=root, now=NOW + timedelta(minutes=2), spawn=_inline_at(NOW))
+    assert done["fired"][0]["retry"] == 2
+    assert _record(root, "e-1")["status"] == "ok" and counter.read_text() == "3"
+    assert "retry" not in core.state_store(root).get("evt")
+
+
+def test_a_run_that_sets_its_retry_ends_the_one_it_replaces(root, tmp_path, monkeypatch):
+    """#121: e-2 fails too and takes the job's one retry: e-1's record must not stay ``retrying``."""
+    counter = _counting_event_job(root, tmp_path, fail_on={1, 2})
+    monkeypatch.setattr(core, "_supersede_retries", lambda *a, **k: None)  # it ran earlier
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    second = core.fire("evt", occurrence="e-2", source="hook", root=root, now=NOW)
+    assert second["status"] == "retrying"
+    ended = _record(root, "e-1")
+    assert ended["status"] == "failed" and "replaced this one's" in ended["detail"]
+    assert core.state_store(root).get("evt")["retry"]["key"] == "e-2"
+    assert counter.read_text() == "2"
+
+
+def test_a_run_that_sets_its_own_retry_again_ends_nothing(root, tmp_path):
+    """A retry that fails again replaces its own retry: its record stays one occurrence's."""
+    counter = _counting_event_job(root, tmp_path, fail_on={1, 2})
+    made = core.get_job("evt", root=root)
+    made["policy"]["retry"] = 2
+    core.put_job(made, replace=True, root=root)
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    again = core.fire("evt", occurrence="e-1", source="hook", attempt=2, root=root, now=NOW)
+    assert again["status"] == "retrying" and [a["attempt"] for a in again["attempts"]] == [1, 2]
+    assert core.state_store(root).get("evt")["retry"]["attempt"] == 3
+    assert counter.read_text() == "2"
+
+
+def _inline_at(when):
+    def spawn(occurrence, *, root):
+        return core.fire(
+            occurrence["job"], occurrence=occurrence["key"], scheduled_for=occurrence["scheduled_for"],
+            source="tick", coalesced=occurrence["coalesced"], attempt=occurrence.get("attempt", 1),
+            root=root, now=when,
+        )  # fmt: skip
+
+    return spawn
+
+
+def test_a_retry_that_stays_busy_is_given_up_after_its_respawns(root, tmp_path):
+    """#121: a lock held by something that never ends must not restart the retry forever."""
+    counter = _counting_event_job(root, tmp_path, fail_on={1})
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    t = NOW + timedelta(minutes=2)
+    lapse = timedelta(seconds=core.UNSTARTED_SECONDS + 1)
+    with file_lock(lock_path(root, "job.evt")):
+        first = core.tick(root=root, now=t, spawn=_inline_at(t))  # the first start: busy
+        assert first["fired"][0]["retry"] == 2
+        for n in range(1, core.MAX_RESPAWNS + 1):
+            t += lapse
+            again = core.tick(root=root, now=t, spawn=_inline_at(t))
+            assert again["fired"][0]["retry"] == 2
+            assert core.state_store(root).get("evt")["retry"]["respawns"] == n
+        t += lapse
+        last = core.tick(root=root, now=t, spawn=_inline_at(t))
+    assert last["fired"] == [] and last["missed"] == [
+        {"job": "evt", "occurrence": "e-1", "retry": 2}
+    ]
+    ended = _record(root, "e-1")
+    assert ended["status"] == "failed" and "never ran" in ended["detail"]
+    assert "retry" not in core.state_store(root).get("evt")
+    assert counter.read_text() == "1"  # the retry never ran
+    t += lapse
+    assert core.tick(root=root, now=t, spawn=_inline_at(t))["fired"] == []
+
+
+def test_a_retry_whose_attempt_is_running_is_never_given_up(root, tmp_path):
+    """A claim lapses under a long attempt: the restart is a duplicate, not a respawn to count."""
+    _counting_event_job(root, tmp_path, fail_on={1})
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    state = core.state_store(root)
+    entry = state.get("evt")
+    claimed = NOW + timedelta(minutes=1)
+    state["evt"] = {
+        **entry,
+        "retry": {**entry["retry"], "claimed_at": core.iso(claimed), "respawns": core.MAX_RESPAWNS},
+    }
+    running = {**_record(root, "e-1"), "status": "started", "pid": os.getpid(),
+               "machine": core.this_machine()}  # fmt: skip
+    core._write_record("evt", "e-1", running, root=root)
+    started = []
+    t = claimed + timedelta(seconds=core.UNSTARTED_SECONDS + 1)
+    with file_lock(core.run_lock_path(root, "evt", "e-1")):
+        out = core.tick(root=root, now=t, spawn=lambda occ, *, root: started.append(occ))
+        assert _record(root, "e-1")["status"] == "started"  # read while it still runs
+    assert out["missed"] == [] and len(started) == 1
+    assert core.state_store(root).get("evt")["retry"]["respawns"] == core.MAX_RESPAWNS
