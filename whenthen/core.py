@@ -1421,8 +1421,8 @@ def _give_up_retry(name: str, pending: Mapping[str, Any], *, root) -> None:
     if record and record.get("status") == "retrying":
         starts = _respawns(pending) + 1
         detail = (
-            f"its retry was started {starts} times and never ran (the job stayed busy, or "
-            "the run never came up): given up"
+            f"its retry was started {starts} times and never ran (the job's lock stayed taken "
+            "by something that is not a run of it, or the run never came up): given up"
         )
         _write_record(name, pending["key"], _superseded(record, detail=detail), root=root)
     _drop_own_retry(name, pending["key"], root=root)

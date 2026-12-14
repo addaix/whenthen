@@ -2099,3 +2099,38 @@ def test_a_give_up_leaves_a_retry_that_replaced_the_one_given_up(root, tmp_path,
 @pytest.mark.parametrize("respawns", [-50, "3", True, 2.5, None])
 def test_a_damaged_respawn_count_reads_as_none(respawns):
     assert core._respawns({"respawns": respawns}) == 0
+
+
+def test_a_dead_run_s_record_does_not_make_a_busy_retry_wait_forever(root, tmp_path):
+    """Round 2: a ``started`` record whose run is gone is no run; the lock's holder is not one."""
+    _counting_event_job(root, tmp_path, fail_on={1})
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    dead = {"job": "evt", "occurrence": "e-2", "status": "started", "pid": 2**22 + 1,
+            "machine": core.this_machine(), "started_at": core.iso(NOW)}  # fmt: skip
+    core._write_record("evt", "e-2", dead, root=root)
+    t = NOW + timedelta(minutes=2)
+    lapse = timedelta(seconds=core.UNSTARTED_SECONDS + 1)
+    with file_lock(lock_path(root, "job.evt")):
+        core.tick(root=root, now=t, spawn=_inline_at(t))
+        for _ in range(core.MAX_RESPAWNS + 1):
+            t += lapse
+            out = core.tick(root=root, now=t, spawn=_inline_at(t))
+    assert out["given_up"] == [{"job": "evt", "occurrence": "e-1", "retry": 2}]
+
+
+def test_under_replace_a_busy_retry_is_counted(root, tmp_path, monkeypatch):
+    """``replace`` stops a run rather than wait for it: a retry that still finds the lock taken counts."""
+    _counting_event_job(root, tmp_path, fail_on={1})
+    made = core.get_job("evt", root=root)
+    made["policy"]["overlap"] = "replace"
+    core.put_job(made, replace=True, root=root)
+    monkeypatch.setattr(core, "REPLACE_WAIT_S", 0.0)
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    t = NOW + timedelta(minutes=2)
+    lapse = timedelta(seconds=core.UNSTARTED_SECONDS + 1)
+    with _in_flight_run(root, "e-2"), file_lock(lock_path(root, "job.evt")):
+        core.tick(root=root, now=t, spawn=_inline_at(t))
+        for _ in range(core.MAX_RESPAWNS + 1):
+            t += lapse
+            out = core.tick(root=root, now=t, spawn=_inline_at(t))
+    assert out["given_up"] == [{"job": "evt", "occurrence": "e-1", "retry": 2}]
