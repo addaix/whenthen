@@ -199,7 +199,7 @@ that embeds the tick; default a detached process).</p>
 <td><p>The most retries a job can ask for.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.MAX_RESPAWNS" title="whenthen.core.MAX_RESPAWNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_RESPAWNS</span></code></a></p></td>
-<td><p>A claimed occurrence whose run never started is started again at most this many times.</p></td>
+<td><p>A claimed occurrence whose run never started, or a retry that never ran (the job was busy, or its run never came up), is started again at most this many times.</p></td>
 </tr>
 </tbody>
 </table>
@@ -392,7 +392,8 @@ also the longest failure streak a job can be asked to reach.</p>
 <dl class="py data">
 <dt class="sig sig-object py" id="whenthen.core.MAX_RESPAWNS">
 <span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">MAX_RESPAWNS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.MAX_RESPAWNS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.MAX_RESPAWNS'">¶</a></dt>
-<dd><p>A claimed occurrence whose run never started is started again at most this many times.</p>
+<dd><p>A claimed occurrence whose run never started, or a retry that never ran (the job was busy,
+or its run never came up), is started again at most this many times.</p>
 </dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="whenthen.core.MAX_RETRIES">
@@ -916,7 +917,7 @@ process never came up (a broken interpreter, a bad flag), nothing else would say
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=86ab457a"></script>
+<script src="../_static/documentation_options.js?v=6eb1e6b8"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -1,4 +1,4 @@
-> built 2026-12-13 22:00 UTC from 31f5dbd (main) · whenthen 0.0.67. Details: build_info.json
+> built 2026-12-14 05:54 UTC from d983351 (main) · whenthen 0.0.68. Details: build_info.json
 
 # index.html.md
 
@@ -86,7 +86,7 @@ Catch-up: when a machine sleeps through several occurrences a job runs the lates
 
 Jitter: `--jitter 5m` (with `--delay`, at most half the gap between runs: the wait holds the job’s lock, so a longer one is refused unless `--overlap allow`) adds a wait between 0 and 5 minutes to each tick-started run, fixed for the machine, job and occurrence, so many jobs or machines do not start together.
 
-Retries: `--retry 3 --retry-after 10m` gives a failed run up to three more attempts within the same occurrence (the run record keeps each attempt, and `status` shows `retrying` until the last one), and `--no-retry-on 2,3` lists exit codes that mean a retry will not help. `--retry-on 2` says the opposite: only those exit codes are retried, for a job whose other failures may come after its work was done (a message sent, then an error). A run stopped by its timeout has no exit code, so under `--retry-on` it is not retried either. A retry is started by the tick, so it survives a reboot or a sleep; a newer occurrence ends the retries of an older one. One occurrence counts as one failure in a streak, however many attempts it took.
+Retries: `--retry 3 --retry-after 10m` gives a failed run up to three more attempts within the same occurrence (the run record keeps each attempt, and `status` shows `retrying` until the last one), and `--no-retry-on 2,3` lists exit codes that mean a retry will not help. `--retry-on 2` says the opposite: only those exit codes are retried, for a job whose other failures may come after its work was done (a message sent, then an error). A run stopped by its timeout has no exit code, so under `--retry-on` it is not retried either. A retry is started by the tick, so it survives a reboot or a sleep; a newer occurrence ends the retries of an older one, and so does another occurrence’s failed run that sets its own retry (a job holds one retry at a time). A retry that finds the job busy waits while a run of the job goes on (under the default `--overlap skip`); one that still cannot start after three more starts (the job’s lock held by something that is not a run, or a start that never came up) is given up, its record ending with its last attempt’s status, and the tick lists it under `given_up`. One occurrence counts as one failure in a streak, however many attempts it took.
 
 Policy: `--timeout 30m` stops a long run and everything it started; `--grace 1h` skips an occurrence that would start later than that (default: run it once, however late); `--overlap allow` lets a run start while the previous one is going `--overlap replace` stops the previous run first (SIGTERM, then the task’s group is killed) and then starts (default: skip and record it); `--delay 20s` makes each run wait that long before it starts, so that several jobs due in the same minute do not all start in the same second.
 
@@ -1233,23 +1233,23 @@ that embeds the tick; default a detached process).
 
 ### Module Attributes
 
-| [`FIRE_ENV`](_autosummary/whenthen.core.html.md#whenthen.core.FIRE_ENV)            | Set in the environment of every task whenthen runs.                                                                                                           |
-|----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`BASE_ENV`](_autosummary/whenthen.core.html.md#whenthen.core.BASE_ENV)            | Variables copied from the firing process into a task's environment.                                                                                           |
-| [`STALE_CLOCK_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.STALE_CLOCK_SECONDS) | The clock is called stale when its last tick is older than this many seconds.                                                                                 |
-| [`UNSTARTED_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.UNSTARTED_SECONDS)   | An occurrence the tick claimed is reported if it has no run record after this long.                                                                           |
-| [`MAX_CLOCK_LOG_BYTES`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_CLOCK_LOG_BYTES) | The clock's own log (what the tick wrote to stderr) is cut back when it passes this size.                                                                     |
-| [`DFLT_KEEP_RUNS`](_autosummary/whenthen.core.html.md#whenthen.core.DFLT_KEEP_RUNS)      | Run records (and their logs) kept per job; older ones are dropped after each run.                                                                             |
-| [`KEEP_TRIED_RUNS`](_autosummary/whenthen.core.html.md#whenthen.core.KEEP_TRIED_RUNS)     | Beyond those, this many older failed runs of a streak that is still going are kept too, so that a job whose runs are mostly skipped still shows its failures. |
-| [`MAX_DELAY_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_DELAY_SECONDS)   | The longest a job's start may be delayed after the tick finds it due.                                                                                         |
-| [`MIN_CATCH_UP_GAP_S`](_autosummary/whenthen.core.html.md#whenthen.core.MIN_CATCH_UP_GAP_S)  | `catch_up=all` starts one occurrence per tick (a minute), so gaps must be at least two ticks.                                                                 |
-| [`PROBE_GRACE_S`](_autosummary/whenthen.core.html.md#whenthen.core.PROBE_GRACE_S)       | Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).                                                                |
-| [`ANY_MACHINE`](_autosummary/whenthen.core.html.md#whenthen.core.ANY_MACHINE)         | the tick never skips it.                                                                                                                                      |
-| [`FAILED_STATUSES`](_autosummary/whenthen.core.html.md#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                                                                                          |
-| [`AGENT_LOG_BYTES`](_autosummary/whenthen.core.html.md#whenthen.core.AGENT_LOG_BYTES)     | How much of the end of a run's log is read for an agent's result.                                                                                             |
-| [`DFLT_RETRY_AFTER_S`](_autosummary/whenthen.core.html.md#whenthen.core.DFLT_RETRY_AFTER_S)  | Seconds between a failed attempt and its retry when the job gives no `retry_after`.                                                                           |
-| [`MAX_RETRIES`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_RETRIES)         | The most retries a job can ask for.                                                                                                                           |
-| [`MAX_RESPAWNS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_RESPAWNS)        | A claimed occurrence whose run never started is started again at most this many times.                                                                        |
+| [`FIRE_ENV`](_autosummary/whenthen.core.html.md#whenthen.core.FIRE_ENV)            | Set in the environment of every task whenthen runs.                                                                                                             |
+|----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`BASE_ENV`](_autosummary/whenthen.core.html.md#whenthen.core.BASE_ENV)            | Variables copied from the firing process into a task's environment.                                                                                             |
+| [`STALE_CLOCK_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.STALE_CLOCK_SECONDS) | The clock is called stale when its last tick is older than this many seconds.                                                                                   |
+| [`UNSTARTED_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.UNSTARTED_SECONDS)   | An occurrence the tick claimed is reported if it has no run record after this long.                                                                             |
+| [`MAX_CLOCK_LOG_BYTES`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_CLOCK_LOG_BYTES) | The clock's own log (what the tick wrote to stderr) is cut back when it passes this size.                                                                       |
+| [`DFLT_KEEP_RUNS`](_autosummary/whenthen.core.html.md#whenthen.core.DFLT_KEEP_RUNS)      | Run records (and their logs) kept per job; older ones are dropped after each run.                                                                               |
+| [`KEEP_TRIED_RUNS`](_autosummary/whenthen.core.html.md#whenthen.core.KEEP_TRIED_RUNS)     | Beyond those, this many older failed runs of a streak that is still going are kept too, so that a job whose runs are mostly skipped still shows its failures.   |
+| [`MAX_DELAY_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_DELAY_SECONDS)   | The longest a job's start may be delayed after the tick finds it due.                                                                                           |
+| [`MIN_CATCH_UP_GAP_S`](_autosummary/whenthen.core.html.md#whenthen.core.MIN_CATCH_UP_GAP_S)  | `catch_up=all` starts one occurrence per tick (a minute), so gaps must be at least two ticks.                                                                   |
+| [`PROBE_GRACE_S`](_autosummary/whenthen.core.html.md#whenthen.core.PROBE_GRACE_S)       | Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).                                                                  |
+| [`ANY_MACHINE`](_autosummary/whenthen.core.html.md#whenthen.core.ANY_MACHINE)         | the tick never skips it.                                                                                                                                        |
+| [`FAILED_STATUSES`](_autosummary/whenthen.core.html.md#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                                                                                            |
+| [`AGENT_LOG_BYTES`](_autosummary/whenthen.core.html.md#whenthen.core.AGENT_LOG_BYTES)     | How much of the end of a run's log is read for an agent's result.                                                                                               |
+| [`DFLT_RETRY_AFTER_S`](_autosummary/whenthen.core.html.md#whenthen.core.DFLT_RETRY_AFTER_S)  | Seconds between a failed attempt and its retry when the job gives no `retry_after`.                                                                             |
+| [`MAX_RETRIES`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_RETRIES)         | The most retries a job can ask for.                                                                                                                             |
+| [`MAX_RESPAWNS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_RESPAWNS)        | A claimed occurrence whose run never started, or a retry that never ran (the job was busy, or its run never came up), is started again at most this many times. |
 
 ### Functions
 
@@ -1351,7 +1351,8 @@ The longest a job’s start may be delayed after the tick finds it due.
 
 ### whenthen.core.MAX_RESPAWNS *= 3*
 
-A claimed occurrence whose run never started is started again at most this many times.
+A claimed occurrence whose run never started, or a retry that never ran (the job was busy,
+or its run never came up), is started again at most this many times.
 
 ### whenthen.core.MAX_RETRIES *= 10*
 
@@ -3632,18 +3633,18 @@ The parameters an argv template takes, each with whether it is required.
 
 # About this build
 
-This documentation was built on **2026-12-13 22:00 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/31f5dbd7a9a7b3dc5f50f5d38b109c108515d4e2"><code>31f5dbd</code></a> on branch <code>main</code>, for **whenthen 0.0.67** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-14 05:54 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/d983351f2610c38630b1337f662324186b0fd259"><code>d983351</code></a> on branch <code>main</code>, for **whenthen 0.0.68** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.67) is behind the latest release on PyPI (0.0.68): `pip install whenthen` gives newer code than these docs describe.
+- The documented version (0.0.68) is behind the latest release on PyPI (0.0.69): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                        |
 |---------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/whenthen/commit/31f5dbd7a9a7b3dc5f50f5d38b109c108515d4e2"><code>31f5dbd7a9a7b3dc5f50f5d38b109c108515d4e2</code></a> |
+| Commit              | <a href="https://github.com/addaix/whenthen/commit/d983351f2610c38630b1337f662324186b0fd259"><code>d983351f2610c38630b1337f662324186b0fd259</code></a> |
 | Branch              | <code>main</code>                                                                                                                                      |
 | Tags at this commit | none                                                                                                                                                   |
 | Working tree        | clean                                                                                                                                                  |
@@ -3654,9 +3655,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/whenthen</code>                                                               |
-| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/49169416194">49169416194</a>      |
+| Run          | <a href="https://github.com/addaix/whenthen/actions/runs/49222751266">49222751266</a>      |
 | Ref          | <code>refs/heads/main</code>                                                               |
-| Event commit | <code>31f5dbd7a9a7b3dc5f50f5d38b109c108515d4e2</code> (in the history of the built commit) |
+| Event commit | <code>d983351f2610c38630b1337f662324186b0fd259</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -3681,13 +3682,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.68/">0.0.68</a>, newer than the documented version (0.0.67).
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.69/">0.0.69</a>, newer than the documented version (0.0.68).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 31f5dbd7a9a7b3dc5f50f5d38b109c108515d4e2
+git checkout d983351f2610c38630b1337f662324186b0fd259
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
