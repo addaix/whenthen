@@ -2134,3 +2134,20 @@ def test_under_replace_a_busy_retry_is_counted(root, tmp_path, monkeypatch):
             t += lapse
             out = core.tick(root=root, now=t, spawn=_inline_at(t))
     assert out["given_up"] == [{"job": "evt", "occurrence": "e-1", "retry": 2}]
+
+
+def test_an_ended_retry_s_drop_leaves_a_retry_set_meanwhile(root, tmp_path, monkeypatch):
+    """Verification of #121: the tick drops an ended retry by its own key, not whatever is there."""
+    _counting_event_job(root, tmp_path, fail_on={1})
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    core._write_record("evt", "e-1", {**_record(root, "e-1"), "status": "failed"}, root=root)
+    ended = core._retry_ended
+
+    def e2_sets_its_retry_meanwhile(name, pending, *, root):
+        found = ended(name, pending, root=root)
+        core._set_retry("evt", {**pending, "key": "e-2"}, root=root)
+        return found
+
+    monkeypatch.setattr(core, "_retry_ended", e2_sets_its_retry_meanwhile)
+    core.tick(root=root, now=NOW + timedelta(seconds=30), spawn=_inline_at(NOW))
+    assert core.state_store(root).get("evt")["retry"]["key"] == "e-2"
