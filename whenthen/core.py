@@ -121,7 +121,8 @@ DFLT_RETRY_AFTER_S = 60
 #: The most retries a job can ask for.
 MAX_RETRIES = 10
 
-#: A claimed occurrence whose run never started is started again at most this many times.
+#: A claimed occurrence whose run never started, or a retry that never ran (the job was busy,
+#: or its run never came up), is started again at most this many times.
 MAX_RESPAWNS = 3
 
 _OWNER_REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9_.-]+")
@@ -682,7 +683,7 @@ def _is_retry(found: Any) -> bool:
 def _respawns(state: Any) -> int:
     """How many times the tick started a claimed run again (0 when the state holds anything else)."""
     found = state.get("respawns") if isinstance(state, dict) else None
-    return found if isinstance(found, int) and not isinstance(found, bool) else 0
+    return found if isinstance(found, int) and not isinstance(found, bool) and found > 0 else 0
 
 
 def _alive(pid: Any) -> bool:
@@ -857,6 +858,7 @@ def tick(
         "ticked_at": iso(now),
         "fired": [],
         "missed": [],
+        "given_up": [],
         "errors": [],
         "elsewhere": [],
     }
@@ -903,7 +905,7 @@ def tick(
                     before, pending = state.get(name), None
                 if pending and _retry_ended(name, pending, root=root):
                     # it was skipped, refused, killed or stopped: its occurrence is over (#57)
-                    _set_retry(name, None, root=root)
+                    _drop_own_retry(name, pending["key"], root=root)
                     before, pending = state.get(name), None
                 if pending and triggers.instant(pending["at"]) <= now:
                     claimed = pending.get("claimed_at")
@@ -915,6 +917,26 @@ def tick(
                         or (now - triggers.instant(claimed)).total_seconds()
                         > UNSTARTED_SECONDS
                     ):
+                        if claimed and _retry_waiting(name, pending, root=root):
+                            # started before, and it never ran
+                            if job["policy"].get("overlap", "skip") == "skip" and running(
+                                name, root=root
+                            ):
+                                # a run of the job is going on: the retry waits for it,
+                                # uncounted (it would only find the job busy again; `replace`
+                                # stops that run, and `allow` runs beside it)
+                                continue
+                            # nothing holds the job, so the start never came up or the lock
+                            # is held by something that is not a run: started again a few
+                            # times, then given up (#121)
+                            if _respawns(pending) >= MAX_RESPAWNS:
+                                _give_up_retry(name, pending, root=root)
+                                result["given_up"].append(
+                                    {"job": name, "occurrence": pending["key"],
+                                     "retry": pending["attempt"]}
+                                )  # fmt: skip
+                                continue
+                            pending = {**pending, "respawns": _respawns(pending) + 1}
                         state[name] = {
                             **before,
                             "retry": {**pending, "claimed_at": iso(now)},
@@ -1387,6 +1409,26 @@ def _retry_ended(name: str, pending: Mapping[str, Any], *, root) -> bool:
     return record.get("status") != "retrying" and not _in_flight(record, root=root)
 
 
+def _retry_waiting(name: str, pending: Mapping[str, Any], *, root) -> bool:
+    """Whether a retry's record still says ``retrying``: no attempt of it is running or ran."""
+    record = _read_record(_record_path(name, pending["key"], root)) or {}
+    return record.get("status") == "retrying"
+
+
+def _give_up_retry(name: str, pending: Mapping[str, Any], *, root) -> None:
+    """End a retry that was started :data:`MAX_RESPAWNS` times more and never ran."""
+    record = _read_record(_record_path(name, pending["key"], root))
+    if record and record.get("status") == "retrying":
+        starts = _respawns(pending) + 1
+        detail = (
+            f"its retry was started {starts} times and never ran (the job's lock stayed taken, "
+            "by a run that would not stop or by something that is not a run, or the run never "
+            "came up): given up"
+        )
+        _write_record(name, pending["key"], _superseded(record, detail=detail), root=root)
+    _drop_own_retry(name, pending["key"], root=root)
+
+
 def _set_retry(name: str, pending: Mapping[str, Any] | None, *, root) -> None:
     """Remember (or forget) the retry the tick must start for ``name``."""
     states = state_store(root)
@@ -1398,6 +1440,33 @@ def _set_retry(name: str, pending: Mapping[str, Any] | None, *, root) -> None:
     else:
         current["retry"] = dict(pending)
     states[name] = current
+
+
+def _drop_own_retry(name: str, key: str, *, root) -> None:
+    """Forget ``name``'s pending retry when it is ``key``'s: a run that ends leaves another
+    occurrence's retry alone (#121), or that occurrence's record says ``retrying`` for good."""
+    pending = _state_of(state_store(root), name).get("retry")
+    if isinstance(pending, dict) and pending.get("key") == key:
+        _set_retry(name, None, root=root)
+
+
+def _replace_retry(name: str, pending: Mapping[str, Any], *, root) -> None:
+    """Make ``pending`` the job's one retry; another occurrence's retry it replaces ends.
+
+    A job holds one retry at a time. The one it replaces will never run, so its record,
+    still ``retrying``, is ended first (as a newer occurrence ends it): otherwise nothing
+    would ever start it or end it (#121).
+    """
+    before = _state_of(state_store(root), name).get("retry")
+    other = before.get("key") if isinstance(before, dict) else None
+    # the state first, then the other's record: a busy retry of `other` writes `retrying`
+    # back and then reads the state, so either this read sees `retrying` and ends it, or
+    # that read sees its retry gone and ends it itself
+    _set_retry(name, pending, root=root)
+    if isinstance(other, str) and other != pending["key"]:
+        record = _read_record(_record_path(name, other, root))
+        if record and record.get("status") == "retrying":
+            _write_record(name, other, _superseded(record, detail=_REPLACED), root=root)
 
 
 def _supersede_retries(name: str, *, but: str, root) -> None:
@@ -1413,15 +1482,19 @@ def _supersede_retries(name: str, *, but: str, root) -> None:
             _write_record(name, record["occurrence"], _superseded(record), root=root)
 
 
-def _superseded(record: Mapping[str, Any]) -> dict[str, Any]:
-    """A ``retrying`` record as a newer occurrence leaves it: its last attempt's status, and why."""
+_NEWER = "a newer occurrence started before this one's retry ran"
+_REPLACED = "another occurrence's retry replaced this one's before it ran (a job holds one retry)"
+
+
+def _superseded(record: Mapping[str, Any], *, detail: str = _NEWER) -> dict[str, Any]:
+    """A ``retrying`` record whose retry will not run: its last attempt's status, and why."""
     tried = record.get("attempts")
     tried = tried[-1] if isinstance(tried, list) and tried else {}
     last = tried.get("status") if isinstance(tried, dict) else None
     return {
         **record,
         "status": last if isinstance(last, str) else "failed",
-        "detail": "a newer occurrence started before this one's retry ran",
+        "detail": detail,
     }
 
 
@@ -1684,14 +1757,14 @@ def _fire(
             if why:
                 detail = f"{detail}; {why}" if detail else why
             if wait is not None:
-                _set_retry(name, {
+                _replace_retry(name, {
                     "key": key, "attempt": attempt + 1, "scheduled_for": scheduled_for,
                     "at": iso(ended + timedelta(seconds=wait)),
                 }, root=root)  # fmt: skip
                 more["retry_at"] = iso(ended + timedelta(seconds=wait))
                 status = "retrying"
             else:
-                _set_retry(name, None, root=root)
+                _drop_own_retry(name, key, root=root)
                 record.pop("retry_at", None)
             return finish(
                 status,
