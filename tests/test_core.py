@@ -1915,7 +1915,9 @@ def test_a_run_that_ends_keeps_another_occurrences_retry(root, tmp_path, monkeyp
     """#121: e-2's supersede ran before e-1 failed; e-2 ending ok must not drop e-1's retry."""
     counter = _counting_event_job(root, tmp_path, fail_on={1})
     supersede = core._supersede_retries
-    monkeypatch.setattr(core, "_supersede_retries", lambda *a, **k: None)  # it ran earlier
+    monkeypatch.setattr(
+        core, "_supersede_retries", lambda *a, **k: None
+    )  # it ran earlier
     core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
     assert _record(root, "e-1")["status"] == "retrying"
     second = core.fire("evt", occurrence="e-2", source="hook", root=root, now=NOW)
@@ -1928,10 +1930,14 @@ def test_a_run_that_ends_keeps_another_occurrences_retry(root, tmp_path, monkeyp
     assert "retry" not in core.state_store(root).get("evt")
 
 
-def test_a_run_that_sets_its_retry_ends_the_one_it_replaces(root, tmp_path, monkeypatch):
+def test_a_run_that_sets_its_retry_ends_the_one_it_replaces(
+    root, tmp_path, monkeypatch
+):
     """#121: e-2 fails too and takes the job's one retry: e-1's record must not stay ``retrying``."""
     counter = _counting_event_job(root, tmp_path, fail_on={1, 2})
-    monkeypatch.setattr(core, "_supersede_retries", lambda *a, **k: None)  # it ran earlier
+    monkeypatch.setattr(
+        core, "_supersede_retries", lambda *a, **k: None
+    )  # it ran earlier
     core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
     second = core.fire("evt", occurrence="e-2", source="hook", root=root, now=NOW)
     assert second["status"] == "retrying"
@@ -1948,8 +1954,12 @@ def test_a_run_that_sets_its_own_retry_again_ends_nothing(root, tmp_path):
     made["policy"]["retry"] = 2
     core.put_job(made, replace=True, root=root)
     core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
-    again = core.fire("evt", occurrence="e-1", source="hook", attempt=2, root=root, now=NOW)
-    assert again["status"] == "retrying" and [a["attempt"] for a in again["attempts"]] == [1, 2]
+    again = core.fire(
+        "evt", occurrence="e-1", source="hook", attempt=2, root=root, now=NOW
+    )
+    assert again["status"] == "retrying" and [
+        a["attempt"] for a in again["attempts"]
+    ] == [1, 2]
     assert core.state_store(root).get("evt")["retry"]["attempt"] == 3
     assert counter.read_text() == "2"
 
@@ -1972,7 +1982,9 @@ def test_a_retry_that_stays_busy_is_given_up_after_its_respawns(root, tmp_path):
     t = NOW + timedelta(minutes=2)
     lapse = timedelta(seconds=core.UNSTARTED_SECONDS + 1)
     with file_lock(lock_path(root, "job.evt")):
-        first = core.tick(root=root, now=t, spawn=_inline_at(t))  # the first start: busy
+        first = core.tick(
+            root=root, now=t, spawn=_inline_at(t)
+        )  # the first start: busy
         assert first["fired"][0]["retry"] == 2
         for n in range(1, core.MAX_RESPAWNS + 1):
             t += lapse
@@ -2000,7 +2012,11 @@ def test_a_retry_whose_attempt_is_running_is_never_given_up(root, tmp_path):
     claimed = NOW + timedelta(minutes=1)
     state["evt"] = {
         **entry,
-        "retry": {**entry["retry"], "claimed_at": core.iso(claimed), "respawns": core.MAX_RESPAWNS},
+        "retry": {
+            **entry["retry"],
+            "claimed_at": core.iso(claimed),
+            "respawns": core.MAX_RESPAWNS,
+        },
     }
     running = {**_record(root, "e-1"), "status": "started", "pid": os.getpid(),
                "machine": core.this_machine()}  # fmt: skip
@@ -2008,7 +2024,9 @@ def test_a_retry_whose_attempt_is_running_is_never_given_up(root, tmp_path):
     started = []
     t = claimed + timedelta(seconds=core.UNSTARTED_SECONDS + 1)
     with file_lock(core.run_lock_path(root, "evt", "e-1")):
-        out = core.tick(root=root, now=t, spawn=lambda occ, *, root: started.append(occ))
+        out = core.tick(
+            root=root, now=t, spawn=lambda occ, *, root: started.append(occ)
+        )
         assert _record(root, "e-1")["status"] == "started"  # read while it still runs
     assert out["given_up"] == [] and len(started) == 1
     assert core.state_store(root).get("evt")["retry"]["respawns"] == core.MAX_RESPAWNS
@@ -2029,7 +2047,9 @@ def test_a_busy_retry_waits_uncounted_while_a_run_of_the_job_goes_on(root, tmp_p
     t = NOW + timedelta(minutes=2)
     lapse = timedelta(seconds=core.UNSTARTED_SECONDS + 1)
     with _in_flight_run(root, "e-2"), file_lock(lock_path(root, "job.evt")):
-        assert core.tick(root=root, now=t, spawn=_inline_at(t))["fired"][0]["retry"] == 2
+        assert (
+            core.tick(root=root, now=t, spawn=_inline_at(t))["fired"][0]["retry"] == 2
+        )
         for _ in range(core.MAX_RESPAWNS + 3):
             t += lapse
             out = core.tick(root=root, now=t, spawn=_inline_at(t))
@@ -2085,7 +2105,9 @@ def test_a_retry_replaced_while_its_attempt_waits_for_the_lock_still_ends(
     assert core.state_store(root).get("evt")["retry"]["key"] == "e-2"
 
 
-def test_a_give_up_leaves_a_retry_that_replaced_the_one_given_up(root, tmp_path, monkeypatch):
+def test_a_give_up_leaves_a_retry_that_replaced_the_one_given_up(
+    root, tmp_path, monkeypatch
+):
     """Round 1: e-2 sets its retry between the tick's read and the give-up: e-2's stays."""
     _counting_event_job(root, tmp_path, fail_on={1})
     core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
@@ -2136,11 +2158,15 @@ def test_under_replace_a_busy_retry_is_counted(root, tmp_path, monkeypatch):
     assert out["given_up"] == [{"job": "evt", "occurrence": "e-1", "retry": 2}]
 
 
-def test_an_ended_retry_s_drop_leaves_a_retry_set_meanwhile(root, tmp_path, monkeypatch):
+def test_an_ended_retry_s_drop_leaves_a_retry_set_meanwhile(
+    root, tmp_path, monkeypatch
+):
     """Verification of #121: the tick drops an ended retry by its own key, not whatever is there."""
     _counting_event_job(root, tmp_path, fail_on={1})
     core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
-    core._write_record("evt", "e-1", {**_record(root, "e-1"), "status": "failed"}, root=root)
+    core._write_record(
+        "evt", "e-1", {**_record(root, "e-1"), "status": "failed"}, root=root
+    )
     ended = core._retry_ended
 
     def e2_sets_its_retry_meanwhile(name, pending, *, root):
@@ -2151,3 +2177,91 @@ def test_an_ended_retry_s_drop_leaves_a_retry_set_meanwhile(root, tmp_path, monk
     monkeypatch.setattr(core, "_retry_ended", e2_sets_its_retry_meanwhile)
     core.tick(root=root, now=NOW + timedelta(seconds=30), spawn=_inline_at(NOW))
     assert core.state_store(root).get("evt")["retry"]["key"] == "e-2"
+
+
+# whenthen#122: retry records say what happened
+
+
+def test_an_agent_error_on_exit_0_makes_the_attempt_entry_failed_too(
+    root, tmp_path, monkeypatch
+):
+    """Its entry stayed `ok` while the record said `retrying`; a newer occurrence then ended
+    the record as `ok` and the success ping went out for a run that failed."""
+    _retry_job(root, tmp_path, fail_times=0)  # the command exits 0 every time
+    monkeypatch.setattr(
+        core.agents,
+        "read_run",
+        lambda task, text: {"is_error": True, "subtype": "error_max_turns"},
+    )
+    _tick(root, NOW + timedelta(hours=1, seconds=5))
+    (first,) = core.runs("flaky", root=root)
+    assert first["status"] == "retrying"
+    assert [(a["attempt"], a["status"]) for a in first["attempts"]] == [(1, "failed")]
+    ended = core._superseded(first)
+    assert ended["status"] == "failed"
+
+
+@pytest.mark.parametrize("last", ["ok", "retrying", None, 3])
+def test_a_superseded_record_is_never_ended_as_a_success(last):
+    record = {"status": "retrying", "attempts": [{"attempt": 1, "status": last}]}
+    assert core._superseded(record)["status"] == "failed"
+
+
+@pytest.mark.parametrize("last", list(core.FAILED_STATUSES))
+def test_a_superseded_record_keeps_its_last_failure(last):
+    record = {"status": "retrying", "attempts": [{"attempt": 1, "status": last}]}
+    assert core._superseded(record)["status"] == last
+
+
+def test_a_stop_after_the_command_ended_says_so_and_keeps_its_exit_code(
+    root, tmp_path, monkeypatch
+):
+    """A SIGTERM while the output is read: the command did end (exit 1), the record is
+    `interrupted`, and its detail no longer says the stop came before the task ended."""
+    retry_at = _first_attempt_fails(root, tmp_path)
+
+    def stop(*a, **k):
+        raise core._Stopped(15)
+
+    monkeypatch.setattr(core.agents, "read_run", stop)
+    _tick(root, retry_at)
+    (final,) = core.runs("flaky", root=root)
+    assert final["status"] == "interrupted"
+    assert "after the task ended" in final["detail"]
+    first_try, second_try = final["attempts"]
+    assert (second_try["attempt"], second_try["exit_code"]) == (2, 1)
+
+
+def test_an_exception_after_the_retry_was_stored_keeps_the_retry(
+    root, tmp_path, monkeypatch
+):
+    """The next attempt was already in the state: the record stays `retrying` (it used to
+    end as `error`, and the tick then dropped the retry), and says the task did run."""
+    retry_at = _first_attempt_fails(root, tmp_path)
+    real_tail = core.tail
+
+    def boom(*a, **k):  # after _replace_retry, inside the last finish() arguments
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(core, "tail", boom)
+    _tick(root, retry_at)
+    monkeypatch.setattr(core, "tail", real_tail)
+    (record,) = core.runs("flaky", root=root)
+    assert record["status"] == "retrying" and record["retry_at"]
+    assert "the task ran" in record["detail"] and "disk full" in record["detail"]
+    assert core.state_store(root).get("flaky")["retry"]["attempt"] == 3
+
+
+def test_an_exception_after_the_command_ran_without_a_retry_says_it_ran(
+    root, tmp_path, monkeypatch
+):
+    _retry_job(root, tmp_path, fail_times=0)  # it succeeds: no retry is stored
+
+    def boom(*a, **k):
+        raise RuntimeError("could not read the output")
+
+    monkeypatch.setattr(core.agents, "read_run", boom)
+    _tick(root, NOW + timedelta(hours=1, seconds=5))
+    (record,) = core.runs("flaky", root=root)
+    assert record["status"] == "error"
+    assert record["detail"].startswith("the task ran, but whenthen failed")

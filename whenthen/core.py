@@ -1493,13 +1493,15 @@ _REPLACED = "another occurrence's retry replaced this one's before it ran (a job
 
 
 def _superseded(record: Mapping[str, Any], *, detail: str = _NEWER) -> dict[str, Any]:
-    """A ``retrying`` record whose retry will not run: its last attempt's status, and why."""
+    """A ``retrying`` record whose retry will not run: its last attempt's status when that
+    is a failure (:data:`FAILED_STATUSES`), else ``failed`` (a record that was waiting for a
+    retry failed, whatever an older entry says), and why."""
     tried = record.get("attempts")
     tried = tried[-1] if isinstance(tried, list) and tried else {}
     last = tried.get("status") if isinstance(tried, dict) else None
     return {
         **record,
-        "status": last if isinstance(last, str) else "failed",
+        "status": last if last in FAILED_STATUSES else "failed",
         "detail": detail,
     }
 
@@ -1651,11 +1653,12 @@ def _fire(
         _write_record(name, key, record, root=root)
         return record
 
+    ran = False  # the command ran: a later stop or exception happened after it ended
+    stored_retry: str | None = None  # the next attempt's time, once stored in the state
     try:
         if attempt == 1:
-            _supersede_retries(
-                name, but=key, root=root
-            )  # inside the try: a failure is recorded
+            # inside the try: a failure is recorded
+            _supersede_retries(name, but=key, root=root)
         replacing = job["policy"].get("overlap") == "replace"
         if replacing:
             _stop_previous(name, root=root)
@@ -1729,15 +1732,14 @@ def _fire(
             if facts:  # on disk before the start, so a run that is killed keeps them
                 record.update(facts, argv=task["argv"])
                 _write_record(name, key, record, root=root)
-            before = _log_size(
-                log_path
-            )  # the log holds every attempt of the occurrence
+            # the log holds every attempt of the occurrence
+            before = _log_size(log_path)
             status, code, detail = run_command(
                 task, env, log_path, job["policy"].get("timeout_s")
             )
-            ended = started + timedelta(
-                seconds=time.monotonic() - began
-            )  # follows a given `now`
+            ran = True
+            # follows a given `now`
+            ended = started + timedelta(seconds=time.monotonic() - began)
             tried = [
                 *record.get("attempts", []),
                 {"attempt": attempt, "status": status, "exit_code": code,
@@ -1748,9 +1750,8 @@ def _fire(
                 if len(tried) > 1 or attempt > 1 or job["policy"].get("retry")
                 else {}
             )
-            if (
-                more
-            ):  # in the record now: an exception from here on keeps what the run did
+            # in the record now: an exception from here on keeps what the run did
+            if more:
                 record["attempts"] = tried
             if outcome := agents.read_run(
                 job["task"], _log_end(log_path, AGENT_LOG_BYTES, since=before)
@@ -1759,6 +1760,8 @@ def _fire(
                 if outcome["is_error"] and status == "ok":
                     status = "failed"
                     detail = f"the agent reported an error ({outcome['subtype']})"
+                    # the attempt failed too, not only the record
+                    tried[-1]["status"] = status
             wait, why = _retry_after(job["policy"], status, code, attempt)
             if why:
                 detail = f"{detail}; {why}" if detail else why
@@ -1767,7 +1770,7 @@ def _fire(
                     "key": key, "attempt": attempt + 1, "scheduled_for": scheduled_for,
                     "at": iso(ended + timedelta(seconds=wait)),
                 }, root=root)  # fmt: skip
-                more["retry_at"] = iso(ended + timedelta(seconds=wait))
+                stored_retry = more["retry_at"] = iso(ended + timedelta(seconds=wait))
                 status = "retrying"
             else:
                 _drop_own_retry(name, key, root=root)
@@ -1782,17 +1785,33 @@ def _fire(
                 **more,
             )
     except _Stopped:
+        if stored_retry:  # the stop ends the occurrence: its retry is not left behind
+            _drop_own_retry(name, key, root=root)
+            record.pop("retry_at", None)
+        if ran:
+            return finish(
+                "interrupted",
+                detail="whenthen was told to stop after the task ended, before its "
+                "result was recorded",
+            )
         return finish(
             "interrupted", detail="whenthen was told to stop before the task ended"
         )
-    except (
-        Exception
-    ) as e:  # whatever went wrong, the record must say so rather than stay "started"
-        return finish(
-            "error",
-            exit_code=None,
-            detail=f"whenthen could not run the task: {type(e).__name__}: {e}",
+    # whatever went wrong, the record must say so rather than stay "started"
+    except Exception as e:
+        if not ran:
+            return finish(
+                "error",
+                exit_code=None,
+                detail=f"whenthen could not run the task: {type(e).__name__}: {e}",
+            )
+        detail = (
+            "the task ran, but whenthen failed while recording its result: "
+            f"{type(e).__name__}: {e}"
         )
+        if stored_retry:  # the next attempt is already in the state: it still runs
+            return finish("retrying", retry_at=stored_retry, detail=detail)
+        return finish("error", detail=detail)
     finally:
         _prune(name, keep=keep_runs, root=root)
 
