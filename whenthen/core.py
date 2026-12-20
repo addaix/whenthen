@@ -1815,10 +1815,18 @@ def _fire(
         )
         if stored_retry:  # the next attempt may be in the state: it still runs
             pending = _state_of(state_store(root), name).get("retry")
-            if isinstance(pending, dict) and pending.get("key") == key:
+            if (
+                isinstance(pending, dict)
+                and pending.get("key") == key
+                and pending.get("attempt") == attempt + 1
+                and pending.get("at") == stored_retry
+            ):
                 return finish(
                     "retrying", exit_code=code, retry_at=stored_retry, detail=detail
                 )
+            # not stored: what is there is the tick's claim of this attempt, which must
+            # not start it again
+            _drop_own_retry(name, key, root=root)
         record.pop("retry_at", None)
         return finish("error", exit_code=code, detail=detail)
     finally:

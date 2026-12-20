@@ -2292,3 +2292,27 @@ def test_a_late_exception_keeps_the_commands_exit_code_without_a_retry_policy(
     _tick(root, NOW + timedelta(hours=1, seconds=5))
     (record,) = core.runs("plain", root=root)
     assert (record["status"], record["exit_code"]) == ("error", 7)
+
+
+def test_an_exception_before_the_retry_store_does_not_run_the_attempt_again(
+    root, tmp_path, monkeypatch
+):
+    """Review of #125: the state still held the tick's claim of this attempt (same key),
+    which passed for the next retry; the tick then ran attempt 2 a second time."""
+    retry_at = _first_attempt_fails(root, tmp_path)
+
+    def fail_before_store(*a, **k):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(core, "_replace_retry", fail_before_store)
+    _tick(root, retry_at)
+    (record,) = core.runs("flaky", root=root)
+    assert record["status"] == "error" and "retry_at" not in record
+    assert "retry" not in core.state_store(root).get("flaky")
+    monkeypatch.undo()
+    _tick(root, retry_at + timedelta(minutes=10))
+    (record,) = core.runs("flaky", root=root)
+    assert [(a["attempt"], a["status"]) for a in record["attempts"]] == [
+        (1, "failed"),
+        (2, "failed"),
+    ]
