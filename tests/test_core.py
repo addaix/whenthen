@@ -2316,3 +2316,108 @@ def test_an_exception_before_the_retry_store_does_not_run_the_attempt_again(
         (1, "failed"),
         (2, "failed"),
     ]
+
+
+# whenthen#123: one writer of a job's state at a time
+
+
+def _in_a_thread(fn):
+    """Start ``fn`` in another thread (its own state lock holder); return the thread."""
+    import threading
+
+    thread = threading.Thread(target=fn)
+    thread.start()
+    return thread
+
+
+def test_a_retry_set_while_the_tick_reads_the_job_is_not_erased(
+    root, tmp_path, monkeypatch
+):
+    """Item 1: the tick writes the job's state back from what it read; a run that set its
+    retry in between lost it. The run now waits for the tick's pass over the job."""
+    _retry_job(root, tmp_path)
+    theirs = {"key": "other", "attempt": 2, "at": core.iso(NOW + timedelta(hours=9))}
+    started = []
+    real = core.unstarted
+
+    def meanwhile(*a, **k):  # between the tick's read of the state and its write
+        if not started:
+            started.append(_in_a_thread(lambda: core._set_retry("flaky", theirs, root=root)))
+            time.sleep(0.3)  # the run's write would land here without the lock
+        return real(*a, **k)
+
+    monkeypatch.setattr(core, "unstarted", meanwhile)
+    _tick(root, NOW + timedelta(hours=1, seconds=5))
+    started[0].join(timeout=30)
+    assert core.state_store(root).get("flaky")["retry"] == theirs
+
+
+def test_dropping_ones_own_retry_reads_and_writes_as_one(root, tmp_path, monkeypatch):
+    """Item 2: `_drop_own_retry` checked the key in one read and wrote in another, so a
+    third occurrence's retry set in between was dropped."""
+    import threading
+
+    _retry_job(root, tmp_path)
+    mine = {"key": "mine", "attempt": 2, "at": core.iso(NOW)}
+    third = {"key": "third", "attempt": 2, "at": core.iso(NOW)}
+    core._set_retry("flaky", mine, root=root)
+    real, setter = core._state_of, []
+
+    def between(states, name):  # the dropper's read: the third retry is set right after
+        found = real(states, name)
+        if threading.current_thread().name == "dropper" and not setter:
+            setter.append(
+                _in_a_thread(lambda: core._set_retry("flaky", third, root=root))
+            )
+            time.sleep(0.3)  # it waits for the dropper's lock, or lands here without one
+        return found
+
+    monkeypatch.setattr(core, "_state_of", between)
+    dropper = threading.Thread(
+        target=lambda: core._drop_own_retry("flaky", "mine", root=root), name="dropper"
+    )
+    dropper.start()
+    dropper.join(timeout=30)
+    setter[0].join(timeout=30)
+    assert core.state_store(root).get("flaky")["retry"] == third
+
+
+def test_the_state_lock_is_reentrant_in_one_thread(root):
+    with core.job_state_lock("j", root=root):
+        with core.job_state_lock("j", root=root):
+            pass
+        with core.job_state_lock("j", root=root):  # still held by the outer block
+            pass
+
+
+def test_a_state_lock_held_too_long_is_an_error_not_a_hang(root, monkeypatch):
+    monkeypatch.setattr(core, "STATE_LOCK_WAIT_S", 0.1)
+    with file_lock(lock_path(root, "state.j")):
+        thread_error = []
+
+        def take():
+            try:
+                with core.job_state_lock("j", root=root):
+                    pass
+            except core.StateLockTimeout as e:
+                thread_error.append(e)
+
+        _in_a_thread(take).join(timeout=30)
+    assert thread_error
+
+
+def test_a_retry_is_never_given_up_while_an_attempt_of_it_runs(root, tmp_path):
+    """Item 3: `_give_up_retry` wrote back the record it read; an attempt that ended in
+    between lost its entry. It now holds the occurrence's run lock, and does nothing
+    while an attempt holds it."""
+    retry_at = _first_attempt_fails(root, tmp_path)
+    pending = core.state_store(root).get("flaky")["retry"]
+    with file_lock(core.run_lock_path(root, "flaky", pending["key"])):
+        _in_a_thread(lambda: core._give_up_retry("flaky", pending, root=root)).join(30)
+    (record,) = core.runs("flaky", root=root)
+    assert record["status"] == "retrying"
+    assert core.state_store(root).get("flaky")["retry"]["key"] == pending["key"]
+    core._give_up_retry("flaky", pending, root=root)  # with no attempt running: ends it
+    (record,) = core.runs("flaky", root=root)
+    assert record["status"] == "failed" and "given up" in record["detail"]
+    assert retry_at
