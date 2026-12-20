@@ -2421,3 +2421,62 @@ def test_a_retry_is_never_given_up_while_an_attempt_of_it_runs(root, tmp_path):
     (record,) = core.runs("flaky", root=root)
     assert record["status"] == "failed" and "given up" in record["detail"]
     assert retry_at
+
+
+def test_a_retry_not_given_up_is_not_reported_as_given_up(root, tmp_path, monkeypatch):
+    """Review of #126: the tick listed a retry as given up when an attempt held its run
+    lock and nothing was ended."""
+    retry_at = _first_attempt_fails(root, tmp_path)
+    pending = core.state_store(root).get("flaky")["retry"]
+    stale = {
+        **pending,
+        "respawns": core.MAX_RESPAWNS,
+        "claimed_at": core.iso(retry_at - timedelta(hours=1)),
+    }
+    core._set_retry("flaky", stale, root=root)
+    monkeypatch.setattr(core, "running", lambda *a, **k: False)
+    with file_lock(core.run_lock_path(root, "flaky", pending["key"])):
+        done = []
+        _in_a_thread(lambda: done.append(core.tick(root=root, now=retry_at, spawn=lambda *a, **k: None))).join(30)
+    assert done[0]["given_up"] == []
+    (record,) = core.runs("flaky", root=root)
+    assert record["status"] == "retrying"
+
+
+def test_a_state_lock_timeout_after_the_task_ran_keeps_its_failure(
+    root, tmp_path, monkeypatch
+):
+    """Review of #126: a retry that cannot be stored leaves the attempt failed, with its
+    exit code, not an `error` of whenthen's."""
+    retry_at = _first_attempt_fails(root, tmp_path)
+
+    def locked(*a, **k):
+        raise core.StateLockTimeout("the state of 'flaky' stayed locked for 60s")
+
+    monkeypatch.setattr(core, "_replace_retry", locked)
+    _tick(root, retry_at)
+    (record,) = core.runs("flaky", root=root)
+    assert (record["status"], record["exit_code"]) == ("failed", 1)
+    assert "could not be stored" in record["detail"] and "retry_at" not in record
+
+
+def test_replacing_a_job_waits_for_the_ticks_pass_over_it(root, tmp_path):
+    """Review of #126: `add --replace` and `remove` dropped the state outside the lock,
+    so a tick in the middle of its pass wrote the old trigger's state back."""
+    _retry_job(root, tmp_path)
+    core.state_store(root)["flaky"] = {"last_key": "old"}
+    with core.job_state_lock("flaky", root=root):
+        forgetter = _in_a_thread(lambda: core._forget_state("flaky", root))
+        time.sleep(0.3)
+        assert core.state_store(root).get("flaky") == {"last_key": "old"}
+    forgetter.join(timeout=30)
+    assert core.state_store(root).get("flaky") is None
+
+
+def test_the_state_lock_is_reentrant_under_another_spelling_of_the_root(root):
+    import os
+
+    other = os.path.join(root, "..", os.path.basename(root))
+    with core.job_state_lock("j", root=root):
+        with core.job_state_lock("j", root=other):
+            pass

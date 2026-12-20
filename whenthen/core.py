@@ -524,7 +524,7 @@ def put_job(
 
 def _forget_state(name: str, root) -> None:
     """Drop a job's scheduling state, readable or not."""
-    with contextlib.suppress(KeyError):
+    with job_state_lock(name, root=root), contextlib.suppress(KeyError):
         del state_store(root)[name]
 
 
@@ -772,7 +772,7 @@ def job_state_lock(
     thread (the tick that runs a fire in-process holds it already).
     """
     held = _held_state_locks.__dict__.setdefault("names", {})
-    path = lock_path(root, f"state.{check_name(name, what='job name')}")
+    path = lock_path(root, f"state.{check_name(name, what='job name')}").resolve()
     if held.get(path):
         held[path] += 1
         try:
@@ -980,11 +980,11 @@ def tick(
                                 # is held by something that is not a run: started again a few
                                 # times, then given up (#121)
                                 if _respawns(pending) >= MAX_RESPAWNS:
-                                    _give_up_retry(name, pending, root=root)
-                                    result["given_up"].append(
-                                        {"job": name, "occurrence": pending["key"],
-                                         "retry": pending["attempt"]}
-                                    )  # fmt: skip
+                                    if _give_up_retry(name, pending, root=root):
+                                        result["given_up"].append(
+                                            {"job": name, "occurrence": pending["key"],
+                                             "retry": pending["attempt"]}
+                                        )  # fmt: skip
                                     continue
                                 pending = {
                                     **pending,
@@ -1479,7 +1479,7 @@ def _retry_waiting(name: str, pending: Mapping[str, Any], *, root) -> bool:
     return record.get("status") == "retrying"
 
 
-def _give_up_retry(name: str, pending: Mapping[str, Any], *, root) -> None:
+def _give_up_retry(name: str, pending: Mapping[str, Any], *, root) -> bool:
     """End a retry that was started :data:`MAX_RESPAWNS` times more and never ran.
 
     Holding the occurrence's run lock, so no attempt of it ends between the read of its
@@ -1488,11 +1488,12 @@ def _give_up_retry(name: str, pending: Mapping[str, Any], *, root) -> None:
     path = run_lock_path(root, name, pending["key"])
     with file_lock(path) as free:
         if not free:  # an attempt of this occurrence is running after all
-            return
+            return False
         try:
             _end_given_up_retry(name, pending, root=root)
         finally:
             path.unlink(missing_ok=True)
+    return True
 
 
 def _end_given_up_retry(name: str, pending: Mapping[str, Any], *, root) -> None:
@@ -1848,14 +1849,24 @@ def _fire(
                 # before the store: a stop or exception from inside it on knows a retry may
                 # be in the state (each late branch then keeps or drops this key's own)
                 stored_retry = iso(ended + timedelta(seconds=wait))
-                _replace_retry(name, {
-                    "key": key, "attempt": attempt + 1, "scheduled_for": scheduled_for,
-                    "at": iso(ended + timedelta(seconds=wait)),
-                }, root=root)  # fmt: skip
-                more["retry_at"] = stored_retry
-                status = "retrying"
-            else:
-                _drop_own_retry(name, key, root=root)
+                try:
+                    _replace_retry(name, {
+                        "key": key, "attempt": attempt + 1, "scheduled_for": scheduled_for,
+                        "at": stored_retry,
+                    }, root=root)  # fmt: skip
+                except StateLockTimeout as e:  # nothing was stored: the failure stands
+                    stored_retry = None
+                    detail = f"{detail}; its retry could not be stored ({e})"
+                else:
+                    more["retry_at"] = stored_retry
+                    status = "retrying"
+            if wait is None or stored_retry is None:
+                # a stale claim of this key is also dropped by the tick once the record
+                # no longer says `retrying`, so a lock that stays taken is only noted
+                try:
+                    _drop_own_retry(name, key, root=root)
+                except StateLockTimeout:
+                    pass
                 record.pop("retry_at", None)
             return finish(
                 status,
