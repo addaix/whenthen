@@ -119,14 +119,14 @@ turns it into the command of a single run and says what to record before it star
 
 `--permission-mode` values under which a tool that is not allowed is denied, not asked about.
 
-### whenthen.agents.build(prompt, , runner='claude', tools=None, budget_usd=None, model=None, name=None)
+### whenthen.agents.build(prompt, `*`, runner='claude', tools=None, budget_usd=None, model=None, name=None)
 
 `(argv, marker)`: the command for a prompt, and what to put under `task["agent"]`.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### whenthen.agents.claude_argv(prompt, , tools=('Read', 'Grep', 'Glob'), budget_usd=2.0, model=None, name=None, program=None)
+### whenthen.agents.claude_argv(prompt, `*`, tools=('Read', 'Grep', 'Glob'), budget_usd=2.0, model=None, name=None, program=None)
 
 The `claude -p` command for `prompt`: JSON output, deny-by-default, an allowlist and a cap.
 

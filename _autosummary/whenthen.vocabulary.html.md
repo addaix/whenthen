@@ -79,7 +79,7 @@ An intent could not be read, stored or expanded.
 
 The types a parameter may declare, each the function that reads its text.
 
-### whenthen.vocabulary.discover(, root=None, group='whenthen.intents')
+### whenthen.vocabulary.discover(`*`, root=None, group='whenthen.intents')
 
 What installed packages offer: each entry, with whether it is new, the same, or differs.
 
@@ -105,7 +105,7 @@ The exact argv for `intent` with `params` filled in.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### whenthen.vocabulary.get_intent(key, , root=None)
+### whenthen.vocabulary.get_intent(key, `*`, root=None)
 
 The intent stored under `key`; an error naming the keys that exist otherwise.
 
@@ -119,7 +119,7 @@ Intents by key.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.vocabulary.make_intent(key, , argv, phrases=None, description='', cwd=None, contributed_by=None, params=None)
+### whenthen.vocabulary.make_intent(key, `*`, argv, phrases=None, description='', cwd=None, contributed_by=None, params=None)
 
 A checked intent record. `params` declares types and defaults (see the module’s docstring).
 

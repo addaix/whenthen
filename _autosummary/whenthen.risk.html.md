@@ -95,7 +95,7 @@ them is looked at as a possible start of the wrapped command.
 * **Type:**
   Programs that run another program given after their own options
 
-### whenthen.risk.classify(task, , rules_=None)
+### whenthen.risk.classify(task, `*`, rules_=None)
 
 Why this task needs a person’s confirmation: a list of reasons, empty when it is unmarked.
 
@@ -107,7 +107,7 @@ elsewhere; a stored script; a `--call`; an agent run. `rules_` is the person’s
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### whenthen.risk.review(task, , root=None, reviewer=None)
+### whenthen.risk.review(task, `*`, root=None, reviewer=None)
 
 The reasons for `task`: the floor under the person’s rules, plus `reviewer`’s.
 

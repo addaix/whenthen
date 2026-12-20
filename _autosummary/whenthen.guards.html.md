@@ -98,7 +98,7 @@ The route variables set in `env`, as reasons (empty when there are none).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### whenthen.guards.check_files(env, cwd, , managed=None)
+### whenthen.guards.check_files(env, cwd, `*`, managed=None)
 
 Routes configured in Claude Code’s own files: settings (user, managed, project) and the stored key.
 
@@ -109,7 +109,7 @@ A file that is there but unreadable is a reason too: what it sets is unknown.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### whenthen.guards.claude_status(env, cwd, , program=None)
+### whenthen.guards.claude_status(env, cwd, `*`, program=None)
 
 `claude auth status --json` run under `env`; `{}` when it cannot be read.
 
@@ -142,7 +142,7 @@ What the job was configured with on purpose (its `env` and `env_file`) is kept.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### whenthen.guards.refusal(job, env, , status=None)
+### whenthen.guards.refusal(job, env, `*`, status=None)
 
 The reason the job may not start, or `None` (also when the job has no such policy).
 
@@ -166,7 +166,7 @@ The job’s `subscription_only` policy: its own value, else on for an agent.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### whenthen.guards.worker_env(env, , extra=())
+### whenthen.guards.worker_env(env, `*`, extra=())
 
 `env` cut down to the allowlist: a variable not named there never reaches the task.
 

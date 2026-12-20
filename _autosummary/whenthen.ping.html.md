@@ -76,14 +76,14 @@ Where the latest ping’s outcome is kept: `ping.json` in the data directory of 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### whenthen.ping.request(url, , now=None, opener=None)
+### whenthen.ping.request(url, `*`, now=None, opener=None)
 
 Request `url` once; `{"at", "ok", "error"}`, never raising (the error text hides the URL).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.ping.send(, root=None, now=None, opener=None)
+### whenthen.ping.send(`*`, root=None, now=None, opener=None)
 
 Request the ping URL if one is set; remember and return the outcome (`None`: none is set).
 

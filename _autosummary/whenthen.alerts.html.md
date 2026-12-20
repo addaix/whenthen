@@ -106,7 +106,7 @@ Per job, the report that is pending or the failure that is still open.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.alerts.claim_due(, root=None, now=None)
+### whenthen.alerts.claim_due(`*`, root=None, now=None)
 
 The jobs whose report should be sent now; each is claimed, so two ticks send it once.
 
@@ -117,7 +117,7 @@ tries. Never raises.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### whenthen.alerts.deliver(name, , root=None, alert=None, run=None)
+### whenthen.alerts.deliver(name, `*`, root=None, alert=None, run=None)
 
 Run the report command for job `name`’s alert and record how it went.
 
@@ -131,14 +131,14 @@ the alert is dropped: there is nothing left to watch.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.alerts.deliver_due(, root=None, now=None, spawn=None)
+### whenthen.alerts.deliver_due(`*`, root=None, now=None, spawn=None)
 
 Start the reports that are due; return the jobs they are for. The tick calls this.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### whenthen.alerts.health(records, , since=None, enough=None)
+### whenthen.alerts.health(records, `*`, since=None, enough=None)
 
 What a job’s runs (newest first) say: `streak`, `since`, `recovered`.
 
@@ -184,7 +184,7 @@ The record of one thing to report about `job`: what happened, and what the repor
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.alerts.mark_removed(, root=None, now=None)
+### whenthen.alerts.mark_removed(`*`, root=None, now=None)
 
 Turn the open alert of a job that no longer exists into a `removed` report.
 
@@ -207,7 +207,7 @@ The installation’s settings (`{}` when there are none, or the file cannot be r
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.alerts.report_environment(alert, task, , root=None)
+### whenthen.alerts.report_environment(alert, task, `*`, root=None)
 
 The environment the report command runs with, for one alert.
 
@@ -228,7 +228,7 @@ Seconds between two tries of a report: never sooner than its command can still b
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
-### whenthen.alerts.set_on_failure(task, , review=None, streak=3, timeout_s=120.0, root=None, now=None)
+### whenthen.alerts.set_on_failure(task, `*`, review=None, streak=3, timeout_s=120.0, root=None, now=None)
 
 Store the report command (a command task), or remove it with `task=None`.
 
@@ -237,7 +237,7 @@ Refuses to write over a settings file it cannot read.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### whenthen.alerts.set_section(name, value, , root=None)
+### whenthen.alerts.set_section(name, value, `*`, root=None)
 
 Store (or, with `None`, remove) one named section of the settings file.
 
@@ -253,7 +253,7 @@ The installation’s settings file.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### whenthen.alerts.spawn_report(name, , root=None)
+### whenthen.alerts.spawn_report(name, `*`, root=None)
 
 Start `whenthen report <name>` detached, so the tick does not wait for it.
 
@@ -281,7 +281,7 @@ the command ever saying how it went.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### whenthen.alerts.watch(name, , root=None, now=None, setting=None)
+### whenthen.alerts.watch(name, `*`, root=None, now=None, setting=None)
 
 Raise or clear the alert of job `name` if its latest runs call for it.
 
@@ -293,7 +293,7 @@ is sent. Never raises: a watch must not break the run it follows.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### whenthen.alerts.watch_all(, root=None, now=None)
+### whenthen.alerts.watch_all(`*`, root=None, now=None)
 
 [`watch()`](#whenthen.alerts.watch) every job: for when the report command is first set.
 

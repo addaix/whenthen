@@ -137,7 +137,7 @@ Bases: [`WhenthenError`](whenthen.errors.html.md#whenthen.errors.WhenthenError),
 
 A trigger could not be read, or would never fire.
 
-### whenthen.triggers.build(, now, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None)
+### whenthen.triggers.build(`*`, now, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None)
 
 One trigger from the flat fields a command line carries; exactly one form.
 
@@ -156,7 +156,7 @@ that runs only when something outside fires it.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.triggers.calendar(, times, weekdays=None, days=None, months=None, tz=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None)
+### whenthen.triggers.calendar(`*`, times, weekdays=None, days=None, months=None, tz=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None)
 
 A calendar trigger from plain fields, validated.
 
@@ -201,7 +201,7 @@ A trigger in plain words, for the line a person checks.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### whenthen.triggers.due(trigger, , state, since, now, all_missed=False, until=None)
+### whenthen.triggers.due(trigger, `*`, state, since, now, all_missed=False, until=None)
 
 The occurrence to fire now, or `None`. What the tick calls, whatever the kind.
 
@@ -228,14 +228,14 @@ True
 * **Return type:**
   [`Due`](#whenthen.triggers.Due) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### whenthen.triggers.finished(trigger, , state, since, now=None)
+### whenthen.triggers.finished(trigger, `*`, state, since, now=None)
 
 Whether the trigger will never fire again. A trigger that cannot be forecast never finishes.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### whenthen.triggers.first_unhandled(trigger, , state, since, now=None)
+### whenthen.triggers.first_unhandled(trigger, `*`, state, since, now=None)
 
 The first occurrence not yet handled; `None` if finished or not forecastable.
 
@@ -301,7 +301,7 @@ rule (started by cron, with another environment) reads the clock the same way.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### whenthen.triggers.min_gap_seconds(trigger, , after, look=60)
+### whenthen.triggers.min_gap_seconds(trigger, `*`, after, look=60)
 
 The shortest time between two runs of the trigger, from its next `look` occurrences (`None`: fewer than two).
 
@@ -329,7 +329,7 @@ The first instant strictly after `after` at which `trigger` fires, if any.
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### whenthen.triggers.parse_cron(expression, , tz=None)
+### whenthen.triggers.parse_cron(expression, `*`, tz=None)
 
 A five-field cron expression as a calendar trigger (or an `every` hint refused).
 
@@ -360,7 +360,7 @@ datetime.timedelta(seconds=5400)
 * **Return type:**
   [`timedelta`](https://docs.python.org/3/library/datetime.html#datetime.timedelta)
 
-### whenthen.triggers.parse_instant(text, , now, tz=None)
+### whenthen.triggers.parse_instant(text, `*`, now, tz=None)
 
 An instant from `2026-12-03T07:00` (no offset: read in `tz`) or `07:00`.
 
@@ -392,7 +392,7 @@ The state that forgets every occurrence before `now`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.triggers.upcoming(trigger, , after, count=3)
+### whenthen.triggers.upcoming(trigger, `*`, after, count=3)
 
 The next `count` instants `trigger` fires after `after` (fewer if it ends).
 

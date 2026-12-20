@@ -82,7 +82,7 @@ Bases: [`WhenthenError`](whenthen.errors.html.md#whenthen.errors.WhenthenError),
 
 The clock could not be read or written on this machine.
 
-### *class* whenthen.clocks.CronClock(, python=None, root=None, pythonpath=None)
+### *class* whenthen.clocks.CronClock(`*`, python=None, root=None, pythonpath=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -95,7 +95,7 @@ Add or refresh the line. Idempotent; every other crontab line is kept.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-#### line(, pythonpath=None)
+#### line(`*`, pythonpath=None)
 
 The line this clock would install (`pythonpath`: the pinned copy it runs).
 
@@ -138,7 +138,7 @@ Where a user’s own launchd agents live.
 
 The label of whenthen’s launchd agent, and the name of its file.
 
-### *class* whenthen.clocks.LaunchdClock(, python=None, root=None, agents_dir=None, pythonpath=None)
+### *class* whenthen.clocks.LaunchdClock(`*`, python=None, root=None, agents_dir=None, pythonpath=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -147,7 +147,7 @@ One agent file in the user’s own launchd domain, which runs the tick each minu
 The clock for macOS: its runs have what the logged-in user has (the login Keychain
 among it), which a cron job there does not.
 
-#### agent(, pythonpath=None)
+#### agent(`*`, pythonpath=None)
 
 The agent this clock would install (`pythonpath`: the pinned copy it runs).
 
@@ -213,7 +213,7 @@ How long one call to the machine’s scheduler may take before it counts as fail
 * **Type:**
   The name of whenthen’s systemd units
 
-### *class* whenthen.clocks.SystemdClock(, python=None, root=None, unit_dir=None, pythonpath=None)
+### *class* whenthen.clocks.SystemdClock(`*`, python=None, root=None, unit_dir=None, pythonpath=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -261,7 +261,7 @@ the user’s running manager is not found; its usual place is tried then.
 * **Return type:**
   [`CompletedProcess`](https://docs.python.org/3/library/subprocess.html#subprocess.CompletedProcess)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-#### units(, pythonpath=None)
+#### units(`*`, pythonpath=None)
 
 The files this clock would install (`pythonpath`: the pinned copy it runs).
 
@@ -276,7 +276,7 @@ How often a clock runs the tick.
 
 How long to wait for launchd to let go of an agent before loading its new file.
 
-### whenthen.clocks.cron_line(, python=None, root=None, pythonpath=None)
+### whenthen.clocks.cron_line(`*`, python=None, root=None, pythonpath=None)
 
 whenthen’s crontab line: every minute, the tick command, the marker.
 
@@ -329,7 +329,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### whenthen.clocks.launchd_agent(, python=None, root=None, pythonpath=None)
+### whenthen.clocks.launchd_agent(`*`, python=None, root=None, pythonpath=None)
 
 whenthen’s launchd agent as the dict its file holds: the tick, on every minute.
 
@@ -391,7 +391,7 @@ The folder under the data root that holds the pinned copies of the package.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### whenthen.clocks.systemd_units(, python=None, root=None, pythonpath=None)
+### whenthen.clocks.systemd_units(`*`, python=None, root=None, pythonpath=None)
 
 whenthen’s service and timer, as `file name -> text`: the tick, on every minute.
 
@@ -409,7 +409,7 @@ fire up to a minute late. `Persistent` runs a missed tick once on waking.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### whenthen.clocks.tick_command(, python=None, root=None, pythonpath=None)
+### whenthen.clocks.tick_command(`*`, python=None, root=None, pythonpath=None)
 
 The shell command the cron clock runs each minute.
 
@@ -421,7 +421,7 @@ WHENTHEN_DATA_DIR=/data/wt /usr/bin/python3 -m whenthen tick > /dev/null 2>> /da
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### whenthen.clocks.tick_spec(, python=None, root=None, pythonpath=None)
+### whenthen.clocks.tick_spec(`*`, python=None, root=None, pythonpath=None)
 
 What a clock must run each minute, in parts: `argv`, `env` and the `log` path.
 

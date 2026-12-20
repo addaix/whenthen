@@ -189,14 +189,14 @@ information only) runs anywhere, as does one without a machine.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### whenthen.core.clock_heartbeat(, root=None, now=None)
+### whenthen.core.clock_heartbeat(`*`, root=None, now=None)
 
 When the tick last ran, and whether that is too long ago.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.core.command_task(argv, , cwd=None, env=None, env_file=None)
+### whenthen.core.command_task(argv, `*`, cwd=None, env=None, env_file=None)
 
 A command task: one program and its arguments, run without a shell.
 
@@ -216,7 +216,7 @@ A task as one line a person can read (and, for a command, paste into a shell).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### whenthen.core.failures_in_a_row(records, , since=None)
+### whenthen.core.failures_in_a_row(records, `*`, since=None)
 
 How many of the latest runs failed, counting back from the newest.
 
@@ -233,7 +233,7 @@ The SHA-256 of a file’s bytes, as hex.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### whenthen.core.fire(name, , occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, root=None, now=None, keep_runs=200)
+### whenthen.core.fire(name, `*`, occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, root=None, now=None, keep_runs=200)
 
 Run job `name` once, for one occurrence, and return the run record (see `_fire()`).
 
@@ -243,7 +243,7 @@ can be told from one a dead run left.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.core.get_job(name, , root=None)
+### whenthen.core.get_job(name, `*`, root=None)
 
 The job called `name`; an error naming the jobs that exist when there is none.
 
@@ -257,14 +257,14 @@ An instant as ISO text in UTC, to the second.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### whenthen.core.iter_runs(name, , root=None)
+### whenthen.core.iter_runs(name, `*`, root=None)
 
 A job’s run records, newest first, each read only when asked for.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### whenthen.core.job_state(job, , root=None, now=None)
+### whenthen.core.job_state(job, `*`, root=None, now=None)
 
 `paused`, `done` (it will never fire again), `waiting` (for an event) or `active`.
 
@@ -278,7 +278,7 @@ Job definitions by name.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.core.make_job(name, , trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, jitter_s=None, on_failure_streak=None, ping_url=None, on_failure_task=None, owner_repo=None, subscription_only=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after_s=None, no_retry_on=None, retry_on=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
+### whenthen.core.make_job(name, `*`, trigger, task, overlap='skip', timeout_s=None, misfire_grace_s=None, delay_s=None, jitter_s=None, on_failure_streak=None, ping_url=None, on_failure_task=None, owner_repo=None, subscription_only=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after_s=None, no_retry_on=None, retry_on=None, confirmed_by=None, review=None, source=None, quote=None, intent=None, now=None)
 
 A checked job record, not yet stored.
 
@@ -307,7 +307,7 @@ and `review` the reasons it was marked ([`whenthen.risk`](whenthen.risk.html.md#
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.core.next_run(job, , root=None, now=None)
+### whenthen.core.next_run(job, `*`, root=None, now=None)
 
 The first occurrence not yet handled (`None` if paused, finished, or not forecastable).
 
@@ -318,7 +318,7 @@ fired, late, by the next tick. With `now`, a remembered occurrence later than
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### whenthen.core.put_job(job, , replace=False, root=None)
+### whenthen.core.put_job(job, `*`, replace=False, root=None)
 
 Store `job`. Refuses a name that exists unless `replace`; refuses inside a run.
 
@@ -357,14 +357,14 @@ user can always write the files directly.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### whenthen.core.remove_job(name, , root=None)
+### whenthen.core.remove_job(name, `*`, root=None)
 
 Take a job out of the schedule. Its definition is kept under `removed/`.
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### whenthen.core.resolve_program(program, , path=None, cwd=None)
+### whenthen.core.resolve_program(program, `*`, path=None, cwd=None)
 
 The absolute path of `program`, looked up on `path` as the scheduler would.
 
@@ -393,14 +393,14 @@ after a reboot, and the job’s own lock is held by one run at a time (not by ov
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### whenthen.core.running(name, , root=None, not_pid=None)
+### whenthen.core.running(name, `*`, root=None, not_pid=None)
 
 The record of a run of `name` that is going on right now, if there is one (not `not_pid`’s).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### whenthen.core.runs(name, , limit=10, root=None)
+### whenthen.core.runs(name, `*`, limit=10, root=None)
 
 A job’s latest run records, newest first.
 
@@ -414,21 +414,21 @@ The folder of one job’s run records and logs.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### whenthen.core.set_paused(name, paused, , root=None, now=None)
+### whenthen.core.set_paused(name, paused, `*`, root=None, now=None)
 
 Pause or resume a job. Resuming does not replay what was missed while paused.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.core.spawn_detached(argv, , root)
+### whenthen.core.spawn_detached(argv, `*`, root)
 
 Start `argv` in a session of its own, pointed at `root`; what it cannot say goes to the clock log.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### whenthen.core.state_problem(name, , root=None)
+### whenthen.core.state_problem(name, `*`, root=None)
 
 What is wrong with job `name`’s state file, in words; `None` when it is fine or absent.
 
@@ -442,14 +442,14 @@ Per job, the last occurrence the tick handled.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.core.tail(path, , limit=4096, since=0)
+### whenthen.core.tail(path, `*`, limit=4096, since=0)
 
 The last non-empty line of a log written after byte `since`, read from its tail only.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### whenthen.core.task_environment(task, , name, occurrence)
+### whenthen.core.task_environment(task, `*`, name, occurrence)
 
 The environment a task runs with: a small base, the task’s own, the file’s, ours.
 
@@ -463,7 +463,7 @@ The name a new job is bound to: a stable one (on macOS the host name changes wit
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### whenthen.core.tick(, root=None, now=None, spawn=None)
+### whenthen.core.tick(`*`, root=None, now=None, spawn=None)
 
 Fire every job that is due at `now`; return what was done.
 
@@ -481,7 +481,7 @@ the tick (and for tests); the tick that cron runs always uses the default.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.core.unstarted(job, , root=None, now=None)
+### whenthen.core.unstarted(job, `*`, root=None, now=None)
 
 The occurrence the tick claimed for `job` that never got a run record, if any.
 
@@ -498,7 +498,7 @@ Now, in UTC.
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)
 
-### whenthen.core.within_end(job, instants, , fired=0)
+### whenthen.core.within_end(job, instants, `*`, fired=0)
 
 The instants that fall inside the job’s own end conditions (`until`, and `count` less `fired`).
 

@@ -83,7 +83,7 @@ The event the report command was started for, read from `WHENTHEN_*`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### whenthen.github_issue.find_issue(repo, mark, , gh)
+### whenthen.github_issue.find_issue(repo, mark, `*`, gh)
 
 The open issue in `repo` whose body carries `mark`, with its comments.
 
@@ -97,7 +97,7 @@ The command: read the event from the environment, write it to GitHub.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### whenthen.github_issue.marker(job, , installation)
+### whenthen.github_issue.marker(job, `*`, installation)
 
 The hidden line that marks a job’s issue.
 
@@ -130,7 +130,7 @@ The hidden line that marks what was written about one streak of failures.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### whenthen.github_issue.visibility(repo, , gh)
+### whenthen.github_issue.visibility(repo, `*`, gh)
 
 `PUBLIC`, `PRIVATE` or `INTERNAL`; `None` when GitHub did not say.
 

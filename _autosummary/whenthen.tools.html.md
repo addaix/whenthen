@@ -67,7 +67,7 @@ Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](h
 
 A verb’s result that also says how a command line should exit (`exit_status`).
 
-### whenthen.tools.add(name, , command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after=None, no_retry_on=None, retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
+### whenthen.tools.add(name, `*`, command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after=None, no_retry_on=None, retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -123,7 +123,7 @@ words.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.call(ref, , kwargs=None, check=False)
+### whenthen.tools.call(ref, `*`, kwargs=None, check=False)
 
 Call a Python function (`package.module:function`) with JSON keyword arguments.
 
@@ -133,7 +133,7 @@ What a job made with `--call` runs. An exception is the run’s failure.
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
-### whenthen.tools.clock(action='status', , pin=False, root=None, clock=None)
+### whenthen.tools.clock(action='status', `*`, pin=False, root=None, clock=None)
 
 The clock that wakes whenthen each minute: `status`, `install` or `remove`.
 
@@ -147,7 +147,7 @@ install) cannot stop every job; `whenthen clock install --pin` again refreshes t
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.fire(name, , occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, root=None)
+### whenthen.tools.fire(name, `*`, occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, root=None)
 
 Run a job for one occurrence. The entry point for the tick and for outside events.
 
@@ -158,7 +158,7 @@ a retry (see `add --retry`).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.install_skills(, home=None, force=False, dry_run=False)
+### whenthen.tools.install_skills(`*`, home=None, force=False, dry_run=False)
 
 Link the bundled skill and agent into Claude Code homes. Idempotent.
 
@@ -170,7 +170,7 @@ unless `force`.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### whenthen.tools.intent_add(key=None, , command=None, phrase=None, description='', cwd=None, contributed_by=None, text=None, from_=None, discovered=None, replace=False, root=None)
+### whenthen.tools.intent_add(key=None, `*`, command=None, phrase=None, description='', cwd=None, contributed_by=None, text=None, from_=None, discovered=None, replace=False, root=None)
 
 Add an intent to the vocabulary, from flags or from a JSON document.
 
@@ -185,14 +185,14 @@ read from `from_`: a file, or `-` for standard input.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.intent_rm(key, , root=None)
+### whenthen.tools.intent_rm(key, `*`, root=None)
 
 Remove an intent from the vocabulary. Jobs already made from it keep their command.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.intents(, discover=False, root=None)
+### whenthen.tools.intents(`*`, discover=False, root=None)
 
 The vocabulary: each intent’s key, the phrases people use for it, its command and parameters.
 
@@ -203,14 +203,14 @@ same as the stored one, or different), nothing stored: add one with
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### whenthen.tools.log(name, , occurrence=None, lines=40, root=None)
+### whenthen.tools.log(name, `*`, occurrence=None, lines=40, root=None)
 
 The end of a run’s log (the latest run, or the one with `occurrence`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.ls(, all=False, root=None)
+### whenthen.tools.ls(`*`, all=False, root=None)
 
 The jobs: name, state, when, next fire, last run, command. `all` includes finished one-offs.
 
@@ -225,7 +225,7 @@ remove an OS entry, run arbitrary importable code, or write into a Claude home.
 * **Type:**
   Plumbing for the machine whenthen runs on. Command line only
 
-### whenthen.tools.on_failure(, command=None, streak=None, timeout=None, cwd=None, env=None, env_file=None, off=False, confirmed_by=None, reviewer=None, root=None)
+### whenthen.tools.on_failure(`*`, command=None, streak=None, timeout=None, cwd=None, env=None, env_file=None, off=False, confirmed_by=None, reviewer=None, root=None)
 
 Set, show or remove the command run when a job keeps failing, and when it works again.
 
@@ -250,14 +250,14 @@ reported within a minute.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.pause(name, , root=None)
+### whenthen.tools.pause(name, `*`, root=None)
 
 Stop a job from firing until it is resumed.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.ping(, url=None, off=False, test=False, root=None)
+### whenthen.tools.ping(`*`, url=None, off=False, test=False, root=None)
 
 Set, show or remove the dead-man ping: a URL the tick requests after each run.
 
@@ -270,7 +270,7 @@ what is set and how the latest request went.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.report(name, , event=None, root=None)
+### whenthen.tools.report(name, `*`, event=None, root=None)
 
 Send the report that is waiting for a job now. The tick does this by itself.
 
@@ -283,21 +283,21 @@ variable acts for real.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.resume(name, , root=None)
+### whenthen.tools.resume(name, `*`, root=None)
 
 Let a paused job fire again. What it missed while paused is not replayed.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.rm(name, , root=None)
+### whenthen.tools.rm(name, `*`, root=None)
 
 Remove a job from the schedule. Its definition is kept aside, and the path is returned.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.run(name, , root=None)
+### whenthen.tools.run(name, `*`, root=None)
 
 Run a job now, once, exactly as the clock would, and return the run record.
 
@@ -307,14 +307,14 @@ log. It is a real run, so use it when running the task now is harmless.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.runs(name, , limit=10, root=None)
+### whenthen.tools.runs(name, `*`, limit=10, root=None)
 
 A job’s latest runs, newest first: status, exit code, times, the log’s last line.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### whenthen.tools.script_put(name, , text=None, from_=None, replace=False, root=None)
+### whenthen.tools.script_put(name, `*`, text=None, from_=None, replace=False, root=None)
 
 Store a script under the data root so a job can point at it.
 
@@ -332,14 +332,14 @@ it is added again (`needs_re_adding` lists them).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.show(name, , root=None)
+### whenthen.tools.show(name, `*`, root=None)
 
 One job in full: its record, its echo line, its next fire times and its latest runs.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.status(, exit_code=False, root=None, clock=None)
+### whenthen.tools.status(`*`, exit_code=False, root=None, clock=None)
 
 Is everything running? The clock’s heartbeat, and each job that is failing or overdue.
 
@@ -350,7 +350,7 @@ when `ok` is false, so another program can check health with one call.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.tick(, root=None)
+### whenthen.tools.tick(`*`, root=None)
 
 Fire whatever is due. The clock calls this once a minute; calling it by hand is harmless.
 

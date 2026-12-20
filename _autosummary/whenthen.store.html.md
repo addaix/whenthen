@@ -74,7 +74,7 @@ The record, or `default` when it is missing or cannot be decoded.
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
-### whenthen.store.check_name(name, , what='name')
+### whenthen.store.check_name(name, `*`, what='name')
 
 `name` if it is a usable key (lowercase letters, digits, `.`, `_`, `-`).
 
@@ -100,7 +100,7 @@ The data root: `root`, else `$WHENTHEN_DATA_DIR`, else `~/.local/share/whenthen`
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### whenthen.store.file_lock(path, , wait=0.0)
+### whenthen.store.file_lock(path, `*`, wait=0.0)
 
 Hold an exclusive lock on `path` for the block; yields `False` if it is taken.
 
@@ -144,7 +144,7 @@ Where stored scripts live.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### whenthen.store.write_atomic(path, text, , mode=384)
+### whenthen.store.write_atomic(path, text, `*`, mode=384)
 
 Replace `path` with `text` in one step, so a reader never sees half a file.
 

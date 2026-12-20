@@ -2,16 +2,15 @@
 
 > Run a task at a time, on a schedule or on an event: one light interface for one-off and recurring commands over the OS scheduler, made to be driven by AI agents.
 
-
 ## Pages
 
 - [whenthen](index.html.md): Run a task at a time, on a schedule or on an event: a light scheduler for commands, made to be drive...
-- [API reference](api.html.md): | &#96;whenthen&#96;   | whenthen: run a task at a time, on a schedule or on an event.   |
+- [API reference](api.html.md): | whenthen | whenthen: run a task at a time, on a schedule or on an event. |
 - [whenthen](_autosummary/whenthen.html.md): whenthen: run a task at a time, on a schedule or on an event.
 - [whenthen.agents](_autosummary/whenthen.agents.html.md): Agent tasks: a headless agent run described by what matters, not by a hand-built command line.
 - [whenthen.alerts](_autosummary/whenthen.alerts.html.md): Telling someone when a job keeps failing, and when it works again.
 - [whenthen.clocks](_autosummary/whenthen.clocks.html.md): The clock: the one OS entry that wakes whenthen once a minute.
-- [whenthen.core](_autosummary/whenthen.core.html.md): The engine: a job is &#96;(trigger, task, policy)&#96;; a tick finds what is due; &#96;fire&#96; runs it.
+- [whenthen.core](_autosummary/whenthen.core.html.md): The engine: a job is (trigger, task, policy); a tick finds what is due; fire runs it.
 - [whenthen.errors](_autosummary/whenthen.errors.html.md): The one base class of every error whenthen raises on purpose.
 - [whenthen.github_issue](_autosummary/whenthen.github_issue.html.md): A report command: one GitHub issue per failing job, closed when the job works again.
 - [whenthen.guards](_autosummary/whenthen.guards.html.md): Guards: checks a job must pass before its task starts, failing closed.
@@ -21,8 +20,8 @@
 - [whenthen.tools](_autosummary/whenthen.tools.html.md): The verbs: plain functions, JSON-ready values in and out. The lists every surface reads.
 - [whenthen.triggers](_autosummary/whenthen.triggers.html.md): Triggers: the “when” of a job, as plain data, and the maths that says when it is due.
 - [whenthen.vocabulary](_autosummary/whenthen.vocabulary.html.md): The vocabulary: names for tasks that come back, each one a command template.
-- [For AI agents](ai-agents.html.md): &#96;whenthen&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-14 05:54 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [For AI agents](ai-agents.html.md): whenthen ships artifacts for coding agents alongside its code. This page lists
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-20 15:08 UTC from commit 4826eca on branch main, for whenthe...
 
 ## Optional
 
