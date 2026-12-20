@@ -1857,16 +1857,17 @@ def _fire(
                 except StateLockTimeout as e:  # nothing was stored: the failure stands
                     stored_retry = None
                     detail = f"{detail}; its retry could not be stored ({e})"
+                    # the lock just stayed taken: waiting for it again only holds the
+                    # job longer, and the tick drops this key's stale claim itself
+                    record.pop("retry_at", None)
                 else:
                     more["retry_at"] = stored_retry
                     status = "retrying"
-            if wait is None or stored_retry is None:
+            if wait is None:
                 # a stale claim of this key is also dropped by the tick once the record
                 # no longer says `retrying`, so a lock that stays taken is only noted
-                try:
+                with contextlib.suppress(StateLockTimeout):
                     _drop_own_retry(name, key, root=root)
-                except StateLockTimeout:
-                    pass
                 record.pop("retry_at", None)
             return finish(
                 status,
@@ -1879,7 +1880,10 @@ def _fire(
             )
     except _Stopped:
         if stored_retry:  # the stop ends the occurrence: its retry is not left behind
-            _drop_own_retry(name, key, root=root)
+            # the tick drops it too once the record is not `retrying`: a lock that
+            # stays taken must not leave the record unfinished
+            with contextlib.suppress(StateLockTimeout):
+                _drop_own_retry(name, key, root=root)
             record.pop("retry_at", None)
         if ran:
             return finish(
@@ -1915,8 +1919,9 @@ def _fire(
                     "retrying", exit_code=code, retry_at=stored_retry, detail=detail
                 )
             # not stored: what is there is the tick's claim of this attempt, which must
-            # not start it again
-            _drop_own_retry(name, key, root=root)
+            # not start it again (the tick drops it too, so a taken lock is let go)
+            with contextlib.suppress(StateLockTimeout):
+                _drop_own_retry(name, key, root=root)
         record.pop("retry_at", None)
         return finish("error", exit_code=code, detail=detail)
     finally:

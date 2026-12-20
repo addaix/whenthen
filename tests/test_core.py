@@ -2383,9 +2383,12 @@ def test_dropping_ones_own_retry_reads_and_writes_as_one(root, tmp_path, monkeyp
 
 
 def test_the_state_lock_is_reentrant_in_one_thread(root):
+    from whenthen.store import lock_held
+
     with core.job_state_lock("j", root=root):
         with core.job_state_lock("j", root=root):
             pass
+        assert lock_held(lock_path(root, "state.j"))  # the inner block did not free it
         with core.job_state_lock("j", root=root):  # still held by the outer block
             pass
 
@@ -2480,3 +2483,49 @@ def test_the_state_lock_is_reentrant_under_another_spelling_of_the_root(root):
     with core.job_state_lock("j", root=root):
         with core.job_state_lock("j", root=other):
             pass
+
+
+def test_a_late_stop_with_the_state_locked_still_finishes_the_record(
+    root, tmp_path, monkeypatch
+):
+    """Review of #126: the stop branch's drop timed out and left the record `started`;
+    the tick drops the stale entry itself on its next pass."""
+    retry_at = _first_attempt_fails(root, tmp_path)
+    monkeypatch.setattr(core, "STATE_LOCK_WAIT_S", 0.1)
+    real_tail = core.tail
+    holder = []
+
+    def stop(*a, **k):
+        import threading
+
+        taken, release = threading.Event(), threading.Event()
+
+        def hold():
+            with file_lock(lock_path(root, "state.flaky")):
+                taken.set()
+                release.wait(30)
+
+        holder.append((_in_a_thread(hold), release))
+        taken.wait(30)
+        raise core._Stopped(15)
+
+    monkeypatch.setattr(core, "_replace_retry", lambda *a, **k: None)
+    monkeypatch.setattr(core, "tail", stop)
+    pending = core.state_store(root).get("flaky")["retry"]
+    try:  # the fire alone, as a detached run: no tick holds the state lock for it
+        core.fire(
+            "flaky", occurrence=pending["key"], scheduled_for=pending.get("scheduled_for"),
+            source="tick", attempt=pending["attempt"], root=root, now=retry_at,
+        )  # fmt: skip
+    finally:
+        for thread, release in holder:
+            release.set()
+            thread.join(30)
+    (record,) = core.runs("flaky", root=root)
+    assert record["status"] == "interrupted" and "retry_at" not in record
+    # finished by the run itself, not a `started` record read back as interrupted
+    assert "after the task ended" in record["detail"] and record["exit_code"] == 1
+    monkeypatch.setattr(core, "tail", real_tail)
+    done = core.tick(root=root, now=retry_at + timedelta(minutes=1), spawn=lambda *a, **k: None)
+    assert done["fired"] == [] and done["errors"] == []
+    assert "retry" not in core.state_store(root).get("flaky")
