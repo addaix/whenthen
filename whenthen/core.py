@@ -1766,11 +1766,14 @@ def _fire(
             if why:
                 detail = f"{detail}; {why}" if detail else why
             if wait is not None:
+                # before the store: a stop or exception from inside it on knows a retry may
+                # be in the state (each late branch then keeps or drops this key's own)
+                stored_retry = iso(ended + timedelta(seconds=wait))
                 _replace_retry(name, {
                     "key": key, "attempt": attempt + 1, "scheduled_for": scheduled_for,
                     "at": iso(ended + timedelta(seconds=wait)),
                 }, root=root)  # fmt: skip
-                stored_retry = more["retry_at"] = iso(ended + timedelta(seconds=wait))
+                more["retry_at"] = stored_retry
                 status = "retrying"
             else:
                 _drop_own_retry(name, key, root=root)
@@ -1791,6 +1794,7 @@ def _fire(
         if ran:
             return finish(
                 "interrupted",
+                exit_code=code,
                 detail="whenthen was told to stop after the task ended, before its "
                 "result was recorded",
             )
@@ -1809,9 +1813,14 @@ def _fire(
             "the task ran, but whenthen failed while recording its result: "
             f"{type(e).__name__}: {e}"
         )
-        if stored_retry:  # the next attempt is already in the state: it still runs
-            return finish("retrying", retry_at=stored_retry, detail=detail)
-        return finish("error", detail=detail)
+        if stored_retry:  # the next attempt may be in the state: it still runs
+            pending = _state_of(state_store(root), name).get("retry")
+            if isinstance(pending, dict) and pending.get("key") == key:
+                return finish(
+                    "retrying", exit_code=code, retry_at=stored_retry, detail=detail
+                )
+        record.pop("retry_at", None)
+        return finish("error", exit_code=code, detail=detail)
     finally:
         _prune(name, keep=keep_runs, root=root)
 
