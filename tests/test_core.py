@@ -2151,3 +2151,168 @@ def test_an_ended_retry_s_drop_leaves_a_retry_set_meanwhile(root, tmp_path, monk
     monkeypatch.setattr(core, "_retry_ended", e2_sets_its_retry_meanwhile)
     core.tick(root=root, now=NOW + timedelta(seconds=30), spawn=_inline_at(NOW))
     assert core.state_store(root).get("evt")["retry"]["key"] == "e-2"
+
+
+# whenthen#122: retry records say what happened
+
+
+def test_an_agent_error_on_exit_0_makes_the_attempt_entry_failed_too(
+    root, tmp_path, monkeypatch
+):
+    """Its entry stayed `ok` while the record said `retrying`; a newer occurrence then ended
+    the record as `ok` and the success ping went out for a run that failed."""
+    _retry_job(root, tmp_path, fail_times=0)  # the command exits 0 every time
+    monkeypatch.setattr(
+        core.agents,
+        "read_run",
+        lambda task, text: {"is_error": True, "subtype": "error_max_turns"},
+    )
+    _tick(root, NOW + timedelta(hours=1, seconds=5))
+    (first,) = core.runs("flaky", root=root)
+    assert first["status"] == "retrying"
+    assert [(a["attempt"], a["status"]) for a in first["attempts"]] == [(1, "failed")]
+    ended = core._superseded(first)
+    assert ended["status"] == "failed"
+
+
+@pytest.mark.parametrize("last", ["ok", "retrying", None, 3])
+def test_a_superseded_record_is_never_ended_as_a_success(last):
+    record = {"status": "retrying", "attempts": [{"attempt": 1, "status": last}]}
+    assert core._superseded(record)["status"] == "failed"
+
+
+@pytest.mark.parametrize("last", list(core.FAILED_STATUSES))
+def test_a_superseded_record_keeps_its_last_failure(last):
+    record = {"status": "retrying", "attempts": [{"attempt": 1, "status": last}]}
+    assert core._superseded(record)["status"] == last
+
+
+def test_a_stop_after_the_command_ended_says_so_and_keeps_its_exit_code(
+    root, tmp_path, monkeypatch
+):
+    """A SIGTERM while the output is read: the command did end (exit 1), the record is
+    `interrupted`, and its detail no longer says the stop came before the task ended."""
+    retry_at = _first_attempt_fails(root, tmp_path)
+
+    def stop(*a, **k):
+        raise core._Stopped(15)
+
+    monkeypatch.setattr(core.agents, "read_run", stop)
+    _tick(root, retry_at)
+    (final,) = core.runs("flaky", root=root)
+    assert final["status"] == "interrupted"
+    assert "after the task ended" in final["detail"]
+    first_try, second_try = final["attempts"]
+    assert (second_try["attempt"], second_try["exit_code"]) == (2, 1)
+
+
+def test_an_exception_after_the_retry_was_stored_keeps_the_retry(
+    root, tmp_path, monkeypatch
+):
+    """The next attempt was already in the state: the record stays `retrying` (it used to
+    end as `error`, and the tick then dropped the retry), and says the task did run."""
+    retry_at = _first_attempt_fails(root, tmp_path)
+    real_tail = core.tail
+
+    def boom(*a, **k):  # after _replace_retry, inside the last finish() arguments
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(core, "tail", boom)
+    _tick(root, retry_at)
+    monkeypatch.setattr(core, "tail", real_tail)
+    (record,) = core.runs("flaky", root=root)
+    assert record["status"] == "retrying" and record["retry_at"]
+    assert "the task ran" in record["detail"] and "disk full" in record["detail"]
+    assert core.state_store(root).get("flaky")["retry"]["attempt"] == 3
+
+
+def test_an_exception_after_the_command_ran_without_a_retry_says_it_ran(
+    root, tmp_path, monkeypatch
+):
+    _retry_job(root, tmp_path, fail_times=0)  # it succeeds: no retry is stored
+
+    def boom(*a, **k):
+        raise RuntimeError("could not read the output")
+
+    monkeypatch.setattr(core.agents, "read_run", boom)
+    _tick(root, NOW + timedelta(hours=1, seconds=5))
+    (record,) = core.runs("flaky", root=root)
+    assert record["status"] == "error"
+    assert record["detail"].startswith("the task ran, but whenthen failed")
+
+
+def test_a_stop_after_the_retry_was_stored_drops_it(root, tmp_path, monkeypatch):
+    """A stop ends the occurrence (`interrupted` is never retried): no retry is left in
+    the state for the tick to start or drop."""
+    retry_at = _first_attempt_fails(root, tmp_path)
+
+    def stop(*a, **k):
+        raise core._Stopped(15)
+
+    monkeypatch.setattr(core, "tail", stop)
+    _tick(root, retry_at)
+    (record,) = core.runs("flaky", root=root)
+    assert record["status"] == "interrupted" and "retry_at" not in record
+    assert "retry" not in core.state_store(root).get("flaky")
+    assert record["exit_code"] == 1  # the command's own
+
+
+def test_an_exception_inside_the_retry_store_keeps_the_stored_retry(
+    root, tmp_path, monkeypatch
+):
+    """Review of #125: the retry is in the state once `_set_retry` returns, before
+    `_replace_retry` does: an exception from there on still finds it."""
+    retry_at = _first_attempt_fails(root, tmp_path)
+    real = core._replace_retry
+
+    def store_then_fail(*a, **k):
+        real(*a, **k)
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(core, "_replace_retry", store_then_fail)
+    _tick(root, retry_at)
+    (record,) = core.runs("flaky", root=root)
+    assert record["status"] == "retrying" and record["retry_at"]
+    assert core.state_store(root).get("flaky")["retry"]["attempt"] == 3
+
+
+def test_a_late_exception_keeps_the_commands_exit_code_without_a_retry_policy(
+    root, monkeypatch
+):
+    task = core.command_task([sys.executable, "-c", "import sys; sys.exit(7)"])
+    made = core.make_job(
+        "plain", trigger=triggers.build(now=NOW, every="1h"), task=task, now=NOW
+    )
+    core.put_job(made, root=root)
+
+    def boom(*a, **k):
+        raise RuntimeError("could not read the output")
+
+    monkeypatch.setattr(core.agents, "read_run", boom)
+    _tick(root, NOW + timedelta(hours=1, seconds=5))
+    (record,) = core.runs("plain", root=root)
+    assert (record["status"], record["exit_code"]) == ("error", 7)
+
+
+def test_an_exception_before_the_retry_store_does_not_run_the_attempt_again(
+    root, tmp_path, monkeypatch
+):
+    """Review of #125: the state still held the tick's claim of this attempt (same key),
+    which passed for the next retry; the tick then ran attempt 2 a second time."""
+    retry_at = _first_attempt_fails(root, tmp_path)
+
+    def fail_before_store(*a, **k):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(core, "_replace_retry", fail_before_store)
+    _tick(root, retry_at)
+    (record,) = core.runs("flaky", root=root)
+    assert record["status"] == "error" and "retry_at" not in record
+    assert "retry" not in core.state_store(root).get("flaky")
+    monkeypatch.undo()
+    _tick(root, retry_at + timedelta(minutes=10))
+    (record,) = core.runs("flaky", root=root)
+    assert [(a["attempt"], a["status"]) for a in record["attempts"]] == [
+        (1, "failed"),
+        (2, "failed"),
+    ]
