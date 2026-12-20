@@ -524,7 +524,7 @@ def put_job(
 
 def _forget_state(name: str, root) -> None:
     """Drop a job's scheduling state, readable or not."""
-    with contextlib.suppress(KeyError):
+    with job_state_lock(name, root=root), contextlib.suppress(KeyError):
         del state_store(root)[name]
 
 
@@ -552,15 +552,16 @@ def set_paused(
     job["paused"] = paused
     jobs_store(root)[name] = job
     if not paused:
-        state = state_store(root)
-        before = state.get(name) or {}
-        state[name] = {
-            **triggers.skip_to(job["trigger"], before, now or utcnow()),
-            **(
-                {"fired": before["fired"]} if before.get("fired") else {}
-            ),  # --count survives a pause
-            "note": "resumed",
-        }
+        with job_state_lock(name, root=root):
+            state = state_store(root)
+            before = state.get(name) or {}
+            state[name] = {
+                **triggers.skip_to(job["trigger"], before, now or utcnow()),
+                **(
+                    {"fired": before["fired"]} if before.get("fired") else {}
+                ),  # --count survives a pause
+                "note": "resumed",
+            }
     return job
 
 
@@ -749,6 +750,48 @@ def _mtime(path: Path) -> float:
         return 0.0
 
 
+#: How long a reader-writer of a job's state waits for another one to finish.
+STATE_LOCK_WAIT_S = 60.0
+
+_held_state_locks = threading.local()
+
+
+class StateLockTimeout(WhenthenError):
+    """A job's state stayed locked longer than :data:`STATE_LOCK_WAIT_S`."""
+
+
+@contextlib.contextmanager
+def job_state_lock(
+    name: str, *, root: str | os.PathLike[str] | None = None
+) -> Iterator[None]:
+    """Hold job ``name``'s state lock: one read and the write made from it at a time (#123).
+
+    The tick's pass over the job, a run setting, replacing or dropping its retry, and a
+    pause or resume all read the job's state and write it back; without one lock a
+    write made from a stale read erases another occurrence's retry. Re-entrant within a
+    thread (the tick that runs a fire in-process holds it already).
+    """
+    held = _held_state_locks.__dict__.setdefault("names", {})
+    path = lock_path(root, f"state.{check_name(name, what='job name')}").resolve()
+    if held.get(path):
+        held[path] += 1
+        try:
+            yield
+        finally:
+            held[path] -= 1
+        return
+    with file_lock(path, wait=STATE_LOCK_WAIT_S) as mine:
+        if not mine:
+            raise StateLockTimeout(
+                f"the state of {name!r} stayed locked for {STATE_LOCK_WAIT_S:g}s"
+            )
+        held[path] = 1
+        try:
+            yield
+        finally:
+            held.pop(path, None)
+
+
 def _state_of(states: Mapping[str, Any], name: str) -> dict[str, Any]:
     """A job's state, or an empty one when the file holds something else."""
     found = states.get(name)
@@ -872,175 +915,192 @@ def tick(
         jobs, state = jobs_store(root), state_store(root)
         for name in list(jobs):
             try:
-                job = jobs[name]
-                if job.get("paused"):
-                    continue
-                if not belongs_here(job):  # another machine's job in a shared root
-                    result["elsewhere"].append(name)
-                    continue
-                before = state.get(name)
-                lost = unstarted(job, root=root, now=now)
-                if lost and _respawns(before) < MAX_RESPAWNS:
-                    # Claimed, and its run never came up (or found the job busy): start it again.
-                    # `fire` refuses a key that has a record, so this cannot run it twice.
-                    state[name] = {
-                        **before,
-                        "claimed_at": iso(now),
-                        "respawns": _respawns(before) + 1,
-                    }
-                    again = {
-                        "job": name,
-                        "key": lost["occurrence"],
-                        "scheduled_for": before.get("last_occurrence"),
-                        "coalesced": False,
-                    }
-                    spawn(again, root=root)
-                    result["fired"].append(
-                        {
-                            "job": name,
-                            "occurrence": lost["occurrence"],
-                            "respawned": True,
-                        }
-                    )
-                    continue
-                pending = before.get("retry") if isinstance(before, dict) else None
-                if pending is not None and not _is_retry(pending):
-                    _set_retry(name, None, root=root)  # damaged: it cannot run (#96)
-                    before, pending = state.get(name), None
-                if pending and _retry_ended(name, pending, root=root):
-                    # it was skipped, refused, killed or stopped: its occurrence is over (#57)
-                    _drop_own_retry(name, pending["key"], root=root)
-                    before, pending = state.get(name), None
-                if pending and triggers.instant(pending["at"]) <= now:
-                    claimed = pending.get("claimed_at")
-                    if (
-                        not claimed
-                        or not _readable_instant(
-                            claimed
-                        )  # does not parse: no claim (#87)
-                        or (now - triggers.instant(claimed)).total_seconds()
-                        > UNSTARTED_SECONDS
-                    ):
-                        if claimed and _retry_waiting(name, pending, root=root):
-                            # started before, and it never ran
-                            if job["policy"].get(
-                                "overlap", "skip"
-                            ) == "skip" and running(name, root=root):
-                                # a run of the job is going on: the retry waits for it,
-                                # uncounted (it would only find the job busy again; `replace`
-                                # stops that run, and `allow` runs beside it)
-                                continue
-                            # nothing holds the job, so the start never came up or the lock
-                            # is held by something that is not a run: started again a few
-                            # times, then given up (#121)
-                            if _respawns(pending) >= MAX_RESPAWNS:
-                                _give_up_retry(name, pending, root=root)
-                                result["given_up"].append(
-                                    {"job": name, "occurrence": pending["key"],
-                                     "retry": pending["attempt"]}
-                                )  # fmt: skip
-                                continue
-                            pending = {**pending, "respawns": _respawns(pending) + 1}
+                with job_state_lock(name, root=root):  # one writer of its state (#123)
+                    job = jobs[name]
+                    if job.get("paused"):
+                        continue
+                    if not belongs_here(job):  # another machine's job in a shared root
+                        result["elsewhere"].append(name)
+                        continue
+                    before = state.get(name)
+                    lost = unstarted(job, root=root, now=now)
+                    if lost and _respawns(before) < MAX_RESPAWNS:
+                        # Claimed, and its run never came up (or found the job busy): start it again.
+                        # `fire` refuses a key that has a record, so this cannot run it twice.
                         state[name] = {
                             **before,
-                            "retry": {**pending, "claimed_at": iso(now)},
+                            "claimed_at": iso(now),
+                            "respawns": _respawns(before) + 1,
                         }
-                        spawn({
-                            "job": name, "key": pending["key"], "attempt": pending["attempt"],
-                            "scheduled_for": pending.get("scheduled_for"), "coalesced": False,
-                        }, root=root)  # fmt: skip
+                        again = {
+                            "job": name,
+                            "key": lost["occurrence"],
+                            "scheduled_for": before.get("last_occurrence"),
+                            "coalesced": False,
+                        }
+                        spawn(again, root=root)
                         result["fired"].append(
                             {
                                 "job": name,
-                                "occurrence": pending["key"],
-                                "retry": pending["attempt"],
+                                "occurrence": lost["occurrence"],
+                                "respawned": True,
                             }
                         )
-                    continue
-                if _ended(job, before or {}) or (before or {}).get("ended"):
-                    continue
-                found = triggers.due(
-                    job["trigger"],
-                    state=before or {},
-                    since=_since(job),
-                    now=now,
-                    all_missed=job["policy"].get("catch_up") == "all",
-                    until=job["policy"].get("until"),
-                )
-                if found is None:
-                    continue
-                if _ended(job, before or {}, when=found.scheduled_for or now):
-                    # past its `until`: the occurrence is used up, not run, and says so once
-                    state[name] = {**found.state, "last_key": found.key, "ended": True}
-                    continue
-                recurring = triggers.kind_of(job["trigger"]).recurring
-                if (
-                    (not recurring or job["policy"].get("catch_up") == "all")
-                    and job["policy"].get("overlap", "skip") == "skip"
-                    and running(name, root=root)
-                ):
-                    # a one-off is the whole job, and with `catch_up=all` each missed occurrence counts:
-                    # either waits for the run in progress, it is not skipped
-                    continue
-                key, when = found.key, found.scheduled_for
-                state[name] = {**found.state, "last_key": key, "claimed_at": iso(now)}
-                late = (now - when).total_seconds() if when else 0.0
-                grace = job["policy"].get("misfire_grace_s")
-                if grace is not None and late > grace:
-                    dropped_to = None
-                    if job["policy"].get("catch_up") == "all" and recurring:
-                        # every occurrence older than the grace is dropped at once, not one per tick
-                        edge = now - timedelta(seconds=grace)
-                        if job["policy"].get("until"):
-                            edge = min(edge, triggers.instant(job["policy"]["until"]))
-                        newest_old = triggers.prev_fire(job["trigger"], edge)
-                        if newest_old and (now - newest_old).total_seconds() <= grace:
-                            newest_old = (
-                                None  # exactly at the grace counts as inside it
-                            )
-                        if newest_old and newest_old > when:
-                            dropped_to = newest_old
+                        continue
+                    pending = before.get("retry") if isinstance(before, dict) else None
+                    if pending is not None and not _is_retry(pending):
+                        _set_retry(
+                            name, None, root=root
+                        )  # damaged: it cannot run (#96)
+                        before, pending = state.get(name), None
+                    if pending and _retry_ended(name, pending, root=root):
+                        # it was skipped, refused, killed or stopped: its occurrence is over (#57)
+                        _drop_own_retry(name, pending["key"], root=root)
+                        before, pending = state.get(name), None
+                    if pending and triggers.instant(pending["at"]) <= now:
+                        claimed = pending.get("claimed_at")
+                        if (
+                            not claimed
+                            or not _readable_instant(
+                                claimed
+                            )  # does not parse: no claim (#87)
+                            or (now - triggers.instant(claimed)).total_seconds()
+                            > UNSTARTED_SECONDS
+                        ):
+                            if claimed and _retry_waiting(name, pending, root=root):
+                                # started before, and it never ran
+                                if job["policy"].get(
+                                    "overlap", "skip"
+                                ) == "skip" and running(name, root=root):
+                                    # a run of the job is going on: the retry waits for it,
+                                    # uncounted (it would only find the job busy again; `replace`
+                                    # stops that run, and `allow` runs beside it)
+                                    continue
+                                # nothing holds the job, so the start never came up or the lock
+                                # is held by something that is not a run: started again a few
+                                # times, then given up (#121)
+                                if _respawns(pending) >= MAX_RESPAWNS:
+                                    if _give_up_retry(name, pending, root=root):
+                                        result["given_up"].append(
+                                            {"job": name, "occurrence": pending["key"],
+                                             "retry": pending["attempt"]}
+                                        )  # fmt: skip
+                                    continue
+                                pending = {
+                                    **pending,
+                                    "respawns": _respawns(pending) + 1,
+                                }
                             state[name] = {
-                                **state[name],
-                                "last_occurrence": iso(newest_old),
+                                **before,
+                                "retry": {**pending, "claimed_at": iso(now)},
                             }
-                    _write_record(name, key, {
-                        "job": name, "occurrence": key, "status": "missed", "source": "tick",
-                        "scheduled_for": iso(when), "late_s": round(late),
-                        "detail": f"due {triggers.format_duration(late)} ago, beyond the job's grace of {triggers.format_duration(grace)}"
-                        + (f"; so is every occurrence up to {iso(dropped_to)}, dropped with it" if dropped_to else ""),
-                    }, root=root)  # fmt: skip
-                    _prune(name, keep=DFLT_KEEP_RUNS, root=root)
-                    result["missed"].append({"job": name, "occurrence": key})
-                    continue
-                occurrence = {
-                    "job": name,
-                    "key": key,
-                    "scheduled_for": iso(when) if when else None,
-                    "coalesced": found.coalesced,
-                }
-                state[name] = {
-                    **state[name],
-                    "fired": (before or {}).get("fired", 0) + 1,
-                }
-                try:
-                    spawn(occurrence, root=root)
-                except (
-                    Exception
-                ):  # not started: give the occurrence back so the next tick retries it
-                    if before is None:
-                        _forget_state(name, root)
-                    else:
-                        state[name] = before
-                    raise
-                result["fired"].append(
-                    {
+                            spawn({
+                                "job": name, "key": pending["key"], "attempt": pending["attempt"],
+                                "scheduled_for": pending.get("scheduled_for"), "coalesced": False,
+                            }, root=root)  # fmt: skip
+                            result["fired"].append(
+                                {
+                                    "job": name,
+                                    "occurrence": pending["key"],
+                                    "retry": pending["attempt"],
+                                }
+                            )
+                        continue
+                    if _ended(job, before or {}) or (before or {}).get("ended"):
+                        continue
+                    found = triggers.due(
+                        job["trigger"],
+                        state=before or {},
+                        since=_since(job),
+                        now=now,
+                        all_missed=job["policy"].get("catch_up") == "all",
+                        until=job["policy"].get("until"),
+                    )
+                    if found is None:
+                        continue
+                    if _ended(job, before or {}, when=found.scheduled_for or now):
+                        # past its `until`: the occurrence is used up, not run, and says so once
+                        state[name] = {
+                            **found.state,
+                            "last_key": found.key,
+                            "ended": True,
+                        }
+                        continue
+                    recurring = triggers.kind_of(job["trigger"]).recurring
+                    if (
+                        (not recurring or job["policy"].get("catch_up") == "all")
+                        and job["policy"].get("overlap", "skip") == "skip"
+                        and running(name, root=root)
+                    ):
+                        # a one-off is the whole job, and with `catch_up=all` each missed occurrence counts:
+                        # either waits for the run in progress, it is not skipped
+                        continue
+                    key, when = found.key, found.scheduled_for
+                    state[name] = {
+                        **found.state,
+                        "last_key": key,
+                        "claimed_at": iso(now),
+                    }
+                    late = (now - when).total_seconds() if when else 0.0
+                    grace = job["policy"].get("misfire_grace_s")
+                    if grace is not None and late > grace:
+                        dropped_to = None
+                        if job["policy"].get("catch_up") == "all" and recurring:
+                            # every occurrence older than the grace is dropped at once, not one per tick
+                            edge = now - timedelta(seconds=grace)
+                            if job["policy"].get("until"):
+                                edge = min(
+                                    edge, triggers.instant(job["policy"]["until"])
+                                )
+                            newest_old = triggers.prev_fire(job["trigger"], edge)
+                            if (
+                                newest_old
+                                and (now - newest_old).total_seconds() <= grace
+                            ):
+                                newest_old = (
+                                    None  # exactly at the grace counts as inside it
+                                )
+                            if newest_old and newest_old > when:
+                                dropped_to = newest_old
+                                state[name] = {
+                                    **state[name],
+                                    "last_occurrence": iso(newest_old),
+                                }
+                        _write_record(name, key, {
+                            "job": name, "occurrence": key, "status": "missed", "source": "tick",
+                            "scheduled_for": iso(when), "late_s": round(late),
+                            "detail": f"due {triggers.format_duration(late)} ago, beyond the job's grace of {triggers.format_duration(grace)}"
+                            + (f"; so is every occurrence up to {iso(dropped_to)}, dropped with it" if dropped_to else ""),
+                        }, root=root)  # fmt: skip
+                        _prune(name, keep=DFLT_KEEP_RUNS, root=root)
+                        result["missed"].append({"job": name, "occurrence": key})
+                        continue
+                    occurrence = {
                         "job": name,
-                        "occurrence": key,
-                        "late_s": round(late),
+                        "key": key,
+                        "scheduled_for": iso(when) if when else None,
                         "coalesced": found.coalesced,
                     }
-                )
+                    state[name] = {
+                        **state[name],
+                        "fired": (before or {}).get("fired", 0) + 1,
+                    }
+                    try:
+                        spawn(occurrence, root=root)
+                    except Exception:  # not started: give the occurrence back so the next tick retries it
+                        if before is None:
+                            _forget_state(name, root)
+                        else:
+                            state[name] = before
+                        raise
+                    result["fired"].append(
+                        {
+                            "job": name,
+                            "occurrence": key,
+                            "late_s": round(late),
+                            "coalesced": found.coalesced,
+                        }
+                    )
             except Exception as e:  # one unreadable job must not stop the others
                 result["errors"].append(
                     {"job": name, "error": f"{type(e).__name__}: {e}"}
@@ -1419,8 +1479,24 @@ def _retry_waiting(name: str, pending: Mapping[str, Any], *, root) -> bool:
     return record.get("status") == "retrying"
 
 
-def _give_up_retry(name: str, pending: Mapping[str, Any], *, root) -> None:
-    """End a retry that was started :data:`MAX_RESPAWNS` times more and never ran."""
+def _give_up_retry(name: str, pending: Mapping[str, Any], *, root) -> bool:
+    """End a retry that was started :data:`MAX_RESPAWNS` times more and never ran.
+
+    Holding the occurrence's run lock, so no attempt of it ends between the read of its
+    record and the write (#123): while one runs, nothing is given up.
+    """
+    path = run_lock_path(root, name, pending["key"])
+    with file_lock(path) as free:
+        if not free:  # an attempt of this occurrence is running after all
+            return False
+        try:
+            _end_given_up_retry(name, pending, root=root)
+        finally:
+            path.unlink(missing_ok=True)
+    return True
+
+
+def _end_given_up_retry(name: str, pending: Mapping[str, Any], *, root) -> None:
     record = _read_record(_record_path(name, pending["key"], root))
     if record and record.get("status") == "retrying":
         starts = _respawns(pending) + 1
@@ -1437,23 +1513,25 @@ def _give_up_retry(name: str, pending: Mapping[str, Any], *, root) -> None:
 
 def _set_retry(name: str, pending: Mapping[str, Any] | None, *, root) -> None:
     """Remember (or forget) the retry the tick must start for ``name``."""
-    states = state_store(root)
-    current = _state_of(states, name)
-    if pending is None:
-        if "retry" not in current:
-            return
-        current.pop("retry")
-    else:
-        current["retry"] = dict(pending)
-    states[name] = current
+    with job_state_lock(name, root=root):
+        states = state_store(root)
+        current = _state_of(states, name)
+        if pending is None:
+            if "retry" not in current:
+                return
+            current.pop("retry")
+        else:
+            current["retry"] = dict(pending)
+        states[name] = current
 
 
 def _drop_own_retry(name: str, key: str, *, root) -> None:
     """Forget ``name``'s pending retry when it is ``key``'s: a run that ends leaves another
     occurrence's retry alone (#121), or that occurrence's record says ``retrying`` for good."""
-    pending = _state_of(state_store(root), name).get("retry")
-    if isinstance(pending, dict) and pending.get("key") == key:
-        _set_retry(name, None, root=root)
+    with job_state_lock(name, root=root):  # the read and the write as one (#123)
+        pending = _state_of(state_store(root), name).get("retry")
+        if isinstance(pending, dict) and pending.get("key") == key:
+            _set_retry(name, None, root=root)
 
 
 def _replace_retry(name: str, pending: Mapping[str, Any], *, root) -> None:
@@ -1463,12 +1541,13 @@ def _replace_retry(name: str, pending: Mapping[str, Any], *, root) -> None:
     still ``retrying``, is ended first (as a newer occurrence ends it): otherwise nothing
     would ever start it or end it (#121).
     """
-    before = _state_of(state_store(root), name).get("retry")
-    other = before.get("key") if isinstance(before, dict) else None
-    # the state first, then the other's record: a busy retry of `other` writes `retrying`
-    # back and then reads the state, so either this read sees `retrying` and ends it, or
-    # that read sees its retry gone and ends it itself
-    _set_retry(name, pending, root=root)
+    with job_state_lock(name, root=root):  # the read and the write as one (#123)
+        before = _state_of(state_store(root), name).get("retry")
+        other = before.get("key") if isinstance(before, dict) else None
+        # the state first, then the other's record: a busy retry of `other` writes
+        # `retrying` back and then reads the state, so either this read sees `retrying`
+        # and ends it, or that read sees its retry gone and ends it itself
+        _set_retry(name, pending, root=root)
     if isinstance(other, str) and other != pending["key"]:
         record = _read_record(_record_path(name, other, root))
         if record and record.get("status") == "retrying":
@@ -1477,12 +1556,13 @@ def _replace_retry(name: str, pending: Mapping[str, Any], *, root) -> None:
 
 def _supersede_retries(name: str, *, but: str, root) -> None:
     """A new occurrence ends the retries of an older one: its record says so, as failed."""
-    states = state_store(root)
-    retry = _state_of(states, name).get("retry")
-    if isinstance(retry, dict) and retry.get("key") not in (None, but):
-        _set_retry(name, None, root=root)
-    elif "retry" in _state_of(states, name) and not isinstance(retry, dict):
-        _set_retry(name, None, root=root)  # a retry that is not one cannot run: drop it
+    with job_state_lock(name, root=root):  # the read and the write as one (#123)
+        states = state_store(root)
+        retry = _state_of(states, name).get("retry")
+        if isinstance(retry, dict) and retry.get("key") not in (None, but):
+            _set_retry(name, None, root=root)
+        elif "retry" in _state_of(states, name) and not isinstance(retry, dict):
+            _set_retry(name, None, root=root)  # a retry that is not one cannot run
     for record in runs(name, limit=5, root=root):
         if record.get("status") == "retrying" and record.get("occurrence") != but:
             _write_record(name, record["occurrence"], _superseded(record), root=root)
@@ -1769,14 +1849,25 @@ def _fire(
                 # before the store: a stop or exception from inside it on knows a retry may
                 # be in the state (each late branch then keeps or drops this key's own)
                 stored_retry = iso(ended + timedelta(seconds=wait))
-                _replace_retry(name, {
-                    "key": key, "attempt": attempt + 1, "scheduled_for": scheduled_for,
-                    "at": iso(ended + timedelta(seconds=wait)),
-                }, root=root)  # fmt: skip
-                more["retry_at"] = stored_retry
-                status = "retrying"
-            else:
-                _drop_own_retry(name, key, root=root)
+                try:
+                    _replace_retry(name, {
+                        "key": key, "attempt": attempt + 1, "scheduled_for": scheduled_for,
+                        "at": stored_retry,
+                    }, root=root)  # fmt: skip
+                except StateLockTimeout as e:  # nothing was stored: the failure stands
+                    stored_retry = None
+                    detail = f"{detail}; its retry could not be stored ({e})"
+                    # the lock just stayed taken: waiting for it again only holds the
+                    # job longer, and the tick drops this key's stale claim itself
+                    record.pop("retry_at", None)
+                else:
+                    more["retry_at"] = stored_retry
+                    status = "retrying"
+            if wait is None:
+                # a stale claim of this key is also dropped by the tick once the record
+                # no longer says `retrying`, so a lock that stays taken is only noted
+                with contextlib.suppress(StateLockTimeout):
+                    _drop_own_retry(name, key, root=root)
                 record.pop("retry_at", None)
             return finish(
                 status,
@@ -1789,7 +1880,10 @@ def _fire(
             )
     except _Stopped:
         if stored_retry:  # the stop ends the occurrence: its retry is not left behind
-            _drop_own_retry(name, key, root=root)
+            # the tick drops it too once the record is not `retrying`: a lock that
+            # stays taken must not leave the record unfinished
+            with contextlib.suppress(StateLockTimeout):
+                _drop_own_retry(name, key, root=root)
             record.pop("retry_at", None)
         if ran:
             return finish(
@@ -1825,8 +1919,9 @@ def _fire(
                     "retrying", exit_code=code, retry_at=stored_retry, detail=detail
                 )
             # not stored: what is there is the tick's claim of this attempt, which must
-            # not start it again
-            _drop_own_retry(name, key, root=root)
+            # not start it again (the tick drops it too, so a taken lock is let go)
+            with contextlib.suppress(StateLockTimeout):
+                _drop_own_retry(name, key, root=root)
         record.pop("retry_at", None)
         return finish("error", exit_code=code, detail=detail)
     finally:
