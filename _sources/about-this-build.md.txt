@@ -5,19 +5,21 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-20 15:08 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/4826eca279613013fd9f41fcfc134e4437e49526"><code>4826eca</code></a> on branch <code>main</code>, for **whenthen 0.0.70** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-20 15:20 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/f9a1f95bbe83d0f1e3e733099260f879cf0826b6"><code>f9a1f95</code></a> on branch <code>main</code>, for **whenthen 0.0.71** (from <code>pyproject.toml</code>).
 
-:::{note}
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+:::{warning}
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.71) is ahead of the latest release on PyPI (0.0.70): these docs describe unreleased code.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/whenthen/commit/4826eca279613013fd9f41fcfc134e4437e49526"><code>4826eca279613013fd9f41fcfc134e4437e49526</code></a> |
+| Commit | <a href="https://github.com/addaix/whenthen/commit/f9a1f95bbe83d0f1e3e733099260f879cf0826b6"><code>f9a1f95bbe83d0f1e3e733099260f879cf0826b6</code></a> |
 | Branch | <code>main</code> |
-| Tags at this commit | <code>0.0.70</code> |
+| Tags at this commit | <code>0.0.71</code> |
 | Working tree | clean |
 | Remote | <code>https://github.com/addaix/whenthen</code> |
 
@@ -26,9 +28,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/whenthen</code> |
-| Run | <a href="https://github.com/addaix/whenthen/actions/runs/50641459571">50641459571</a> |
+| Run | <a href="https://github.com/addaix/whenthen/actions/runs/50642809307">50642809307</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>dbdbad5cc8d5617852386090a6b28b40769a9e6b</code> (in the history of the built commit) |
+| Event commit | <code>797352bf920a6d38167e9f593a57d625a6e54dc4</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +55,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.70/">0.0.70</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.70/">0.0.70</a>, older than the documented version (0.0.71).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 4826eca279613013fd9f41fcfc134e4437e49526
+git checkout f9a1f95bbe83d0f1e3e733099260f879cf0826b6
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

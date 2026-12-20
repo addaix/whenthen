@@ -1,4 +1,4 @@
-> built 2026-12-20 15:08 UTC from 4826eca (main) · whenthen 0.0.70. Details: build_info.json
+> built 2026-12-20 15:20 UTC from f9a1f95 (main) · whenthen 0.0.71. Details: build_info.json
 
 # index.html.md
 
@@ -1518,6 +1518,7 @@ that embeds the tick; default a detached process).
 | [`DFLT_RETRY_AFTER_S`](_autosummary/whenthen.core.html.md#whenthen.core.DFLT_RETRY_AFTER_S)  | Seconds between a failed attempt and its retry when the job gives no `retry_after`.                                                                             |
 | [`MAX_RETRIES`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_RETRIES)         | The most retries a job can ask for.                                                                                                                             |
 | [`MAX_RESPAWNS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_RESPAWNS)        | A claimed occurrence whose run never started, or a retry that never ran (the job was busy, or its run never came up), is started again at most this many times. |
+| [`STATE_LOCK_WAIT_S`](_autosummary/whenthen.core.html.md#whenthen.core.STATE_LOCK_WAIT_S)   | How long a reader-writer of a job's state waits for another one to finish.                                                                                      |
 
 ### Functions
 
@@ -1533,6 +1534,7 @@ that embeds the tick; default a detached process).
 | [`iso`](_autosummary/whenthen.core.html.md#whenthen.core.iso)(when)                                         | An instant as ISO text in UTC, to the second.                                                      |
 | [`iter_runs`](_autosummary/whenthen.core.html.md#whenthen.core.iter_runs)(name, \*[, root])                       | A job's run records, newest first, each read only when asked for.                                  |
 | [`job_state`](_autosummary/whenthen.core.html.md#whenthen.core.job_state)(job, \*[, root, now])                   | `paused`, `done` (it will never fire again), `waiting` (for an event) or `active`.                 |
+| [`job_state_lock`](_autosummary/whenthen.core.html.md#whenthen.core.job_state_lock)(name, \*[, root])                  | Hold job `name`'s state lock: one read and the write made from it at a time (#123).                |
 | [`jobs_store`](_autosummary/whenthen.core.html.md#whenthen.core.jobs_store)([root])                                | Job definitions by name.                                                                           |
 | [`make_job`](_autosummary/whenthen.core.html.md#whenthen.core.make_job)(name, \*, trigger, task[, overlap, ...]) | A checked job record, not yet stored.                                                              |
 | [`next_run`](_autosummary/whenthen.core.html.md#whenthen.core.next_run)(job, \*[, root, now])                    | The first occurrence not yet handled (`None` if paused, finished, or not forecastable).            |
@@ -1560,9 +1562,10 @@ that embeds the tick; default a detached process).
 
 ### Exceptions
 
-| [`JobError`](_autosummary/whenthen.core.html.md#whenthen.core.JobError)       | A job could not be made, found or run as asked.              |
-|-----------------------------------------------------------------|--------------------------------------------------------------|
-| [`StateFileError`](_autosummary/whenthen.core.html.md#whenthen.core.StateFileError) | A job's state file holds something the scheduler cannot use. |
+| [`JobError`](_autosummary/whenthen.core.html.md#whenthen.core.JobError)         | A job could not be made, found or run as asked.                                                             |
+|-------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
+| [`StateFileError`](_autosummary/whenthen.core.html.md#whenthen.core.StateFileError)   | A job's state file holds something the scheduler cannot use.                                                |
+| [`StateLockTimeout`](_autosummary/whenthen.core.html.md#whenthen.core.StateLockTimeout) | A job's state stayed locked longer than [`STATE_LOCK_WAIT_S`](_autosummary/whenthen.core.html.md#whenthen.core.STATE_LOCK_WAIT_S). |
 
 ### whenthen.core.AGENT_LOG_BYTES *= 1000000*
 
@@ -1640,11 +1643,21 @@ longer than a probe (`store.lock_held`) holds a shared lock, far shorter than an
 
 The clock is called stale when its last tick is older than this many seconds.
 
+### whenthen.core.STATE_LOCK_WAIT_S *= 60.0*
+
+How long a reader-writer of a job’s state waits for another one to finish.
+
 ### *exception* whenthen.core.StateFileError
 
 Bases: [`WhenthenError`](_autosummary/whenthen.errors.html.md#whenthen.errors.WhenthenError)
 
 A job’s state file holds something the scheduler cannot use.
+
+### *exception* whenthen.core.StateLockTimeout
+
+Bases: [`WhenthenError`](_autosummary/whenthen.errors.html.md#whenthen.errors.WhenthenError)
+
+A job’s state stayed locked longer than [`STATE_LOCK_WAIT_S`](_autosummary/whenthen.core.html.md#whenthen.core.STATE_LOCK_WAIT_S).
 
 ### whenthen.core.UNSTARTED_SECONDS *= 120*
 
@@ -1743,6 +1756,18 @@ A job’s run records, newest first, each read only when asked for.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### whenthen.core.job_state_lock(name, `*`, root=None)
+
+Hold job `name`’s state lock: one read and the write made from it at a time (#123).
+
+The tick’s pass over the job, a run setting, replacing or dropping its retry, and a
+pause or resume all read the job’s state and write it back; without one lock a
+write made from a stale read erases another occurrence’s retry. Re-entrant within a
+thread (the tick that runs a fire in-process holds it already).
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
 ### whenthen.core.jobs_store(root=None)
 
@@ -3679,18 +3704,20 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-20 15:08 UTC** from commit 4826eca on branch main, for **whenthen 0.0.70** (from pyproject.toml).
+This documentation was built on **2026-12-20 15:20 UTC** from commit f9a1f95 on branch main, for **whenthen 0.0.71** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.71) is ahead of the latest release on PyPI (0.0.70): these docs describe unreleased code.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 4826eca279613013fd9f41fcfc134e4437e49526 |
+| Commit              | f9a1f95bbe83d0f1e3e733099260f879cf0826b6 |
 | Branch              | main                                     |
-| Tags at this commit | 0.0.70                                   |
+| Tags at this commit | 0.0.71                                   |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/whenthen       |
 
@@ -3699,9 +3726,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/whenthen                                                               |
-| Run          | 50641459571                                                                   |
+| Run          | 50642809307                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | dbdbad5cc8d5617852386090a6b28b40769a9e6b (in the history of the built commit) |
+| Event commit | 797352bf920a6d38167e9f593a57d625a6e54dc4 (in the history of the built commit) |
 
 ## Tools
 
@@ -3726,13 +3753,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.70, the same as the documented version.
+Latest release: 0.0.70, older than the documented version (0.0.71).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 4826eca279613013fd9f41fcfc134e4437e49526
+git checkout f9a1f95bbe83d0f1e3e733099260f879cf0826b6
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

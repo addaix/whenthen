@@ -45,6 +45,7 @@ that embeds the tick; default a detached process).
 | [`DFLT_RETRY_AFTER_S`](#whenthen.core.DFLT_RETRY_AFTER_S)  | Seconds between a failed attempt and its retry when the job gives no `retry_after`.                                                                             |
 | [`MAX_RETRIES`](#whenthen.core.MAX_RETRIES)         | The most retries a job can ask for.                                                                                                                             |
 | [`MAX_RESPAWNS`](#whenthen.core.MAX_RESPAWNS)        | A claimed occurrence whose run never started, or a retry that never ran (the job was busy, or its run never came up), is started again at most this many times. |
+| [`STATE_LOCK_WAIT_S`](#whenthen.core.STATE_LOCK_WAIT_S)   | How long a reader-writer of a job's state waits for another one to finish.                                                                                      |
 
 ### Functions
 
@@ -60,6 +61,7 @@ that embeds the tick; default a detached process).
 | [`iso`](#whenthen.core.iso)(when)                                         | An instant as ISO text in UTC, to the second.                                                      |
 | [`iter_runs`](#whenthen.core.iter_runs)(name, \*[, root])                       | A job's run records, newest first, each read only when asked for.                                  |
 | [`job_state`](#whenthen.core.job_state)(job, \*[, root, now])                   | `paused`, `done` (it will never fire again), `waiting` (for an event) or `active`.                 |
+| [`job_state_lock`](#whenthen.core.job_state_lock)(name, \*[, root])                  | Hold job `name`'s state lock: one read and the write made from it at a time (#123).                |
 | [`jobs_store`](#whenthen.core.jobs_store)([root])                                | Job definitions by name.                                                                           |
 | [`make_job`](#whenthen.core.make_job)(name, \*, trigger, task[, overlap, ...]) | A checked job record, not yet stored.                                                              |
 | [`next_run`](#whenthen.core.next_run)(job, \*[, root, now])                    | The first occurrence not yet handled (`None` if paused, finished, or not forecastable).            |
@@ -87,9 +89,10 @@ that embeds the tick; default a detached process).
 
 ### Exceptions
 
-| [`JobError`](#whenthen.core.JobError)       | A job could not be made, found or run as asked.              |
-|-----------------------------------------------------------------|--------------------------------------------------------------|
-| [`StateFileError`](#whenthen.core.StateFileError) | A job's state file holds something the scheduler cannot use. |
+| [`JobError`](#whenthen.core.JobError)         | A job could not be made, found or run as asked.                                                             |
+|-------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
+| [`StateFileError`](#whenthen.core.StateFileError)   | A job's state file holds something the scheduler cannot use.                                                |
+| [`StateLockTimeout`](#whenthen.core.StateLockTimeout) | A job's state stayed locked longer than [`STATE_LOCK_WAIT_S`](#whenthen.core.STATE_LOCK_WAIT_S). |
 
 ### whenthen.core.AGENT_LOG_BYTES *= 1000000*
 
@@ -167,11 +170,21 @@ longer than a probe (`store.lock_held`) holds a shared lock, far shorter than an
 
 The clock is called stale when its last tick is older than this many seconds.
 
+### whenthen.core.STATE_LOCK_WAIT_S *= 60.0*
+
+How long a reader-writer of a job’s state waits for another one to finish.
+
 ### *exception* whenthen.core.StateFileError
 
 Bases: [`WhenthenError`](whenthen.errors.html.md#whenthen.errors.WhenthenError)
 
 A job’s state file holds something the scheduler cannot use.
+
+### *exception* whenthen.core.StateLockTimeout
+
+Bases: [`WhenthenError`](whenthen.errors.html.md#whenthen.errors.WhenthenError)
+
+A job’s state stayed locked longer than [`STATE_LOCK_WAIT_S`](#whenthen.core.STATE_LOCK_WAIT_S).
 
 ### whenthen.core.UNSTARTED_SECONDS *= 120*
 
@@ -270,6 +283,18 @@ A job’s run records, newest first, each read only when asked for.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### whenthen.core.job_state_lock(name, `*`, root=None)
+
+Hold job `name`’s state lock: one read and the write made from it at a time (#123).
+
+The tick’s pass over the job, a run setting, replacing or dropping its retry, and a
+pause or resume all read the job’s state and write it back; without one lock a
+write made from a stale read erases another occurrence’s retry. Re-entrant within a
+thread (the tick that runs a fire in-process holds it already).
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
 ### whenthen.core.jobs_store(root=None)
 

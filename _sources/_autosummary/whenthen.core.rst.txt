@@ -24,6 +24,7 @@ whenthen.core
       DFLT_RETRY_AFTER_S
       MAX_RETRIES
       MAX_RESPAWNS
+      STATE_LOCK_WAIT_S
    
    .. rubric:: Functions
 
@@ -40,6 +41,7 @@ whenthen.core
       iso
       iter_runs
       job_state
+      job_state_lock
       jobs_store
       make_job
       next_run
@@ -71,4 +73,5 @@ whenthen.core
    
       JobError
       StateFileError
+      StateLockTimeout
    
