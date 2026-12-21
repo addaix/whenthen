@@ -699,7 +699,9 @@ def _claim_unstarted(
     if _record_path(name, key, root).exists():
         return False
     age = (now - triggers.instant(claimed)).total_seconds()
-    return 0 <= age <= UNSTARTED_SECONDS  # a claim from the future is restarted (unstarted)
+    return (
+        0 <= age <= UNSTARTED_SECONDS
+    )  # a claim from the future is restarted (unstarted)
 
 
 def _is_retry(found: Any) -> bool:
