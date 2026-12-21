@@ -2768,9 +2768,26 @@ def test_a_failed_start_is_given_back_even_past_the_tick_s_short_wait(
         held.wait(10)
         raise OSError("cannot start")
 
+    real_lock, waits = core.job_state_lock, []
+
+    @contextlib.contextmanager
+    def watched_lock(name, *, root=None, wait=None):
+        try:
+            with real_lock(name, root=root, wait=wait):
+                waits.append((wait, "held"))
+                yield
+        except core.StateLockTimeout:
+            waits.append((wait, "timed out"))
+            raise
+
+    monkeypatch.setattr(core, "job_state_lock", watched_lock)
     result = core.tick(root=root, now=NOW + timedelta(hours=1, seconds=5), spawn=spawn)
     spawn.thread.join(10)
     assert result["busy"] == [] and "cannot start" in result["errors"][0]["error"]
+    assert result["not_given_back"] == []
+    # the claim, then the give-back's short wait timing out, then its long one (the
+    # store's write inside it takes the same lock again, re-entrant)
+    assert waits[:3] == [(0.1, "held"), (0.1, "timed out"), (None, "held")], waits
     state = core.state_store(root).get("j") or {}
     assert "claimed_at" not in state and "last_key" not in state  # given back
 
@@ -2814,3 +2831,80 @@ def test_a_job_removed_while_the_tick_runs_is_skipped_not_an_error(root, monkeyp
         spawn=lambda occurrence, *, root: fired.append(occurrence["job"]),
     )
     assert fired == ["a"] and result["errors"] == []
+
+
+def _held_past_both_waits(monkeypatch, name, root):
+    """A spawn that fails while another writer holds job ``name``'s state past both of
+    give_back's waits, so its claim stays in place."""
+    import threading
+
+    monkeypatch.setattr(core, "TICK_STATE_LOCK_WAIT_S", 0.05)
+    monkeypatch.setattr(core, "STATE_LOCK_WAIT_S", 0.1)
+    held = threading.Event()
+
+    def holder():
+        with file_lock(core._state_lock_path(name, root)):
+            held.set()
+            time.sleep(0.6)
+
+    def spawn(occurrence, *, root):
+        spawn.key = occurrence["key"]
+        spawn.thread = _in_a_thread(holder)
+        held.wait(10)
+        raise OSError("cannot start")
+
+    return spawn
+
+
+def test_an_unstarted_claim_of_a_catch_up_all_job_is_not_claimed_over(
+    root, monkeypatch, spawn_inline
+):
+    """#132: a failed start whose claim could not be given back stayed in place, and the
+    next tick claimed the following missed occurrence over it: that run was lost."""
+    core.put_job(
+        core.make_job(
+            "j",
+            trigger=triggers.build(now=NOW, every="5m"),
+            task=core.command_task([sys.executable, "-c", "pass"]),
+            catch_up="all",
+            now=NOW,
+        ),
+        root=root,
+    )
+    t0 = NOW + timedelta(minutes=16)  # three occurrences missed: 10:05, 10:10, 10:15
+    failing = _held_past_both_waits(monkeypatch, "j", root)
+    first = core.tick(root=root, now=t0, spawn=failing)
+    failing.thread.join(10)
+    assert first["not_given_back"] == [
+        {
+            "job": "j",
+            "occurrence": failing.key,
+            "restarted_after_s": core.UNSTARTED_SECONDS,
+        }
+    ]
+    assert core.state_store(root)["j"]["last_key"] == failing.key  # the claim stays
+
+    # within UNSTARTED_SECONDS: nothing is claimed over it
+    soon = core.tick(root=root, now=t0 + timedelta(minutes=1), spawn=spawn_inline)
+    assert soon["fired"] == [] and core.runs("j", root=root) == []
+
+    # past it: started again, then the rest, one per tick
+    for minute in (3, 4, 5):
+        core.tick(root=root, now=t0 + timedelta(minutes=minute), spawn=spawn_inline)
+    ran = sorted(r["occurrence"] for r in core.runs("j", root=root))
+    assert failing.key in ran and len(ran) == 3
+
+
+def test_a_coalescing_job_still_claims_over_an_unstarted_claim(
+    root, monkeypatch, spawn_inline
+):
+    """#132 holds back only catch_up="all": a coalescing job's newest occurrence stands
+    for the ones before it, so it is not held back by an unstarted claim."""
+    core.put_job(_job("j", "1m"), root=root)
+    t0 = NOW + timedelta(minutes=5)
+    failing = _held_past_both_waits(monkeypatch, "j", root)
+    core.tick(root=root, now=t0, spawn=failing)
+    failing.thread.join(10)
+    later = core.tick(root=root, now=t0 + timedelta(minutes=1), spawn=spawn_inline)
+    assert [f["occurrence"] for f in later["fired"]] != [failing.key]
+    assert len(later["fired"]) == 1

@@ -678,6 +678,25 @@ def unstarted(
     )
 
 
+def _claim_unstarted(
+    name: str, state: Mapping[str, Any], *, root, now: datetime
+) -> bool:
+    """Whether job ``name``'s last claim is too recent to call lost, and its run has not
+    written its record yet: started a moment ago, or its start failed and the claim
+    could not be given back. An unreadable claim time is no such claim (#87)."""
+    key, claimed = state.get("last_key"), state.get("claimed_at")
+    if (
+        not isinstance(key, str)
+        or not key
+        or not claimed
+        or not _readable_instant(claimed)
+    ):
+        return False
+    if _record_path(name, key, root).exists():
+        return False
+    return (now - triggers.instant(claimed)).total_seconds() <= UNSTARTED_SECONDS
+
+
 def _is_retry(found: Any) -> bool:
     """Whether a state's ``retry`` entry is one the tick can run: a text key and a readable time."""
     return (
@@ -921,7 +940,12 @@ def tick(
     the occurrence back, except what another writer changed meanwhile.
 
     A job whose state another writer holds past :data:`TICK_STATE_LOCK_WAIT_S` is
-    listed under ``busy`` and left to the next tick.
+    listed under ``busy`` and left to the next tick. A failed start whose claim could
+    not be given back even then is listed under ``not_given_back``: the claim stays, a
+    ``catch_up="all"`` job claims nothing after it, and :func:`unstarted` starts it again
+    once it is :data:`UNSTARTED_SECONDS` old. A restart of such a claim, or of a retry,
+    that fails to start is not given back either: it stays claimed and is started again
+    later, at most :data:`MAX_RESPAWNS` times, so that bound cannot be undone.
     """
     now = now or utcnow()
     spawn = spawn or _spawn_fire
@@ -933,6 +957,7 @@ def tick(
         "errors": [],
         "elsewhere": [],
         "busy": [],
+        "not_given_back": [],
     }
 
     def claim(name: str) -> dict[str, Any] | None:
@@ -1027,6 +1052,13 @@ def tick(
                 }  # fmt: skip
             return None
         if _ended(job, before or {}) or (before or {}).get("ended"):
+            return None
+        if job["policy"].get("catch_up") == "all" and _claim_unstarted(
+            name, before or {}, root=root, now=now
+        ):
+            # its last claim has not started yet (a run's record is its first write): a
+            # later occurrence claimed now would overwrite it before `unstarted` starts it
+            # again, and that run would be lost without a record (#132)
             return None
         found = triggers.due(
             job["trigger"],
@@ -1159,9 +1191,15 @@ def tick(
                     spawn(todo["start"], root=root)
                 except Exception:
                     if todo.get("give_back"):
-                        # not given back in time: the spawn's error is what is reported
-                        with contextlib.suppress(StateLockTimeout):
+                        try:
                             give_back(name, todo["give_back"])
+                        except StateLockTimeout:
+                            # the claim stays: the tick starts it again once it is
+                            # UNSTARTED_SECONDS old, and claims nothing after it meanwhile
+                            result["not_given_back"].append({
+                                "job": name, "occurrence": todo["start"]["key"],
+                                "restarted_after_s": UNSTARTED_SECONDS,
+                            })  # fmt: skip
                     raise
                 result["fired"].append(todo["fired"])
             except Exception as e:  # one unreadable job must not stop the others
