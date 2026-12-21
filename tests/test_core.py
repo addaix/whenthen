@@ -2938,3 +2938,32 @@ def test_an_unstarted_claim_stamped_in_the_future_is_started_again(root, spawn_i
     assert core.unstarted(job, root=root, now=later)["occurrence"] == key
     core.tick(root=root, now=later, spawn=spawn_inline)
     assert key in [r["occurrence"] for r in core.runs("j", root=root)]
+
+
+def test_a_future_claim_past_its_restarts_does_not_hold_a_catch_up_all_job(root):
+    """#133 review: once a claim from the future has used its restarts, unstarted() no
+    longer starts it; the hold must not keep the job from its next occurrence either."""
+    core.put_job(
+        core.make_job(
+            "j",
+            trigger=triggers.build(now=NOW, every="5m"),
+            task=core.command_task([sys.executable, "-c", "pass"]),
+            catch_up="all",
+            now=NOW,
+        ),
+        root=root,
+    )
+    t0 = NOW + timedelta(minutes=16)
+
+    def not_started(occurrence, *, root):
+        """a detached start that never comes up: no error, no record"""
+
+    key = core.tick(root=root, now=t0, spawn=not_started)["fired"][0]["occurrence"]
+    state = core.state_store(root)
+    state["j"] = {
+        **state["j"],
+        "claimed_at": core.iso(t0 + timedelta(hours=1)),
+        "respawns": core.MAX_RESPAWNS,
+    }
+    later = core.tick(root=root, now=t0 + timedelta(minutes=1), spawn=not_started)
+    assert [f["occurrence"] for f in later["fired"]] not in ([], [key])

@@ -1144,6 +1144,11 @@ def tick(
             },
             # not started: the occurrence is given back so the next tick retries it
             "give_back": {"before": before, "wrote": wrote},
+            # what happens to a claim that cannot be given back (read now: the job may be
+            # removed or replaced before the give-back ends)
+            "then": f"started again after {UNSTARTED_SECONDS}s"
+            if job["policy"].get("catch_up") == "all"
+            else "replaced by the next occurrence",
         }
 
     def give_back(name: str, undo: Mapping[str, Any]) -> None:
@@ -1202,12 +1207,9 @@ def tick(
                         except StateLockTimeout:
                             # the claim stays: the tick starts it again once it is
                             # UNSTARTED_SECONDS old, and claims nothing after it meanwhile
-                            catching_up = jobs[name]["policy"].get("catch_up") == "all"
                             result["not_given_back"].append({
                                 "job": name, "occurrence": todo["start"]["key"],
-                                # a coalescing job's next occurrence is claimed over it
-                                "then": f"started again after {UNSTARTED_SECONDS}s"
-                                if catching_up else "replaced by the next occurrence",
+                                "then": todo["then"],
                             })  # fmt: skip
                     raise
                 result["fired"].append(todo["fired"])
