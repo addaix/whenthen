@@ -2243,11 +2243,7 @@ def failures_in_a_row(
     floor = triggers.instant(since) if since else None
     count = 0
     for record in records:
-        if (
-            floor
-            and _dated(record)
-            and triggers.instant(_dated(record)) < floor
-        ):
+        if floor and _dated(record) and triggers.instant(_dated(record)) < floor:
             break
         if record.get("status") in FAILED_STATUSES:
             count += 1

@@ -876,7 +876,9 @@ def tick(*, root: str | None = None) -> dict[str, Any]:
     if "skipped" not in result:
         try:  # the schedule comes first: nothing about reports may break a tick
             setting = alerts.on_failure_setting(root)
-            if setting:  # a job whose runs never come up never reaches `fire`'s watch (#136)
+            if (
+                setting
+            ):  # a job whose runs never come up never reaches `fire`'s watch (#136)
                 for name in sorted({g["job"] for g in result.get("given_up", [])}):
                     alerts.watch(name, root=root, setting=setting)
             result["reports"] = alerts.deliver_due(root=root)
