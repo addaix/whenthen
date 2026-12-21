@@ -1005,6 +1005,14 @@ def tick(
                     "respawned": True,
                 },
             }
+        if lost and job["policy"].get("catch_up") == "all":
+            # started again MAX_RESPAWNS times and it never came up: its occurrence is given
+            # up with a record, as a retry's is, before the next one is claimed over it (#134)
+            if _give_up_claim(name, lost, before, root=root):
+                result["given_up"].append(
+                    {"job": name, "occurrence": lost["occurrence"],
+                     "respawns": _respawns(before)}
+                )  # fmt: skip
         pending = before.get("retry") if isinstance(before, dict) else None
         if pending is not None and not _is_retry(pending):
             _set_retry(name, None, root=root)  # damaged: it cannot run (#96)
@@ -1607,6 +1615,37 @@ def _give_up_retry(name: str, pending: Mapping[str, Any], *, root) -> bool:
             _end_given_up_retry(name, pending, root=root)
         finally:
             path.unlink(missing_ok=True)
+    return True
+
+
+def _give_up_claim(name: str, lost: Mapping[str, Any], before: Any, *, root) -> bool:
+    """Record a claimed occurrence that was started :data:`MAX_RESPAWNS` times more and never
+    came up (status ``missed``), so a ``catch_up="all"`` job's next claim does not drop it
+    without a trace (#134).
+
+    Holding the occurrence's run lock, so a run of it that came up after all writes its
+    own record: while one runs, or once its record exists, nothing is given up.
+    """
+    key = lost["occurrence"]
+    path = run_lock_path(root, name, key)
+    with file_lock(path) as free:
+        if not free:  # a run of this occurrence is going on after all
+            return False
+        try:
+            if _record_path(name, key, root).exists():
+                return False
+            starts = _respawns(before) + 1
+            scheduled = (
+                before.get("last_occurrence") if isinstance(before, dict) else None
+            )
+            _write_record(name, key, {
+                "job": name, "occurrence": key, "status": "missed", "source": "tick",
+                "scheduled_for": scheduled,
+                "detail": f"claimed and started {starts} times, and its run never came up: given up",
+            }, root=root)  # fmt: skip
+        finally:
+            path.unlink(missing_ok=True)
+    _prune(name, keep=DFLT_KEEP_RUNS, root=root)
     return True
 
 
