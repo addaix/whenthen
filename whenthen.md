@@ -1,4 +1,4 @@
-> built 2026-12-21 20:49 UTC from de83dd9 (main) · whenthen 0.0.74. Details: build_info.json
+> built 2026-12-21 22:25 UTC from aa14564 (main) · whenthen 0.0.75. Details: build_info.json
 
 # index.html.md
 
@@ -80,7 +80,7 @@ Per-job failure command: `add --on-failure-command "{python} -m mytool.alert"` s
 
 Per-job ping: `--ping-url https://hc-ping.com/<id>` requests that URL after each run of that job that succeeds (a failed run sends nothing, and that silence is what the outside monitor notices). The URL is a credential: `show` and the echo line print only `https://host/…`.
 
-Catch-up: when a machine sleeps through several occurrences a job runs the latest once. `--catch-up all` runs each missed one instead, oldest first, one per tick; `--grace` still drops the ones that are too late, all at once. A missed occurrence waits for the run in progress (it is not recorded as skipped), and because one is started per tick (and a job whose runs outlast its gap falls further behind, so give it a `--grace`), `--catch-up all` is refused for a job that runs more often than every 2 minutes.
+Catch-up: when a machine sleeps through several occurrences a job runs the latest once. `--catch-up all` runs each missed one instead, oldest first, one per tick; `--grace` still drops the ones that are too late, all at once. A missed occurrence waits for the run in progress (it is not recorded as skipped), and because one is started per tick (and a job whose runs outlast its gap falls further behind, so give it a `--grace`), `--catch-up all` is refused for a job that runs more often than every 2 minutes. An occurrence whose run never comes up (a broken interpreter, say) is started again three more times, then given up with an `error` record before the next one is claimed: the tick lists it under `given_up`, and it counts as a failure that `status` shows and the failure report is sent for.
 
 Jitter: `--jitter 5m` (with `--delay`, at most half the gap between runs: the wait holds the job’s lock, so a longer one is refused unless `--overlap allow`) adds a wait between 0 and 5 minutes to each tick-started run, fixed for the machine, job and occurrence, so many jobs or machines do not start together.
 
@@ -1985,7 +1985,7 @@ recorded as missed and not run.
 `given_up` lists the occurrences the tick stopped starting again: a retry’s
 (`{"job", "occurrence", "retry"}`, its record ended as a failure) and a
 `catch_up="all"` job’s lost claim (`{"job", "occurrence", "respawns"}`, recorded
-`missed`).
+`error`: a job that never runs is a failure, #136).
 
 `spawn(occurrence, *, root)` starts one run; the default starts a detached
 `whenthen fire` on this machine. It is a seam for a Python caller that embeds
@@ -3735,18 +3735,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-21 20:49 UTC** from commit de83dd9 on branch main, for **whenthen 0.0.74** (from pyproject.toml).
+This documentation was built on **2026-12-21 22:25 UTC** from commit aa14564 on branch main, for **whenthen 0.0.75** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.74) is behind the latest release on PyPI (0.0.75): `pip install whenthen` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | de83dd94cc7cff089387cb72b4d2e588a572102e |
+| Commit              | aa1456464c5b0117dd3b35bc5e93e3beb04d72a6 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -3757,9 +3755,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/whenthen                                                               |
-| Run          | 50895452677                                                                   |
+| Run          | 50913620239                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | de83dd94cc7cff089387cb72b4d2e588a572102e (in the history of the built commit) |
+| Event commit | aa1456464c5b0117dd3b35bc5e93e3beb04d72a6 (in the history of the built commit) |
 
 ## Tools
 
@@ -3784,13 +3782,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.75, newer than the documented version (0.0.74).
+Latest release: 0.0.75, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout de83dd94cc7cff089387cb72b4d2e588a572102e
+git checkout aa1456464c5b0117dd3b35bc5e93e3beb04d72a6
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

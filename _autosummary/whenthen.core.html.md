@@ -512,7 +512,7 @@ recorded as missed and not run.
 `given_up` lists the occurrences the tick stopped starting again: a retry’s
 (`{"job", "occurrence", "retry"}`, its record ended as a failure) and a
 `catch_up="all"` job’s lost claim (`{"job", "occurrence", "respawns"}`, recorded
-`missed`).
+`error`: a job that never runs is a failure, #136).
 
 `spawn(occurrence, *, root)` starts one run; the default starts a detached
 `whenthen fire` on this machine. It is a seam for a Python caller that embeds

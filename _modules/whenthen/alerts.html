@@ -487,7 +487,7 @@
 </span><span id="line-282">    <span class="n">floor</span> <span class="o">=</span> <span class="n">triggers</span><span class="o">.</span><span class="n">instant</span><span class="p">(</span><span class="n">since</span><span class="p">)</span> <span class="k">if</span> <span class="n">since</span> <span class="k">else</span> <span class="kc">None</span>
 </span><span id="line-283">    <span class="n">streak</span><span class="p">,</span> <span class="n">first</span><span class="p">,</span> <span class="n">latest</span><span class="p">,</span> <span class="n">recovered</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">False</span>
 </span><span id="line-284">    <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
-</span><span id="line-285">        <span class="n">started</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"started_at"</span><span class="p">)</span>
+</span><span id="line-285">        <span class="n">started</span> <span class="o">=</span> <span class="n">core</span><span class="o">.</span><span class="n">_dated</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>  <span class="c1"># a claim given up has only its end (#136)</span>
 </span><span id="line-286">        <span class="k">if</span> <span class="n">floor</span> <span class="ow">and</span> <span class="n">started</span> <span class="ow">and</span> <span class="n">triggers</span><span class="o">.</span><span class="n">instant</span><span class="p">(</span><span class="n">started</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">floor</span><span class="p">:</span>
 </span><span id="line-287">            <span class="k">break</span>
 </span><span id="line-288">        <span class="n">status</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span>
@@ -968,7 +968,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=d59c1f54"></script>
+    <script src="../../_static/documentation_options.js?v=71e49b4d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
