@@ -204,6 +204,9 @@ that embeds the tick; default a detached process).</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.STATE_LOCK_WAIT_S" title="whenthen.core.STATE_LOCK_WAIT_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STATE_LOCK_WAIT_S</span></code></a></p></td>
 <td><p>How long a reader-writer of a job's state waits for another one to finish.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.TICK_STATE_LOCK_WAIT_S" title="whenthen.core.TICK_STATE_LOCK_WAIT_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TICK_STATE_LOCK_WAIT_S</span></code></a></p></td>
+<td><p>it holds the tick lock meanwhile, so a job held longer is left to the next tick rather than delaying every other job (#128).</p></td>
+</tr>
 </tbody>
 </table>
 <p class="rubric">Functions</p>
@@ -242,7 +245,7 @@ that embeds the tick; default a detached process).</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.job_state" title="whenthen.core.job_state"><code class="xref py py-obj docutils literal notranslate"><span class="pre">job_state</span></code></a>(job, *[, root, now])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">paused</span></code>, <code class="docutils literal notranslate"><span class="pre">done</span></code> (it will never fire again), <code class="docutils literal notranslate"><span class="pre">waiting</span></code> (for an event) or <code class="docutils literal notranslate"><span class="pre">active</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.job_state_lock" title="whenthen.core.job_state_lock"><code class="xref py py-obj docutils literal notranslate"><span class="pre">job_state_lock</span></code></a>(name, *[, root])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.job_state_lock" title="whenthen.core.job_state_lock"><code class="xref py py-obj docutils literal notranslate"><span class="pre">job_state_lock</span></code></a>(name, *[, root, wait])</p></td>
 <td><p>Hold job <code class="docutils literal notranslate"><span class="pre">name</span></code>'s state lock: one read and the write made from it at a time (#123).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.jobs_store" title="whenthen.core.jobs_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">jobs_store</span></code></a>([root])</p></td>
@@ -444,6 +447,17 @@ longer than a probe (<code class="docutils literal notranslate"><span class="pre
 <p>A job’s state stayed locked longer than <a class="reference internal" href="#whenthen.core.STATE_LOCK_WAIT_S" title="whenthen.core.STATE_LOCK_WAIT_S"><code class="xref py py-data docutils literal notranslate"><span class="pre">STATE_LOCK_WAIT_S</span></code></a>.</p>
 </dd></dl>
 <dl class="py data">
+<dt class="sig sig-object py" id="whenthen.core.TICK_STATE_LOCK_WAIT_S">
+<span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">TICK_STATE_LOCK_WAIT_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2.0</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.TICK_STATE_LOCK_WAIT_S" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.TICK_STATE_LOCK_WAIT_S'">¶</a></dt>
+<dd><p>it holds the tick lock meanwhile, so a job
+held longer is left to the next tick rather than delaying every other job (#128).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>How long the tick waits for a job’s state</p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py data">
 <dt class="sig sig-object py" id="whenthen.core.UNSTARTED_SECONDS">
 <span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">UNSTARTED_SECONDS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">120</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.UNSTARTED_SECONDS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.UNSTARTED_SECONDS'">¶</a></dt>
 <dd><p>An occurrence the tick claimed is reported if it has no run record after this long.</p>
@@ -573,12 +587,13 @@ can be told from one a dead run left.</p>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="whenthen.core.job_state_lock">
-<span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">job_state_lock</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/core.html#job_state_lock"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.job_state_lock" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.job_state_lock'">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">job_state_lock</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">wait</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/core.html#job_state_lock"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.job_state_lock" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.job_state_lock'">¶</a></dt>
 <dd><p>Hold job <code class="docutils literal notranslate"><span class="pre">name</span></code>’s state lock: one read and the write made from it at a time (#123).</p>
 <p>The tick’s pass over the job, a run setting, replacing or dropping its retry, and a
 pause or resume all read the job’s state and write it back; without one lock a
 write made from a stale read erases another occurrence’s retry. Re-entrant within a
-thread (the tick that runs a fire in-process holds it already).</p>
+thread. Waits at most <code class="docutils literal notranslate"><span class="pre">wait</span></code> seconds (default <a class="reference internal" href="#whenthen.core.STATE_LOCK_WAIT_S" title="whenthen.core.STATE_LOCK_WAIT_S"><code class="xref py py-data docutils literal notranslate"><span class="pre">STATE_LOCK_WAIT_S</span></code></a>), then
+raises <a class="reference internal" href="#whenthen.core.StateLockTimeout" title="whenthen.core.StateLockTimeout"><code class="xref py py-class docutils literal notranslate"><span class="pre">StateLockTimeout</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span>]</span></p>
@@ -842,7 +857,12 @@ undone and the next tick retries. An occurrence later than the job’s grace is
 recorded as missed and not run.</p>
 <p><code class="docutils literal notranslate"><span class="pre">spawn(occurrence,</span> <span class="pre">*,</span> <span class="pre">root)</span></code> starts one run; the default starts a detached
 <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">fire</span></code> on this machine. It is a seam for a Python caller that embeds
-the tick (and for tests); the tick that cron runs always uses the default.</p>
+the tick (and for tests); the tick that cron runs always uses the default. It is
+called once the job’s state lock is let go, so a <code class="docutils literal notranslate"><span class="pre">spawn</span></code> that runs the task
+in-process holds nothing another run of the job needs; a start that fails gives
+the occurrence back, except what another writer changed meanwhile.</p>
+<p>A job whose state another writer holds past <a class="reference internal" href="#whenthen.core.TICK_STATE_LOCK_WAIT_S" title="whenthen.core.TICK_STATE_LOCK_WAIT_S"><code class="xref py py-data docutils literal notranslate"><span class="pre">TICK_STATE_LOCK_WAIT_S</span></code></a> is
+listed under <code class="docutils literal notranslate"><span class="pre">busy</span></code> and left to the next tick.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
@@ -904,6 +924,7 @@ process never came up (a broken interpreter, a bad flag), nothing else would say
 <li><a :data-current="activeSection === '#whenthen.core.STATE_LOCK_WAIT_S'" class="reference internal" href="#whenthen.core.STATE_LOCK_WAIT_S"><code class="docutils literal notranslate"><span class="pre">STATE_LOCK_WAIT_S</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.StateFileError'" class="reference internal" href="#whenthen.core.StateFileError"><code class="docutils literal notranslate"><span class="pre">StateFileError</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.StateLockTimeout'" class="reference internal" href="#whenthen.core.StateLockTimeout"><code class="docutils literal notranslate"><span class="pre">StateLockTimeout</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.core.TICK_STATE_LOCK_WAIT_S'" class="reference internal" href="#whenthen.core.TICK_STATE_LOCK_WAIT_S"><code class="docutils literal notranslate"><span class="pre">TICK_STATE_LOCK_WAIT_S</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.UNSTARTED_SECONDS'" class="reference internal" href="#whenthen.core.UNSTARTED_SECONDS"><code class="docutils literal notranslate"><span class="pre">UNSTARTED_SECONDS</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.belongs_here'" class="reference internal" href="#whenthen.core.belongs_here"><code class="docutils literal notranslate"><span class="pre">belongs_here()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.clock_heartbeat'" class="reference internal" href="#whenthen.core.clock_heartbeat"><code class="docutils literal notranslate"><span class="pre">clock_heartbeat()</span></code></a></li>
@@ -954,7 +975,7 @@ process never came up (a broken interpreter, a bad flag), nothing else would say
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=8d9581ea"></script>
+<script src="../_static/documentation_options.js?v=1e158f99"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

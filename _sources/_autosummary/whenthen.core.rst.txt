@@ -25,6 +25,7 @@ whenthen.core
       MAX_RETRIES
       MAX_RESPAWNS
       STATE_LOCK_WAIT_S
+      TICK_STATE_LOCK_WAIT_S
    
    .. rubric:: Functions
 

@@ -108,6 +108,10 @@ Waits at most `wait` seconds for a lock that is taken (by default, not at all).
 The lock belongs to the process and is released when it exits, however it exits,
 so a crashed run cannot leave a job locked.
 
+The holder may remove the file before it lets go (a run’s lock, a removed job’s):
+a lock taken on a file that is no longer the one at `path` guards nothing, so it
+is let go and the file at `path` is opened and locked instead.
+
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`bool`](https://docs.python.org/3/builtins/functions.html#bool)]
 

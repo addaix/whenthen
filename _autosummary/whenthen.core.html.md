@@ -28,24 +28,25 @@ that embeds the tick; default a detached process).
 
 ### Module Attributes
 
-| [`FIRE_ENV`](#whenthen.core.FIRE_ENV)            | Set in the environment of every task whenthen runs.                                                                                                             |
-|----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`BASE_ENV`](#whenthen.core.BASE_ENV)            | Variables copied from the firing process into a task's environment.                                                                                             |
-| [`STALE_CLOCK_SECONDS`](#whenthen.core.STALE_CLOCK_SECONDS) | The clock is called stale when its last tick is older than this many seconds.                                                                                   |
-| [`UNSTARTED_SECONDS`](#whenthen.core.UNSTARTED_SECONDS)   | An occurrence the tick claimed is reported if it has no run record after this long.                                                                             |
-| [`MAX_CLOCK_LOG_BYTES`](#whenthen.core.MAX_CLOCK_LOG_BYTES) | The clock's own log (what the tick wrote to stderr) is cut back when it passes this size.                                                                       |
-| [`DFLT_KEEP_RUNS`](#whenthen.core.DFLT_KEEP_RUNS)      | Run records (and their logs) kept per job; older ones are dropped after each run.                                                                               |
-| [`KEEP_TRIED_RUNS`](#whenthen.core.KEEP_TRIED_RUNS)     | Beyond those, this many older failed runs of a streak that is still going are kept too, so that a job whose runs are mostly skipped still shows its failures.   |
-| [`MAX_DELAY_SECONDS`](#whenthen.core.MAX_DELAY_SECONDS)   | The longest a job's start may be delayed after the tick finds it due.                                                                                           |
-| [`MIN_CATCH_UP_GAP_S`](#whenthen.core.MIN_CATCH_UP_GAP_S)  | `catch_up=all` starts one occurrence per tick (a minute), so gaps must be at least two ticks.                                                                   |
-| [`PROBE_GRACE_S`](#whenthen.core.PROBE_GRACE_S)       | Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).                                                                  |
-| [`ANY_MACHINE`](#whenthen.core.ANY_MACHINE)         | the tick never skips it.                                                                                                                                        |
-| [`FAILED_STATUSES`](#whenthen.core.FAILED_STATUSES)     | Run statuses that mean the task did not do its work.                                                                                                            |
-| [`AGENT_LOG_BYTES`](#whenthen.core.AGENT_LOG_BYTES)     | How much of the end of a run's log is read for an agent's result.                                                                                               |
-| [`DFLT_RETRY_AFTER_S`](#whenthen.core.DFLT_RETRY_AFTER_S)  | Seconds between a failed attempt and its retry when the job gives no `retry_after`.                                                                             |
-| [`MAX_RETRIES`](#whenthen.core.MAX_RETRIES)         | The most retries a job can ask for.                                                                                                                             |
-| [`MAX_RESPAWNS`](#whenthen.core.MAX_RESPAWNS)        | A claimed occurrence whose run never started, or a retry that never ran (the job was busy, or its run never came up), is started again at most this many times. |
-| [`STATE_LOCK_WAIT_S`](#whenthen.core.STATE_LOCK_WAIT_S)   | How long a reader-writer of a job's state waits for another one to finish.                                                                                      |
+| [`FIRE_ENV`](#whenthen.core.FIRE_ENV)               | Set in the environment of every task whenthen runs.                                                                                                             |
+|-------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`BASE_ENV`](#whenthen.core.BASE_ENV)               | Variables copied from the firing process into a task's environment.                                                                                             |
+| [`STALE_CLOCK_SECONDS`](#whenthen.core.STALE_CLOCK_SECONDS)    | The clock is called stale when its last tick is older than this many seconds.                                                                                   |
+| [`UNSTARTED_SECONDS`](#whenthen.core.UNSTARTED_SECONDS)      | An occurrence the tick claimed is reported if it has no run record after this long.                                                                             |
+| [`MAX_CLOCK_LOG_BYTES`](#whenthen.core.MAX_CLOCK_LOG_BYTES)    | The clock's own log (what the tick wrote to stderr) is cut back when it passes this size.                                                                       |
+| [`DFLT_KEEP_RUNS`](#whenthen.core.DFLT_KEEP_RUNS)         | Run records (and their logs) kept per job; older ones are dropped after each run.                                                                               |
+| [`KEEP_TRIED_RUNS`](#whenthen.core.KEEP_TRIED_RUNS)        | Beyond those, this many older failed runs of a streak that is still going are kept too, so that a job whose runs are mostly skipped still shows its failures.   |
+| [`MAX_DELAY_SECONDS`](#whenthen.core.MAX_DELAY_SECONDS)      | The longest a job's start may be delayed after the tick finds it due.                                                                                           |
+| [`MIN_CATCH_UP_GAP_S`](#whenthen.core.MIN_CATCH_UP_GAP_S)     | `catch_up=all` starts one occurrence per tick (a minute), so gaps must be at least two ticks.                                                                   |
+| [`PROBE_GRACE_S`](#whenthen.core.PROBE_GRACE_S)          | Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).                                                                  |
+| [`ANY_MACHINE`](#whenthen.core.ANY_MACHINE)            | the tick never skips it.                                                                                                                                        |
+| [`FAILED_STATUSES`](#whenthen.core.FAILED_STATUSES)        | Run statuses that mean the task did not do its work.                                                                                                            |
+| [`AGENT_LOG_BYTES`](#whenthen.core.AGENT_LOG_BYTES)        | How much of the end of a run's log is read for an agent's result.                                                                                               |
+| [`DFLT_RETRY_AFTER_S`](#whenthen.core.DFLT_RETRY_AFTER_S)     | Seconds between a failed attempt and its retry when the job gives no `retry_after`.                                                                             |
+| [`MAX_RETRIES`](#whenthen.core.MAX_RETRIES)            | The most retries a job can ask for.                                                                                                                             |
+| [`MAX_RESPAWNS`](#whenthen.core.MAX_RESPAWNS)           | A claimed occurrence whose run never started, or a retry that never ran (the job was busy, or its run never came up), is started again at most this many times. |
+| [`STATE_LOCK_WAIT_S`](#whenthen.core.STATE_LOCK_WAIT_S)      | How long a reader-writer of a job's state waits for another one to finish.                                                                                      |
+| [`TICK_STATE_LOCK_WAIT_S`](#whenthen.core.TICK_STATE_LOCK_WAIT_S) | it holds the tick lock meanwhile, so a job held longer is left to the next tick rather than delaying every other job (#128).                                    |
 
 ### Functions
 
@@ -61,7 +62,7 @@ that embeds the tick; default a detached process).
 | [`iso`](#whenthen.core.iso)(when)                                         | An instant as ISO text in UTC, to the second.                                                      |
 | [`iter_runs`](#whenthen.core.iter_runs)(name, \*[, root])                       | A job's run records, newest first, each read only when asked for.                                  |
 | [`job_state`](#whenthen.core.job_state)(job, \*[, root, now])                   | `paused`, `done` (it will never fire again), `waiting` (for an event) or `active`.                 |
-| [`job_state_lock`](#whenthen.core.job_state_lock)(name, \*[, root])                  | Hold job `name`'s state lock: one read and the write made from it at a time (#123).                |
+| [`job_state_lock`](#whenthen.core.job_state_lock)(name, \*[, root, wait])            | Hold job `name`'s state lock: one read and the write made from it at a time (#123).                |
 | [`jobs_store`](#whenthen.core.jobs_store)([root])                                | Job definitions by name.                                                                           |
 | [`make_job`](#whenthen.core.make_job)(name, \*, trigger, task[, overlap, ...]) | A checked job record, not yet stored.                                                              |
 | [`next_run`](#whenthen.core.next_run)(job, \*[, root, now])                    | The first occurrence not yet handled (`None` if paused, finished, or not forecastable).            |
@@ -186,6 +187,14 @@ Bases: [`WhenthenError`](whenthen.errors.html.md#whenthen.errors.WhenthenError)
 
 A job’s state stayed locked longer than [`STATE_LOCK_WAIT_S`](#whenthen.core.STATE_LOCK_WAIT_S).
 
+### whenthen.core.TICK_STATE_LOCK_WAIT_S *= 2.0*
+
+it holds the tick lock meanwhile, so a job
+held longer is left to the next tick rather than delaying every other job (#128).
+
+* **Type:**
+  How long the tick waits for a job’s state
+
 ### whenthen.core.UNSTARTED_SECONDS *= 120*
 
 An occurrence the tick claimed is reported if it has no run record after this long.
@@ -284,14 +293,15 @@ A job’s run records, newest first, each read only when asked for.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### whenthen.core.job_state_lock(name, `*`, root=None)
+### whenthen.core.job_state_lock(name, `*`, root=None, wait=None)
 
 Hold job `name`’s state lock: one read and the write made from it at a time (#123).
 
 The tick’s pass over the job, a run setting, replacing or dropping its retry, and a
 pause or resume all read the job’s state and write it back; without one lock a
 write made from a stale read erases another occurrence’s retry. Re-entrant within a
-thread (the tick that runs a fire in-process holds it already).
+thread. Waits at most `wait` seconds (default [`STATE_LOCK_WAIT_S`](#whenthen.core.STATE_LOCK_WAIT_S)), then
+raises [`StateLockTimeout`](#whenthen.core.StateLockTimeout).
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]
@@ -501,7 +511,13 @@ recorded as missed and not run.
 
 `spawn(occurrence, *, root)` starts one run; the default starts a detached
 `whenthen fire` on this machine. It is a seam for a Python caller that embeds
-the tick (and for tests); the tick that cron runs always uses the default.
+the tick (and for tests); the tick that cron runs always uses the default. It is
+called once the job’s state lock is let go, so a `spawn` that runs the task
+in-process holds nothing another run of the job needs; a start that fails gives
+the occurrence back, except what another writer changed meanwhile.
+
+A job whose state another writer holds past [`TICK_STATE_LOCK_WAIT_S`](#whenthen.core.TICK_STATE_LOCK_WAIT_S) is
+listed under `busy` and left to the next tick.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
