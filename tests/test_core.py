@@ -2967,3 +2967,94 @@ def test_a_future_claim_past_its_restarts_does_not_hold_a_catch_up_all_job(root)
     }
     later = core.tick(root=root, now=t0 + timedelta(minutes=1), spawn=not_started)
     assert [f["occurrence"] for f in later["fired"]] not in ([], [key])
+
+
+def test_a_catch_up_all_claim_that_never_comes_up_is_given_up_with_a_record(root):
+    """#134: past its restarts, a catch_up="all" job's claimed occurrence was dropped
+    without a trace when the next one was claimed; a retry's gets a record."""
+    core.put_job(
+        core.make_job(
+            "j",
+            trigger=triggers.build(now=NOW, every="5m"),
+            task=core.command_task([sys.executable, "-c", "pass"]),
+            catch_up="all",
+            now=NOW,
+        ),
+        root=root,
+    )
+    started = []
+
+    def not_started(occurrence, *, root):
+        """a detached start that never comes up: no error, no record"""
+        started.append(occurrence["key"])
+
+    t = NOW + timedelta(minutes=6)
+    first = core.tick(root=root, now=t, spawn=not_started)["fired"][0]["occurrence"]
+    given_up = []
+    for _ in range(4 * (core.MAX_RESPAWNS + 2)):
+        t += timedelta(seconds=core.UNSTARTED_SECONDS + 1)
+        given_up += core.tick(root=root, now=t, spawn=not_started)["given_up"]
+        if given_up:
+            break
+    assert started.count(first) == 1 + core.MAX_RESPAWNS
+    assert given_up[0] == {
+        "job": "j", "occurrence": first, "respawns": core.MAX_RESPAWNS,
+    }  # fmt: skip
+    (record,) = [r for r in core.runs("j", root=root) if r["occurrence"] == first]
+    assert record["status"] == "missed" and "never came up" in record["detail"]
+    assert started[-1] != first  # the next occurrence was claimed in the same tick
+
+
+def test_a_one_off_catch_up_all_claim_past_its_restarts_is_not_given_up(root):
+    """#135 review: a one-off has no next occurrence to claim over its lost claim, so the
+    claim stays (main's behaviour), rather than a ``missed`` record that burns its key."""
+    core.put_job(
+        core.make_job(
+            "once",
+            trigger=triggers.build(now=NOW, in_="5m"),
+            task=core.command_task([sys.executable, "-c", "pass"]),
+            catch_up="all",
+            now=NOW,
+        ),
+        root=root,
+    )
+
+    def not_started(occurrence, *, root):
+        """a detached start that never comes up"""
+
+    t = NOW + timedelta(minutes=6)
+    core.tick(root=root, now=t, spawn=not_started)
+    for _ in range(4 * (core.MAX_RESPAWNS + 2)):
+        t += timedelta(seconds=core.UNSTARTED_SECONDS + 1)
+        assert core.tick(root=root, now=t, spawn=not_started)["given_up"] == []
+    assert core.runs("once", root=root) == []
+    assert core.unstarted(core.get_job("once", root=root), root=root, now=t)
+
+
+def test_a_lost_claim_whose_run_holds_its_lock_is_waited_for(root):
+    """#135 review: while the occurrence's run lock is held (its run came up and has not
+    written its record yet), nothing is given up and the next occurrence is not claimed."""
+    core.put_job(
+        core.make_job(
+            "j",
+            trigger=triggers.build(now=NOW, every="5m"),
+            task=core.command_task([sys.executable, "-c", "pass"]),
+            catch_up="all",
+            now=NOW,
+        ),
+        root=root,
+    )
+    started = []
+
+    def not_started(occurrence, *, root):
+        started.append(occurrence["key"])
+
+    t = NOW + timedelta(minutes=6)
+    first = core.tick(root=root, now=t, spawn=not_started)["fired"][0]["occurrence"]
+    state = core.state_store(root)
+    state["j"] = {**state["j"], "respawns": core.MAX_RESPAWNS}
+    t += timedelta(minutes=5)  # the next occurrence is due too
+    with file_lock(core.run_lock_path(root, "j", first)):
+        out = core.tick(root=root, now=t, spawn=not_started)
+    assert out["given_up"] == [] and out["fired"] == [] and started == [first]
+
