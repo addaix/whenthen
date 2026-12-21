@@ -1740,18 +1740,16 @@ def _fire(
     def ran_fields() -> dict[str, Any]:
         """The fields the normal finish records of a run that ended, for a late finish."""
         out = dict(late)
-        # the log's tail may be what failed: the record is finished without it then
+        # the log's tail may be what failed (or was stopped): the record is finished
+        # without it then
         with contextlib.suppress(Exception, _Stopped):
             out["last_line"] = tail(log_path, since=before)
         return out
 
     def next_retry_stored() -> bool:
         """Whether the state holds this run's next attempt (a state that cannot be read
-        does not: a ``retrying`` record nothing will start is the worse mistake)."""
-        try:
-            pending = _state_of(state_store(root), name).get("retry")
-        except (OSError, ValueError):
-            return False
+        reads as empty, so as not: a ``retrying`` record nothing starts is the worse mistake)."""
+        pending = _state_of(state_store(root), name).get("retry")
         return (
             isinstance(pending, dict)
             and pending.get("key") == key

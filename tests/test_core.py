@@ -2372,6 +2372,7 @@ def test_a_late_stop_whose_retry_drop_fails_still_finishes_the_record(
     assert record["status"] == "interrupted" and "retry_at" not in record
     assert "after the task ended" in record["detail"] and record["exit_code"] == 1
     assert record["ended_at"] and record["duration_s"] >= 0
+    assert core.state_store(root).get("flaky")["retry"]  # left behind, for the tick
     monkeypatch.setattr(core, "tail", real_tail)
     monkeypatch.setattr(core, "_drop_own_retry", real_drop)
     done = _tick(root, retry_at + timedelta(minutes=10))
