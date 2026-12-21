@@ -282,7 +282,7 @@ def health(
     floor = triggers.instant(since) if since else None
     streak, first, latest, recovered = 0, None, None, False
     for record in records:
-        started = record.get("started_at")
+        started = core._dated(record)  # a claim given up has only its end (#136)
         if floor and started and triggers.instant(started) < floor:
             break
         status = record.get("status")

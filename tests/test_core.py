@@ -3092,3 +3092,23 @@ def test_a_due_retry_starts_though_the_trigger_kind_is_unknown(root, tmp_path):
     assert [f.get("retry") for f in out["fired"]] == [2], out
     assert counter.read_text() == "2"
     assert out["given_up"] == []  # an unknown kind's claim stays, as a one-off's does
+
+
+def test_a_new_definition_does_not_count_the_old_ones_given_up_claims(root):
+    """#136 review: a claim given up never started, so it had no time to compare with the
+    job's definition; once the job was fixed, its old give-ups still read as failures."""
+    make = lambda now: core.make_job(  # noqa: E731
+        "j", trigger=triggers.build(now=now, every="5m"),
+        task=core.command_task([sys.executable, "-c", "pass"]), catch_up="all", now=now,
+    )  # fmt: skip
+    core.put_job(make(NOW), root=root)
+    t = NOW + timedelta(minutes=6)
+    given_up = []
+    while not given_up:
+        given_up = core.tick(root=root, now=t, spawn=lambda o, *, root: None)["given_up"]
+        t += timedelta(seconds=core.UNSTARTED_SECONDS + 1)
+    old = core.runs("j", root=root)
+    assert core.failures_in_a_row(old, since=core.get_job("j", root=root)["created_at"]) == 1
+    core.put_job(make(t), root=root, replace=True)
+    since = core.get_job("j", root=root)["created_at"]
+    assert core.failures_in_a_row(core.runs("j", root=root), since=since) == 0

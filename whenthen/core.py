@@ -942,7 +942,7 @@ def tick(
     ``given_up`` lists the occurrences the tick stopped starting again: a retry's
     (``{"job", "occurrence", "retry"}``, its record ended as a failure) and a
     ``catch_up="all"`` job's lost claim (``{"job", "occurrence", "respawns"}``, recorded
-    ``missed``).
+    ``error``: a job that never runs is a failure, #136).
 
     ``spawn(occurrence, *, root)`` starts one run; the default starts a detached
     ``whenthen fire`` on this machine. It is a seam for a Python caller that embeds
@@ -1672,6 +1672,9 @@ def _give_up_claim(
             _write_record(name, key, {
                 "job": name, "occurrence": key, "status": "error", "source": "tick",
                 "scheduled_for": scheduled,
+                # never started: its last claim dates it, for a count that starts at the
+                # job's definition (failures_in_a_row, alerts.health)
+                "ended_at": lost.get("claimed_at"),
                 "detail": f"claimed and started {starts} times, and its run never came up: given up "
                 "(read the end of the clock log)",
             }, root=root)  # fmt: skip
@@ -2242,8 +2245,8 @@ def failures_in_a_row(
     for record in records:
         if (
             floor
-            and record.get("started_at")
-            and triggers.instant(record["started_at"]) < floor
+            and _dated(record)
+            and triggers.instant(_dated(record)) < floor
         ):
             break
         if record.get("status") in FAILED_STATUSES:
@@ -2251,6 +2254,17 @@ def failures_in_a_row(
         elif record.get("status") in ("ok",):
             break
     return count
+
+
+def _dated(record: Mapping[str, Any]) -> str | None:
+    """When a run record happened, for counting from a job's definition: its start, else
+    its end (a claim given up never started, #136), when that instant can be read.
+
+    >>> _dated({"ended_at": "2026-01-01T00:00:00+00:00"}), _dated({"ended_at": "soon"})
+    ('2026-01-01T00:00:00+00:00', None)
+    """
+    found = record.get("started_at") or record.get("ended_at")
+    return found if isinstance(found, str) and _readable_instant(found) else None
 
 
 def _dicts(found: Any) -> list[dict[str, Any]]:

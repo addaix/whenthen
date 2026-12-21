@@ -972,3 +972,36 @@ def test_the_installations_failure_command_goes_through_the_risk_floor(root):
     tools.on_failure(off=True, root=root)
     tools.on_failure(command="echo reported", root=root)  # an unmarked command needs no yes
     assert "review" not in alerts.on_failure_setting(root)
+
+
+def test_a_job_whose_runs_never_come_up_is_reported(
+    root, tmp_path, deliver_inline, monkeypatch
+):
+    """#136: its claims are given up as failures, but no run ever reaches `fire`, where a
+    job is watched: the tick watches the jobs it gave up on."""
+    from whenthen import triggers
+
+    command, seen = _recorder(tmp_path)
+    tools.on_failure(command=command, streak=2, root=root)
+    start = datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc)
+    core.put_job(
+        core.make_job(
+            "j", trigger=triggers.build(now=start, every="5m"),
+            task=core.command_task([sys.executable, "-c", "pass"]), catch_up="all", now=start,
+        ),
+        root=root,
+    )  # fmt: skip
+    t = [start + timedelta(minutes=6)]
+    real_tick = core.tick
+    monkeypatch.setattr(
+        core, "tick", lambda *, root: real_tick(root=root, now=t[0], spawn=lambda o, *, root: None)
+    )  # a detached start that never comes up
+    reports, given_up = [], 0
+    for _ in range(4 * (core.MAX_RESPAWNS + 2) * 2):
+        out = tools.tick(root=root)
+        given_up += len(out["given_up"])
+        reports += out["reports"]
+        t[0] += timedelta(seconds=core.UNSTARTED_SECONDS + 1)
+    assert given_up >= 2 and reports == ["j"]  # reported once, though it keeps failing
+    (event,) = _events(seen)
+    assert event["WHENTHEN_JOB"] == "j"
