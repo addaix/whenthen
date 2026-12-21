@@ -939,6 +939,11 @@ def tick(
     undone and the next tick retries. An occurrence later than the job's grace is
     recorded as missed and not run.
 
+    ``given_up`` lists the occurrences the tick stopped starting again: a retry's
+    (``{"job", "occurrence", "retry"}``, its record ended as a failure) and a
+    ``catch_up="all"`` job's lost claim (``{"job", "occurrence", "respawns"}``, recorded
+    ``missed``).
+
     ``spawn(occurrence, *, root)`` starts one run; the default starts a detached
     ``whenthen fire`` on this machine. It is a seam for a Python caller that embeds
     the tick (and for tests); the tick that cron runs always uses the default. It is
@@ -1005,10 +1010,18 @@ def tick(
                     "respawned": True,
                 },
             }
-        if lost and job["policy"].get("catch_up") == "all":
+        if (
+            lost
+            and job["policy"].get("catch_up") == "all"
+            and triggers.kind_of(job["trigger"]).recurring
+        ):
             # started again MAX_RESPAWNS times and it never came up: its occurrence is given
-            # up with a record, as a retry's is, before the next one is claimed over it (#134)
-            if _give_up_claim(name, lost, before, root=root):
+            # up with a record, as a retry's is, before the next one is claimed over it
+            # (#134). A one-off has no next occurrence to claim over it: its claim stays.
+            gave_up = _give_up_claim(name, lost, before, root=root)
+            if gave_up is None:
+                return None  # its run came up after all and is writing its record: wait
+            if gave_up:
                 result["given_up"].append(
                     {"job": name, "occurrence": lost["occurrence"],
                      "respawns": _respawns(before)}
@@ -1618,19 +1631,22 @@ def _give_up_retry(name: str, pending: Mapping[str, Any], *, root) -> bool:
     return True
 
 
-def _give_up_claim(name: str, lost: Mapping[str, Any], before: Any, *, root) -> bool:
+def _give_up_claim(
+    name: str, lost: Mapping[str, Any], before: Any, *, root
+) -> bool | None:
     """Record a claimed occurrence that was started :data:`MAX_RESPAWNS` times more and never
     came up (status ``missed``), so a ``catch_up="all"`` job's next claim does not drop it
     without a trace (#134).
 
     Holding the occurrence's run lock, so a run of it that came up after all writes its
-    own record: while one runs, or once its record exists, nothing is given up.
+    own record: ``None`` while one holds that lock, ``False`` once its record exists,
+    ``True`` when given up. A ``missed`` record is not a failure: it raises no alert.
     """
     key = lost["occurrence"]
     path = run_lock_path(root, name, key)
     with file_lock(path) as free:
         if not free:  # a run of this occurrence is going on after all
-            return False
+            return None
         try:
             if _record_path(name, key, root).exists():
                 return False
@@ -1641,7 +1657,8 @@ def _give_up_claim(name: str, lost: Mapping[str, Any], before: Any, *, root) -> 
             _write_record(name, key, {
                 "job": name, "occurrence": key, "status": "missed", "source": "tick",
                 "scheduled_for": scheduled,
-                "detail": f"claimed and started {starts} times, and its run never came up: given up",
+                "detail": f"claimed and started {starts} times, and its run never came up: given up "
+                "(read the end of the clock log)",
             }, root=root)  # fmt: skip
         finally:
             path.unlink(missing_ok=True)
