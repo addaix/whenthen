@@ -3112,3 +3112,37 @@ def test_a_new_definition_does_not_count_the_old_ones_given_up_claims(root):
     core.put_job(make(t), root=root, replace=True)
     since = core.get_job("j", root=root)["created_at"]
     assert core.failures_in_a_row(core.runs("j", root=root), since=since) == 0
+
+
+@pytest.mark.parametrize("claimed", ["garbage", "2026-13-45T99:00:00Z", "ahead"])
+def test_a_claim_given_up_is_dated_by_the_tick(root, claimed):
+    """#138: an unreadable claim time, or one ahead of the clock, went into the record as its
+    end, so the give-up counted against the job's next definition too."""
+    core.put_job(
+        core.make_job(
+            "j", trigger=triggers.build(now=NOW, every="5m"),
+            task=core.command_task([sys.executable, "-c", "pass"]), catch_up="all", now=NOW,
+        ),
+        root=root,
+    )  # fmt: skip
+    t = NOW + timedelta(minutes=6)
+    core.tick(root=root, now=t, spawn=lambda o, *, root: None)
+    state = core.state_store(root)
+    t += timedelta(minutes=1)
+    if claimed == "ahead":  # claimed by a tick whose clock ran an hour ahead (#132)
+        claimed = core.iso(t + timedelta(hours=1))
+    state["j"] = {**state["j"], "claimed_at": claimed, "respawns": core.MAX_RESPAWNS}
+    out = core.tick(root=root, now=t, spawn=lambda o, *, root: None)
+    assert out["given_up"], out
+    (record,) = [r for r in core.runs("j", root=root) if r["status"] == "error"]
+    assert record["ended_at"] == core.iso(t)
+    later = t + timedelta(minutes=1)
+    core.put_job(
+        core.make_job(
+            "j", trigger=triggers.build(now=later, every="5m"),
+            task=core.command_task([sys.executable, "-c", "pass"]), catch_up="all", now=later,
+        ),
+        root=root, replace=True,
+    )  # fmt: skip
+    since = core.get_job("j", root=root)["created_at"]
+    assert core.failures_in_a_row(core.runs("j", root=root), since=since) == 0

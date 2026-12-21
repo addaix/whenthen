@@ -1019,7 +1019,7 @@ def tick(
             # up with a record, as a retry's is, before the next one is claimed over it
             # (#134). A one-off has no next occurrence to claim over it: its claim stays, as
             # does one of a kind this version does not know (and its due retry still starts).
-            gave_up = _give_up_claim(name, lost, before, root=root)
+            gave_up = _give_up_claim(name, lost, before, root=root, now=now)
             if gave_up is None:
                 return None  # its run came up after all and is writing its record: wait
             if gave_up:
@@ -1646,7 +1646,7 @@ def _known_recurring(trigger: Mapping[str, Any]) -> bool:
 
 
 def _give_up_claim(
-    name: str, lost: Mapping[str, Any], before: Any, *, root
+    name: str, lost: Mapping[str, Any], before: Any, *, root, now: datetime
 ) -> bool | None:
     """Record a claimed occurrence that was started :data:`MAX_RESPAWNS` times more and never
     came up (status ``error``), so a ``catch_up="all"`` job's next claim does not drop it
@@ -1672,9 +1672,10 @@ def _give_up_claim(
             _write_record(name, key, {
                 "job": name, "occurrence": key, "status": "error", "source": "tick",
                 "scheduled_for": scheduled,
-                # never started: its last claim dates it, for a count that starts at the
-                # job's definition (failures_in_a_row, alerts.health)
-                "ended_at": lost.get("claimed_at"),
+                # never started: the tick that gives it up dates it, for a count that starts
+                # at the job's definition (failures_in_a_row, alerts.health); not its claim
+                # time, which can be unreadable or ahead of the clock (#138, #132)
+                "ended_at": iso(now),
                 "detail": f"claimed and started {starts} times, and its run never came up: given up "
                 "(read the end of the clock log)",
             }, root=root)  # fmt: skip
@@ -2254,13 +2255,21 @@ def failures_in_a_row(
 
 def _dated(record: Mapping[str, Any]) -> str | None:
     """When a run record happened, for counting from a job's definition: its start, else
-    its end (a claim given up never started, #136), when that instant can be read.
+    its end (a claim given up never started, #136), the first of them that can be read (#138).
 
     >>> _dated({"ended_at": "2026-01-01T00:00:00+00:00"}), _dated({"ended_at": "soon"})
     ('2026-01-01T00:00:00+00:00', None)
+    >>> _dated({"started_at": "garbage", "ended_at": "2026-01-01T00:00:00+00:00"})
+    '2026-01-01T00:00:00+00:00'
     """
-    found = record.get("started_at") or record.get("ended_at")
-    return found if isinstance(found, str) and _readable_instant(found) else None
+    return next(
+        (
+            found
+            for found in (record.get("started_at"), record.get("ended_at"))
+            if isinstance(found, str) and found and _readable_instant(found)
+        ),
+        None,
+    )
 
 
 def _dicts(found: Any) -> list[dict[str, Any]]:
