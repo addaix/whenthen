@@ -1111,26 +1111,35 @@ def tick(
     def give_back(name: str, undo: Mapping[str, Any]) -> None:
         """Undo a claim whose run could not be started: each field the claim wrote goes
         back to what it was, unless another writer changed it since the lock was let go
-        (a run setting its retry keeps it). Waits as briefly as the claim did: a claim
-        not given back is started again by a later tick (:func:`unstarted`)."""
+        (a run setting its retry keeps it). It waits as briefly as the claim did, then,
+        rarely (a failed start while another writer holds the job), as long as any writer:
+        a claim left in place is lost when a later occurrence of a ``catch_up="all"`` job
+        is claimed over it before :func:`unstarted` would start it again."""
+        try:
+            with job_state_lock(name, root=root, wait=TICK_STATE_LOCK_WAIT_S):
+                put_back(name, undo)
+        except StateLockTimeout:
+            with job_state_lock(name, root=root):
+                put_back(name, undo)
+
+    def put_back(name: str, undo: Mapping[str, Any]) -> None:
         before = undo["before"] if isinstance(undo["before"], dict) else {}
         wrote = json.loads(json.dumps(undo["wrote"]))  # as the store reads it back
-        with job_state_lock(name, root=root, wait=TICK_STATE_LOCK_WAIT_S):
-            now_state = state.get(name)
-            if not isinstance(now_state, dict):
-                return
-            out = dict(now_state)
-            for field in set(before) | set(wrote):
-                if out.get(field) != wrote.get(field):
-                    continue  # changed since the claim: the other writer's value stays
-                if field in before:
-                    out[field] = before[field]
-                else:
-                    out.pop(field, None)
-            if out:
-                state[name] = out
+        now_state = state.get(name)
+        if not isinstance(now_state, dict):
+            return
+        out = dict(now_state)
+        for field in set(before) | set(wrote):
+            if out.get(field) != wrote.get(field):
+                continue  # changed since the claim: the other writer's value stays
+            if field in before:
+                out[field] = before[field]
             else:
-                _forget_state(name, root)
+                out.pop(field, None)
+        if out:
+            state[name] = out
+        else:
+            _forget_state(name, root)
 
     with file_lock(lock_path(root, "tick")) as mine:
         if not mine:
@@ -1141,7 +1150,7 @@ def tick(
                 try:  # one writer of its state (#123)
                     with job_state_lock(name, root=root, wait=TICK_STATE_LOCK_WAIT_S):
                         todo = claim(name)
-                except StateLockTimeout:
+                except StateLockTimeout:  # only the claim's own lock is "busy" (#128)
                     result["busy"].append(name)  # held by another writer: the next tick
                     continue
                 if todo is None:

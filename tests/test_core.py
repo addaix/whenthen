@@ -2747,33 +2747,45 @@ def _job(name, every):
     )
 
 
-def test_a_failed_start_whose_give_back_waits_too_long_reports_the_start_error(
+def test_a_failed_start_is_given_back_even_past_the_tick_s_short_wait(
     root, monkeypatch
 ):
-    """#128 review: the give-back waited the full 60 s and its timeout hid the error."""
-    monkeypatch.setattr(core, "TICK_STATE_LOCK_WAIT_S", 0.1)
-    core.put_job(_job("j", "1h"), root=root)
+    """#128 review: a give-back skipped after the short wait left the claim in place, and a
+    later occurrence of a catch_up="all" job was claimed over it: that run was lost."""
     import threading
 
-    hold, held = threading.Event(), threading.Event()
+    monkeypatch.setattr(core, "TICK_STATE_LOCK_WAIT_S", 0.1)
+    core.put_job(_job("j", "1h"), root=root)
+    held = threading.Event()
 
-    def holder():
+    def holder():  # another writer, longer than the tick's wait, shorter than any writer's
         with file_lock(core._state_lock_path("j", root)):
             held.set()
-            hold.wait(10)
+            time.sleep(0.5)
 
     def spawn(occurrence, *, root):
-        t = _in_a_thread(holder)
+        spawn.thread = _in_a_thread(holder)
         held.wait(10)
-        spawn.thread = t
         raise OSError("cannot start")
 
-    t0 = time.monotonic()
     result = core.tick(root=root, now=NOW + timedelta(hours=1, seconds=5), spawn=spawn)
-    hold.set()
     spawn.thread.join(10)
-    assert time.monotonic() - t0 < 5
     assert result["busy"] == [] and "cannot start" in result["errors"][0]["error"]
+    state = core.state_store(root).get("j") or {}
+    assert "claimed_at" not in state and "last_key" not in state  # given back
+
+
+def test_a_state_lock_timeout_inside_a_run_is_its_error_not_busy(root):
+    """#128 review: only the claim's own lock makes a job "busy"; an in-process run that
+    times out on a lock failed, and says so."""
+    core.put_job(_job("j", "1h"), root=root)
+
+    def spawn(occurrence, *, root):
+        raise core.StateLockTimeout("the run's own wait")
+
+    result = core.tick(root=root, now=NOW + timedelta(hours=1, seconds=5), spawn=spawn)
+    assert result["busy"] == []
+    assert "the run's own wait" in result["errors"][0]["error"]
 
 
 def test_removing_a_job_that_is_not_there_makes_no_lock_file(root):
