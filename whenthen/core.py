@@ -1672,12 +1672,10 @@ def _give_up_claim(
             _write_record(name, key, {
                 "job": name, "occurrence": key, "status": "error", "source": "tick",
                 "scheduled_for": scheduled,
-                # never started: its last claim dates it, for a count that starts at the
-                # job's definition (failures_in_a_row, alerts.health)
-                # its last claim, or the tick's time when that cannot be read (#138)
-                "ended_at": claimed
-                if (claimed := lost.get("claimed_at")) and _readable_instant(claimed)
-                else iso(now),
+                # never started: the tick that gives it up dates it, for a count that starts
+                # at the job's definition (failures_in_a_row, alerts.health); not its claim
+                # time, which can be unreadable or ahead of the clock (#138, #132)
+                "ended_at": iso(now),
                 "detail": f"claimed and started {starts} times, and its run never came up: given up "
                 "(read the end of the clock log)",
             }, root=root)  # fmt: skip
