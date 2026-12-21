@@ -1,5 +1,6 @@
 """The engine: a tick derives what is due, fire runs it once, records say what happened."""
 
+import contextlib
 import json
 import os
 import sys
@@ -2426,7 +2427,10 @@ def test_a_retry_set_while_the_tick_reads_the_job_is_not_erased(
         return real(*a, **k)
 
     monkeypatch.setattr(core, "unstarted", meanwhile)
-    _tick(root, NOW + timedelta(hours=1, seconds=5))
+    # the tick's own write is the subject: its run starts nothing (a run that fails sets
+    # its own retry, which may replace another occurrence's: one retry per job)
+    nothing = lambda occurrence, *, root: None  # noqa: E731
+    core.tick(root=root, now=NOW + timedelta(hours=1, seconds=5), spawn=nothing)
     started[0].join(timeout=30)
     assert core.state_store(root).get("flaky")["retry"] == theirs
 
@@ -2608,3 +2612,205 @@ def test_a_late_stop_with_the_state_locked_still_finishes_the_record(
     done = core.tick(root=root, now=retry_at + timedelta(minutes=1), spawn=lambda *a, **k: None)
     assert done["fired"] == [] and done["errors"] == []
     assert "retry" not in core.state_store(root).get("flaky")
+
+
+# --- #128: state-lock edges -------------------------------------------------------------
+
+
+def test_a_replace_that_cannot_take_the_state_lock_changes_nothing(root, monkeypatch):
+    """#128: `put_job` wrote the new definition before it took the state lock; when that
+    lock stayed taken, the tick later ran the old occurrence's retry with the new task."""
+    monkeypatch.setattr(core, "STATE_LOCK_WAIT_S", 0.1)
+    old = core.put_job(_job("j", "1h"), root=root)
+    new = _job("j", "2h")
+    with file_lock(core._state_lock_path("j", root)):
+        error = []
+
+        def replace():
+            try:
+                core.put_job(new, replace=True, root=root)
+            except core.StateLockTimeout as e:
+                error.append(e)
+
+        _in_a_thread(replace).join(timeout=30)
+    assert error and core.get_job("j", root=root) == old
+
+
+def test_the_tick_starts_a_run_after_it_lets_go_of_the_job_s_state(root):
+    """#128: an in-process spawn ran the whole task under the job's state lock, so another
+    run of the job timed out writing its state."""
+    from whenthen.store import lock_held
+
+    core.put_job(_job("j", "1h"), root=root)
+    held = []
+
+    def spawn(occurrence, *, root):
+        held.append(lock_held(core._state_lock_path("j", root)))
+
+    core.tick(root=root, now=NOW + timedelta(hours=1, seconds=5), spawn=spawn)
+    assert held == [False]
+
+
+def test_a_job_whose_state_stays_taken_is_left_to_the_next_tick(root, monkeypatch):
+    """#128: the tick waited 60 s per locked job while holding the tick lock."""
+    monkeypatch.setattr(core, "TICK_STATE_LOCK_WAIT_S", 0.1)
+    for name in ("a", "b"):
+        core.put_job(_job(name, "1h"), root=root)
+    started = []
+    with file_lock(core._state_lock_path("a", root)):
+        t0 = time.monotonic()
+        result = core.tick(
+            root=root,
+            now=NOW + timedelta(hours=1, seconds=5),
+            spawn=lambda occurrence, *, root: started.append(occurrence["job"]),
+        )
+        assert time.monotonic() - t0 < 5
+    assert result["busy"] == ["a"] and result["errors"] == []
+    assert started == ["b"]
+    # the next tick runs it
+    result = core.tick(
+        root=root,
+        now=NOW + timedelta(hours=1, seconds=10),
+        spawn=lambda occurrence, *, root: started.append(occurrence["job"]),
+    )
+    assert started == ["b", "a"]
+
+
+def test_a_failed_start_gives_back_only_what_the_claim_wrote(root):
+    """#128: the claim is now given back after the state lock was let go; a retry another
+    run set in between stays."""
+    core.put_job(_job("j", "1h"), root=root)
+    theirs = {"key": "other", "attempt": 2, "at": core.iso(NOW + timedelta(hours=9))}
+
+    def spawn(occurrence, *, root):
+        # lands between the claim and the failure
+        core._set_retry("j", theirs, root=root)
+        raise OSError("cannot start")
+
+    result = core.tick(root=root, now=NOW + timedelta(hours=1, seconds=5), spawn=spawn)
+    assert result["errors"] and not result["fired"]
+    state = core.state_store(root).get("j")
+    assert state["retry"] == theirs
+    assert "claimed_at" not in state and "last_key" not in state
+    # and the occurrence is claimed again by the next tick
+    fired = []
+    core.tick(
+        root=root,
+        now=NOW + timedelta(hours=1, seconds=10),
+        spawn=lambda occurrence, *, root: fired.append(occurrence["key"]),
+    )
+    assert len(fired) == 1
+
+
+def test_a_lock_on_a_file_removed_by_its_holder_is_taken_on_the_new_file(tmp_path):
+    """#128: `fire` removes its run lock file while it holds it; one that had opened the
+    old file locked it after the release and held a lock on a deleted file."""
+    import threading
+
+    from whenthen.store import lock_held
+
+    path = tmp_path / "run.lock"
+    got, done = threading.Event(), threading.Event()
+
+    def second():
+        with file_lock(path, wait=10) as mine:
+            assert mine
+            got.set()
+            done.wait(10)
+
+    with file_lock(path):
+        t = _in_a_thread(second)
+        time.sleep(0.3)  # it has opened the file and waits for the lock
+        path.unlink()
+    assert got.wait(10)
+    assert lock_held(path)  # the lock is on the file now at the path
+    done.set()
+    t.join(10)
+
+
+def test_removing_a_job_removes_its_state_lock_file(root):
+    core.put_job(_job("j", "1h"), root=root)
+    with core.job_state_lock("j", root=root):
+        pass
+    assert core._state_lock_path("j", root).exists()
+    core.remove_job("j", root=root)
+    assert not core._state_lock_path("j", root).exists()
+
+
+def _job(name, every):
+    """A job that runs `true` every ``every``, made at ``NOW``."""
+    return core.make_job(
+        name,
+        trigger=triggers.build(now=NOW, every=every),
+        task=core.command_task(["true"]),
+        now=NOW,
+    )
+
+
+def test_a_failed_start_is_given_back_even_past_the_tick_s_short_wait(
+    root, monkeypatch
+):
+    """#128 review: a give-back skipped after the short wait left the claim in place, and a
+    later occurrence of a catch_up="all" job was claimed over it: that run was lost."""
+    import threading
+
+    monkeypatch.setattr(core, "TICK_STATE_LOCK_WAIT_S", 0.1)
+    core.put_job(_job("j", "1h"), root=root)
+    held = threading.Event()
+
+    def holder():  # another writer, longer than the tick's wait, shorter than any writer's
+        with file_lock(core._state_lock_path("j", root)):
+            held.set()
+            time.sleep(0.5)
+
+    def spawn(occurrence, *, root):
+        spawn.thread = _in_a_thread(holder)
+        held.wait(10)
+        raise OSError("cannot start")
+
+    result = core.tick(root=root, now=NOW + timedelta(hours=1, seconds=5), spawn=spawn)
+    spawn.thread.join(10)
+    assert result["busy"] == [] and "cannot start" in result["errors"][0]["error"]
+    state = core.state_store(root).get("j") or {}
+    assert "claimed_at" not in state and "last_key" not in state  # given back
+
+
+def test_a_state_lock_timeout_inside_a_run_is_its_error_not_busy(root):
+    """#128 review: only the claim's own lock makes a job "busy"; an in-process run that
+    times out on a lock failed, and says so."""
+    core.put_job(_job("j", "1h"), root=root)
+
+    def spawn(occurrence, *, root):
+        raise core.StateLockTimeout("the run's own wait")
+
+    result = core.tick(root=root, now=NOW + timedelta(hours=1, seconds=5), spawn=spawn)
+    assert result["busy"] == []
+    assert "the run's own wait" in result["errors"][0]["error"]
+
+
+def test_removing_a_job_that_is_not_there_makes_no_lock_file(root):
+    with pytest.raises(core.JobError):
+        core.remove_job("nope", root=root)
+    assert not core._state_lock_path("nope", root).exists()
+
+
+def test_a_job_removed_while_the_tick_runs_is_skipped_not_an_error(root, monkeypatch):
+    for name in ("a", "b"):
+        core.put_job(_job(name, "1h"), root=root)
+    real = core.job_state_lock
+
+    @contextlib.contextmanager
+    def remove_b_first(name, **kw):
+        if name == "b" and "b" in core.jobs_store(root):
+            del core.jobs_store(root)["b"]
+        with real(name, **kw):
+            yield
+
+    monkeypatch.setattr(core, "job_state_lock", remove_b_first)
+    fired = []
+    result = core.tick(
+        root=root,
+        now=NOW + timedelta(hours=1, seconds=5),
+        spawn=lambda occurrence, *, root: fired.append(occurrence["job"]),
+    )
+    assert fired == ["a"] and result["errors"] == []
