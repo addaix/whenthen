@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-21T17:40:43Z",
+  "built_at": "2026-12-21T20:49:34Z",
   "package": {
     "name": "whenthen",
-    "version": "0.0.73",
+    "version": "0.0.74",
     "display_name": "whenthen",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "40e3b8f86ec9fff5fc61372ead51a9d8ba641768",
-    "short_commit": "40e3b8f",
+    "commit": "de83dd94cc7cff089387cb72b4d2e588a572102e",
+    "short_commit": "de83dd9",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/whenthen",
-    "commit_url": "https://github.com/addaix/whenthen/commit/40e3b8f86ec9fff5fc61372ead51a9d8ba641768",
+    "commit_url": "https://github.com/addaix/whenthen/commit/de83dd94cc7cff089387cb72b4d2e588a572102e",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/whenthen",
-    "sha": "40e3b8f86ec9fff5fc61372ead51a9d8ba641768",
+    "sha": "de83dd94cc7cff089387cb72b4d2e588a572102e",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50860035351",
-    "run_url": "https://github.com/addaix/whenthen/actions/runs/50860035351",
+    "run_id": "50895452677",
+    "run_url": "https://github.com/addaix/whenthen/actions/runs/50895452677",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,14 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.73",
-    "relation": "same",
+    "latest": "0.0.75",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/whenthen && cd whenthen\ngit checkout 40e3b8f86ec9fff5fc61372ead51a9d8ba641768\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/whenthen && cd whenthen\ngit checkout de83dd94cc7cff089387cb72b4d2e588a572102e\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.0.74) is behind the latest release on PyPI (0.0.75): `pip install whenthen` gives newer code than these docs describe."
+    ]
   }
 }

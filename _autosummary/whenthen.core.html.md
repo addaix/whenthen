@@ -509,6 +509,11 @@ second tick cannot start it again; if the run cannot be started the claim is
 undone and the next tick retries. An occurrence later than the job’s grace is
 recorded as missed and not run.
 
+`given_up` lists the occurrences the tick stopped starting again: a retry’s
+(`{"job", "occurrence", "retry"}`, its record ended as a failure) and a
+`catch_up="all"` job’s lost claim (`{"job", "occurrence", "respawns"}`, recorded
+`missed`).
+
 `spawn(occurrence, *, root)` starts one run; the default starts a detached
 `whenthen fire` on this machine. It is a seam for a Python caller that embeds
 the tick (and for tests); the tick that cron runs always uses the default. It is

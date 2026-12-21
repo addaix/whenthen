@@ -855,6 +855,10 @@ trigger’s new state written to the state store) before its run is started, so 
 second tick cannot start it again; if the run cannot be started the claim is
 undone and the next tick retries. An occurrence later than the job’s grace is
 recorded as missed and not run.</p>
+<p><code class="docutils literal notranslate"><span class="pre">given_up</span></code> lists the occurrences the tick stopped starting again: a retry’s
+(<code class="docutils literal notranslate"><span class="pre">{"job",</span> <span class="pre">"occurrence",</span> <span class="pre">"retry"}</span></code>, its record ended as a failure) and a
+<code class="docutils literal notranslate"><span class="pre">catch_up="all"</span></code> job’s lost claim (<code class="docutils literal notranslate"><span class="pre">{"job",</span> <span class="pre">"occurrence",</span> <span class="pre">"respawns"}</span></code>, recorded
+<code class="docutils literal notranslate"><span class="pre">missed</span></code>).</p>
 <p><code class="docutils literal notranslate"><span class="pre">spawn(occurrence,</span> <span class="pre">*,</span> <span class="pre">root)</span></code> starts one run; the default starts a detached
 <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">fire</span></code> on this machine. It is a seam for a Python caller that embeds
 the tick (and for tests); the tick that cron runs always uses the default. It is
@@ -981,7 +985,7 @@ process never came up (a broken interpreter, a bad flag), nothing else would say
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=1e158f99"></script>
+<script src="../_static/documentation_options.js?v=d59c1f54"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
