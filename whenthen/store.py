@@ -203,23 +203,51 @@ def file_lock(path: str | os.PathLike[str], *, wait: float = 0.0) -> Iterator[bo
     Waits at most ``wait`` seconds for a lock that is taken (by default, not at all).
     The lock belongs to the process and is released when it exits, however it exits,
     so a crashed run cannot leave a job locked.
+
+    The holder may remove the file before it lets go (a run's lock, a removed job's):
+    a lock taken on a file that is no longer the one at ``path`` guards nothing, so it
+    is let go and the file at ``path`` is opened and locked instead.
     """
     import fcntl  # POSIX only, like the schedulers whenthen drives
+
+    def locked_until(handle, deadline: float) -> bool:
+        while True:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return True
+            except BlockingIOError:
+                # taken; any other error (no locks on this file system) is raised
+                if time.monotonic() >= deadline:
+                    return False
+                time.sleep(_LOCK_POLL_S)
+
+    def still_at(handle, path: Path) -> bool:
+        try:
+            now = os.stat(path)
+        except FileNotFoundError:
+            return False
+        mine = os.fstat(handle.fileno())
+        return (now.st_dev, now.st_ino) == (mine.st_dev, mine.st_ino)
 
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     deadline = time.monotonic() + wait
-    with open(path, "a") as handle:
-        while True:
-            try:
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    while True:
+        handle = open(path, "a")
+        try:
+            if not locked_until(handle, deadline):
+                handle.close()
+                yield False
+                return
+            if still_at(handle, path):
                 break
-            except BlockingIOError:
-                # taken; any other error (no locks on this file system) is raised
-                if time.monotonic() >= deadline:
-                    yield False
-                    return
-                time.sleep(_LOCK_POLL_S)
+            # removed while we waited: let go, and lock the file now at `path`
+            fcntl.flock(handle, fcntl.LOCK_UN)
+        except BaseException:
+            handle.close()
+            raise
+        handle.close()
+    with handle:
         try:
             yield True
         finally:
