@@ -533,6 +533,7 @@ def _forget_state(name: str, root) -> None:
 def remove_job(name: str, *, root: str | os.PathLike[str] | None = None) -> Path:
     """Take a job out of the schedule. Its definition is kept under ``removed/``."""
     refuse_inside_a_run("remove jobs")
+    get_job(name, root=root)  # no such job: no lock file is made for it
     # the definition and the state go together (#128)
     with job_state_lock(name, root=root):
         job = get_job(name, root=root)
@@ -939,6 +940,8 @@ def tick(
         return what to start, which the caller starts once the lock is let go: a spawn
         that runs the task in-process must not hold the job's state for the whole run
         (#128)."""
+        if name not in jobs:  # removed since the tick listed the jobs
+            return None
         job = jobs[name]
         if job.get("paused"):
             return None
@@ -1105,13 +1108,14 @@ def tick(
             "give_back": {"before": before, "wrote": wrote},
         }
 
-    def give_back(name: str, claim: Mapping[str, Any]) -> None:
+    def give_back(name: str, undo: Mapping[str, Any]) -> None:
         """Undo a claim whose run could not be started: each field the claim wrote goes
         back to what it was, unless another writer changed it since the lock was let go
-        (a run setting its retry keeps it)."""
-        before = claim["before"] if isinstance(claim["before"], dict) else {}
-        wrote = json.loads(json.dumps(claim["wrote"]))  # as the store reads it back
-        with job_state_lock(name, root=root):
+        (a run setting its retry keeps it). Waits as briefly as the claim did: a claim
+        not given back is started again by a later tick (:func:`unstarted`)."""
+        before = undo["before"] if isinstance(undo["before"], dict) else {}
+        wrote = json.loads(json.dumps(undo["wrote"]))  # as the store reads it back
+        with job_state_lock(name, root=root, wait=TICK_STATE_LOCK_WAIT_S):
             now_state = state.get(name)
             if not isinstance(now_state, dict):
                 return
@@ -1134,21 +1138,23 @@ def tick(
         jobs, state = jobs_store(root), state_store(root)
         for name in list(jobs):
             try:
-                with job_state_lock(
-                    name, root=root, wait=TICK_STATE_LOCK_WAIT_S
-                ):  # one writer of its state (#123)
-                    todo = claim(name)
+                try:  # one writer of its state (#123)
+                    with job_state_lock(name, root=root, wait=TICK_STATE_LOCK_WAIT_S):
+                        todo = claim(name)
+                except StateLockTimeout:
+                    result["busy"].append(name)  # held by another writer: the next tick
+                    continue
                 if todo is None:
                     continue
                 try:
                     spawn(todo["start"], root=root)
                 except Exception:
                     if todo.get("give_back"):
-                        give_back(name, todo["give_back"])
+                        # not given back in time: the spawn's error is what is reported
+                        with contextlib.suppress(StateLockTimeout):
+                            give_back(name, todo["give_back"])
                     raise
                 result["fired"].append(todo["fired"])
-            except StateLockTimeout:  # held by a run's own write: left to the next tick
-                result["busy"].append(name)
             except Exception as e:  # one unreadable job must not stop the others
                 result["errors"].append(
                     {"job": name, "error": f"{type(e).__name__}: {e}"}

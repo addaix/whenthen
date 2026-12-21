@@ -1,5 +1,6 @@
 """The engine: a tick derives what is due, fire runs it once, records say what happened."""
 
+import contextlib
 import json
 import os
 import sys
@@ -2744,3 +2745,60 @@ def _job(name, every):
         task=core.command_task(["true"]),
         now=NOW,
     )
+
+
+def test_a_failed_start_whose_give_back_waits_too_long_reports_the_start_error(
+    root, monkeypatch
+):
+    """#128 review: the give-back waited the full 60 s and its timeout hid the error."""
+    monkeypatch.setattr(core, "TICK_STATE_LOCK_WAIT_S", 0.1)
+    core.put_job(_job("j", "1h"), root=root)
+    import threading
+
+    hold, held = threading.Event(), threading.Event()
+
+    def holder():
+        with file_lock(core._state_lock_path("j", root)):
+            held.set()
+            hold.wait(10)
+
+    def spawn(occurrence, *, root):
+        t = _in_a_thread(holder)
+        held.wait(10)
+        spawn.thread = t
+        raise OSError("cannot start")
+
+    t0 = time.monotonic()
+    result = core.tick(root=root, now=NOW + timedelta(hours=1, seconds=5), spawn=spawn)
+    hold.set()
+    spawn.thread.join(10)
+    assert time.monotonic() - t0 < 5
+    assert result["busy"] == [] and "cannot start" in result["errors"][0]["error"]
+
+
+def test_removing_a_job_that_is_not_there_makes_no_lock_file(root):
+    with pytest.raises(core.JobError):
+        core.remove_job("nope", root=root)
+    assert not core._state_lock_path("nope", root).exists()
+
+
+def test_a_job_removed_while_the_tick_runs_is_skipped_not_an_error(root, monkeypatch):
+    for name in ("a", "b"):
+        core.put_job(_job(name, "1h"), root=root)
+    real = core.job_state_lock
+
+    @contextlib.contextmanager
+    def remove_b_first(name, **kw):
+        if name == "b" and "b" in core.jobs_store(root):
+            del core.jobs_store(root)["b"]
+        with real(name, **kw):
+            yield
+
+    monkeypatch.setattr(core, "job_state_lock", remove_b_first)
+    fired = []
+    result = core.tick(
+        root=root,
+        now=NOW + timedelta(hours=1, seconds=5),
+        spawn=lambda occurrence, *, root: fired.append(occurrence["job"]),
+    )
+    assert fired == ["a"] and result["errors"] == []

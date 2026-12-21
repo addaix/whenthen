@@ -42,6 +42,9 @@ DFLT_DATA_DIR = "~/.local/share/whenthen"
 
 #: Seconds between two tries for a lock that is being waited for.
 _LOCK_POLL_S = 0.05
+#: how many times a lock is taken again after its file was removed under it, before
+#: :func:`file_lock` says it is taken
+_LOCK_REOPENS = 8
 
 
 def data_dir(root: str | os.PathLike[str] | None = None) -> Path:
@@ -232,7 +235,7 @@ def file_lock(path: str | os.PathLike[str], *, wait: float = 0.0) -> Iterator[bo
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     deadline = time.monotonic() + wait
-    while True:
+    for _ in range(_LOCK_REOPENS):
         handle = open(path, "a")
         try:
             if not locked_until(handle, deadline):
@@ -247,6 +250,9 @@ def file_lock(path: str | os.PathLike[str], *, wait: float = 0.0) -> Iterator[bo
             handle.close()
             raise
         handle.close()
+    else:  # removed each time, or a file system whose inodes do not hold still: taken
+        yield False
+        return
     with handle:
         try:
             yield True
