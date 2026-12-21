@@ -1013,11 +1013,12 @@ def tick(
         if (
             lost
             and job["policy"].get("catch_up") == "all"
-            and triggers.kind_of(job["trigger"]).recurring
+            and _known_recurring(job["trigger"])
         ):
             # started again MAX_RESPAWNS times and it never came up: its occurrence is given
             # up with a record, as a retry's is, before the next one is claimed over it
-            # (#134). A one-off has no next occurrence to claim over it: its claim stays.
+            # (#134). A one-off has no next occurrence to claim over it: its claim stays, as
+            # does one of a kind this version does not know (and its due retry still starts).
             gave_up = _give_up_claim(name, lost, before, root=root)
             if gave_up is None:
                 return None  # its run came up after all and is writing its record: wait
@@ -1631,16 +1632,30 @@ def _give_up_retry(name: str, pending: Mapping[str, Any], *, root) -> bool:
     return True
 
 
+def _known_recurring(trigger: Mapping[str, Any]) -> bool:
+    """Whether ``trigger`` is of a kind this version knows and that recurs; an unknown kind
+    (a shared root, a newer version) is not an error here, so a retry due still starts (#136).
+
+    >>> _known_recurring({"kind": "every"}), _known_recurring({"kind": "from-the-future"})
+    (True, False)
+    """
+    try:
+        return triggers.kind_of(trigger).recurring
+    except triggers.TriggerError:
+        return False
+
+
 def _give_up_claim(
     name: str, lost: Mapping[str, Any], before: Any, *, root
 ) -> bool | None:
     """Record a claimed occurrence that was started :data:`MAX_RESPAWNS` times more and never
-    came up (status ``missed``), so a ``catch_up="all"`` job's next claim does not drop it
-    without a trace (#134).
+    came up (status ``error``), so a ``catch_up="all"`` job's next claim does not drop it
+    without a trace (#134). An ``error``, not ``missed``: a job whose start is broken never
+    runs, and that is a failure its alerts and its health must see (#136).
 
     Holding the occurrence's run lock, so a run of it that came up after all writes its
     own record: ``None`` while one holds that lock, ``False`` once its record exists,
-    ``True`` when given up. A ``missed`` record is not a failure: it raises no alert.
+    ``True`` when given up.
     """
     key = lost["occurrence"]
     path = run_lock_path(root, name, key)
@@ -1655,7 +1670,7 @@ def _give_up_claim(
                 before.get("last_occurrence") if isinstance(before, dict) else None
             )
             _write_record(name, key, {
-                "job": name, "occurrence": key, "status": "missed", "source": "tick",
+                "job": name, "occurrence": key, "status": "error", "source": "tick",
                 "scheduled_for": scheduled,
                 "detail": f"claimed and started {starts} times, and its run never came up: given up "
                 "(read the end of the clock log)",

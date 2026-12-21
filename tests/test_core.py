@@ -3001,8 +3001,10 @@ def test_a_catch_up_all_claim_that_never_comes_up_is_given_up_with_a_record(root
         "job": "j", "occurrence": first, "respawns": core.MAX_RESPAWNS,
     }  # fmt: skip
     (record,) = [r for r in core.runs("j", root=root) if r["occurrence"] == first]
-    assert record["status"] == "missed" and "never came up" in record["detail"]
+    assert record["status"] == "error" and "never came up" in record["detail"]
     assert started[-1] != first  # the next occurrence was claimed in the same tick
+    # #136: a job that never runs is a failure its health and its alerts see
+    assert record["status"] in core.FAILED_STATUSES
 
 
 def test_a_one_off_catch_up_all_claim_past_its_restarts_is_not_given_up(root):
@@ -3058,3 +3060,35 @@ def test_a_lost_claim_whose_run_holds_its_lock_is_waited_for(root):
         out = core.tick(root=root, now=t, spawn=not_started)
     assert out["given_up"] == [] and out["fired"] == [] and started == [first]
 
+
+def test_a_due_retry_starts_though_the_trigger_kind_is_unknown(root, tmp_path):
+    """#136: a lost claim out of restarts read the trigger's kind first, and a kind this
+    version does not know (a shared root, a newer version) raised before the retry started."""
+    counter = tmp_path / "n"
+    counter.write_text("0")
+    script = (
+        f"p={str(counter)!r}; n=int(open(p).read())+1; open(p,'w').write(str(n)); "
+        "raise SystemExit(1 if n == 1 else 0)"
+    )
+    core.put_job(
+        core.make_job(
+            "j", trigger=triggers.build(now=NOW, every="5m"),
+            task=core.command_task([sys.executable, "-c", script]),
+            catch_up="all", retry=1, retry_after_s=60, now=NOW,
+        ),
+        root=root,
+    )  # fmt: skip
+    t = NOW + timedelta(minutes=6)
+    first = core.tick(root=root, now=t, spawn=_inline_at(t))["fired"][0]["occurrence"]
+    assert next(r for r in core.runs("j", root=root) if r["occurrence"] == first)["status"] == "retrying"
+    jobs, state = core.jobs_store(root), core.state_store(root)
+    jobs["j"] = {**jobs["j"], "trigger": {**jobs["j"]["trigger"], "kind": "from-the-future"}}
+    state["j"] = {
+        **state["j"], "last_key": "lost-one", "respawns": core.MAX_RESPAWNS,
+        "claimed_at": core.iso(t - timedelta(seconds=core.UNSTARTED_SECONDS + 1)),
+    }  # fmt: skip
+    t += timedelta(minutes=2)
+    out = core.tick(root=root, now=t, spawn=_inline_at(t))
+    assert [f.get("retry") for f in out["fired"]] == [2], out
+    assert counter.read_text() == "2"
+    assert out["given_up"] == []  # an unknown kind's claim stays, as a one-off's does
