@@ -2879,7 +2879,7 @@ def test_an_unstarted_claim_of_a_catch_up_all_job_is_not_claimed_over(
         {
             "job": "j",
             "occurrence": failing.key,
-            "restarted_after_s": core.UNSTARTED_SECONDS,
+            "then": f"started again after {core.UNSTARTED_SECONDS}s",
         }
     ]
     assert core.state_store(root)["j"]["last_key"] == failing.key  # the claim stays
@@ -2903,8 +2903,38 @@ def test_a_coalescing_job_still_claims_over_an_unstarted_claim(
     core.put_job(_job("j", "1m"), root=root)
     t0 = NOW + timedelta(minutes=5)
     failing = _held_past_both_waits(monkeypatch, "j", root)
-    core.tick(root=root, now=t0, spawn=failing)
+    first = core.tick(root=root, now=t0, spawn=failing)
     failing.thread.join(10)
+    assert first["not_given_back"][0]["then"] == "replaced by the next occurrence"
     later = core.tick(root=root, now=t0 + timedelta(minutes=1), spawn=spawn_inline)
     assert [f["occurrence"] for f in later["fired"]] != [failing.key]
     assert len(later["fired"]) == 1
+
+
+def test_an_unstarted_claim_stamped_in_the_future_is_started_again(root, spawn_inline):
+    """#132 review: a claim time later than now (a clock that was ahead) held a
+    catch_up="all" job, and kept unstarted() from starting it, for as long as the clock
+    was off."""
+    core.put_job(
+        core.make_job(
+            "j",
+            trigger=triggers.build(now=NOW, every="5m"),
+            task=core.command_task([sys.executable, "-c", "pass"]),
+            catch_up="all",
+            now=NOW,
+        ),
+        root=root,
+    )
+    t0 = NOW + timedelta(minutes=16)
+
+    def not_started(occurrence, *, root):
+        """a detached start that never comes up: no error, no record"""
+
+    key = core.tick(root=root, now=t0, spawn=not_started)["fired"][0]["occurrence"]
+    state = core.state_store(root)
+    state["j"] = {**state["j"], "claimed_at": core.iso(t0 + timedelta(hours=1))}
+    job = core.jobs_store(root)["j"]
+    later = t0 + timedelta(minutes=1)
+    assert core.unstarted(job, root=root, now=later)["occurrence"] == key
+    core.tick(root=root, now=later, spawn=spawn_inline)
+    assert key in [r["occurrence"] for r in core.runs("j", root=root)]

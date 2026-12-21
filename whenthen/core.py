@@ -666,11 +666,15 @@ def unstarted(
         return None  # no claim, or one that never named a run
     # A claim time that does not parse is a claim of unknown age: read it as old enough,
     # so the occurrence is started again rather than lost (as a retry's claim is, #91).
+    # So is one later than now (a clock that was ahead): it would otherwise hold the claim,
+    # and a catch_up="all" job with it, for as long as the clock was off (#132).
     age = (
         ((now or utcnow()) - triggers.instant(claimed)).total_seconds()
         if _readable_instant(claimed)
         else UNSTARTED_SECONDS + 1
     )
+    if age < 0:
+        age = UNSTARTED_SECONDS + 1
     return (
         {"job": job["name"], "occurrence": key, "claimed_at": claimed}
         if age > UNSTARTED_SECONDS
@@ -694,7 +698,8 @@ def _claim_unstarted(
         return False
     if _record_path(name, key, root).exists():
         return False
-    return (now - triggers.instant(claimed)).total_seconds() <= UNSTARTED_SECONDS
+    age = (now - triggers.instant(claimed)).total_seconds()
+    return 0 <= age <= UNSTARTED_SECONDS  # a claim from the future is restarted (unstarted)
 
 
 def _is_retry(found: Any) -> bool:
@@ -941,9 +946,10 @@ def tick(
 
     A job whose state another writer holds past :data:`TICK_STATE_LOCK_WAIT_S` is
     listed under ``busy`` and left to the next tick. A failed start whose claim could
-    not be given back even then is listed under ``not_given_back``: the claim stays, a
-    ``catch_up="all"`` job claims nothing after it, and :func:`unstarted` starts it again
-    once it is :data:`UNSTARTED_SECONDS` old. A restart of such a claim, or of a retry,
+    not be given back even then is listed under ``not_given_back``, with what happens to
+    it: the claim stays, a ``catch_up="all"`` job claims nothing after it, and
+    :func:`unstarted` starts it again once it is :data:`UNSTARTED_SECONDS` old (a
+    coalescing job's next occurrence is claimed over it instead). A restart of such a claim, or of a retry,
     that fails to start is not given back either: it stays claimed and is started again
     later, at most :data:`MAX_RESPAWNS` times, so that bound cannot be undone.
     """
@@ -1196,9 +1202,12 @@ def tick(
                         except StateLockTimeout:
                             # the claim stays: the tick starts it again once it is
                             # UNSTARTED_SECONDS old, and claims nothing after it meanwhile
+                            catching_up = jobs[name]["policy"].get("catch_up") == "all"
                             result["not_given_back"].append({
                                 "job": name, "occurrence": todo["start"]["key"],
-                                "restarted_after_s": UNSTARTED_SECONDS,
+                                # a coalescing job's next occurrence is claimed over it
+                                "then": f"started again after {UNSTARTED_SECONDS}s"
+                                if catching_up else "replaced by the next occurrence",
                             })  # fmt: skip
                     raise
                 result["fired"].append(todo["fired"])
