@@ -517,7 +517,13 @@ in-process holds nothing another run of the job needs; a start that fails gives
 the occurrence back, except what another writer changed meanwhile.
 
 A job whose state another writer holds past [`TICK_STATE_LOCK_WAIT_S`](#whenthen.core.TICK_STATE_LOCK_WAIT_S) is
-listed under `busy` and left to the next tick.
+listed under `busy` and left to the next tick. A failed start whose claim could
+not be given back even then is listed under `not_given_back`, with what happens to
+it: the claim stays, a `catch_up="all"` job claims nothing after it, and
+[`unstarted()`](#whenthen.core.unstarted) starts it again once it is [`UNSTARTED_SECONDS`](#whenthen.core.UNSTARTED_SECONDS) old (a
+coalescing job’s next occurrence is claimed over it instead). A restart of such a claim, or of a retry,
+that fails to start is not given back either: it stays claimed and is started again
+later, at most [`MAX_RESPAWNS`](#whenthen.core.MAX_RESPAWNS) times, so that bound cannot be undone.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

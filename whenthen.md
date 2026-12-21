@@ -1,4 +1,4 @@
-> built 2026-12-21 15:11 UTC from 6c572de (main) · whenthen 0.0.73. Details: build_info.json
+> built 2026-12-21 17:40 UTC from 40e3b8f (main) · whenthen 0.0.73. Details: build_info.json
 
 # index.html.md
 
@@ -1990,7 +1990,13 @@ in-process holds nothing another run of the job needs; a start that fails gives
 the occurrence back, except what another writer changed meanwhile.
 
 A job whose state another writer holds past [`TICK_STATE_LOCK_WAIT_S`](_autosummary/whenthen.core.html.md#whenthen.core.TICK_STATE_LOCK_WAIT_S) is
-listed under `busy` and left to the next tick.
+listed under `busy` and left to the next tick. A failed start whose claim could
+not be given back even then is listed under `not_given_back`, with what happens to
+it: the claim stays, a `catch_up="all"` job claims nothing after it, and
+[`unstarted()`](_autosummary/whenthen.core.html.md#whenthen.core.unstarted) starts it again once it is [`UNSTARTED_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.UNSTARTED_SECONDS) old (a
+coalescing job’s next occurrence is claimed over it instead). A restart of such a claim, or of a retry,
+that fails to start is not given back either: it stays claimed and is started again
+later, at most [`MAX_RESPAWNS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_RESPAWNS) times, so that bound cannot be undone.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -3724,20 +3730,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-21 15:11 UTC** from commit 6c572de on branch main, for **whenthen 0.0.73** (from pyproject.toml).
+This documentation was built on **2026-12-21 17:40 UTC** from commit 40e3b8f on branch main, for **whenthen 0.0.73** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.73) is ahead of the latest release on PyPI (0.0.72): these docs describe unreleased code.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 6c572dee7a52edc73a2e73f6c338b3dc06a63261 |
+| Commit              | 40e3b8f86ec9fff5fc61372ead51a9d8ba641768 |
 | Branch              | main                                     |
-| Tags at this commit | 0.0.73                                   |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/whenthen       |
 
@@ -3746,9 +3750,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/whenthen                                                               |
-| Run          | 50830296393                                                                   |
+| Run          | 50860035351                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 5f9df01c519aa454880b1417bb81ea78d6a6e4c2 (in the history of the built commit) |
+| Event commit | 40e3b8f86ec9fff5fc61372ead51a9d8ba641768 (in the history of the built commit) |
 
 ## Tools
 
@@ -3773,13 +3777,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.72, older than the documented version (0.0.73).
+Latest release: 0.0.73, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 6c572dee7a52edc73a2e73f6c338b3dc06a63261
+git checkout 40e3b8f86ec9fff5fc61372ead51a9d8ba641768
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

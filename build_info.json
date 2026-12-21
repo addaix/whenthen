@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-21T15:11:30Z",
+  "built_at": "2026-12-21T17:40:43Z",
   "package": {
     "name": "whenthen",
     "version": "0.0.73",
@@ -9,26 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "6c572dee7a52edc73a2e73f6c338b3dc06a63261",
-    "short_commit": "6c572de",
+    "commit": "40e3b8f86ec9fff5fc61372ead51a9d8ba641768",
+    "short_commit": "40e3b8f",
     "branch": "main",
-    "tags": [
-      "0.0.73"
-    ],
+    "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/whenthen",
-    "commit_url": "https://github.com/addaix/whenthen/commit/6c572dee7a52edc73a2e73f6c338b3dc06a63261",
+    "commit_url": "https://github.com/addaix/whenthen/commit/40e3b8f86ec9fff5fc61372ead51a9d8ba641768",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/whenthen",
-    "sha": "5f9df01c519aa454880b1417bb81ea78d6a6e4c2",
+    "sha": "40e3b8f86ec9fff5fc61372ead51a9d8ba641768",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50830296393",
-    "run_url": "https://github.com/addaix/whenthen/actions/runs/50830296393",
+    "run_id": "50860035351",
+    "run_url": "https://github.com/addaix/whenthen/actions/runs/50860035351",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -62,16 +60,14 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.72",
-    "relation": "ahead",
+    "latest": "0.0.73",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/whenthen && cd whenthen\ngit checkout 6c572dee7a52edc73a2e73f6c338b3dc06a63261\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/whenthen && cd whenthen\ngit checkout 40e3b8f86ec9fff5fc61372ead51a9d8ba641768\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.0.73) is ahead of the latest release on PyPI (0.0.72): these docs describe unreleased code."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }
