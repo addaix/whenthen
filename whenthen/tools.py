@@ -801,8 +801,14 @@ def status(
                     "last_line": records[0].get("last_line", ""),
                 }
             )
+            # a claim given up never ran, so it has no log: its cause is in the clock's (#136)
+            look = (
+                f"`whenthen log {job['name']}`"
+                if records[0].get("log")
+                else f"{records[0].get('detail') or 'it ran nothing'}"
+            )
             problems.append(
-                f"{job['name']}: the last {streak} run(s) failed ({records[0]['status']}): `whenthen log {job['name']}`"
+                f"{job['name']}: the last {streak} run(s) failed ({records[0]['status']}): {look}"
             )
         if records and records[0]["status"] == "missed":
             problems.append(
@@ -869,6 +875,10 @@ def tick(*, root: str | None = None) -> dict[str, Any]:
     result = core.tick(root=root)
     if "skipped" not in result:
         try:  # the schedule comes first: nothing about reports may break a tick
+            setting = alerts.on_failure_setting(root)
+            if setting:  # a job whose runs never come up never reaches `fire`'s watch (#136)
+                for name in sorted({g["job"] for g in result.get("given_up", [])}):
+                    alerts.watch(name, root=root, setting=setting)
             result["reports"] = alerts.deliver_due(root=root)
         except Exception as e:
             result["reports"] = []
