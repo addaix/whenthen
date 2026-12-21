@@ -2330,6 +2330,85 @@ def _in_a_thread(fn):
     return thread
 
 
+def test_a_late_finish_keeps_what_the_run_said(root, tmp_path, monkeypatch):
+    """#127: an exception after the command ran kept its exit code, but dropped the
+    fields the normal finish records: when it ended, how long it took, its last line
+    and the agent's result."""
+    retry_at = _first_attempt_fails(root, tmp_path)
+    said = {"is_error": True, "subtype": "error_max_turns", "text": "ran out"}
+    monkeypatch.setattr(core.agents, "read_run", lambda *a, **k: dict(said))
+
+    def boom(*a, **k):
+        raise RuntimeError("could not work out the retry")
+
+    monkeypatch.setattr(core, "_retry_after", boom)
+    _tick(root, retry_at)
+    (record,) = core.runs("flaky", root=root)
+    assert record["status"] == "error" and record["detail"].startswith("the task ran")
+    assert record["ended_at"] and record["duration_s"] >= 0
+    assert "last_line" in record and record["result"] == said
+    assert record["exit_code"] == 1
+
+
+def test_a_late_stop_whose_retry_drop_fails_still_finishes_the_record(
+    root, tmp_path, monkeypatch
+):
+    """#127: the stop branch dropped the retry before it wrote the record, so a state
+    write that failed too (a full disk) left the record `started`. The record comes
+    first now, and the tick drops the stale retry itself."""
+    retry_at = _first_attempt_fails(root, tmp_path)
+    real_tail, real_drop = core.tail, core._drop_own_retry
+
+    def stop(*a, **k):
+        raise core._Stopped(15)
+
+    def full(*a, **k):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(core, "tail", stop)
+    monkeypatch.setattr(core, "_drop_own_retry", full)
+    _tick(root, retry_at)
+    (record,) = core.runs("flaky", root=root)
+    assert record["status"] == "interrupted" and "retry_at" not in record
+    assert "after the task ended" in record["detail"] and record["exit_code"] == 1
+    assert record["ended_at"] and record["duration_s"] >= 0
+    assert core.state_store(root).get("flaky")["retry"]  # left behind, for the tick
+    monkeypatch.setattr(core, "tail", real_tail)
+    monkeypatch.setattr(core, "_drop_own_retry", real_drop)
+    done = _tick(root, retry_at + timedelta(minutes=10))
+    assert done["fired"] == [] and done["errors"] == []
+    assert "retry" not in core.state_store(root).get("flaky")
+
+
+def test_a_late_retrying_record_whose_retry_is_taken_meanwhile_ends(
+    root, tmp_path, monkeypatch
+):
+    """#127: the late exception branch read the state, then wrote `retrying`. A newer
+    occurrence that dropped the retry in between left a `retrying` record nothing would
+    ever start. It writes `retrying` first now, reads the state again, and ends the
+    record when the retry is gone."""
+    retry_at = _first_attempt_fails(root, tmp_path)
+    real_tail, real_write = core.tail, core._write_record
+
+    def boom(*a, **k):
+        raise RuntimeError("disk full")
+
+    def write_then_lose_the_retry(name, key, record, *, root):
+        real_write(name, key, record, root=root)
+        if record.get("status") == "retrying" and "the task ran" in (record.get("detail") or ""):
+            core._set_retry(name, None, root=root)  # as a newer occurrence's start does
+
+    monkeypatch.setattr(core, "tail", boom)
+    monkeypatch.setattr(core, "_write_record", write_then_lose_the_retry)
+    _tick(root, retry_at)
+    monkeypatch.setattr(core, "tail", real_tail)
+    monkeypatch.setattr(core, "_write_record", real_write)
+    (record,) = core.runs("flaky", root=root)
+    assert record["status"] == "failed" and "retry_at" not in record
+    assert "the task ran" in record["detail"] and "taken away" in record["detail"]
+    assert "retry" not in core.state_store(root).get("flaky")
+
+
 def test_a_retry_set_while_the_tick_reads_the_job_is_not_erased(
     root, tmp_path, monkeypatch
 ):

@@ -1735,6 +1735,43 @@ def _fire(
 
     ran = False  # the command ran: a later stop or exception happened after it ended
     stored_retry: str | None = None  # the next attempt's time, once stored in the state
+    late: dict[str, Any] = {}  # what the run said, kept by a stop or exception after it
+
+    def ran_fields() -> dict[str, Any]:
+        """The fields the normal finish records of a run that ended, for a late finish."""
+        out = dict(late)
+        # the log's tail may be what failed (or was stopped): the record is finished
+        # without it then
+        with contextlib.suppress(Exception, _Stopped):
+            out["last_line"] = tail(log_path, since=before)
+        return out
+
+    def next_retry_stored() -> bool:
+        """Whether the state holds this run's next attempt (a state that cannot be read
+        reads as empty, so as not: a ``retrying`` record nothing starts is the worse mistake)."""
+        pending = _state_of(state_store(root), name).get("retry")
+        return (
+            isinstance(pending, dict)
+            and pending.get("key") == key
+            and pending.get("attempt") == attempt + 1
+            and pending.get("at") == stored_retry
+        )
+
+    def finish_superseded(detail: str) -> dict[str, Any]:
+        """End a ``retrying`` record whose stored retry was taken away before it ran."""
+        gone = "its retry was taken away before it ran (a newer occurrence, or another's retry)"
+        record.update(_superseded(record, detail=f"{detail}; {gone}"))
+        record.pop("retry_at", None)
+        _write_record(name, key, record, root=root)
+        return record
+
+    def drop_own_retry_quietly() -> None:
+        """Forget this key's retry after its record is final: a lock that stays taken or a
+        state that cannot be written (a full disk) leaves only a stale claim, which the
+        tick drops itself once the record no longer says ``retrying``."""
+        with contextlib.suppress(StateLockTimeout, OSError, ValueError):
+            _drop_own_retry(name, key, root=root)
+
     try:
         if attempt == 1:
             # inside the try: a failure is recorded
@@ -1820,6 +1857,9 @@ def _fire(
             ran = True
             # follows a given `now`
             ended = started + timedelta(seconds=time.monotonic() - began)
+            late.update(
+                ended_at=iso(ended), duration_s=round(time.monotonic() - clock, 1)
+            )
             tried = [
                 *record.get("attempts", []),
                 {"attempt": attempt, "status": status, "exit_code": code,
@@ -1836,7 +1876,7 @@ def _fire(
             if outcome := agents.read_run(
                 job["task"], _log_end(log_path, AGENT_LOG_BYTES, since=before)
             ):
-                more["result"] = outcome
+                more["result"] = late["result"] = outcome
                 if outcome["is_error"] and status == "ok":
                     status = "failed"
                     detail = f"the agent reported an error ({outcome['subtype']})"
@@ -1879,22 +1919,21 @@ def _fire(
                 **more,
             )
     except _Stopped:
-        if stored_retry:  # the stop ends the occurrence: its retry is not left behind
-            # the tick drops it too once the record is not `retrying`: a lock that
-            # stays taken must not leave the record unfinished
-            with contextlib.suppress(StateLockTimeout):
-                _drop_own_retry(name, key, root=root)
-            record.pop("retry_at", None)
-        if ran:
+        record.pop("retry_at", None)
+        if not ran:
             return finish(
-                "interrupted",
-                exit_code=code,
-                detail="whenthen was told to stop after the task ended, before its "
-                "result was recorded",
+                "interrupted", detail="whenthen was told to stop before the task ended"
             )
-        return finish(
-            "interrupted", detail="whenthen was told to stop before the task ended"
+        done = finish(
+            "interrupted",
+            exit_code=code,
+            detail="whenthen was told to stop after the task ended, before its "
+            "result was recorded",
+            **ran_fields(),
         )
+        if stored_retry:  # the stop ends the occurrence: its retry is not left behind
+            drop_own_retry_quietly()  # after the record: it must not stay `started`
+        return done
     # whatever went wrong, the record must say so rather than stay "started"
     except Exception as e:
         if not ran:
@@ -1907,23 +1946,30 @@ def _fire(
             "the task ran, but whenthen failed while recording its result: "
             f"{type(e).__name__}: {e}"
         )
-        if stored_retry:  # the next attempt may be in the state: it still runs
-            pending = _state_of(state_store(root), name).get("retry")
-            if (
-                isinstance(pending, dict)
-                and pending.get("key") == key
-                and pending.get("attempt") == attempt + 1
-                and pending.get("at") == stored_retry
-            ):
-                return finish(
-                    "retrying", exit_code=code, retry_at=stored_retry, detail=detail
-                )
-            # not stored: what is there is the tick's claim of this attempt, which must
-            # not start it again (the tick drops it too, so a taken lock is let go)
-            with contextlib.suppress(StateLockTimeout):
-                _drop_own_retry(name, key, root=root)
+        if stored_retry and next_retry_stored():  # the next attempt is in the state
+            # `retrying` first, then the state again, as the busy branch does: a newer
+            # occurrence drops the retry before it scans the records, so either its scan
+            # sees `retrying` and ends the record, or this read sees the retry gone
+            done = finish(
+                "retrying",
+                exit_code=code,
+                retry_at=stored_retry,
+                detail=detail,
+                **ran_fields(),
+            )
+            if next_retry_stored():
+                return done
+            # taken away meanwhile (a newer occurrence, a replacing retry): nothing will
+            # start it, so the record ends as one whose retry will not run
+            return finish_superseded(detail)
+        # never stored, or gone before the record said `retrying`: what is there is the tick's
+        # claim of this attempt, which must not start it again. Never `retrying` before
+        # this check: that claim's record saying `retrying` is what the tick starts again.
         record.pop("retry_at", None)
-        return finish("error", exit_code=code, detail=detail)
+        done = finish("error", exit_code=code, detail=detail, **ran_fields())
+        if stored_retry:
+            drop_own_retry_quietly()
+        return done
     finally:
         _prune(name, keep=keep_runs, root=root)
 
