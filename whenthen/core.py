@@ -44,7 +44,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Iterator, Mapping, MutableMapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, MutableMapping, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -1019,7 +1019,7 @@ def tick(
             # up with a record, as a retry's is, before the next one is claimed over it
             # (#134). A one-off has no next occurrence to claim over it: its claim stays, as
             # does one of a kind this version does not know (and its due retry still starts).
-            gave_up = _give_up_claim(name, lost, before, root=root, now=now)
+            gave_up = _give_up_claim(job, lost, before, root=root, now=now)
             if gave_up is None:
                 return None  # its run came up after all and is writing its record: wait
             if gave_up:
@@ -1386,6 +1386,7 @@ def _attempt_part(job: Mapping[str, Any]) -> dict[str, Any]:
         "pid": os.getpid(),
         "task": describe_task(job["task"]),
         "argv": job["task"]["argv"],
+        "defined_at": job.get("created_at"),  # which definition ran (of_definition)
     }
 
 
@@ -1652,7 +1653,7 @@ def _known_recurring(trigger: Mapping[str, Any]) -> bool:
 
 
 def _give_up_claim(
-    name: str, lost: Mapping[str, Any], before: Any, *, root, now: datetime
+    job: Mapping[str, Any], lost: Mapping[str, Any], before: Any, *, root, now: datetime
 ) -> bool | None:
     """Record a claimed occurrence that was started :data:`MAX_RESPAWNS` times more and never
     came up (status ``error``), so a ``catch_up="all"`` job's next claim does not drop it
@@ -1663,7 +1664,7 @@ def _give_up_claim(
     own record: ``None`` while one holds that lock, ``False`` once its record exists,
     ``True`` when given up.
     """
-    key = lost["occurrence"]
+    name, key = job["name"], lost["occurrence"]
     path = run_lock_path(root, name, key)
     with file_lock(path) as free:
         if not free:  # a run of this occurrence is going on after all
@@ -1681,7 +1682,7 @@ def _give_up_claim(
                 # never started: the tick that gives it up dates it, for a count that starts
                 # at the job's definition (failures_in_a_row, alerts.health); not its claim
                 # time, which can be unreadable or ahead of the clock (#138, #132)
-                "ended_at": iso(now),
+                "ended_at": iso(now), "defined_at": job.get("created_at"),
                 "detail": f"claimed and started {starts} times, and its run never came up: given up "
                 "(read the end of the clock log)",
             }, root=root)  # fmt: skip
@@ -2290,16 +2291,39 @@ def failures_in_a_row(
     ``since`` (an ISO instant: when the job was added or last replaced) leaves out the
     runs of an earlier definition of the job, which say nothing about this one.
     """
-    floor = triggers.instant(since) if since else None
     count = 0
-    for record in records:
-        if floor and _dated(record) and triggers.instant(_dated(record)) < floor:
-            break
+    for record in of_definition(records, since):
         if record.get("status") in FAILED_STATUSES:
             count += 1
         elif record.get("status") in ("ok",):
             break
     return count
+
+
+def of_definition(
+    records: Iterable[Mapping[str, Any]], since: str | None
+) -> Iterator[Mapping[str, Any]]:
+    """The ``records`` (newest first) of the job's definition of ``since``; all without one.
+
+    A record names its definition (``defined_at``), so a clock that stepped back between
+    the two cannot make a run of an earlier one count, nor leave out one of this one
+    (#140). A record written before it did is told by its time, and ends the reading when
+    it is older than the definition.
+
+    >>> new, old = "2026-01-02T00:00:00+00:00", "2026-01-01T00:00:00+00:00"
+    >>> records = [{"defined_at": old, "ended_at": new}, {"defined_at": new, "ended_at": old}]
+    >>> list(of_definition(records, new)) == records[1:]
+    True
+    """
+    floor = triggers.instant(since) if since else None
+    for record in records:
+        named = record.get("defined_at")
+        if floor and isinstance(named, str) and named:
+            if named != since:
+                continue
+        elif floor and (at := _dated(record)) and triggers.instant(at) < floor:
+            return
+        yield record
 
 
 def _dated(record: Mapping[str, Any]) -> str | None:

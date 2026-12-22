@@ -279,12 +279,9 @@ def health(
     >>> health([{'status': 'ok'}, {'status': 'failed'}])
     {'streak': 0, 'since': None, 'recovered': True, 'status': 'ok', 'last_line': '', 'detail': ''}
     """
-    floor = triggers.instant(since) if since else None
     streak, first, latest, recovered = 0, None, None, False
-    for record in records:
+    for record in core.of_definition(records, since):
         started = core._dated(record)  # a claim given up has only its end (#136)
-        if floor and started and triggers.instant(started) < floor:
-            break
         status = record.get("status")
         if status in core.FAILED_STATUSES:
             latest = latest or record
