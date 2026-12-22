@@ -3189,6 +3189,79 @@ def test_a_retrying_record_pruned_while_superseding_is_not_written_again(
     assert not path.exists()
 
 
+@pytest.mark.parametrize("ender", ["a newer occurrence", "another's retry"])
+def test_a_retry_that_starts_while_its_record_is_being_ended(
+    root, tmp_path, monkeypatch, ender
+):
+    """#142: between the read of a `retrying` record and its rewrite, the retry starts. It
+    waits for the lock and then finds its record ended: it never runs under a record that
+    says it was given up."""
+    import threading
+
+    counter = _event_retry_job(root, tmp_path)
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    superseded, started = core._superseded, []
+
+    def retry():
+        started.append(
+            core.fire(
+                "evt", occurrence="e-1", source="hook", attempt=2, root=root, now=NOW
+            )
+        )
+
+    other = threading.Thread(target=retry)
+
+    def starts_here(record, **kw):  # after the read, before the write
+        if threading.current_thread() is not other and other.ident is None:
+            other.start()
+            other.join(0.5)  # unlocked, it would run to its end here
+            assert not started
+        return superseded(record, **kw)
+
+    monkeypatch.setattr(core, "_superseded", starts_here)
+    if ender == "a newer occurrence":
+        core._supersede_retries("evt", but="e-2", root=root)
+    else:
+        pending = {"key": "e-2", "attempt": 2, "scheduled_for": None, "at": NOW.isoformat()}
+        core._replace_retry("evt", pending, root=root)
+    other.join(20)
+    assert started[0]["status"] == "duplicate"
+    (ended,) = core.runs("evt", root=root)
+    assert ended["status"] == "failed" and counter.read_text() == "1"
+
+
+def test_a_retry_taken_away_before_its_record_is_written_ends(root, tmp_path, monkeypatch):
+    """A newer occurrence comes after the retry is stored and before the record says
+    `retrying`: nothing would start that retry, or end its record."""
+    _event_retry_job(root, tmp_path)
+    store = core._replace_retry
+
+    def then_a_newer_one(name, pending, *, root):
+        store(name, pending, root=root)
+        core._supersede_retries(name, but="e-2", root=root)
+
+    monkeypatch.setattr(core, "_replace_retry", then_a_newer_one)
+    first = core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    (record,) = core.runs("evt", root=root)
+    assert first["status"] == record["status"] == "failed"
+    assert "taken away" in record["detail"] and "retry_at" not in record
+
+
+def test_a_retry_that_cannot_get_the_state_lock_waits_for_a_later_tick(
+    root, tmp_path, monkeypatch
+):
+    counter = _event_retry_job(root, tmp_path)
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    monkeypatch.setattr(core, "STATE_LOCK_WAIT_S", 0.1)
+    with file_lock(core._state_lock_path("evt", root)):
+        busy = core.fire(
+            "evt", occurrence="e-1", source="hook", attempt=2, root=root, now=NOW
+        )
+    assert busy["status"] == "busy" and counter.read_text() == "1"
+    (record,) = core.runs("evt", root=root)
+    assert record["status"] == "retrying"
+
+
 def test_a_retrying_record_dated_1970_is_still_ended(root, tmp_path):
     """#143 review: a file time of 0 is a date, not a pruned record."""
     import os
