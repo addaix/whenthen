@@ -1134,7 +1134,8 @@ def tick(
             result["elsewhere"].append(name)
             return None
         if triggers.has_check(job["trigger"]):
-            # before a retry or a lost claim starts it too: `ls` says it will not run
+            # before a retry or a lost claim starts it too: `ls` says that one whose check
+            # or state file is damaged will not run
             usable(name)
             triggers.check_settings(job["trigger"])
         before = state.get(name)
@@ -1812,7 +1813,8 @@ def run_command(
     cwd = task.get("cwd") or env.get("HOME")
     if cwd and not os.path.isdir(cwd):
         return "error", None, f"the folder the job runs in does not exist: {cwd}"
-    with open(log_path, "ab") as log:
+    # the second handle cuts the log short: opened now, since the task may take the file away
+    with open(log_path, "ab") as log, open(log_path, "r+b", buffering=0) as cut:
         os.chmod(log_path, 0o600)
         try:
             process = subprocess.Popen(
@@ -1826,7 +1828,7 @@ def run_command(
             code = (
                 process.wait(timeout=timeout_s)
                 if max_log_bytes is None
-                else _wait_emptying(process, log, timeout_s, max_bytes=max_log_bytes)
+                else _wait_emptying(process, cut, timeout_s, max_bytes=max_log_bytes)
             )
             if leave_nothing and not _group_gone(process.pid):
                 _stop(process)
@@ -1844,32 +1846,35 @@ def run_command(
                 None,
                 "whenthen was told to stop while the task ran, and stopped the task",
             )
+        except BaseException:  # whatever went wrong here, the task is not left behind
+            _stop(process)
+            raise
     return ("ok" if code == 0 else "failed"), code, ""
 
 
-def _keep_end(path: Path, kept: int, *, tries: int = 20) -> None:
-    """Cut the log at ``path``, which a process is appending to, down to its last ``kept``
-    bytes (at most half of it).
+def _keep_end(log: Any, kept: int, *, tries: int = 20) -> None:
+    """Cut ``log`` (open to read and write, not to append), which a process is appending
+    to, down to its last ``kept`` bytes (at most half of it).
 
     The end is copied to the front first and the rest cut after, and only once nothing was
     added meanwhile: cut first, and a line written before the copy would stand ahead of it,
     so that the last words of a process that then ended were no longer the last. One that
     never stops writing is cut after ``tries`` all the same.
     """
-    with open(path, "r+b", buffering=0) as log:
-        for _ in range(tries):
-            size = os.fstat(log.fileno()).st_size
-            end = os.pread(log.fileno(), kept, size - kept)
-            os.pwrite(log.fileno(), end, 0)
-            if os.fstat(log.fileno()).st_size == size:
-                break
-        os.ftruncate(log.fileno(), len(end))
+    fd = log.fileno()
+    for _ in range(tries):
+        size = os.fstat(fd).st_size
+        end = os.pread(fd, kept, size - kept)
+        os.pwrite(fd, end, 0)
+        if os.fstat(fd).st_size == size:
+            break
+    os.ftruncate(fd, len(end))
 
 
 def _wait_emptying(
     process: subprocess.Popen, log: Any, timeout_s: float | None, *, max_bytes: int
 ) -> int:
-    """Wait for ``process``, emptying ``log`` (open to append) whenever it is too long, but
+    """Wait for ``process``, emptying ``log`` (as :func:`_keep_end`) whenever it is too long, but
     for its end: the process may have said its last words and ended since it was looked at."""
     deadline = None if timeout_s is None else time.monotonic() + timeout_s
     while True:
@@ -1877,7 +1882,7 @@ def _wait_emptying(
             return process.wait(timeout=LOG_LOOK_S)
         except subprocess.TimeoutExpired:
             if os.fstat(log.fileno()).st_size > max_bytes:
-                _keep_end(Path(log.name), min(LOG_KEPT_BYTES, max_bytes // 2))
+                _keep_end(log, min(LOG_KEPT_BYTES, max_bytes // 2))
             if deadline is not None and time.monotonic() >= deadline:
                 raise
 
