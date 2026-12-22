@@ -84,6 +84,8 @@ MAX_CLOCK_LOG_BYTES = 1_000_000
 
 #: Seconds between two looks at a log that is kept short while its task runs.
 LOG_LOOK_S = 0.05
+#: ... and how much of its end is kept when it is emptied.
+LOG_KEPT_BYTES = 4096
 
 #: Run records (and their logs) kept per job; older ones are dropped after each run.
 DFLT_KEEP_RUNS = 200
@@ -1045,7 +1047,7 @@ def tick(
         job = jobs[name]
         if job.get("paused") or not belongs_here(job):
             return
-        if not triggers.is_polled(job["trigger"]):
+        if not triggers.has_check(job["trigger"]):
             return
         usable(name)
         with job_state_lock(name, root=root, wait=TICK_STATE_LOCK_WAIT_S):
@@ -1077,7 +1079,9 @@ def tick(
             result["elsewhere"].append(name)
             return None
         if triggers.has_check(job["trigger"]):
+            # before a retry or a lost claim starts it too: `ls` says it will not run
             usable(name)
+            triggers.check_settings(job["trigger"])
         before = state.get(name)
         lost = unstarted(job, root=root, now=now)
         if lost and _respawns(before) < MAX_RESPAWNS:
@@ -1579,8 +1583,8 @@ def run_command(
 ) -> tuple[str, int | None, str]:
     """Run the task; return ``(status, exit_code, detail)``. Output goes to the log.
 
-    ``max_log_bytes`` empties the log each time it passes that size, for output nobody
-    keeps. ``leave_nothing`` also stops what the task left running when it ended.
+    ``max_log_bytes`` empties the log (but for its end) each time it passes that size, for
+    output nobody keeps. ``leave_nothing`` also stops what the task left running when it ended.
     """
     cwd = task.get("cwd") or env.get("HOME")
     if cwd and not os.path.isdir(cwd):
@@ -1623,14 +1627,20 @@ def run_command(
 def _wait_emptying(
     process: subprocess.Popen, log: Any, timeout_s: float | None, *, max_bytes: int
 ) -> int:
-    """Wait for ``process``, emptying ``log`` (open to append) whenever it is too long."""
+    """Wait for ``process``, emptying ``log`` (open to append) whenever it is too long, but
+    for its end: the process may have said its last words and ended since it was looked at."""
     deadline = None if timeout_s is None else time.monotonic() + timeout_s
     while True:
         try:
             return process.wait(timeout=LOG_LOOK_S)
         except subprocess.TimeoutExpired:
-            if os.fstat(log.fileno()).st_size > max_bytes:
+            size = os.fstat(log.fileno()).st_size
+            if size > max_bytes:
+                with open(log.name, "rb") as written:
+                    written.seek(max(0, size - min(LOG_KEPT_BYTES, max_bytes // 2)))
+                    end = written.read(max_bytes // 2)
                 os.ftruncate(log.fileno(), 0)
+                os.write(log.fileno(), end)
             if deadline is not None and time.monotonic() >= deadline:
                 raise
 

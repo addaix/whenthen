@@ -83,6 +83,8 @@ def look(
         raise core.JobError(
             f"{name!r} has no check: only a job added with --when has one"
         )
+    if problem := core.state_problem(name, root=root):  # as the tick: it would not run
+        raise core.StateFileError(f"{name!r}: its state file is damaged: {problem}")
     out: dict[str, Any] = {"job": name, "answer": "unknown", "recorded": False}
     with file_lock(lock_path(root, f"check.{name}")) as mine:
         if not mine:

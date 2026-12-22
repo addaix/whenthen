@@ -825,9 +825,13 @@ def seen_of(state: Mapping[str, Any]) -> dict[str, Any]:
 def read_instant(text: Any) -> datetime | None:
     """A stored instant, or ``None`` for anything that is not one."""
     try:
-        return instant(text)
-    except (TypeError, ValueError, AttributeError):
+        found = instant(text)
+        found.astimezone(
+            timezone.utc
+        )  # one at the edge of the calendar has no UTC time
+    except (TypeError, ValueError, AttributeError, OverflowError):
         return None
+    return found
 
 
 def seen_after(
