@@ -520,7 +520,11 @@ def claim_due(
                 tries, last = report.get("tries", 0), report.get("last_try")
                 if tries >= MAX_REPORT_TRIES:
                     continue
-                if last and (now - triggers.instant(last)).total_seconds() < spacing:
+                # a last try later than now was made while the clock was ahead: due
+                if (
+                    last
+                    and 0 <= (now - triggers.instant(last)).total_seconds() < spacing
+                ):
                     continue
                 alert["report"] = {
                     **report,

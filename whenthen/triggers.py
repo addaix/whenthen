@@ -747,7 +747,10 @@ def _timed(
         first = next_after(trigger, cursor(state, since, now))
         if first is None or first > now:
             return None
-        if all_missed:  # each missed occurrence in turn, one per call
+        # a remembered instant ahead of now (the clock was put back): each occurrence before
+        # it was handled in turn, so only the latest is looked at, not the whole history
+        ahead = state.get("last_occurrence") and instant(state["last_occurrence"]) > now
+        if all_missed and not ahead:  # each missed occurrence in turn, one per call
             return Due(key_of(first), first, False, {"last_occurrence": _stamp(first)})
         # "the latest" is the latest inside the job's life: not one after its `until`
         by = min(now, instant(until)) if until else now
