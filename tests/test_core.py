@@ -1721,8 +1721,8 @@ def test_a_busy_retry_that_a_newer_occurrence_superseded_ends(
     core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
     write = core._write_record
 
-    def newer_starts(name, key, record, *, root):
-        write(name, key, record, root=root)
+    def newer_starts(name, key, record, *, root, **kw):
+        write(name, key, record, root=root, **kw)
         if key == "e-1" and record.get("status") == "started":
             core._supersede_retries(
                 "evt", but="e-2", root=root
@@ -1753,12 +1753,12 @@ def test_a_supersede_right_after_the_write_back_still_ends_the_retry(
     core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
     write, interim = core._write_record, []
 
-    def newer_starts_late(name, key, record, *, root):
+    def newer_starts_late(name, key, record, *, root, **kw):
         if key == "e-1" and record.get("status") == "retrying" and interim:
             # e-2's start, just before `retrying` is put back: it skips e-1's record (still
             # `started`) and drops the retry
             core._supersede_retries("evt", but="e-2", root=root)
-        write(name, key, record, root=root)
+        write(name, key, record, root=root, **kw)
         if key == "e-1" and record.get("status") == "started":
             interim.append(record)
 
@@ -2394,8 +2394,8 @@ def test_a_late_retrying_record_whose_retry_is_taken_meanwhile_ends(
     def boom(*a, **k):
         raise RuntimeError("disk full")
 
-    def write_then_lose_the_retry(name, key, record, *, root):
-        real_write(name, key, record, root=root)
+    def write_then_lose_the_retry(name, key, record, *, root, **kw):
+        real_write(name, key, record, root=root, **kw)
         if record.get("status") == "retrying" and "the task ran" in (record.get("detail") or ""):
             core._set_retry(name, None, root=root)  # as a newer occurrence's start does
 
@@ -3167,3 +3167,35 @@ def test_a_retrying_record_older_than_the_newest_runs_is_ended_too(root, tmp_pat
     assert ended["status"] == "failed" and "newer occurrence" in ended["detail"]
     assert old.stat().st_mtime == 1_000_000  # still the oldest run, not shown as the newest
     assert core.runs("evt", root=root)[-1]["occurrence"] == "e-1"
+
+
+def test_a_retrying_record_pruned_while_superseding_is_not_written_again(
+    root, tmp_path, monkeypatch
+):
+    """#142: a record pruned between its read and its rewrite stays gone, not the newest run."""
+    _event_retry_job(root, tmp_path)
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    path = core._record_path("evt", "e-1", root)
+    read = core.iter_runs
+
+    def pruned_after_the_read(name, *, root):
+        for record in read(name, root=root):
+            if record.get("occurrence") == "e-1":
+                path.unlink()  # another run's prune, right after this one read it
+            yield record
+
+    monkeypatch.setattr(core, "iter_runs", pruned_after_the_read)
+    core._supersede_retries("evt", but="e-2", root=root)
+    assert not path.exists()
+
+
+def test_a_retrying_record_dated_1970_is_still_ended(root, tmp_path):
+    """#143 review: a file time of 0 is a date, not a pruned record."""
+    import os
+
+    _event_retry_job(root, tmp_path)
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    path = core._record_path("evt", "e-1", root)
+    os.utime(path, (0, 0))
+    core._supersede_retries("evt", but="e-2", root=root)
+    assert core._read_record(path)["status"] == "failed" and path.stat().st_mtime == 0
