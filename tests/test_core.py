@@ -3146,3 +3146,24 @@ def test_a_claim_given_up_is_dated_by_the_tick(root, claimed):
     )  # fmt: skip
     since = core.get_job("j", root=root)["created_at"]
     assert core.failures_in_a_row(core.runs("j", root=root), since=since) == 0
+
+
+def test_a_retrying_record_older_than_the_newest_runs_is_ended_too(root, tmp_path):
+    """#130: a new occurrence ended only the `retrying` records among the five newest runs."""
+    import os
+
+    _event_retry_job(root, tmp_path)
+    first = core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    assert first["status"] == "retrying"
+    old = core._record_path("evt", "e-1", root)
+    os.utime(old, (1_000_000, 1_000_000))
+    for i in range(7):  # newer runs push e-1 out of the newest five
+        key = f"x-{i}"
+        core._write_record("evt", key, {**first, "occurrence": key, "status": "ok"}, root=root)
+        path = core._record_path("evt", key, root)
+        os.utime(path, (2_000_000 + i, 2_000_000 + i))
+    core._supersede_retries("evt", but="e-new", root=root)
+    ended = core._read_record(old)
+    assert ended["status"] == "failed" and "newer occurrence" in ended["detail"]
+    assert old.stat().st_mtime == 1_000_000  # still the oldest run, not shown as the newest
+    assert core.runs("evt", root=root)[-1]["occurrence"] == "e-1"

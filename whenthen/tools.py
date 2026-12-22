@@ -1161,6 +1161,7 @@ def intents(*, discover: bool = False, root: str | None = None) -> list[dict[str
                 for name, required in takes.items()
             },
             "description": record.get("description", ""),
+            "cwd": record.get("cwd"),  # where it runs: a caller compares it with its own (#130)
             "contributed_by": record.get("contributed_by"),
         })  # fmt: skip
     return rows

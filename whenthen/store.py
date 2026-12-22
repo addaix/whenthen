@@ -87,8 +87,13 @@ def check_name(name: str, *, what: str = "name") -> str:
     return name
 
 
-def write_atomic(path: Path, text: str, *, mode: int = 0o600) -> None:
-    """Replace ``path`` with ``text`` in one step, so a reader never sees half a file."""
+def write_atomic(
+    path: Path, text: str, *, mode: int = 0o600, mtime: float | None = None
+) -> None:
+    """Replace ``path`` with ``text`` in one step, so a reader never sees half a file.
+
+    ``mtime`` (default: now) dates the new file, set before it takes ``path``'s place, so
+    no write that lands after it can be given that date by mistake."""
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, temp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
     try:
@@ -97,6 +102,8 @@ def write_atomic(path: Path, text: str, *, mode: int = 0o600) -> None:
             f.flush()
             os.fsync(f.fileno())  # a power cut must not leave an empty record behind
         os.chmod(temp, mode)
+        if mtime is not None:
+            os.utime(temp, (mtime, mtime))
         os.replace(temp, path)
     except BaseException:
         with contextlib.suppress(OSError):
