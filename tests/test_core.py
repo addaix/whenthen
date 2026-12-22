@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from whenthen import core, tools, triggers
+from whenthen import alerts, core, tools, triggers
 from whenthen.store import file_lock, lock_path
 
 UTC = timezone.utc
@@ -3272,3 +3272,66 @@ def test_a_retrying_record_dated_1970_is_still_ended(root, tmp_path):
     os.utime(path, (0, 0))
     core._supersede_retries("evt", but="e-2", root=root)
     assert core._read_record(path)["status"] == "failed" and path.stat().st_mtime == 0
+
+
+def _failing(now, code=1):
+    return core.make_job(
+        "j", trigger=triggers.build(now=now, every="5m"), catch_up="all", now=now,
+        task=core.command_task([sys.executable, "-c", f"raise SystemExit({code})"]),
+    )  # fmt: skip
+
+
+@pytest.mark.parametrize("what", ["run", "given up"])
+def test_a_clock_that_steps_back_ties_each_record_to_its_own_definition(root, what):
+    """#140: a failure of this definition dated before it was made counts, and one of an
+    earlier definition dated after this one was made does not."""
+
+    def fails(at):
+        if what == "run":
+            core.fire("j", root=root, now=at, source="tick", occurrence=core.iso(at))
+            return
+        state = core.state_store(root)
+        state["j"] = {
+            "last_key": core.iso(at), "respawns": core.MAX_RESPAWNS,
+            "claimed_at": core.iso(at - timedelta(hours=1)),
+        }  # fmt: skip
+        out = core.tick(root=root, now=at, spawn=lambda o, *, root: None)
+        assert out["given_up"], out
+
+    def counted():
+        since = core.get_job("j", root=root)["created_at"]
+        records = core.runs("j", root=root)
+        streak = core.failures_in_a_row(records, since=since)
+        assert alerts.health(records, since=since)["streak"] == streak
+        return streak
+
+    core.put_job(_failing(NOW), root=root)
+    fails(NOW - timedelta(minutes=8))  # the clock stepped back 15 minutes since
+    assert counted() == 1
+    fails(NOW + timedelta(hours=2))
+    assert counted() == 2
+    core.put_job(_failing(NOW + timedelta(hours=1)), root=root, replace=True)
+    assert counted() == 0
+
+
+def test_a_record_of_before_definitions_were_named_is_told_by_its_time():
+    old = {"status": "failed", "started_at": "2026-01-01T00:00:00+00:00"}
+    new = {"status": "failed", "started_at": "2026-01-03T00:00:00+00:00"}
+    since = "2026-01-02T00:00:00+00:00"
+    assert core.failures_in_a_row([new, old, new], since=since) == 1
+    assert core.failures_in_a_row([new, {**old, "defined_at": 3}], since=since) == 1
+    assert core.failures_in_a_row([new, old]) == 2
+
+
+def test_status_describes_the_newest_failure_of_the_jobs_own_definition(root, clock):
+    """An old definition's run that ends last is not what the new one's failures say."""
+    core.put_job(_failing(NOW, code=0), root=root)
+    for n in range(12):  # as many as status reads, all later than the new one's
+        core.fire("j", root=root, now=NOW + timedelta(hours=n), source="tick")
+    folder = core.runs_dir("j", root)
+    for n, path in enumerate(folder.glob("*.json")):
+        os.utime(path, (time.time() + 60 + n,) * 2)
+    core.put_job(_failing(NOW + timedelta(hours=1)), root=root, replace=True)
+    core.fire("j", root=root, now=NOW + timedelta(hours=1), source="tick")
+    (row,) = tools.status(root=root, clock=clock)["failing"]
+    assert (row["failures_in_a_row"], row["last"]) == (1, "failed")
