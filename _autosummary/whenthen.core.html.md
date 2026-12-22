@@ -573,7 +573,9 @@ The folder of one job’s run records and logs.
 
 ### whenthen.core.set_paused(name, paused, `*`, root=None, now=None)
 
-Pause or resume a job. Resuming does not replay what was missed while paused.
+Pause or resume a job. Resuming does not replay what was missed while paused: a
+recurring job’s retry that came due meanwhile will not run. One still ahead does, and
+so does that of a one-off or an event, whose run is all there is of it.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]

@@ -1,4 +1,4 @@
-> built 2026-12-22 11:38 UTC from 8eaf203 (main) · whenthen 0.0.82. Details: build_info.json
+> built 2026-12-22 16:25 UTC from ad8eb7a (main) · whenthen 0.0.83. Details: build_info.json
 
 # index.html.md
 
@@ -115,7 +115,7 @@ Catch-up: when a machine sleeps through several occurrences a job runs the lates
 
 Jitter: `--jitter 5m` (with `--delay`, at most half the gap between runs: the wait holds the job’s lock, so a longer one is refused unless `--overlap allow`) adds a wait between 0 and 5 minutes to each tick-started run, fixed for the machine, job and occurrence, so many jobs or machines do not start together.
 
-Retries: `--retry 3 --retry-after 10m` gives a failed run up to three more attempts within the same occurrence (the run record keeps each attempt, and `status` shows `retrying` until the last one), and `--no-retry-on 2,3` lists exit codes that mean a retry will not help. `--retry-on 2` says the opposite: only those exit codes are retried, for a job whose other failures may come after its work was done (a message sent, then an error). A run stopped by its timeout has no exit code, so under `--retry-on` it is not retried either. A retry is started by the tick, so it survives a reboot or a sleep; a newer occurrence ends the retries of an older one, and so does another occurrence’s failed run that sets its own retry (a job holds one retry at a time). A retry that finds the job busy waits while a run of the job goes on (under the default `--overlap skip`); one that still cannot start after three more starts (the job’s lock held by something that is not a run, or a start that never came up) is given up, its record ending with its last attempt’s status, and the tick lists it under `given_up`. One occurrence counts as one failure in a streak, however many attempts it took.
+Retries: `--retry 3 --retry-after 10m` gives a failed run up to three more attempts within the same occurrence (the run record keeps each attempt, and `status` shows `retrying` until the last one), and `--no-retry-on 2,3` lists exit codes that mean a retry will not help. `--retry-on 2` says the opposite: only those exit codes are retried, for a job whose other failures may come after its work was done (a message sent, then an error). A run stopped by its timeout has no exit code, so under `--retry-on` it is not retried either. A retry is started by the tick, so it survives a reboot or a sleep; a newer occurrence ends the retries of an older one, and so does another occurrence’s failed run that sets its own retry (a job holds one retry at a time). A retry that finds the job busy waits while a run of the job goes on (under the default `--overlap skip`); one that still cannot start after three more starts (the job’s lock held by something that is not a run, or a start that never came up) is given up, its record ending with its last attempt’s status, and the tick lists it under `given_up`. One occurrence counts as one failure in a streak, however many attempts it took. A retry belongs to the definition that ran: a job that is replaced or removed meanwhile is not retried. One of a recurring job that comes due while the job is paused does not run either; one still ahead when the job is resumed does, and so does that of a one-off or an event.
 
 Policy: `--timeout 30m` stops a long run and everything it started; `--grace 1h` skips an occurrence that would start later than that (default: run it once, however late); `--overlap allow` lets a run start while the previous one is going `--overlap replace` stops the previous run first (SIGTERM, then the task’s group is killed) and then starts (default: skip and record it); `--delay 20s` makes each run wait that long before it starts, so that several jobs due in the same minute do not all start in the same second.
 
@@ -2200,7 +2200,9 @@ The folder of one job’s run records and logs.
 
 ### whenthen.core.set_paused(name, paused, `*`, root=None, now=None)
 
-Pause or resume a job. Resuming does not replay what was missed while paused.
+Pause or resume a job. Resuming does not replay what was missed while paused: a
+recurring job’s retry that came due meanwhile will not run. One still ahead does, and
+so does that of a one-off or an event, whose run is all there is of it.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -4271,18 +4273,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 11:38 UTC** from commit 8eaf203 on branch main, for **whenthen 0.0.82** (from pyproject.toml).
+This documentation was built on **2026-12-22 16:25 UTC** from commit ad8eb7a on branch main, for **whenthen 0.0.83** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.82) is behind the latest release on PyPI (0.0.83): `pip install whenthen` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 8eaf203aaf019546373e07d6e0c91fd047f00cc5 |
+| Commit              | ad8eb7a0ccf2ccc544876059741c6bec09f0e38e |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4293,9 +4293,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/whenthen                                                               |
-| Run          | 51047462778                                                                   |
+| Run          | 51108482865                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 8eaf203aaf019546373e07d6e0c91fd047f00cc5 (in the history of the built commit) |
+| Event commit | ad8eb7a0ccf2ccc544876059741c6bec09f0e38e (in the history of the built commit) |
 
 ## Tools
 
@@ -4320,13 +4320,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.83, newer than the documented version (0.0.82).
+Latest release: 0.0.83, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 8eaf203aaf019546373e07d6e0c91fd047f00cc5
+git checkout ad8eb7a0ccf2ccc544876059741c6bec09f0e38e
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
