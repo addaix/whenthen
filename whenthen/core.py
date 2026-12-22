@@ -1743,10 +1743,11 @@ def _replace_retry(name: str, pending: Mapping[str, Any], *, root) -> None:
         # `retrying` back and then reads the state, so either this read sees `retrying`
         # and ends it, or that read sees its retry gone and ends it itself
         _set_retry(name, pending, root=root)
-    if isinstance(other, str) and other != pending["key"]:
-        record = _read_record(_record_path(name, other, root))
-        if record and record.get("status") == "retrying":
-            _write_record(name, other, _superseded(record, detail=_REPLACED), root=root)
+        if isinstance(other, str) and other != pending["key"]:
+            record = _read_record(_record_path(name, other, root))
+            if record and record.get("status") == "retrying":
+                ended = _superseded(record, detail=_REPLACED)
+                _write_record(name, other, ended, root=root)
 
 
 def _supersede_retries(name: str, *, but: str, root) -> None:
@@ -1754,7 +1755,10 @@ def _supersede_retries(name: str, *, but: str, root) -> None:
 
     Every kept record is looked at, not only the newest few: a ``retrying`` record older
     than them would otherwise stay ``retrying`` with nothing left to run it (#130). Each
-    keeps its time, so an old occurrence does not show as the newest run.
+    keeps its time, so an old occurrence does not show as the newest run. The records are
+    read and ended under the job's state lock, which a retry holds while it turns its
+    ``retrying`` record into ``started``: a retry that starts now is seen as started, or
+    finds its record ended and does not run (#142).
     """
     with job_state_lock(name, root=root):  # the read and the write as one (#123)
         states = state_store(root)
@@ -1763,17 +1767,17 @@ def _supersede_retries(name: str, *, but: str, root) -> None:
             _set_retry(name, None, root=root)
         elif "retry" in _state_of(states, name) and not isinstance(retry, dict):
             _set_retry(name, None, root=root)  # a retry that is not one cannot run
-    for record in iter_runs(name, root=root):
-        if record.get("status") == "retrying" and record.get("occurrence") != but:
-            try:
-                when = _record_path(name, record["occurrence"], root).stat().st_mtime
-            except FileNotFoundError:
-                continue  # pruned since it was read: writing it would bring it back as new
-            except OSError:
-                when = None  # it is there but cannot be dated: end it all the same, dated now
-            _write_record(
-                name, record["occurrence"], _superseded(record), root=root, mtime=when
-            )
+        for record in iter_runs(name, root=root):
+            if record.get("status") == "retrying" and record.get("occurrence") != but:
+                try:
+                    when = _record_path(name, record["occurrence"], root).stat().st_mtime
+                except FileNotFoundError:
+                    continue  # pruned since it was read: writing it would bring it back as new
+                except OSError:
+                    when = None  # it is there but cannot be dated: end it all the same, dated now
+                _write_record(
+                    name, record["occurrence"], _superseded(record), root=root, mtime=when
+                )
 
 
 _NEWER = "a newer occurrence started before this one's retry ran"
@@ -1901,21 +1905,36 @@ def _fire(
             (started - triggers.instant(scheduled_for)).total_seconds()
         )
     if attempt > 1:
-        previous = _read_record(record_path)
-        if not previous or previous.get("status") != "retrying":
+        try:
+            # the read and the write as one: a newer occurrence ends `retrying` records
+            # under this lock, and must not end one whose retry has just started (#142)
+            with job_state_lock(name, root=root):
+                previous = _read_record(record_path)
+                if not previous or previous.get("status") != "retrying":
+                    return {
+                        "job": name,
+                        "occurrence": key,
+                        "status": "duplicate",
+                        "detail": "this occurrence has no retry waiting",
+                    }
+                record = {
+                    # what the last attempt alone said does not carry over to this one: a
+                    # retry that is killed or refused must not show the earlier attempt's
+                    # outcome as its own
+                    **{k: v for k, v in previous.items() if k in _OCCURRENCE_KEYS},
+                    **_attempt_part(job),
+                }
+                _write_record(name, key, record, root=root)
+        except StateLockTimeout as e:
+            # nothing was written: the record still says `retrying`, and the tick starts it
+            # again once its claim lapses
             return {
                 "job": name,
                 "occurrence": key,
-                "status": "duplicate",
-                "detail": "this occurrence has no retry waiting",
+                "status": "busy",
+                "recorded": True,
+                "detail": f"{e}: the retry waits for a later tick",
             }
-        record = {
-            # what the last attempt alone said does not carry over to this one: a retry that
-            # is killed or refused must not show the earlier attempt's outcome as its own
-            **{k: v for k, v in previous.items() if k in _OCCURRENCE_KEYS},
-            **_attempt_part(job),
-        }
-        _write_record(name, key, record, root=root)
     elif not _claim(name, key, record, root=root):
         return {
             "job": name,
