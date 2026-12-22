@@ -522,6 +522,23 @@ def test_what_a_check_prints_is_not_kept_whole(tmp_path):
     assert log.stat().st_size < 3_000_000 and core.tail(log).endswith("the end")
 
 
+def test_what_is_written_while_a_log_is_cut_stays_last(tmp_path, monkeypatch):
+    log = tmp_path / "log"
+    log.write_bytes(b"x" * 10_000)
+    real, said = os.pwrite, []
+
+    def pwrite(fd, data, at):  # the process says its last words just then
+        if not said:
+            said.append(1)
+            with open(log, "ab") as f:
+                f.write(b"\nthe end\n")
+        return real(fd, data, at)
+
+    monkeypatch.setattr(core.os, "pwrite", pwrite)
+    core._keep_end(log, 100)
+    assert log.stat().st_size == 100 and core.tail(log) == "the end"
+
+
 def test_an_environment_file_that_is_not_text_is_no_answer(tmp_path):
     env_file = tmp_path / "env"
     env_file.write_bytes(b"NAME=caf\xe9\n")
