@@ -1624,6 +1624,25 @@ def run_command(
     return ("ok" if code == 0 else "failed"), code, ""
 
 
+def _keep_end(path: Path, kept: int, *, tries: int = 20) -> None:
+    """Cut the log at ``path``, which a process is appending to, down to its last ``kept``
+    bytes (at most half of it).
+
+    The end is copied to the front first and the rest cut after, and only once nothing was
+    added meanwhile: cut first, and a line written before the copy would stand ahead of it,
+    so that the last words of a process that then ended were no longer the last. One that
+    never stops writing is cut after ``tries`` all the same.
+    """
+    with open(path, "r+b", buffering=0) as log:
+        for _ in range(tries):
+            size = os.fstat(log.fileno()).st_size
+            end = os.pread(log.fileno(), kept, size - kept)
+            os.pwrite(log.fileno(), end, 0)
+            if os.fstat(log.fileno()).st_size == size:
+                break
+        os.ftruncate(log.fileno(), len(end))
+
+
 def _wait_emptying(
     process: subprocess.Popen, log: Any, timeout_s: float | None, *, max_bytes: int
 ) -> int:
@@ -1634,13 +1653,8 @@ def _wait_emptying(
         try:
             return process.wait(timeout=LOG_LOOK_S)
         except subprocess.TimeoutExpired:
-            size = os.fstat(log.fileno()).st_size
-            if size > max_bytes:
-                with open(log.name, "rb") as written:
-                    written.seek(max(0, size - min(LOG_KEPT_BYTES, max_bytes // 2)))
-                    end = written.read(max_bytes // 2)
-                os.ftruncate(log.fileno(), 0)
-                os.write(log.fileno(), end)
+            if os.fstat(log.fileno()).st_size > max_bytes:
+                _keep_end(Path(log.name), min(LOG_KEPT_BYTES, max_bytes // 2))
             if deadline is not None and time.monotonic() >= deadline:
                 raise
 
