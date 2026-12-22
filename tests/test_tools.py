@@ -688,7 +688,7 @@ def test_an_event_job_from_the_verbs(root, clock):
     )  # /bin/echo on macOS, /usr/bin/echo on Linux
     assert (
         added["echo"]
-        == f"on-build: runs `{echo} built` whenever the event 'build-finished' is fired from outside: `whenthen fire on-build --occurrence <unique id>`."
+        == f"on-build: runs `{echo} built` whenever the event 'build-finished' is fired from outside: `whenthen emit build-finished --id <unique id>`, or `whenthen fire on-build --occurrence <unique id>`."
     )
     (row,) = tools.ls(root=root)
     assert (row["state"], row["next"]) == ("waiting", None)

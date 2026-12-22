@@ -35,7 +35,7 @@ No scheduling library is a dependency. Cron-expression maths is about 100 lines 
 - A **trigger** is a tagged record: `{"kind": "at", ...}`, `{"kind": "every", ...}`, `{"kind": "calendar", ...}`, `{"kind": "event", ...}`. The kind answers one question for the tick, `due(trigger, state, since, now)`: is an occurrence due, under which key, and what should be remembered. The tick knows nothing about instants. The three time kinds answer from a next and a previous fire time; the `event` kind always answers no, because its occurrences arrive from outside.
 - An **occurrence** is one firing, identified by a key. For time triggers the key is the scheduled instant in UTC (`20261203T060000Z`); for an event it is whatever identifies the event, any non-empty text.
 - **`fire(job, occurrence)`** is the single entry point that runs a task. It refuses a key it has already seen, skips when the previous run is still going (unless the job allows overlap), builds a small fixed environment, enforces the time limit on the task and on everything the task started, and writes a run record and a log. Every policy lives here, behind one function.
-- A trigger that does not recur by itself (a one-off, an event) is never used up by a busy job: the tick leaves a one-off due until the job is free, and an event that finds the job busy is answered `busy`, unrecorded, so its sender can send it again.
+- A trigger that does not recur by itself (a one-off, an event) is never used up by a busy job: the tick leaves a one-off due until the job is free, and an event that finds the job busy is answered `busy`, unrecorded, so its sender can send it again (`fire`), or waits in the job's state for its turn (`emit`, which hands every job that listens the same event, a CloudEvent, and returns at once).
 
 ### 4. The clock is one cron line and a stateless tick, not one cron line per job
 
@@ -137,7 +137,7 @@ One-command test of the whole path with every seam on a test double: `pytest tes
 | run records, logs, `status` reporting failing jobs, overdue jobs and a stopped clock | telling the person without being asked: a push, an entry in an attention list, a dead-man ping |
 | commands, stored scripts, Python functions | a first-class agent task with its own limits and result contract |
 | the vocabulary, contributed as JSON; a job bound to its script's hash | packages shipping their entries; typed parameters |
-| jobs that wait for an event sent by an outside program (`--on-event`, then `fire <job> --occurrence <key>`) | conditions whenthen itself watches: predicates polled by the tick (since built: `--when`); a receiver for events (a payload, a place as a named-place event from a phone, never coordinates in the store) |
+| jobs that wait for an event sent by an outside program (`--on-event`, then `fire <job> --occurrence <key>`) | conditions whenthen itself watches: predicates polled by the tick (since built: `--when`); a receiver for events (since built: `emit`, with a payload, and a place as a named-place event from a phone, never coordinates in the store); an HTTP endpoint in front of it, off by default |
 | this machine (the record stores the machine it was added on; nothing reads it yet) | honouring that field when a data root is shared; fan-out to other machines |
 | owner's-words rule and risk review in the skill | a risk floor enforced in code |
 

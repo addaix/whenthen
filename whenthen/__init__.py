@@ -24,6 +24,7 @@ and on the command line as ``python -m whenthen <verb>``. Every verb in
 from .errors import WhenthenError
 from .tools import (
     add,
+    emit,
     fire,
     intent_add,
     intent_rm,
@@ -43,6 +44,7 @@ from .tools import (
 __all__ = [
     "WhenthenError",
     "add",
+    "emit",
     "fire",
     "intent_add",
     "intent_rm",

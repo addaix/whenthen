@@ -44,7 +44,9 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Iterable, Iterator, Mapping, MutableMapping, Sequence
+from collections.abc import (
+    Collection, Iterable, Iterator, Mapping, MutableMapping, Sequence,
+)  # fmt: skip
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -125,6 +127,36 @@ DFLT_RETRY_AFTER_S = 60
 
 #: The most retries a job can ask for.
 MAX_RETRIES = 10
+
+#: Where a run started by an event (:func:`emit`) finds it: a JSON file, a CloudEvent.
+EVENT_FILE_ENV = "WHENTHEN_EVENT_FILE"
+
+#: The largest event, its data included, and how many may wait for one job.
+MAX_EVENT_BYTES = 64_000
+MAX_EVENTS_WAITING = 100
+
+#: The longest id, source or subject of an event.
+MAX_EVENT_ATTRIBUTE = 200
+
+#: Events about a place (``place.entered``, ``place.left``): its name is the subject, and
+#: they carry nothing else, so that no coordinate is ever stored or logged here.
+PLACE_EVENTS = re.compile(r"place[.:]", re.I)
+
+#: What a position looks like where a name is meant: ``geo:``, ``lat=``, degrees and minutes,
+#: a plus code, or two decimal numbers: next to each other, or of three decimals or more
+#: with something short between them. An address (``192.168.1.20``), a version
+#: (``18.10.2``) and hours (``09.30-10.15``) are names.
+_DEGREES = r"(?:(?<![\d.])|(?=[-+]))[-+]?\d{1,3}(?:\.\d{%d,}|,\d{4,})"
+_POSITION = re.compile(
+    r"\bgeo:|\b(?:lat|lon|lng|long|latitude|longitude)\s*[=:]|\d\s*°\s*\d"
+    r"|\b[2-9CFGHJMPQRVWX]{8}\+[2-9CFGHJMPQRVWX]{2,}"
+    rf"|{_DEGREES % 2}\s*[\s,;/]\s*{_DEGREES % 2}|{_DEGREES % 3}\D{{0,16}}{_DEGREES % 3}",
+    re.I,
+)
+
+#: How many events may follow from one another (a job that an event started sends one, and
+#: so on): two jobs that answer each other stop there.
+MAX_EVENT_HOPS = 10
 
 #: The shortest grace of a job with a check: its run starts a tick after the answer.
 MIN_CHECK_GRACE_S = 120
@@ -307,13 +339,23 @@ def _read_env_file(path: str) -> dict[str, str]:
 
 
 def task_environment(
-    task: Mapping[str, Any], *, name: str, occurrence: str
+    task: Mapping[str, Any],
+    *,
+    name: str,
+    occurrence: str,
+    root: str | os.PathLike[str] | None = None,
 ) -> dict[str, str]:
-    """The environment a task runs with: a small base, the task's own, the file's, ours."""
+    """The environment a task runs with: a small base, the task's own, the file's, ours.
+
+    A data root that is not the default one is named in it, unless the task names one
+    itself: a ``whenthen emit`` in the task is then heard by the jobs beside it."""
     env = {key: os.environ[key] for key in BASE_ENV if key in os.environ}
     env.update(task.get("env") or {})
     if task.get("env_file"):
         env.update(_read_env_file(task["env_file"]))
+    if root is not None or os.environ.get("WHENTHEN_DATA_DIR"):
+        # whole: the task runs in a folder of its own
+        env.setdefault("WHENTHEN_DATA_DIR", os.path.abspath(data_dir(root)))
     env.update({FIRE_ENV: "1", "WHENTHEN_JOB": name, "WHENTHEN_OCCURRENCE": occurrence})
     return env
 
@@ -542,9 +584,16 @@ def put_job(
 
 
 def _forget_state(name: str, root) -> None:
-    """Drop a job's scheduling state, readable or not."""
+    """Drop a job's scheduling state, readable or not, and the events that waited in it."""
     with job_state_lock(name, root=root), contextlib.suppress(KeyError):
-        del state_store(root)[name]
+        states = state_store(root)
+        _forget_events(name, _state_of(states, name), root)
+        del states[name]
+
+
+def _forget_events(name: str, state: Mapping[str, Any], root) -> None:
+    for event in triggers.events_waiting(state):
+        event_path(name, event["key"], root).unlink(missing_ok=True)
 
 
 def remove_job(name: str, *, root: str | os.PathLike[str] | None = None) -> Path:
@@ -588,6 +637,7 @@ def set_paused(
             "note": "resumed",
         }
         jobs_store(root)[name] = job
+        _forget_events(name, before, root)
         state[name] = resumed
     return job
 
@@ -654,9 +704,9 @@ def job_state(
     if job.get("paused"):
         return "paused"
     polled = triggers.is_polled(job["trigger"])
-    if not triggers.can_forecast(job["trigger"]) and not polled:
-        return "waiting"
     state = _state_of(state_store(root), job["name"])
+    if not triggers.can_forecast(job["trigger"]) and not polled:
+        return "done" if _ended(job, state, when=now or utcnow()) else "waiting"
     if polled:  # it needs the clock, and has no next time to show
         over = state.get("ended") or _ended(job, state, when=now or utcnow())
         return "done" if over else "active"
@@ -733,6 +783,7 @@ def _is_retry(found: Any) -> bool:
     return (
         isinstance(found, dict)
         and isinstance(found.get("key"), str)
+        and bool(found["key"])
         and bool(found.get("at"))
         and _readable_instant(found.get("at"))
     )
@@ -923,8 +974,14 @@ def _spawn_fire(occurrence: Mapping[str, Any], *, root) -> None:
     ``occurrence`` has ``job``, ``key``, ``scheduled_for`` (an ISO instant or ``None``)
     and ``coalesced``. A spawner must ignore fields it does not know.
     """
+
+    def option(flag: str, value: str) -> list[str]:
+        """``flag value``; as one word when the value (an event's id) starts with a dash."""
+        return [f"{flag}={value}"] if value.startswith("-") else [flag, value]
+
     argv = [sys.executable, "-m", "whenthen", "fire", occurrence["job"],
-            "--occurrence", occurrence["key"], "--source", "tick"]  # fmt: skip
+            *option("--occurrence", occurrence["key"]),
+            *option("--source", occurrence.get("source", "tick"))]  # fmt: skip
     if occurrence.get("scheduled_for"):
         argv += ["--scheduled-for", occurrence["scheduled_for"]]
     if occurrence.get("coalesced"):
@@ -932,6 +989,31 @@ def _spawn_fire(occurrence: Mapping[str, Any], *, root) -> None:
     if occurrence.get("attempt", 1) > 1:
         argv += ["--attempt", str(occurrence["attempt"])]
     spawn_detached(argv, root=root)
+
+
+def fire_detached(
+    name: str,
+    *,
+    occurrence: str | None = None,
+    scheduled_for: str | None = None,
+    source: str = "manual",
+    root: str | os.PathLike[str] | None = None,
+    spawn: Callable[..., None] | None = None,
+) -> dict[str, Any]:
+    """Start a run of the job and return at once: what :func:`fire` does, in a process of
+    its own, which records how it ended."""
+    job = get_job(name, root=root)
+    key = occurrence or f"manual-{triggers.key_of(utcnow())}-{secrets.token_hex(3)}"
+    said = {"job": name, "occurrence": key}
+    if job.get("paused") and source != "manual":
+        return {**said, "status": "paused"}
+    if _record_path(name, key, root).exists():
+        return {**said, "status": "duplicate"}
+    if job["policy"].get("overlap", "skip") == "skip" and running(name, root=root):
+        return {**said, "status": "busy"}
+    start = {"job": name, "key": key, "scheduled_for": scheduled_for, "source": source}
+    (spawn or _spawn_fire)(start, root=root)
+    return {**said, "status": "started"}
 
 
 def _spawn_look(name: str, *, root) -> None:
@@ -959,8 +1041,12 @@ def tick(
     now: datetime | None = None,
     spawn: Callable[..., None] | None = None,
     look: Callable[..., Any] | None = None,
+    only: Collection[str] | None = None,
 ) -> dict[str, Any]:
     """Fire every job that is due at ``now``; return what was done.
+
+    ``only`` looks at those jobs and no other, and is not the clock's tick: it leaves the
+    heartbeat, by which a stopped clock is told, as it is.
 
     The tick asks each job's trigger one question (:func:`whenthen.triggers.due`) and
     knows nothing about instants. Each due occurrence is claimed (its key and the
@@ -1085,6 +1171,17 @@ def tick(
             triggers.check_settings(job["trigger"])
         before = state.get(name)
         lost = unstarted(job, root=root, now=now)
+        if lost and _queues(job) and _retry_owed(name, before, root=root):
+            lost = None  # after that retry, uncounted: its start would end the retry
+        if (
+            lost
+            and _queues(job)
+            and job["policy"].get("overlap", "skip") == "skip"
+            and running(name, root=root)
+        ):
+            # another run took the job between the claim and its start: the event waits for
+            # it, uncounted, as a retry does; its start would only find the job busy again
+            return None
         if lost and _respawns(before) < MAX_RESPAWNS:
             # Claimed, and its run never came up (or found the job busy): start it again.
             # `fire` refuses a key that has a record, so this cannot run it twice.
@@ -1107,11 +1204,7 @@ def tick(
                     "respawned": True,
                 },
             }
-        if (
-            lost
-            and job["policy"].get("catch_up") == "all"
-            and _known_recurring(job["trigger"])
-        ):
+        if lost and _each_counts(job):
             # started again MAX_RESPAWNS times and it never came up: its occurrence is given
             # up with a record, as a retry's is, before the next one is claimed over it
             # (#134). A one-off has no next occurrence to claim over it: its claim stays, as
@@ -1180,9 +1273,13 @@ def tick(
             return None
         if _ended(job, before or {}) or (before or {}).get("ended"):
             return None
-        if job["policy"].get("catch_up") == "all" and _claim_unstarted(
-            name, before or {}, root=root, now=now
-        ):
+        if pending and _queues(job):
+            return (
+                None  # its events are run in turn: the next waits for this one's retry
+            )
+        if (
+            job["policy"].get("catch_up") == "all" or _each_counts(job)
+        ) and _claim_unstarted(name, before or {}, root=root, now=now):
             # its last claim has not started yet (a run's record is its first write): a
             # later occurrence claimed now would overwrite it before `unstarted` starts it
             # again, and that run would be lost without a record (#132)
@@ -1220,6 +1317,8 @@ def tick(
             "last_key": key,
             "claimed_at": iso(now),
         }
+        if "fired" in (before or {}):  # what is missed is no run, and undoes none
+            state[name] = {**state[name], "fired": before["fired"]}
         late = (now - when).total_seconds() if when else 0.0
         grace = job["policy"].get("misfire_grace_s")
         if grace is not None and late > grace:
@@ -1268,7 +1367,7 @@ def tick(
             # what happens to a claim that cannot be given back (read now: the job may be
             # removed or replaced before the give-back ends)
             "then": f"started again after {UNSTARTED_SECONDS}s"
-            if job["policy"].get("catch_up") == "all"
+            if job["policy"].get("catch_up") == "all" or _each_counts(job)
             else "replaced by the next occurrence",
         }
 
@@ -1305,11 +1404,19 @@ def tick(
         else:
             _forget_state(name, root)
 
-    with file_lock(lock_path(root, "tick")) as mine:
+    # each claim is made under its job's own lock; the tick's lock keeps the clock's ticks
+    # from piling up, and an event must not make the clock miss one
+    alone = (
+        file_lock(lock_path(root, "tick"))
+        if only is None
+        else contextlib.nullcontext(True)
+    )
+    with alone as mine:
         if not mine:
             return {**result, "skipped": "another tick is running"}
         jobs, state = jobs_store(root), state_store(root)
-        for name in list(jobs):
+        names = [name for name in jobs if only is None or name in only]
+        for name in names:
             try:
                 try:  # one writer of its state (#123)
                     with job_state_lock(name, root=root, wait=TICK_STATE_LOCK_WAIT_S):
@@ -1340,7 +1447,7 @@ def tick(
                 )
         # after every due run has started: asking is never what makes one late
         broken = {e["job"] for e in result["errors"]} | set(result["busy"])
-        for name in list(jobs):
+        for name in names:
             if name in broken or name not in jobs:  # removed since the listing
                 continue
             try:
@@ -1351,6 +1458,8 @@ def tick(
                 result["errors"].append(
                     {"job": name, "error": f"its check: {type(e).__name__}: {e}"}
                 )
+        if only is not None:
+            return result
         stamp = {
             "last_tick": iso(now),
             "errors": result["errors"],
@@ -1359,6 +1468,199 @@ def tick(
         write_atomic(heartbeat_path(root), json.dumps(stamp) + "\n")
         _trim(clock_log_path(root))
     return result
+
+
+# -------------------------------------------------------------------------- the events
+
+
+def events_waiting(name: str, *, root: str | os.PathLike[str] | None = None) -> int:
+    """How many events wait for job ``name`` to be free."""
+    return len(triggers.events_waiting(_state_of(state_store(root), name)))
+
+
+def _check_attribute(value: str | None, what: str, *, spaces: bool = True) -> None:
+    if value is None:
+        return
+    if not value.strip() or len(value) > MAX_EVENT_ATTRIBUTE or not value.isprintable():
+        raise JobError(
+            f"an event's {what} is one line of 1 to {MAX_EVENT_ATTRIBUTE} characters"
+        )
+    if not spaces and any(c.isspace() for c in value):
+        raise JobError(f"an event's {what} has no spaces; got {value!r}")
+
+
+def _hops_so_far() -> int:
+    """How many events led to the run this is called in; 0 outside a run."""
+    try:
+        event = json.loads(Path(os.environ[EVENT_FILE_ENV]).read_text("utf-8"))
+        return int(event["whenthenhops"])
+    except (KeyError, OSError, ValueError, TypeError):
+        return 0
+
+
+def emit(
+    type: str,
+    *,
+    id: str | None = None,
+    source: str | None = None,
+    subject: str | None = None,
+    data: Any = None,
+    at: datetime | None = None,
+    root: str | os.PathLike[str] | None = None,
+    now: datetime | None = None,
+    spawn: Callable[..., None] | None = None,
+) -> dict[str, Any]:
+    """Say that something happened: every job that listens for it runs once, and this
+    returns at once.
+
+    The event is put in each job's state, then the jobs that are free are started
+    (:func:`tick` with ``only``); the others' runs start at a later tick, oldest event
+    first. An event is the same event when its ``source`` and ``id`` are, and sending it
+    again is safe. ``at`` is when it happened: a job's grace counts from it.
+
+    The task finds the event, its ``data`` included, as a JSON file (a CloudEvent) at
+    :data:`EVENT_FILE_ENV`. It is written by whoever sent it.
+
+    Returns the ``event`` without its data and, under ``jobs``, what became of it for each
+    job that listens: ``started``, ``queued``, ``duplicate``, ``paused``, ``done``,
+    ``missed`` (older than the job's grace), ``itself`` (a job is not run by its own
+    event), or ``refused`` with why: send that one again. ``unreadable`` lists the jobs
+    whose definition is damaged, when there are any: sending again does not help them.
+    """
+    now = now or utcnow()
+    if not triggers.is_event_name(type):
+        raise JobError(f"{type!r} cannot be an event type: {triggers.EVENT_NAME_RULE}")
+    _check_attribute(id, "id", spaces=False)
+    _check_attribute(source, "source", spaces=False)
+    _check_attribute(subject, "subject")
+    about_place = PLACE_EVENTS.match(type)
+    says_where = any(_POSITION.search(text or "") for text in (id, source, subject))
+    if about_place and (data is not None or not subject or says_where):
+        raise JobError(
+            f"{type!r} says which place by its name, with --subject, and carries no --data "
+            "and no position: where the place is stays with the device that knows"
+        )
+    try:  # a sender whose clock is ahead is not in the future
+        happened = min(at or now, now).astimezone(timezone.utc)
+    except OverflowError as e:
+        raise JobError(f"that is not a time an event can have: {at}") from e
+    hops = _hops_so_far() + 1
+    if hops > MAX_EVENT_HOPS:
+        raise JobError(
+            f"{MAX_EVENT_HOPS} events already followed from one another, each sent by the run "
+            "the last one started: the jobs answer each other, so this one is not sent"
+        )
+    event = {
+        "specversion": "1.0",
+        "type": type,
+        "id": id or secrets.token_hex(8),
+        "source": source or "whenthen",
+        **({"subject": subject} if subject else {}),
+        "time": iso(happened),
+        "whenthenhops": hops,
+        **({} if data is None else {"data": data}),
+    }
+    try:
+        text = json.dumps(event, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+        size = len(text.encode("utf-8"))
+    except (ValueError, TypeError, RecursionError) as e:  # NaN, half a character, a pit
+        raise JobError(f"the data of an event cannot be written as JSON: {e}") from e
+    if size > MAX_EVENT_BYTES:
+        raise JobError(
+            f"an event is at most {MAX_EVENT_BYTES} bytes: put what is larger in a file and name it"
+        )
+    key = f"{source} {event['id']}" if source else event["id"]
+    jobs, state = jobs_store(root), state_store(root)
+
+    def queue(name: str) -> dict[str, Any]:
+        job = jobs[name]
+        if job.get("paused"):
+            return {
+                "status": "paused",
+                "detail": "the event was not kept: send it again",
+            }
+        before = _state_of(state, name)
+        if before.get("ended") or _ended(job, before, when=happened):
+            return {"status": "done"}
+        waiting = triggers.events_waiting(before)
+        if (
+            key in (before.get("last_key"), *(e["key"] for e in waiting))
+            or _record_path(name, key, root).exists()
+        ):
+            return {"status": "duplicate"}
+        count = job["policy"].get("count")
+        if count and before.get("fired", 0) + len(waiting) >= count:
+            return {
+                "status": "refused",
+                "detail": "the events that wait are the job's last runs, if none is missed",
+            }
+        if len(waiting) >= MAX_EVENTS_WAITING:
+            return {
+                "status": "refused",
+                "detail": f"{len(waiting)} events wait for this job",
+            }
+        kept = event_path(name, key, root)
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        write_atomic(kept, text)
+        state[name] = {
+            **before,
+            "events": [
+                *_dicts(before.get("events")),
+                {"key": key, "at": event["time"]},
+            ],
+        }
+        return {"status": "queued"}
+
+    found: list[dict[str, Any]] = []
+    unreadable: list[dict[str, str]] = []
+    for name in list(jobs):
+        try:
+            job = jobs[name]
+        except KeyError:
+            continue  # removed since the jobs were listed
+        except Exception as e:  # nobody can say what it listens for: `ls` says it is damaged
+            unreadable.append({"job": name, "detail": f"{e.__class__.__name__}: {e}"})
+            continue
+        try:
+            if not triggers.listens_for(job["trigger"], event) or not belongs_here(job):
+                continue
+        except Exception as e:
+            unreadable.append({"job": name, "detail": f"{e.__class__.__name__}: {e}"})
+            continue
+        try:
+            if os.environ.get(FIRE_ENV) and os.environ.get("WHENTHEN_JOB") == name:
+                found.append({"job": name, "occurrence": key, "status": "itself"})
+                continue
+            with job_state_lock(name, root=root):
+                said = queue(name)
+        except KeyError as e:
+            if name in jobs:  # damaged, not removed since the jobs were listed
+                unreadable.append({"job": name, "detail": f"it has no {e}"})
+            continue
+        except Exception as e:  # one unreadable job must not stop the others
+            said = {"status": "refused", "detail": f"{e.__class__.__name__}: {e}"}
+        found.append({"job": name, "occurrence": key, **said})
+    queued = [job for job in found if job["status"] == "queued"]
+    if queued:
+        ticked = tick(root=root, now=now, spawn=spawn, only={j["job"] for j in queued})
+        started = {(f["job"], f["occurrence"]) for f in ticked["fired"]}
+        missed = {(m["job"], m["occurrence"]) for m in ticked["missed"]}
+        errors = {e["job"]: e["error"] for e in ticked["errors"]}
+        for job in queued:
+            if (job["job"], key) in started:
+                job["status"] = "started"
+            elif (job["job"], key) in missed:
+                job["status"] = "missed"
+                job["detail"] = "it happened longer ago than the job's --grace"
+            elif job["job"] in errors:
+                job["detail"] = f"tried again at the next tick: {errors[job['job']]}"
+            else:
+                job["detail"] = "it starts at a tick of the clock, once the job is free"
+    return {
+        "event": {k: v for k, v in event.items() if k != "data"},
+        "jobs": found,
+        **({"unreadable": unreadable} if unreadable else {}),
+    }
 
 
 def _trim(
@@ -1426,6 +1728,11 @@ def _write_record(
         json.dumps(record, indent=2, sort_keys=True) + "\n",
         mtime=mtime,
     )
+
+
+def event_path(name: str, occurrence: str, root) -> Path:
+    """Where the event an occurrence is a run of is kept, beside its run record."""
+    return _record_path(name, occurrence, root).with_suffix(".event")
 
 
 #: What ``os.link`` answers on a file system that cannot make hard links.
@@ -1778,6 +2085,12 @@ def _retry_ended(name: str, pending: Mapping[str, Any], *, root) -> bool:
     return record.get("status") != "retrying" and not _in_flight(record, root=root)
 
 
+def _retry_owed(name: str, state: Any, *, root) -> bool:
+    """Whether ``state`` holds a retry that can still run."""
+    pending = state.get("retry") if isinstance(state, dict) else None
+    return _is_retry(pending) and not _retry_ended(name, pending, root=root)
+
+
 def _retry_waiting(name: str, pending: Mapping[str, Any], *, root) -> bool:
     """Whether a retry's record still says ``retrying``: no attempt of it is running or ran."""
     record = _read_record(_record_path(name, pending["key"], root)) or {}
@@ -1812,6 +2125,21 @@ def _known_recurring(trigger: Mapping[str, Any]) -> bool:
         return triggers.kind_of(trigger).recurring
     except triggers.TriggerError:
         return False
+
+
+def _each_counts(job: Mapping[str, Any]) -> bool:
+    """Whether each of a job's occurrences is to be run, so that one whose run never came
+    up is given up with a record before the next is claimed: a recurring job that catches
+    up on all, or one that events are queued for."""
+    if job["policy"].get("catch_up") == "all" and _known_recurring(job["trigger"]):
+        return True
+    return _queues(job)
+
+
+def _queues(job: Mapping[str, Any]) -> bool:
+    """Whether occurrences are put in the job's state from outside, each to be run."""
+    kind = triggers.KINDS.get(job["trigger"].get("kind"))
+    return kind is not None and kind.queued
 
 
 def _give_up_claim(
@@ -2224,7 +2552,9 @@ def _fire(
             if changed:
                 return finish("error", exit_code=None, detail=changed)
             try:
-                env = task_environment(job["task"], name=name, occurrence=key)
+                env = task_environment(
+                    job["task"], name=name, occurrence=key, root=root
+                )
             except (OSError, ValueError) as e:
                 return finish(
                     "error",
@@ -2240,6 +2570,9 @@ def _fire(
             if reason:
                 return finish("error", exit_code=None, detail=reason)
             env = guards.job_env(job, env)
+            event = event_path(name, key, root)
+            if event.exists():
+                env[EVENT_FILE_ENV] = os.path.abspath(event)
             attempt_began = iso(utcnow())
             task, facts = agents.one_run(job["task"])
             if facts:  # on disk before the start, so a run that is killed keeps them
@@ -2382,6 +2715,11 @@ def _status_of(path: Path) -> str | None:
         return None
 
 
+def _is_key(found: Any) -> bool:
+    """Whether a state's ``last_key`` names an occurrence (a damaged file holds anything)."""
+    return isinstance(found, str) and bool(found)
+
+
 def _prune(name: str, *, keep: int, root) -> None:
     """Drop the oldest run records (and logs) beyond ``keep``.
 
@@ -2389,10 +2727,13 @@ def _prune(name: str, *, keep: int, root) -> None:
     and hangs for an hour writes one failure and fifty-nine skipped runs an hour, and
     the skips must not push out the failures that say how long it has been failing.
     Of the records beyond ``keep``, the failed ones newer than the latest ok run stay,
-    up to :data:`KEEP_TRIED_RUNS`.
+    up to :data:`KEEP_TRIED_RUNS`. And except the record of the occurrence claimed last:
+    without it that occurrence reads as one that never started, and runs again.
     """
     records = sorted(runs_dir(name, root).glob("*.json"), key=_mtime)
-    beyond = records[: max(0, len(records) - keep)]
+    claimed = _state_of(state_store(root), name).get("last_key")
+    last = _record_path(name, claimed, root) if _is_key(claimed) else None
+    beyond = [r for r in records[: max(0, len(records) - keep)] if r != last]
     spared: list[Path] = []
     for old in reversed(beyond):
         status = _status_of(old)
@@ -2403,11 +2744,25 @@ def _prune(name: str, *, keep: int, root) -> None:
     for old in beyond:
         if old in spared:
             continue
-        for path in (old, old.with_suffix(".log")):
+        for path in (old, old.with_suffix(".log"), old.with_suffix(".event")):
             try:
                 path.unlink()
             except OSError:
                 pass
+    _prune_events(name, root=root)
+
+
+def _prune_events(name: str, *, root) -> None:
+    """Drop the events kept for a run that never came: no record, nothing waits for them,
+    and a day old (a run that is starting has not written its record yet)."""
+    state = _state_of(state_store(root), name)
+    keys = [state.get("last_key"), *(e["key"] for e in triggers.events_waiting(state))]
+    wanted = {event_path(name, key, root) for key in keys if _is_key(key)}
+    for path in runs_dir(name, root).glob("*.event"):
+        with contextlib.suppress(OSError):
+            old = time.time() - _mtime(path) > 86_400
+            if old and path not in wanted and not path.with_suffix(".json").exists():
+                path.unlink()
 
 
 # ------------------------------------------------------------------------ the reading
