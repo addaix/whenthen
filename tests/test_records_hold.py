@@ -109,6 +109,33 @@ def test_a_second_stop_waits_until_the_task_is_gone(sent):
             task.wait()
 
 
+def test_whatever_goes_wrong_beside_the_task_it_is_not_left_behind(
+    tmp_path, monkeypatch
+):
+    class Broken(Exception):
+        pass
+
+    made = []
+
+    class Popen(subprocess.Popen):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            made.append(self)
+            self.broke = False
+
+        def wait(self, timeout=None):
+            if not self.broke:
+                self.broke = True
+                raise Broken
+            return super().wait(timeout)
+
+    monkeypatch.setattr(core.subprocess, "Popen", Popen)
+    sleeps = core.command_task(["sleep", "60"])
+    with pytest.raises(Broken):
+        core.run_command(sleeps, {}, tmp_path / "log", None)
+    assert made[0].poll() is not None
+
+
 def test_a_stop_just_after_the_end_was_recorded_leaves_it(root, monkeypatch, outcome):
     put(root, when={"every": "1h"})
     real = core._write_record
@@ -342,6 +369,85 @@ def test_a_resume_keeps_a_retry_still_ahead_and_ends_one_that_passed(
     assert [attempt for _, attempt, _ in log] == ([2] if runs else [])
     assert newest(root)["status"] == "failed"
     assert ("paused" in newest(root)["detail"]) is not runs
+
+
+@pytest.mark.parametrize("when", [{"in_": "5m"}, {"on_event": "e.v"}])
+def test_a_resume_runs_the_retry_of_what_happens_once(root, outcome, when):
+    """That run is all there is of the occurrence: nothing after it makes up for it."""
+    outcome[:] = [FAILED, ("ok", 0, "")]
+    put(root, when=when, retry=1, retry_after_s=600)
+    core.fire("j", occurrence="e1", source="tick", root=root, now=NOW)
+    core.set_paused("j", True, root=root)
+    core.set_paused("j", False, root=root, now=NOW + 30 * M)
+    log = []
+    tick(root, NOW + 31 * M, log)
+    assert log[0] == ("e1", 2, "ok")
+
+
+@pytest.mark.parametrize("waited, runs", [(1, True), (3, False)])
+def test_a_quick_pause_does_not_end_a_retry_that_is_starting(
+    root, outcome, waited, runs
+):
+    outcome[:] = [FAILED, ("ok", 0, "")]
+    put(root, when={"every": "7d"}, retry=1, retry_after_s=60)
+    core.fire("j", occurrence="k", root=root, now=NOW)
+    started = []
+    core.tick(
+        root=root, now=NOW + 2 * M, spawn=lambda o, *, root: started.append(o["key"])
+    )
+    assert started == ["k"]
+    core.set_paused("j", True, root=root)
+    core.set_paused("j", False, root=root, now=NOW + (2 + waited) * M)
+    core.fire("j", occurrence="k", attempt=2, source="tick", root=root, now=NOW + 5 * M)
+    assert newest(root)["status"] == ("ok" if runs else "failed")
+
+
+@pytest.mark.parametrize("grace, first", [(None, ("1020", 1)), (30, ("1010", 2))])
+def test_a_retry_due_with_the_next_occurrence_is_not_started_to_be_replaced(
+    root, outcome, grace, first
+):
+    outcome[:] = [FAILED]
+    put(
+        root,
+        when={"every": "10m"},
+        overlap="replace",
+        retry=1,
+        retry_after_s=600,
+        misfire_grace_s=grace,
+    )
+    tick(root, NOW + 10 * M)
+    started = []
+    core.tick(
+        root=root,
+        now=NOW + 21 * M,
+        spawn=lambda o, *, root: started.append((o["key"][9:13], o.get("attempt", 1))),
+    )
+    assert started == [first]
+
+
+def test_an_event_someone_else_starts_now_stays_queued(root, outcome):
+    """That start may find the job busy and take its record back: the event must be left."""
+    put(root, when={"on_event": "e.v"})
+
+    def fails(o, *, root):
+        raise OSError("no fork")
+
+    core.emit("e.v", id="e1", root=root, now=NOW, spawn=fails)
+    mine = {
+        "job": "j",
+        "occurrence": "e1",
+        "status": "started",
+        "pid": os.getpid(),
+        "machine": core.this_machine(),
+    }
+    core._write_record("j", "e1", mine, root=root)
+    log = []
+    with file_lock(core.run_lock_path(root, "j", "e1")):
+        tick(root, NOW + M, log)
+    assert log == []
+    core._record_path("j", "e1", root).rename(os.path.join(root, "taken-back"))
+    tick(root, NOW + 2 * M, log)
+    assert log == [("e1", 1, "ok")]
 
 
 def test_a_resume_of_a_job_that_was_not_paused_keeps_a_retry_that_is_due(root, outcome):

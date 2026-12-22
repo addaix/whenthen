@@ -620,7 +620,8 @@ def set_paused(
     now: datetime | None = None,
 ) -> Job:
     """Pause or resume a job. Resuming does not replay what was missed while paused: a
-    retry still ahead is kept, and one that came due meanwhile will not run."""
+    recurring job's retry that came due meanwhile will not run. One still ahead does, and
+    so does that of a one-off or an event, whose run is all there is of it."""
     refuse_inside_a_run("pause or resume jobs")
     get_job(name, root=root)  # no such job: no lock file is made for it
     # read again under the lock: written from an older read, the definition would undo a
@@ -642,7 +643,11 @@ def set_paused(
         if (
             retry
             and stored.get("paused")
-            and not (_is_retry(retry) and triggers.instant(retry["at"]) > now)
+            and _known_recurring(job["trigger"])
+            and not (
+                _is_retry(retry)
+                and (triggers.instant(retry["at"]) > now or _just_claimed(retry, now))
+            )
         ):
             del resumed["retry"]
             _end_retry_record(name, retry, _MISSED_PAUSED, root=root)
@@ -650,6 +655,17 @@ def set_paused(
         _forget_events(name, before, root)
         state[name] = resumed
     return job
+
+
+def _just_claimed(retry: Mapping[str, Any], now: datetime) -> bool:
+    """Whether a tick started ``retry`` so lately that its process may still come up."""
+    claimed = retry.get("claimed_at")
+    return (
+        bool(claimed)
+        and _readable_instant(claimed)  # does not parse: no claim (#87)
+        # later than now: made while the clock was ahead, so of unknown age
+        and 0 <= (now - triggers.instant(claimed)).total_seconds() <= UNSTARTED_SECONDS
+    )
 
 
 def _carried(state: Mapping[str, Any]) -> dict[str, Any]:
@@ -1262,16 +1278,14 @@ def tick(
                 _read_record(_record_path(name, pending["key"], root)) or {}, root=root
             )
         )
-        if pending and not beside and triggers.instant(pending["at"]) <= now:
+        if (
+            pending
+            and not beside
+            and triggers.instant(pending["at"]) <= now
+            and not _would_be_replaced(job, before, now=now)
+        ):
             claimed = pending.get("claimed_at")
-            if (
-                not claimed
-                or not _readable_instant(claimed)  # does not parse: no claim (#87)
-                # later than now: made while the clock was ahead, so of unknown age
-                or not 0
-                <= (now - triggers.instant(claimed)).total_seconds()
-                <= UNSTARTED_SECONDS
-            ):
+            if not _just_claimed(pending, now):
                 if claimed and _retry_waiting(name, pending, root=root):
                     # started before, and it never ran
                     if job["policy"].get("overlap", "skip") == "skip" and running(
@@ -1335,6 +1349,10 @@ def tick(
         if found is None:
             return None
         if _record_path(name, found.key, root).exists():
+            if not _known_recurring(job["trigger"]) and _in_flight(
+                _read_record(_record_path(name, found.key, root)) or {}, root=root
+            ):
+                return None  # someone starts it now, and may yet find the job busy
             # it has a record, so it was handled, whatever the state says (the clock was put
             # back, or a tick was cut short): not started, not counted, its record kept
             state[name] = {
@@ -2199,6 +2217,35 @@ def _give_up_retry(name: str, pending: Mapping[str, Any], *, root) -> bool:
         finally:
             path.unlink(missing_ok=True)
     return True
+
+
+def _would_be_replaced(
+    job: Mapping[str, Any], state: Mapping[str, Any], *, now: datetime
+) -> bool:
+    """Whether a run started now is stopped by the next tick, for an occurrence that is due
+    already: under ``replace`` that one starts first."""
+    policy = job["policy"]
+    if (
+        policy.get("overlap") != "replace"
+        or not _known_recurring(job["trigger"])
+        or _ended(job, state)
+        or _ended_for_good(job, state, now=now)
+    ):
+        return False
+    found = triggers.due(
+        job["trigger"],
+        state=state,
+        since=_since(job),
+        now=now,
+        all_missed=policy.get("catch_up") == "all",
+        until=policy.get("until"),
+    )
+    grace = policy.get("misfire_grace_s")
+    return found is not None and not (
+        grace is not None
+        and found.scheduled_for
+        and (now - found.scheduled_for).total_seconds() > grace  # it will not run
+    )
 
 
 def _known_recurring(trigger: Mapping[str, Any]) -> bool:
