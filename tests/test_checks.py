@@ -182,19 +182,26 @@ def test_a_job_that_is_over_is_not_asked(world):
 
 def test_a_check_past_its_limit_or_unable_to_start_is_unknown(world, tmp_path):
     slow = core.command_task([sys.executable, "-c", "import time; time.sleep(60)"])
-    job = {"name": "job", "trigger": {"check": slow, "timeout_s": 0.5}}
+    job = {"name": "job", "trigger": {"check": slow, "every_s": 60, "timeout_s": 0.5}}
     began = time.monotonic()
     answer, why = checks.ask(job)
     assert answer is None and "stopped after" in why and time.monotonic() - began < 20
     gone = {**slow, "argv": [str(tmp_path / "gone")]}
-    assert checks.ask({**job, "trigger": {"check": gone, "timeout_s": 5}})[0] is None
+    assert (
+        checks.ask({**job, "trigger": {"check": gone, "every_s": 60, "timeout_s": 5}})[
+            0
+        ]
+        is None
+    )
     no_env = {**slow, "env_file": str(tmp_path / "gone.env")}
-    answer, why = checks.ask({**job, "trigger": {"check": no_env, "timeout_s": 5}})
+    answer, why = checks.ask(
+        {**job, "trigger": {"check": no_env, "every_s": 60, "timeout_s": 5}}
+    )
     assert answer is None and "FileNotFoundError" in why
     says = core.command_task(
         [sys.executable, "-c", "print('no such host'); raise SystemExit(7)"]
     )
-    assert checks.ask({**job, "trigger": {"check": says, "timeout_s": 5}}) == (
+    assert checks.ask({**job, "trigger": {"check": says, "every_s": 60, "timeout_s": 5}}) == (
         None, "exit status 7: no such host",
     )  # fmt: skip
 
@@ -297,14 +304,127 @@ def test_status_says_when_no_look_ever_reports(world, every):
     assert checks.problem(job, now=world.now, root=world.root) is None
 
 
-@pytest.mark.parametrize("field", ["every_s", "check", "timeout_s"])
-def test_a_damaged_check_hides_no_other_job(world, field):
+@pytest.mark.parametrize("paused", [False, True])
+@pytest.mark.parametrize(
+    "damage",
+    [
+        {"every_s": None}, {"every_s": 0}, {"every_s": True}, {"check": None}, {"check": {"argv": "true"}},
+        {"check": {"argv": []}}, {"check": {"argv": ["true", 1]}}, {"check": {"argv": ["true"], "env": [1]}},
+        {"timeout_s": None}, {"timeout_s": "30"}, {"timeout_s": float("nan")}, {"timeout_s": 1e308},
+    ],
+)  # fmt: skip
+def test_a_damaged_check_hides_no_other_job_and_never_runs(
+    world, clock, damage, paused
+):
     world.add("fine")
     broken = world.add("hurt")
-    del broken["trigger"][field]
-    core.jobs_store(world.root)["hurt"] = broken
+    broken["trigger"].update(damage)
+    core.jobs_store(world.root)["hurt"] = {**broken, "paused": paused}
+    waiting = {
+        "answer": True,
+        "became_true": core.iso(NOW),
+    }  # a change not acted on yet
+    core.state_store(world.root)["hurt"] = {
+        "asking_since": core.iso(NOW),
+        "seen": waiting,
+    }
     rows = {row["name"]: row["state"] for row in tools.ls(root=world.root)}
     assert rows == {"fine": "active", "hurt": "unreadable"}
+    said = tools.status(root=world.root, clock=clock)["problems"]
+    assert any("hurt" in line and "will not run" in line for line in said)
+    looked = []
+    got = world.tick(minutes=10, look=lambda name, **k: looked.append(name))
+    assert (got["fired"], looked) == ([], ["fine"])
+    assert [e["job"] for e in got["errors"]] == ([] if paused else ["hurt"])
+    with pytest.raises(triggers.TriggerError):
+        checks.look("hurt", root=world.root, now=world.now)
+
+
+@pytest.mark.parametrize("damage", [{"fired": 1.5}, {"last_occurrence": "soon"}])
+def test_a_job_whose_state_file_is_said_to_be_damaged_does_not_run(
+    world, clock, damage
+):
+    world.add()
+    waiting = {"seen": {"answer": True, "became_true": core.iso(NOW)}, **damage}
+    core.state_store(world.root)["job"] = waiting
+    (row,) = tools.ls(root=world.root)
+    assert row["state"] == "unreadable" and row["state_file"] == "state/job.json"
+    looked = []
+    got = world.tick(minutes=10, look=lambda name, **k: looked.append(name))
+    assert (got["fired"], looked, len(got["errors"])) == ([], [], 1)
+
+
+@pytest.mark.parametrize("waits", ["retry", "lost claim"])
+@pytest.mark.parametrize(
+    "damage", [{"check": None}, {"timeout_s": None}, {"every_s": 0}]
+)
+def test_a_damaged_check_is_not_started_by_what_waits_either(world, damage, waits):
+    broken = world.add("hurt")
+    broken["trigger"].update(damage)
+    core.jobs_store(world.root)["hurt"] = broken
+    key, before = "20261202T095900Z", core.iso(NOW - timedelta(hours=1))
+    state = {"last_key": key, "claimed_at": before, "last_occurrence": core.iso(NOW)}
+    if waits == "retry":
+        state = {"retry": {"key": key, "at": core.iso(NOW), "attempt": 2, "scheduled_for": core.iso(NOW)}}  # fmt: skip
+        record = {"job": "hurt", "occurrence": key, "status": "retrying", "source": "tick", "attempt": 1, "started_at": before, "scheduled_for": core.iso(NOW)}  # fmt: skip
+        core._write_record("hurt", key, record, root=world.root)
+    core.state_store(world.root)["hurt"] = state
+    assert tools.ls(root=world.root)[0]["state"] == "unreadable"
+    got = world.tick(minutes=10, look=lambda name, **k: None)
+    assert got["fired"] == [] and [e["job"] for e in got["errors"]] == ["hurt"]
+
+
+@pytest.mark.parametrize("damage", [{"fired": 1.5}, {"last_occurrence": "soon"}, [1]])
+def test_a_look_by_hand_leaves_a_damaged_state_file_as_it_is(world, damage):
+    world.add()
+    core.state_store(world.root)["job"] = damage
+    with pytest.raises(core.StateFileError):
+        checks.look("job", root=world.root, now=NOW)
+    assert core.state_store(world.root)["job"] == damage
+
+
+@pytest.mark.parametrize(
+    "edge", ["0001-01-01T00:00:00+14:00", "9999-12-31T23:59:59-10:00"]
+)
+def test_a_change_at_the_edge_of_the_calendar_is_no_change(world, edge):
+    world.add()
+    core.state_store(world.root)["job"] = {
+        "seen": {"answer": False, "became_true": edge}
+    }
+    assert tools.ls(root=world.root)[0]["state"] == "active"
+    got = world.tick(look=lambda name, **k: None)
+    assert (got["fired"], got["errors"]) == ([], [])
+
+
+def test_a_job_that_cannot_be_resumed_stays_paused(world):
+    later = world.add()
+    later.update(trigger={"kind": "from-the-future"}, paused=True)
+    core.jobs_store(world.root)["job"] = later
+    with pytest.raises(triggers.TriggerError):
+        core.set_paused("job", False, root=world.root)
+    assert core.get_job("job", root=world.root)["paused"] is True
+
+
+@pytest.mark.parametrize(
+    "seen", [{"unknown": [1]}, {"unknown": {"times": "x"}}, {"answer": "maybe", "at": "x"}]
+)  # fmt: skip
+def test_a_damaged_memory_is_no_memory_to_the_listing_too(world, clock, seen):
+    world.add("fine")
+    world.add("hurt")
+    core.state_store(world.root)["hurt"] = {"seen": seen}
+    rows = {row["name"]: row["state"] for row in tools.ls(root=world.root)}
+    assert rows == {"fine": "active", "hurt": "active"}  # as the tick reads it
+    tools.status(root=world.root, clock=clock)
+
+
+def test_a_paused_job_of_an_unknown_kind_is_listed(world, clock):
+    world.add("fine")
+    later = world.add("later")
+    later.update(trigger={"kind": "from-the-future"}, paused=True)
+    core.jobs_store(world.root)["later"] = later
+    rows = {row["name"]: row["state"] for row in tools.ls(root=world.root)}
+    assert rows == {"fine": "active", "later": "paused"}
+    tools.status(root=world.root, clock=clock)
 
 
 def test_a_check_the_tick_cannot_read_is_an_error_not_a_removed_job(world):
@@ -313,7 +433,7 @@ def test_a_check_the_tick_cannot_read_is_an_error_not_a_removed_job(world):
     core.jobs_store(world.root)["job"] = broken
     world.tick()
     (error,) = world.tick()["errors"]
-    assert error["job"] == "job" and "KeyError" in error["error"]
+    assert error["job"] == "job" and "every_s" in error["error"]
 
 
 def test_a_grace_no_run_could_meet_is_refused(world):
@@ -351,7 +471,11 @@ def test_a_check_leaves_nothing_running(tmp_path):
         f"p = subprocess.Popen([sys.executable, '-c', {child!r}]); "
         f"open({str(marker)!r}, 'w').write(str(p.pid)); sys.exit(1)"
     )
-    asked = {"check": core.command_task([sys.executable, "-c", code]), "timeout_s": 20}
+    asked = {
+        "check": core.command_task([sys.executable, "-c", code]),
+        "every_s": 60,
+        "timeout_s": 20,
+    }
     assert checks.ask({"name": "job", "trigger": asked}) == (False, "")
     pid = int(marker.read_text())
     for _ in range(100):  # an orphan is reaped by whoever adopted it
@@ -364,6 +488,25 @@ def test_a_check_leaves_nothing_running(tmp_path):
 def _is_zombie(pid):
     said = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)  # fmt: skip
     return said.stdout.strip().startswith("Z")
+
+
+def test_the_last_words_of_a_command_outlive_the_emptying(tmp_path):
+    """It ended just before its log was found too long."""
+
+    class Ended:
+        looks = 0
+
+        def wait(self, timeout):
+            self.looks += 1
+            if self.looks == 1:
+                raise subprocess.TimeoutExpired("x", timeout)
+            return 3
+
+    path = tmp_path / "log"
+    path.write_bytes(b"x" * 50_000 + b"\nthe end\n")
+    with open(path, "ab") as log:
+        assert core._wait_emptying(Ended(), log, 20, max_bytes=20_000) == 3
+    assert core.tail(path).endswith("the end") and path.stat().st_size <= 10_000
 
 
 def test_what_a_check_prints_is_not_kept_whole(tmp_path):
@@ -384,7 +527,7 @@ def test_an_environment_file_that_is_not_text_is_no_answer(tmp_path):
     env_file.write_bytes(b"NAME=caf\xe9\n")
     task = {**core.command_task([sys.executable, "-c", ""]), "env_file": str(env_file)}
     answer, why = checks.ask(
-        {"name": "job", "trigger": {"check": task, "timeout_s": 5}}
+        {"name": "job", "trigger": {"check": task, "every_s": 60, "timeout_s": 5}}
     )
     assert answer is None and "UnicodeDecodeError" in why
 

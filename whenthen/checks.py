@@ -47,6 +47,7 @@ def answer_of(status: str, code: int | None) -> bool | None:
 def ask(job: Mapping[str, Any]) -> tuple[bool | None, str]:
     """Run the job's check once; its answer, and for an unknown one, why."""
     trigger = job["trigger"]
+    triggers.check_settings(trigger)
     task = trigger["check"]
     with tempfile.TemporaryDirectory(prefix="whenthen-check-") as folder:
         log = Path(folder) / "log"
@@ -82,6 +83,8 @@ def look(
         raise core.JobError(
             f"{name!r} has no check: only a job added with --when has one"
         )
+    if problem := core.state_problem(name, root=root):  # as the tick: it would not run
+        raise core.StateFileError(f"{name!r}: its state file is damaged: {problem}")
     out: dict[str, Any] = {"job": name, "answer": "unknown", "recorded": False}
     with file_lock(lock_path(root, f"check.{name}")) as mine:
         if not mine:
@@ -115,6 +118,7 @@ def summary(
     job: Mapping[str, Any], *, root: str | os.PathLike[str] | None = None
 ) -> dict[str, Any]:
     """What a person asks about a check: the command, its last answer and when, the last change."""
+    triggers.check_settings(job["trigger"])
     seen = triggers.seen_of(core._state_of(core.state_store(root), job["name"]))
     unknown = seen.get("unknown")
     return {

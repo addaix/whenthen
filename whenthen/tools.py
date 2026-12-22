@@ -631,6 +631,10 @@ def _read_jobs(root) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
             if problem := core.state_problem(name, root=root):
                 raise core.StateFileError(problem)
             core.describe_task(job["task"])
+            triggers.describe(job["trigger"])
+            if triggers.has_check(job["trigger"]):  # what every listing and `status` will ask of it
+                checks.summary(job, root=root)
+                checks.problem(job, now=_now(), root=root)
             good.append(job)
         except Exception as e:  # a damaged record must not hide the others
             row = {
@@ -669,7 +673,7 @@ def _summary(job: dict[str, Any], *, root, now: datetime) -> dict[str, Any]:
         **({"events_waiting": waiting} if waiting else {}),
         **(
             {"check": checks.summary(job, root=root)}
-            if triggers.is_polled(job["trigger"])
+            if triggers.has_check(job["trigger"])
             else {}
         ),
     }

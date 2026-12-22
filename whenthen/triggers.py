@@ -60,6 +60,9 @@ _SEARCH_DAYS = 366 * 8
 #: so anything shorter could not be honoured.
 MIN_EVERY_SECONDS = 60
 
+#: The longest a check's interval or time limit can be, in days: a hundred years.
+MAX_CHECK_DAYS = 36500
+
 #: How often a check is asked, and how long it may take, unless the job says otherwise.
 DFLT_CHECK_EVERY_S = 300
 DFLT_CHECK_TIMEOUT_S = 30
@@ -847,18 +850,61 @@ def _forget_events(
     return {}
 
 
+def check_settings(trigger: Mapping[str, Any]) -> None:
+    """Raise a :class:`TriggerError` unless a check's settings can be used as they are.
+
+    The tick, the listing and the look all come through here, so a job that is listed as
+    one that will not run is one that does not.
+
+    >>> check_settings({'kind': 'check', 'check': {'argv': ['true']}, 'every_s': 300, 'timeout_s': None})
+    Traceback (most recent call last):
+    ...
+    whenthen.triggers.TriggerError: the check's timeout_s is not a time between 0 and 36500 days: None
+    """
+    task = trigger.get("check")
+    argv = task.get("argv") if isinstance(task, dict) else None
+    if not (isinstance(argv, list) and argv and all(isinstance(a, str) for a in argv)):
+        raise TriggerError("the check's command is not a list of words")
+    if not isinstance(task.get("env") or {}, dict):
+        raise TriggerError("the check's environment is not one")
+    for field in ("every_s", "timeout_s"):
+        given = trigger.get(field)
+        number = isinstance(given, (int, float)) and not isinstance(given, bool)
+        if not number or not 0 < given <= MAX_CHECK_DAYS * 86400:  # nor NaN
+            raise TriggerError(
+                f"the check's {field} is not a time between 0 and {MAX_CHECK_DAYS} days: {given!r}"
+            )
+
+
 def seen_of(state: Mapping[str, Any]) -> dict[str, Any]:
-    """What the looks at a check left in the job's state (empty when unreadable)."""
+    """What the looks at a check left in the job's state, less what cannot be read.
+
+    >>> seen_of({'seen': {'answer': 'maybe', 'at': 'x', 'became_true': 7, 'unknown': [1]}})
+    {}
+    """
     seen = state.get("seen")
-    return dict(seen) if isinstance(seen, dict) else {}
+    seen = dict(seen) if isinstance(seen, dict) else {}
+    unknown = seen.get("unknown")
+    times = unknown.get("times") if isinstance(unknown, dict) else None
+    fine = {
+        "answer": seen.get("answer") in (True, False),
+        "at": read_instant(seen.get("at")) is not None,
+        "became_true": read_instant(seen.get("became_true")) is not None,
+        "unknown": isinstance(times, int) and not isinstance(times, bool),
+    }
+    return {k: v for k, v in seen.items() if fine.get(k, True)}
 
 
 def read_instant(text: Any) -> datetime | None:
     """A stored instant, or ``None`` for anything that is not one."""
     try:
-        return instant(text)
-    except (TypeError, ValueError, AttributeError):
+        found = instant(text)
+        found.astimezone(
+            timezone.utc
+        )  # one at the edge of the calendar has no UTC time
+    except (TypeError, ValueError, AttributeError, OverflowError):
         return None
+    return found
 
 
 def seen_after(
@@ -883,11 +929,9 @@ def seen_after(
     seen = seen_of(state)
     before, edge = seen.get("answer"), seen.get("became_true")
     if answer is None:
-        last = seen.get("unknown")
-        last = last if isinstance(last, dict) else {}
-        times = last.get("times")
+        last = seen.get("unknown") or {}
         unknown = {
-            "times": (times if isinstance(times, int) else 0) + 1,
+            "times": last.get("times", 0) + 1,
             "since": last.get("since") or _stamp(now),
             "detail": detail,
         }
@@ -911,6 +955,7 @@ def _check_due(
     **_,
 ) -> Due | None:
     """The last change to true, once: a newer one replaces one not yet acted on."""
+    check_settings(trigger)
     edge = seen_of(state).get("became_true")
     when = read_instant(edge)
     if when is None or edge == state.get("handled"):
@@ -975,6 +1020,16 @@ def can_forecast(trigger: Mapping[str, Any]) -> bool:
 def is_polled(trigger: Mapping[str, Any]) -> bool:
     """Whether the trigger is a condition the tick has to ask about."""
     return kind_of(trigger).look_due is not None
+
+
+def has_check(trigger: Mapping[str, Any]) -> bool:
+    """:func:`is_polled`, and no for a kind this version does not know, which a paused job
+    or a waiting retry may be of.
+
+    >>> has_check({'kind': 'check'}), has_check({'kind': 'from-the-future'})
+    (True, False)
+    """
+    return trigger.get("kind") in KINDS and is_polled(trigger)
 
 
 def needs_clock(trigger: Mapping[str, Any]) -> bool:
@@ -1235,12 +1290,14 @@ def _check_trigger(
             f"--check-timeout ({format_duration(timeout_s)}) must fit in --check-every "
             f"({format_duration(every_s)}), or one look would still run when the next is due"
         )
-    return {
+    trigger = {
         "kind": "check",
         "check": dict(check),
         "every_s": every_s,
         "timeout_s": timeout_s,
     }
+    check_settings(trigger)
+    return trigger
 
 
 def build(
