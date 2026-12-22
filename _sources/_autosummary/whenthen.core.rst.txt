@@ -46,6 +46,7 @@ whenthen.core
       jobs_store
       make_job
       next_run
+      of_definition
       put_job
       record_stem
       refuse_inside_a_run

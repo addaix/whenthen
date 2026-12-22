@@ -66,6 +66,7 @@ that embeds the tick; default a detached process).
 | [`jobs_store`](#whenthen.core.jobs_store)([root])                                | Job definitions by name.                                                                           |
 | [`make_job`](#whenthen.core.make_job)(name, \*, trigger, task[, overlap, ...]) | A checked job record, not yet stored.                                                              |
 | [`next_run`](#whenthen.core.next_run)(job, \*[, root, now])                    | The first occurrence not yet handled (`None` if paused, finished, or not forecastable).            |
+| [`of_definition`](#whenthen.core.of_definition)(records, since)                     | The `records` (newest first) of the job's definition of `since`; all without one.                  |
 | [`put_job`](#whenthen.core.put_job)(job, \*[, replace, root])                 | Store `job`.                                                                                       |
 | [`record_stem`](#whenthen.core.record_stem)(occurrence)                           | The file name a run record gets for an occurrence key.                                             |
 | [`refuse_inside_a_run`](#whenthen.core.refuse_inside_a_run)(what)                         | Raise when this process was started by whenthen: a scheduled run may not `what`.                   |
@@ -352,6 +353,25 @@ fired, late, by the next tick. With `now`, a remembered occurrence later than
 
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.core.of_definition(records, since)
+
+The `records` (newest first) of the job’s definition of `since`; all without one.
+
+A record names its definition (`defined_at`), so a clock that stepped back between
+the two neither makes a run of an earlier one count nor leaves out one of this one
+(#140); the order of the records is still the clock’s. A record written before it did is told by its time, and ends the reading when
+it is older than the definition.
+
+```pycon
+>>> new, old = "2026-01-02T00:00:00+00:00", "2026-01-01T00:00:00+00:00"
+>>> records = [{"defined_at": old, "ended_at": new}, {"defined_at": new, "ended_at": old}]
+>>> list(of_definition(records, new)) == records[1:]
+True
+```
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 ### whenthen.core.put_job(job, `*`, replace=False, root=None)
 

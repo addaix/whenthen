@@ -1,4 +1,4 @@
-> built 2026-12-22 03:57 UTC from 442e887 (main) · whenthen 0.0.79. Details: build_info.json
+> built 2026-12-22 07:08 UTC from 7e71325 (main) · whenthen 0.0.80. Details: build_info.json
 
 # index.html.md
 
@@ -1539,6 +1539,7 @@ that embeds the tick; default a detached process).
 | [`jobs_store`](_autosummary/whenthen.core.html.md#whenthen.core.jobs_store)([root])                                | Job definitions by name.                                                                           |
 | [`make_job`](_autosummary/whenthen.core.html.md#whenthen.core.make_job)(name, \*, trigger, task[, overlap, ...]) | A checked job record, not yet stored.                                                              |
 | [`next_run`](_autosummary/whenthen.core.html.md#whenthen.core.next_run)(job, \*[, root, now])                    | The first occurrence not yet handled (`None` if paused, finished, or not forecastable).            |
+| [`of_definition`](_autosummary/whenthen.core.html.md#whenthen.core.of_definition)(records, since)                     | The `records` (newest first) of the job's definition of `since`; all without one.                  |
 | [`put_job`](_autosummary/whenthen.core.html.md#whenthen.core.put_job)(job, \*[, replace, root])                 | Store `job`.                                                                                       |
 | [`record_stem`](_autosummary/whenthen.core.html.md#whenthen.core.record_stem)(occurrence)                           | The file name a run record gets for an occurrence key.                                             |
 | [`refuse_inside_a_run`](_autosummary/whenthen.core.html.md#whenthen.core.refuse_inside_a_run)(what)                         | Raise when this process was started by whenthen: a scheduled run may not `what`.                   |
@@ -1825,6 +1826,25 @@ fired, late, by the next tick. With `now`, a remembered occurrence later than
 
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.core.of_definition(records, since)
+
+The `records` (newest first) of the job’s definition of `since`; all without one.
+
+A record names its definition (`defined_at`), so a clock that stepped back between
+the two neither makes a run of an earlier one count nor leaves out one of this one
+(#140); the order of the records is still the clock’s. A record written before it did is told by its time, and ends the reading when
+it is older than the definition.
+
+```pycon
+>>> new, old = "2026-01-02T00:00:00+00:00", "2026-01-01T00:00:00+00:00"
+>>> records = [{"defined_at": old, "ended_at": new}, {"defined_at": new, "ended_at": old}]
+>>> list(of_definition(records, new)) == records[1:]
+True
+```
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
 ### whenthen.core.put_job(job, `*`, replace=False, root=None)
 
@@ -3738,7 +3758,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 03:57 UTC** from commit 442e887 on branch main, for **whenthen 0.0.79** (from pyproject.toml).
+This documentation was built on **2026-12-22 07:08 UTC** from commit 7e71325 on branch main, for **whenthen 0.0.80** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3747,7 +3767,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 442e887bd48feec5d7a06d32cb8834145881768c |
+| Commit              | 7e713257f63a1c3b408f83a789249e23fdc8b059 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -3758,9 +3778,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/whenthen                                                               |
-| Run          | 50966866148                                                                   |
+| Run          | 50996677877                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 442e887bd48feec5d7a06d32cb8834145881768c (in the history of the built commit) |
+| Event commit | 7e713257f63a1c3b408f83a789249e23fdc8b059 (in the history of the built commit) |
 
 ## Tools
 
@@ -3785,13 +3805,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.79, the same as the documented version.
+Latest release: 0.0.80, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 442e887bd48feec5d7a06d32cb8834145881768c
+git checkout 7e713257f63a1c3b408f83a789249e23fdc8b059
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
