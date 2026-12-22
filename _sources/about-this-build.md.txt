@@ -5,19 +5,17 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-22 01:03 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/48e7874449dd1f8d096a92a140860827386b779f"><code>48e7874</code></a> on branch <code>main</code>, for **whenthen 0.0.78** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-22 03:57 UTC** from commit <a href="https://github.com/addaix/whenthen/commit/442e887bd48feec5d7a06d32cb8834145881768c"><code>442e887</code></a> on branch <code>main</code>, for **whenthen 0.0.79** (from <code>pyproject.toml</code>).
 
-:::{warning}
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.78) is behind the latest release on PyPI (0.0.79): `pip install whenthen` gives newer code than these docs describe.
+:::{note}
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/whenthen/commit/48e7874449dd1f8d096a92a140860827386b779f"><code>48e7874449dd1f8d096a92a140860827386b779f</code></a> |
+| Commit | <a href="https://github.com/addaix/whenthen/commit/442e887bd48feec5d7a06d32cb8834145881768c"><code>442e887bd48feec5d7a06d32cb8834145881768c</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -28,9 +26,9 @@ The documentation and the package may be misaligned:
 | | |
 |---|---|
 | Repository | <code>addaix/whenthen</code> |
-| Run | <a href="https://github.com/addaix/whenthen/actions/runs/50940621712">50940621712</a> |
+| Run | <a href="https://github.com/addaix/whenthen/actions/runs/50966866148">50966866148</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>48e7874449dd1f8d096a92a140860827386b779f</code> (in the history of the built commit) |
+| Event commit | <code>442e887bd48feec5d7a06d32cb8834145881768c</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -55,13 +53,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/whenthen/0.0.79/">0.0.79</a>, newer than the documented version (0.0.78).
+Latest release: <a href="https://pypi.org/project/whenthen/0.0.79/">0.0.79</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 48e7874449dd1f8d096a92a140860827386b779f
+git checkout 442e887bd48feec5d7a06d32cb8834145881768c
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
