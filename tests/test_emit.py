@@ -103,6 +103,17 @@ def test_the_same_event_runs_a_job_once_and_another_runs_it_again(world, started
     assert len(started) == 6
 
 
+def test_an_event_is_known_before_it_has_a_record_and_long_after(world, started):
+    world.add()
+    lost = lambda occurrence, *, root: None  # noqa: E731
+    assert world.statuses(id="1", spawn=lost) == {"job": "started"}
+    assert world.statuses(id="1") == {"job": "duplicate"}  # started, no record yet
+    world.tick(minutes=3)
+    assert world.statuses(id="2") == {"job": "started"}
+    assert world.statuses(id="1") == {"job": "duplicate"}  # not the last one any more
+    assert [key for _, key in started] == ["1", "2"]
+
+
 def test_a_busy_job_gets_each_event_in_turn(world, started, monkeypatch):
     world.add()
     free = world.busy(monkeypatch)
