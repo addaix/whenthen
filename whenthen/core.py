@@ -1766,12 +1766,10 @@ def _supersede_retries(name: str, *, but: str, root) -> None:
     for record in iter_runs(name, root=root):
         if record.get("status") == "retrying" and record.get("occurrence") != but:
             when = _mtime(_record_path(name, record["occurrence"], root))
+            if not when:
+                continue  # pruned since it was read: writing it would bring it back as new
             _write_record(
-                name,
-                record["occurrence"],
-                _superseded(record),
-                root=root,
-                mtime=when or None,  # 0: pruned meanwhile, dated now
+                name, record["occurrence"], _superseded(record), root=root, mtime=when
             )
 
 
