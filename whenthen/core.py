@@ -1744,7 +1744,12 @@ def _replace_retry(name: str, pending: Mapping[str, Any], *, root) -> None:
 
 
 def _supersede_retries(name: str, *, but: str, root) -> None:
-    """A new occurrence ends the retries of an older one: its record says so, as failed."""
+    """A new occurrence ends the retries of an older one: its record says so, as failed.
+
+    Every kept record is looked at, not only the newest few: a ``retrying`` record older
+    than them would otherwise stay ``retrying`` with nothing left to run it (#130). Each
+    keeps its time, so an old occurrence does not show as the newest run.
+    """
     with job_state_lock(name, root=root):  # the read and the write as one (#123)
         states = state_store(root)
         retry = _state_of(states, name).get("retry")
@@ -1752,9 +1757,16 @@ def _supersede_retries(name: str, *, but: str, root) -> None:
             _set_retry(name, None, root=root)
         elif "retry" in _state_of(states, name) and not isinstance(retry, dict):
             _set_retry(name, None, root=root)  # a retry that is not one cannot run
-    for record in runs(name, limit=5, root=root):
+    for record in iter_runs(name, root=root):
         if record.get("status") == "retrying" and record.get("occurrence") != but:
+            path = _record_path(name, record["occurrence"], root)
+            when = _mtime(path)
             _write_record(name, record["occurrence"], _superseded(record), root=root)
+            if when:
+                try:
+                    os.utime(path, (when, when))
+                except OSError:
+                    pass  # pruned meanwhile: nothing to keep in place
 
 
 _NEWER = "a newer occurrence started before this one's retry ran"

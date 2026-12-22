@@ -1143,3 +1143,11 @@ def test_the_echo_says_how_a_failed_run_is_retried(root):
         root=root,
     )
     assert "a failed run retried up to 2 times (only on exit 2)" in added["echo"]
+
+
+def test_intents_list_where_each_runs(root, tmp_path):
+    """#130: a caller comparing a stored intent with its own file sees the folder it runs in."""
+    tools.intent_add("here", command="echo hi", cwd=str(tmp_path), root=root)
+    tools.intent_add("anywhere", command="echo hi", root=root)
+    rows = {r["key"]: r for r in tools.intents(root=root)}
+    assert rows["here"]["cwd"] == str(tmp_path) and rows["anywhere"]["cwd"] is None
