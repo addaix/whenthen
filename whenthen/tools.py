@@ -16,6 +16,7 @@ command line hides both, except ``--clock`` on the ``clock`` verb.
 from __future__ import annotations
 
 import importlib
+import itertools
 import json
 import re
 import shlex
@@ -790,25 +791,29 @@ def status(
         )
     failing, overdue = [], []
     for job in jobs:
-        records = core.runs(job["name"], limit=10, root=root)
-        streak = core.failures_in_a_row(records, since=job.get("created_at"))
+        # of this definition only, before the count is cut to the newest (#140)
+        since = job.get("created_at")
+        ran = core.of_definition(core.iter_runs(job["name"], root=root), since)
+        records = list(itertools.islice(ran, 10))
+        streak = core.failures_in_a_row(records, since=since)
         if streak:
+            latest = next(r for r in records if r["status"] in core.FAILED_STATUSES)
             failing.append(
                 {
                     "name": job["name"],
                     "failures_in_a_row": streak,
-                    "last": records[0]["status"],
-                    "last_line": records[0].get("last_line", ""),
+                    "last": latest["status"],
+                    "last_line": latest.get("last_line", ""),
                 }
             )
             # a claim given up never ran, so it has no log: its cause is in the clock's (#136)
             look = (
                 f"`whenthen log {job['name']}`"
-                if records[0].get("log")
-                else f"{records[0].get('detail') or 'it ran nothing'}"
+                if latest.get("log")
+                else f"{latest.get('detail') or 'it ran nothing'}"
             )
             problems.append(
-                f"{job['name']}: the last {streak} run(s) failed ({records[0]['status']}): {look}"
+                f"{job['name']}: the last {streak} run(s) failed ({latest['status']}): {look}"
             )
         if records and records[0]["status"] == "missed":
             problems.append(

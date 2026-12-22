@@ -3321,3 +3321,17 @@ def test_a_record_of_before_definitions_were_named_is_told_by_its_time():
     assert core.failures_in_a_row([new, old, new], since=since) == 1
     assert core.failures_in_a_row([new, {**old, "defined_at": 3}], since=since) == 1
     assert core.failures_in_a_row([new, old]) == 2
+
+
+def test_status_describes_the_newest_failure_of_the_jobs_own_definition(root, clock):
+    """An old definition's run that ends last is not what the new one's failures say."""
+    core.put_job(_failing(NOW, code=0), root=root)
+    for n in range(12):  # as many as status reads, all later than the new one's
+        core.fire("j", root=root, now=NOW + timedelta(hours=n), source="tick")
+    folder = core.runs_dir("j", root)
+    for n, path in enumerate(folder.glob("*.json")):
+        os.utime(path, (time.time() + 60 + n,) * 2)
+    core.put_job(_failing(NOW + timedelta(hours=1)), root=root, replace=True)
+    core.fire("j", root=root, now=NOW + timedelta(hours=1), source="tick")
+    (row,) = tools.status(root=root, clock=clock)["failing"]
+    assert (row["failures_in_a_row"], row["last"]) == (1, "failed")

@@ -2306,8 +2306,8 @@ def of_definition(
     """The ``records`` (newest first) of the job's definition of ``since``; all without one.
 
     A record names its definition (``defined_at``), so a clock that stepped back between
-    the two cannot make a run of an earlier one count, nor leave out one of this one
-    (#140). A record written before it did is told by its time, and ends the reading when
+    the two neither makes a run of an earlier one count nor leaves out one of this one
+    (#140); the order of the records is still the clock's. A record written before it did is told by its time, and ends the reading when
     it is older than the definition.
 
     >>> new, old = "2026-01-02T00:00:00+00:00", "2026-01-01T00:00:00+00:00"
