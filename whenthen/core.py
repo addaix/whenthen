@@ -572,18 +572,21 @@ def set_paused(
     refuse_inside_a_run("pause or resume jobs")
     job = get_job(name, root=root)
     job["paused"] = paused
-    jobs_store(root)[name] = job
-    if not paused:
-        with job_state_lock(name, root=root):
-            state = state_store(root)
-            before = state.get(name) or {}
-            state[name] = {
-                **triggers.skip_to(job["trigger"], before, now or utcnow()),
-                **(
-                    {"fired": before["fired"]} if before.get("fired") else {}
-                ),  # --count survives a pause
-                "note": "resumed",
-            }
+    if paused:
+        jobs_store(root)[name] = job
+        return job
+    with job_state_lock(name, root=root):
+        state = state_store(root)
+        before = state.get(name) or {}
+        resumed = {  # worked out first: a job that cannot be resumed stays paused
+            **triggers.skip_to(job["trigger"], before, now or utcnow()),
+            **(
+                {"fired": before["fired"]} if before.get("fired") else {}
+            ),  # --count survives a pause
+            "note": "resumed",
+        }
+        jobs_store(root)[name] = job
+        state[name] = resumed
     return job
 
 
@@ -1004,6 +1007,11 @@ def tick(
         "looking": [],
     }
 
+    def usable(name: str) -> None:
+        """Raise when job ``name``'s state file is one the listing says it will not run with."""
+        if problem := state_problem(name, root=root):
+            raise StateFileError(problem)
+
     def claim_look(name: str) -> bool:
         """Whether to ask job ``name``'s condition now; the state then says it was started."""
         job = jobs.get(name)
@@ -1039,6 +1047,7 @@ def tick(
             return
         if not triggers.is_polled(job["trigger"]):
             return
+        usable(name)
         with job_state_lock(name, root=root, wait=TICK_STATE_LOCK_WAIT_S):
             before = _state_of(state, name)
             mine = claim_look(name)
@@ -1067,6 +1076,8 @@ def tick(
         if not belongs_here(job):  # another machine's job in a shared root
             result["elsewhere"].append(name)
             return None
+        if triggers.has_check(job["trigger"]):
+            usable(name)
         before = state.get(name)
         lost = unstarted(job, root=root, now=now)
         if lost and _respawns(before) < MAX_RESPAWNS:

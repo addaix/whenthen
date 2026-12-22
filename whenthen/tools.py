@@ -619,7 +619,7 @@ def _read_jobs(root) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
                 raise core.StateFileError(problem)
             core.describe_task(job["task"])
             triggers.describe(job["trigger"])
-            if _has_check(job):  # what every listing and `status` will ask of it
+            if triggers.has_check(job["trigger"]):  # what every listing and `status` will ask of it
                 checks.summary(job, root=root)
                 checks.problem(job, now=_now(), root=root)
             good.append(job)
@@ -643,13 +643,6 @@ def _read_jobs(root) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     return good, unreadable
 
 
-def _has_check(job: dict[str, Any]) -> bool:
-    """Whether the job waits on a check; not for a kind this version does not know, which
-    a paused job may be of."""
-    known = job["trigger"].get("kind") in triggers.KINDS
-    return known and triggers.is_polled(job["trigger"])
-
-
 def _summary(job: dict[str, Any], *, root, now: datetime) -> dict[str, Any]:
     latest = core.runs(job["name"], limit=1, root=root)
     nxt = core.next_run(job, root=root, now=now)
@@ -663,7 +656,7 @@ def _summary(job: dict[str, Any], *, root, now: datetime) -> dict[str, Any]:
         if latest
         else None,
         "command": core.describe_task(job["task"]),
-        **({"check": checks.summary(job, root=root)} if _has_check(job) else {}),
+        **({"check": checks.summary(job, root=root)} if triggers.has_check(job["trigger"]) else {}),
     }
 
 
