@@ -82,6 +82,9 @@ UNSTARTED_SECONDS = 120
 #: The clock's own log (what the tick wrote to stderr) is cut back when it passes this size.
 MAX_CLOCK_LOG_BYTES = 1_000_000
 
+#: Seconds between two looks at a log that is kept short while its task runs.
+LOG_LOOK_S = 0.05
+
 #: Run records (and their logs) kept per job; older ones are dropped after each run.
 DFLT_KEEP_RUNS = 200
 
@@ -120,6 +123,9 @@ DFLT_RETRY_AFTER_S = 60
 
 #: The most retries a job can ask for.
 MAX_RETRIES = 10
+
+#: The shortest grace of a job with a check: its run starts a tick after the answer.
+MIN_CHECK_GRACE_S = 120
 
 #: A claimed occurrence whose run never started, or a retry that never ran (the job was busy,
 #: or its run never came up), is started again at most this many times.
@@ -390,6 +396,15 @@ def make_job(
         if value is not None and value <= 0:
             raise JobError(f"the {label} must be a positive number of seconds")
     if (
+        triggers.is_polled(trigger)
+        and misfire_grace_s is not None
+        and misfire_grace_s < MIN_CHECK_GRACE_S
+    ):
+        raise JobError(
+            f"with --when, --grace is at least {triggers.format_duration(MIN_CHECK_GRACE_S)}: a run "
+            "starts at the tick after the answer, so a shorter one would miss every change"
+        )
+    if (
         delay_s or jitter_s
     ) and overlap != "allow":  # skip drops the next runs, replace stops this one
         gap = triggers.min_gap_seconds(trigger, after=now, look=10)
@@ -638,6 +653,8 @@ def job_state(
         return "waiting"
     state = _state_of(state_store(root), job["name"])
     if polled:  # it needs the clock, and has no next time to show
+        triggers.describe(job["trigger"]), describe_task(job["trigger"]["check"])
+        float(job["trigger"]["timeout_s"])  # a damaged check is said here, not later
         over = state.get("ended") or _ended(job, state, when=now or utcnow())
         return "done" if over else "active"
     if _ended(job, state, when=now or utcnow()) or triggers.finished(
@@ -999,17 +1016,45 @@ def tick(
             return False
         if not triggers.look_due(job["trigger"], state=now_state, now=now):
             return False
-        state[name] = {**now_state, "look_at": iso(now)}
+        # since when no look has reported: a new one must not hide that the last was lost
+        since = triggers.read_instant(now_state.get("asking_since"))
+        state[name] = {
+            **now_state,
+            "look_at": iso(now),
+            "asking_since": iso(since if since and since <= now else now),
+        }
         return True
 
+    def unclaim_look(name: str, before: Mapping[str, Any]) -> None:
+        now_state = state.get(name)
+        if not isinstance(now_state, dict) or now_state.get("look_at") != iso(now):
+            return  # changed meanwhile
+        for field in ("look_at", "asking_since"):
+            now_state.pop(field, None)
+            if field in before:
+                now_state[field] = before[field]
+        state[name] = now_state
+
     def ask(name: str) -> None:
-        if not triggers.is_polled(jobs[name]["trigger"]):
+        job = jobs[name]
+        if job.get("paused") or not belongs_here(job):
+            return
+        if not triggers.is_polled(job["trigger"]):
             return
         with job_state_lock(name, root=root, wait=TICK_STATE_LOCK_WAIT_S):
+            before = _state_of(state, name)
             mine = claim_look(name)
-        if mine:
+        if not mine:
+            return
+        try:
             look(name, root=root)
-            result["looking"].append(name)
+        except (
+            Exception
+        ):  # not started: asked again at the next tick, not in --check-every
+            with job_state_lock(name, root=root, wait=TICK_STATE_LOCK_WAIT_S):
+                unclaim_look(name, before)
+            raise
+        result["looking"].append(name)
 
     def claim(name: str) -> dict[str, Any] | None:
         """Read job ``name``'s state and claim what is due, under its state lock;
@@ -1282,14 +1327,12 @@ def tick(
         # after every due run has started: asking is never what makes one late
         broken = {e["job"] for e in result["errors"]} | set(result["busy"])
         for name in list(jobs):
-            if name in broken:
+            if name in broken or name not in jobs:  # removed since the listing
                 continue
             try:
                 ask(name)
             except StateLockTimeout:
                 result["busy"].append(name)
-            except KeyError:
-                continue  # removed since the tick listed the jobs
             except Exception as e:
                 result["errors"].append(
                     {"job": name, "error": f"its check: {type(e).__name__}: {e}"}
@@ -1521,8 +1564,15 @@ def run_command(
     env: Mapping[str, str],
     log_path: Path,
     timeout_s: float | None,
+    *,
+    max_log_bytes: int | None = None,
+    leave_nothing: bool = False,
 ) -> tuple[str, int | None, str]:
-    """Run the task; return ``(status, exit_code, detail)``. Output goes to the log."""
+    """Run the task; return ``(status, exit_code, detail)``. Output goes to the log.
+
+    ``max_log_bytes`` empties the log each time it passes that size, for output nobody
+    keeps. ``leave_nothing`` also stops what the task left running when it ended.
+    """
     cwd = task.get("cwd") or env.get("HOME")
     if cwd and not os.path.isdir(cwd):
         return "error", None, f"the folder the job runs in does not exist: {cwd}"
@@ -1537,7 +1587,13 @@ def run_command(
         except OSError as e:
             return "error", 127, f"could not start {task['argv'][0]}: {e.strerror or e}"
         try:
-            code = process.wait(timeout=timeout_s)
+            code = (
+                process.wait(timeout=timeout_s)
+                if max_log_bytes is None
+                else _wait_emptying(process, log, timeout_s, max_bytes=max_log_bytes)
+            )
+            if leave_nothing and not _group_gone(process.pid):
+                _stop(process)
         except subprocess.TimeoutExpired:
             _stop(process)
             return (
@@ -1553,6 +1609,21 @@ def run_command(
                 "whenthen was told to stop while the task ran, and stopped the task",
             )
     return ("ok" if code == 0 else "failed"), code, ""
+
+
+def _wait_emptying(
+    process: subprocess.Popen, log: Any, timeout_s: float | None, *, max_bytes: int
+) -> int:
+    """Wait for ``process``, emptying ``log`` (open to append) whenever it is too long."""
+    deadline = None if timeout_s is None else time.monotonic() + timeout_s
+    while True:
+        try:
+            return process.wait(timeout=LOG_LOOK_S)
+        except subprocess.TimeoutExpired:
+            if os.fstat(log.fileno()).st_size > max_bytes:
+                os.ftruncate(log.fileno(), 0)
+            if deadline is not None and time.monotonic() >= deadline:
+                raise
 
 
 def _group_gone(pgid: int) -> bool:

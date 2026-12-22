@@ -13,7 +13,7 @@ and one is not: ``{"kind": "event", "event": "build-finished"}``, a job the tick
 never finds due, which runs only when something outside calls ``fire``.
 
 The last kind is a condition whenthen asks about itself: ``{"kind": "check", "check":
-<a command task>, "every_s": 300, "timeout_s": 30, "fires": "on_becoming_true"}``. It is
+<a command task>, "every_s": 300, "timeout_s": 30}``. It is
 due once each time the answer turns from no to yes, never again while it stays yes.
 
 Everything here is pure: no clock is read, no file is touched. A caller passes the
@@ -842,8 +842,10 @@ def _check_due(
     when = read_instant(edge)
     if when is None or edge == state.get("handled"):
         return None
-    kept = {k: state[k] for k in ("seen", "look_at") if k in state}
-    return Due(key_of(when), when, False, {**kept, "handled": edge})
+    kept = {k: state[k] for k in ("seen", "look_at", "asking_since") if k in state}
+    return Due(
+        key_of(when), when, False, {**kept, "handled": edge, "last_occurrence": edge}
+    )
 
 
 def _check_look_due(
@@ -1161,7 +1163,6 @@ def _check_trigger(
         "check": dict(check),
         "every_s": every_s,
         "timeout_s": timeout_s,
-        "fires": "on_becoming_true",
     }
 
 
