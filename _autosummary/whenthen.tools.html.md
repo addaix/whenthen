@@ -29,6 +29,7 @@ command line hides both, except `--clock` on the `clock` verb.
 | [`call`](#whenthen.tools.call)(ref, \*[, kwargs, check])                     | Call a Python function (`package.module:function`) with JSON keyword arguments.               |
 | [`check`](#whenthen.tools.check)(name, \*[, root])                            | Ask a job's condition (`add --when`) once, and remember the answer.                           |
 | [`clock`](#whenthen.tools.clock)([action, pin, root, clock])                  | The clock that wakes whenthen each minute: `status`, `install` or `remove`.                   |
+| [`emit`](#whenthen.tools.emit)(type, \*[, id, source, subject, data, ...])   | Say that something happened.                                                                  |
 | [`fire`](#whenthen.tools.fire)(name, \*[, occurrence, scheduled_for, ...])   | Run a job for one occurrence.                                                                 |
 | [`install_skills`](#whenthen.tools.install_skills)(\*[, home, force, dry_run])         | Link the bundled skill and agent into Claude Code homes.                                      |
 | [`intent_add`](#whenthen.tools.intent_add)([key, command, phrase, ...])            | Add an intent to the vocabulary, from flags or from a JSON document.                          |
@@ -68,7 +69,7 @@ Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](h
 
 A verb’s result that also says how a command line should exit (`exit_status`).
 
-### whenthen.tools.add(name, `*`, command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, when=None, check_every=None, check_timeout=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after=None, no_retry_on=None, retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
+### whenthen.tools.add(name, `*`, command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, event_source=None, event_subject=None, when=None, check_every=None, check_timeout=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after=None, no_retry_on=None, retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -91,7 +92,10 @@ weekday and `every_days` every Nth day, both counted from `anchor` (YYYY-MM-DD;
 default today); `except_days` skips MM-DD or YYYY-MM-DD days. `tz` is an IANA
 zone for wall-clock times; default this machine’s.
 Or `on_event` (a name): no time at all, the job runs only when something
-outside calls `whenthen fire <job> --occurrence <unique id>`.
+outside says so: `whenthen emit <name> --id <unique id>`, for every job that
+listens, or `whenthen fire <job> --occurrence <unique id>`. `event_source` and
+`event_subject` listen only for an emitted event whose source or subject match
+(`*` for any text).
 Or `when` (one program with its arguments): the job runs each time that command’s
 answer turns from no (exit 1) to yes (exit 0), and once only while it stays yes. It
 is asked every `check_every` (default 5m) and given `check_timeout` (default
@@ -163,13 +167,37 @@ install) cannot stop every job; `whenthen clock install --pin` again refreshes t
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.fire(name, `*`, occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, root=None)
+### whenthen.tools.emit(type, `*`, id=None, source=None, subject=None, data=None, from_=None, at=None, root=None)
+
+Say that something happened. Every job added with `--on-event` for it runs once.
+
+Returns at once: free jobs are started, and a busy one runs it at a later tick, so
+that needs the clock. `type` is what happened (`build.finished`). `source` (who
+says so) and `id` tell one event from another: the same two never run a job twice,
+so an event can be sent again. Without `id` every call is a new event. `subject`
+is what it is about, and `at` (an ISO time) when it happened, if not now: a job’s
+`--grace` counts from then.
+
+`data` (JSON) or `from_` (`--from`: a file of JSON, `-` for stdin) goes with
+it. A run finds the whole event in the JSON file named by `$WHENTHEN_EVENT_FILE`,
+kept as long as its record. That text is the sender’s: a task treats it as data.
+
+Exits 1 when a job’s state could not take the event: send it again.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### whenthen.tools.fire(name, `*`, occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, detach=False, root=None)
 
 Run a job for one occurrence. The entry point for the tick and for outside events.
 
 `occurrence` is a key that makes the run happen at most once: fire the same key
 twice and the second call does nothing. `attempt` above 1 is the tick starting
 a retry (see `add --retry`).
+
+With `detach` this only starts the run and returns `{"status": "started"}` at
+once, or `busy` when a run of the job is going on; a key that already has a record is
+answered `duplicate` either way. How it ended is then for `whenthen runs` to say.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
@@ -373,7 +401,7 @@ Fire whatever is due. The clock calls this once a minute; calling it by hand is 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.verbs *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[..., [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]* *= [<function add>, <function ls>, <function show>, <function rm>, <function pause>, <function resume>, <function run>, <function runs>, <function log>, <function status>, <function intents>, <function intent_add>, <function intent_rm>, <function script_put>, <function fire>]*
+### whenthen.tools.verbs *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[..., [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]* *= [<function add>, <function ls>, <function show>, <function rm>, <function pause>, <function resume>, <function run>, <function runs>, <function log>, <function status>, <function intents>, <function intent_add>, <function intent_rm>, <function script_put>, <function fire>, <function emit>]*
 
 What whenthen does, as functions any surface may expose (a command line, an MCP
 server, an HTTP service): the single list they are generated from.

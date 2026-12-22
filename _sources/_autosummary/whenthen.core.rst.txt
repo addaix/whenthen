@@ -25,6 +25,11 @@ whenthen.core
       AGENT_LOG_BYTES
       DFLT_RETRY_AFTER_S
       MAX_RETRIES
+      EVENT_FILE_ENV
+      MAX_EVENT_BYTES
+      MAX_EVENT_ATTRIBUTE
+      PLACE_EVENTS
+      MAX_EVENT_HOPS
       MIN_CHECK_GRACE_S
       MAX_RESPAWNS
       STATE_LOCK_WAIT_S
@@ -38,9 +43,13 @@ whenthen.core
       clock_heartbeat
       command_task
       describe_task
+      emit
+      event_path
+      events_waiting
       failures_in_a_row
       file_sha256
       fire
+      fire_detached
       get_job
       iso
       iter_runs

@@ -11,8 +11,9 @@ A trigger is a JSON-ready dict with a `kind`. Three kinds are about time:
   "days": [1, 15] | None, "months": [1, ...] | None, "tz": "Europe/Paris" | None}`:
   at those wall-clock times on the days that match.
 
-and one is not: `{"kind": "event", "event": "build-finished"}`, a job the tick
-never finds due, which runs only when something outside calls `fire`.
+and one is not: `{"kind": "event", "event": "build.finished"}` (with `source` and
+`subject` patterns when it is choosy), due when something outside sent such an event
+([`whenthen.core.emit()`](whenthen.core.html.md#whenthen.core.emit)), and run too when something outside calls `fire`.
 
 The last kind is a condition whenthen asks about itself: `{"kind": "check", "check":
 <a command task>, "every_s": 300, "timeout_s": 30}`. It is
@@ -50,15 +51,18 @@ can be read back to a person in plain words and checked.
 | [`check_settings`](#whenthen.triggers.check_settings)(trigger)                              | Raise a [`TriggerError`](#whenthen.triggers.TriggerError) unless a check's settings can be used as they are.                                     |
 | [`describe`](#whenthen.triggers.describe)(trigger)                                    | A trigger in plain words, for the line a person checks.                                                                                                      |
 | [`due`](#whenthen.triggers.due)(trigger, \*, state, since, now[, ...])           | The occurrence to fire now, or `None`.                                                                                                                       |
+| [`events_waiting`](#whenthen.triggers.events_waiting)(state)                                | The events in a job's state that no run was started for, oldest first, each `{"key", "at"}`.                                                                 |
 | [`finished`](#whenthen.triggers.finished)(trigger, \*, state, since[, now])           | Whether the trigger will never fire again.                                                                                                                   |
 | [`first_unhandled`](#whenthen.triggers.first_unhandled)(trigger, \*, state, since[, now])    | The first occurrence not yet handled; `None` if finished or not forecastable.                                                                                |
 | [`format_duration`](#whenthen.triggers.format_duration)(seconds)                             | Seconds as `2d 3h`, `9h 12m` or `45s`: the two largest units.                                                                                                |
 | [`format_instant`](#whenthen.triggers.format_instant)(when[, tz])                           | An instant as a person reads it: `Thu 3 Dec 2026 07:00 CET`.                                                                                                 |
 | [`has_check`](#whenthen.triggers.has_check)(trigger)                                   | [`is_polled()`](#whenthen.triggers.is_polled), and no for a kind this version does not know, which a paused job or a waiting retry may be of. |
 | [`instant`](#whenthen.triggers.instant)(text)                                        | A stored instant back as an aware datetime (stored instants carry an offset).                                                                                |
+| [`is_event_name`](#whenthen.triggers.is_event_name)(text)                                  | Whether `text` can name an event (`EVENT_NAME_RULE`).                                                                                                        |
 | [`is_polled`](#whenthen.triggers.is_polled)(trigger)                                   | Whether the trigger is a condition the tick has to ask about.                                                                                                |
 | [`key_of`](#whenthen.triggers.key_of)(when)                                         | The occurrence key of a scheduled instant: UTC, to the second, safe in a file name.                                                                          |
 | [`kind_of`](#whenthen.triggers.kind_of)(trigger)                                     | The [`Kind`](#whenthen.triggers.Kind) that evaluates `trigger`; an unknown kind is an error that names it.                               |
+| [`listens_for`](#whenthen.triggers.listens_for)(trigger, event)                          | Whether a job with `trigger` runs for `event` (its CloudEvents attributes).                                                                                  |
 | [`local_zone_name`](#whenthen.triggers.local_zone_name)()                                    | This machine's IANA zone name (`Europe/Paris`), or `None` if it cannot be told.                                                                              |
 | [`look_due`](#whenthen.triggers.look_due)(trigger, \*, state, now)                    | Whether it is time to ask the trigger's condition again (never, for one that has none).                                                                      |
 | [`min_gap_seconds`](#whenthen.triggers.min_gap_seconds)(trigger, \*, after[, look])          | The shortest time between two runs of the trigger, from its next `look` occurrences (`None`: fewer than two).                                                |
@@ -105,14 +109,14 @@ the instant it was meant for, when the kind has one; `coalesced` says earlier
 occurrences were skipped in its favour; `state` is what the kind wants
 remembered so that the same occurrence is not found again.
 
-### whenthen.triggers.KINDS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Kind](#whenthen.triggers.Kind)]* *= {'at': Kind(due=<function \_timed.<locals>.due>, recurring=False, next_after=<function \_at_next>, previous=<function \_at_prev>, cursor=<function \_timed.<locals>.cursor>, skip_to=<function \_timed.<locals>.skip_to>, look_due=None), 'calendar': Kind(due=<function \_timed.<locals>.due>, recurring=True, next_after=<function \_calendar_next>, previous=<function \_calendar_prev>, cursor=<function \_timed.<locals>.cursor>, skip_to=<function \_timed.<locals>.skip_to>, look_due=None), 'check': Kind(due=<function \_check_due>, recurring=False, next_after=None, previous=None, cursor=None, skip_to=<function \_forget_looks>, look_due=<function \_check_look_due>), 'event': Kind(due=<function \_never_due>, recurring=False, next_after=None, previous=None, cursor=None, skip_to=<function \_keep_state>, look_due=None), 'every': Kind(due=<function \_timed.<locals>.due>, recurring=True, next_after=<function \_every_next>, previous=<function \_every_prev>, cursor=<function \_timed.<locals>.cursor>, skip_to=<function \_timed.<locals>.skip_to>, look_due=None)}*
+### whenthen.triggers.KINDS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Kind](#whenthen.triggers.Kind)]* *= {'at': Kind(due=<function \_timed.<locals>.due>, recurring=False, next_after=<function \_at_next>, previous=<function \_at_prev>, cursor=<function \_timed.<locals>.cursor>, skip_to=<function \_timed.<locals>.skip_to>, look_due=None, queued=False), 'calendar': Kind(due=<function \_timed.<locals>.due>, recurring=True, next_after=<function \_calendar_next>, previous=<function \_calendar_prev>, cursor=<function \_timed.<locals>.cursor>, skip_to=<function \_timed.<locals>.skip_to>, look_due=None, queued=False), 'check': Kind(due=<function \_check_due>, recurring=False, next_after=None, previous=None, cursor=None, skip_to=<function \_forget_looks>, look_due=<function \_check_look_due>, queued=False), 'event': Kind(due=<function \_event_due>, recurring=False, next_after=None, previous=None, cursor=None, skip_to=<function \_forget_events>, look_due=None, queued=True), 'every': Kind(due=<function \_timed.<locals>.due>, recurring=True, next_after=<function \_every_next>, previous=<function \_every_prev>, cursor=<function \_timed.<locals>.cursor>, skip_to=<function \_timed.<locals>.skip_to>, look_due=None, queued=False)}*
 
 kind -> how it is evaluated. A new kind of condition is an entry here, plus its
-wording in [`describe()`](#whenthen.triggers.describe) and its flags in [`build()`](#whenthen.triggers.build). `event` is the kind
-the tick never finds due: its job runs only when something outside calls `fire`
-with a key of its own.
+wording in [`describe()`](#whenthen.triggers.describe) and its flags in [`build()`](#whenthen.triggers.build). `event` is due when
+something outside put an event in the job’s state ([`whenthen.core.emit()`](whenthen.core.html.md#whenthen.core.emit)); its job
+also runs when something outside calls `fire` with a key of its own.
 
-### *class* whenthen.triggers.Kind(due, recurring=True, next_after=None, previous=None, cursor=None, skip_to=<function \_keep_state>, look_due=None)
+### *class* whenthen.triggers.Kind(due, recurring=True, next_after=None, previous=None, cursor=None, skip_to=<function \_keep_state>, look_due=None, queued=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -138,6 +142,11 @@ time to ask again. The tick then starts a look, which records what `due` reads.
 
 * **Type:**
   For a condition somebody must ask about
+
+#### queued *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Whether its occurrences are put in the job’s state from outside, one by one. Each
+is run: a later one never replaces one whose run has not come up.
 
 #### recurring *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
@@ -183,13 +192,14 @@ Bases: [`WhenthenError`](whenthen.errors.html.md#whenthen.errors.WhenthenError),
 
 A trigger could not be read, or would never fire.
 
-### whenthen.triggers.build(`*`, now, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, check=None, check_every=None, check_timeout=None)
+### whenthen.triggers.build(`*`, now, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, event_source=None, event_subject=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, check=None, check_every=None, check_timeout=None)
 
 One trigger from the flat fields a command line carries; exactly one form.
 
 `at` or `in_` make a one-off, `every` an interval, `cron` or `times`
 (with `weekdays`, `days`, `months`) a calendar rule, `on_event` a job
-that runs only when something outside fires it. `check` (a command task) makes one
+that runs only when something outside says so (`event_source` and `event_subject`
+narrow whose event, and about what, with `*`). `check` (a command task) makes one
 that runs when the command’s answer becomes true, asked every `check_every`.
 
 ```pycon
@@ -297,6 +307,21 @@ True
 * **Return type:**
   [`Due`](#whenthen.triggers.Due) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+### whenthen.triggers.events_waiting(state)
+
+The events in a job’s state that no run was started for, oldest first, each
+`{"key", "at"}`. What cannot be read is left out.
+
+```pycon
+>>> at = '2026-12-02T10:00:00+00:00'
+>>> two = [{'key': 'a', 'at': at}, {'key': 'b', 'at': at}]
+>>> [e['key'] for e in events_waiting({'events': two, 'handled': 'a'})]
+['b']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
+
 ### whenthen.triggers.finished(trigger, `*`, state, since, now=None)
 
 Whether the trigger will never fire again. A trigger that cannot be forecast never finishes.
@@ -353,6 +378,13 @@ A stored instant back as an aware datetime (stored instants carry an offset).
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)
 
+### whenthen.triggers.is_event_name(text)
+
+Whether `text` can name an event (`EVENT_NAME_RULE`).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 ### whenthen.triggers.is_polled(trigger)
 
 Whether the trigger is a condition the tick has to ask about.
@@ -378,6 +410,24 @@ The [`Kind`](#whenthen.triggers.Kind) that evaluates `trigger`; an unknown kind 
 
 * **Return type:**
   [`Kind`](#whenthen.triggers.Kind)
+
+### whenthen.triggers.listens_for(trigger, event)
+
+Whether a job with `trigger` runs for `event` (its CloudEvents attributes).
+
+The type is matched exactly; the source and the subject, when the trigger names them,
+as patterns with `*`.
+
+```pycon
+>>> t = {'kind': 'event', 'event': 'build.finished', 'source': 'ci/*'}
+>>> listens_for(t, {'type': 'build.finished', 'source': 'ci/main'})
+True
+>>> listens_for(t, {'type': 'build.finished'})
+False
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### whenthen.triggers.local_zone_name()
 

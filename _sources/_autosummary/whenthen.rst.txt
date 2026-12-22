@@ -9,6 +9,7 @@
    .. autosummary::
    
       add
+      emit
       fire
       intent_add
       intent_rm

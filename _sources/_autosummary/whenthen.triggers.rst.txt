@@ -27,15 +27,18 @@ whenthen.triggers
       check_settings
       describe
       due
+      events_waiting
       finished
       first_unhandled
       format_duration
       format_instant
       has_check
       instant
+      is_event_name
       is_polled
       key_of
       kind_of
+      listens_for
       local_zone_name
       look_due
       min_gap_seconds

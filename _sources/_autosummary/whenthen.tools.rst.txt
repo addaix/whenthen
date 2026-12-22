@@ -21,6 +21,7 @@ whenthen.tools
       call
       check
       clock
+      emit
       fire
       install_skills
       intent_add

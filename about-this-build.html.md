@@ -1,17 +1,19 @@
 # About this build
 
-This documentation was built on **2026-12-22 10:38 UTC** from commit 2f4539c on branch main, for **whenthen 0.0.82** (from pyproject.toml).
+This documentation was built on **2026-12-22 11:38 UTC** from commit 8eaf203 on branch main, for **whenthen 0.0.82** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.82) is behind the latest release on PyPI (0.0.83): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 2f4539c16d6077f94f163b221aea40260f873cb4 |
+| Commit              | 8eaf203aaf019546373e07d6e0c91fd047f00cc5 |
 | Branch              | main                                     |
-| Tags at this commit | 0.0.82                                   |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/whenthen       |
 
@@ -20,9 +22,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/whenthen                                                               |
-| Run          | 51035692955                                                                   |
+| Run          | 51047462778                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 2338c045e40c9e4503eb00f99d7e8b9905c08b1c (in the history of the built commit) |
+| Event commit | 8eaf203aaf019546373e07d6e0c91fd047f00cc5 (in the history of the built commit) |
 
 ## Tools
 
@@ -47,13 +49,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.82, the same as the documented version.
+Latest release: 0.0.83, newer than the documented version (0.0.82).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 2f4539c16d6077f94f163b221aea40260f873cb4
+git checkout 8eaf203aaf019546373e07d6e0c91fd047f00cc5
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

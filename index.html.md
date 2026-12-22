@@ -69,7 +69,23 @@ A job runs the script it was added with and no other: the script’s hash is sto
 
 A rule whenthen cannot honour exactly is refused with the reason, not approximated. “At 9 and again at 17 on Fridays” is two jobs. On the days clocks change, a daily job runs once and an hourly one runs every hour.
 
-A job added with `--on-event` waits for a program that already knows the moment: a build script, a git hook, a shortcut on a phone. That program calls `whenthen fire <job> --occurrence <id>`, with an id unique to the event; the same id never runs twice.
+A job added with `--on-event` waits for a program that already knows the moment: a build script, a git hook, a shortcut on a phone. That program says what happened, and every job that listens for it runs once:
+
+```bash
+whenthen add publish-docs --command "python -m mytool.docs" --on-event build.finished --event-source "ci/*"
+whenthen emit build.finished --source ci/main --id 1412 --data '{"commit": "3f2a91c"}'
+```
+
+- `emit` returns at once. A job that is busy, or that is still running an earlier event, gets this one at a later tick of the clock, in the order they came: one a minute, and at most 100 wait.
+- The same `--source` and `--id` never run a job twice, so an event can be sent again when in doubt (for as long as the run’s record is kept: the last 200 runs). With `--count`, an event is `refused` while the ones that wait are the job’s last runs, and `done` once they have run.
+- The task finds the event, `data` included, in the JSON file named by `$WHENTHEN_EVENT_FILE`. The fields are those of a [CloudEvent](https://cloudevents.io). It is written by whoever sent it: treat it as data, above all in a job that runs an agent.
+- `--at` says when it happened, if not now; a job’s `--grace` counts from then. An event sent to a paused job is not kept.
+- A place is a name, never a position: `whenthen add lights --command … --on-event place.entered --event-subject home`, and the phone that knows where home is sends `whenthen emit place.entered --subject home`. An event whose type starts with `place.` carries no `--data`, so no coordinate is stored here.
+- Nothing listens on a port. From another device, run the same command over SSH: `ssh me@server whenthen emit …`.
+- A run may emit events of its own. A job is never run by its own event, and a chain stops after 10. The job it starts gets that run’s `HOME`, `LANG` and `TMPDIR`, so set them on a job with `--env` when they matter.
+- From a systemd service, set `KillMode=process` in it, or the runs that `emit` started end when the service does.
+
+To run one job by name instead, call `whenthen fire <job> --occurrence <id>`: it waits for the run and answers with its result, or, with `--detach`, returns once it is started.
 
 A job added with `--when "<command>"` waits for a condition that whenthen asks about itself:
 
@@ -202,13 +218,13 @@ The verbs are plain functions (`whenthen.tools.verbs`, each importable from `whe
 
 A job is `(trigger, task, policy)`. One function, `fire(job, occurrence)`, runs a task: it refuses an occurrence it has already seen, applies the overlap rule and the time limit, and writes a run record. The tick asks each job’s trigger one question, “is an occurrence due, and under which key?”, and knows nothing about times. The places made to be extended:
 
-| Seam                                                           | Default                                                                  | Could be                                                   |
-|----------------------------------------------------------------|--------------------------------------------------------------------------|------------------------------------------------------------|
-| `triggers.KINDS`: a kind of trigger and its answer to the tick | `at`, `every`, `calendar`, `event`, `check`                              | recurrence rules                                           |
-| `clock=` (an object, or a name in `clocks.CLOCKS`)             | `launchd` on macOS (one agent file), `cron` elsewhere (one crontab line) | another scheduler                                          |
-| `fire <job> --occurrence <key>`, from any program              | the tick                                                                 | a webhook, a file watcher, a phone reporting a named place |
-| `root=`                                                        | the data directory: `~/.local/share/whenthen/` (or `$WHENTHEN_DATA_DIR`) | another directory                                          |
-| `spawn=` on `tick`                                             | a detached process on this machine                                       | a Python program that embeds the tick                      |
+| Seam                                                                | Default                                                                  | Could be                                                   |
+|---------------------------------------------------------------------|--------------------------------------------------------------------------|------------------------------------------------------------|
+| `triggers.KINDS`: a kind of trigger and its answer to the tick      | `at`, `every`, `calendar`, `event`, `check`                              | recurrence rules                                           |
+| `clock=` (an object, or a name in `clocks.CLOCKS`)                  | `launchd` on macOS (one agent file), `cron` elsewhere (one crontab line) | another scheduler                                          |
+| `emit <type>` and `fire <job> --occurrence <key>`, from any program | the tick                                                                 | a webhook, a file watcher, a phone reporting a named place |
+| `root=`                                                             | the data directory: `~/.local/share/whenthen/` (or `$WHENTHEN_DATA_DIR`) | another directory                                          |
+| `spawn=` on `tick`                                                  | a detached process on this machine                                       | a Python program that embeds the tick                      |
 
 Conditions that whenthen itself watches (a state, a place) are the next phase: each is one more entry in `KINDS`.
 
