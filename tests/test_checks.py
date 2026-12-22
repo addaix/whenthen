@@ -1,7 +1,10 @@
 """A job that runs when a command's answer becomes true: once per change, never on doubt."""
 
 import json
+import os
+import subprocess
 import sys
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -280,6 +283,162 @@ def test_status_says_when_a_check_cannot_answer(world, monkeypatch, clock):
     assert "never reported" in said
 
 
+@pytest.mark.parametrize("every", ["1m", "5m"])
+def test_status_says_when_no_look_ever_reports(world, every):
+    """However often it is asked: a new look does not hide that the last one was lost."""
+    job = world.add(every=every)
+    for _ in range(10):
+        world.tick(look=lambda *a, **k: None)
+    said = checks.problem(job, now=world.now, root=world.root)
+    assert "since 2026-12-02T10:01:00" in said and "never reported" in said
+    world.tick(minutes=5)
+    assert checks.problem(job, now=world.now, root=world.root) is None
+    world.tick(look=lambda *a, **k: None)  # one more, just started
+    assert checks.problem(job, now=world.now, root=world.root) is None
+
+
+@pytest.mark.parametrize("field", ["every_s", "check", "timeout_s"])
+def test_a_damaged_check_hides_no_other_job(world, field):
+    world.add("fine")
+    broken = world.add("hurt")
+    del broken["trigger"][field]
+    core.jobs_store(world.root)["hurt"] = broken
+    rows = {row["name"]: row["state"] for row in tools.ls(root=world.root)}
+    assert rows == {"fine": "active", "hurt": "unreadable"}
+
+
+def test_a_check_the_tick_cannot_read_is_an_error_not_a_removed_job(world):
+    broken = world.add()
+    del broken["trigger"]["every_s"]
+    core.jobs_store(world.root)["job"] = broken
+    world.tick()
+    (error,) = world.tick()["errors"]
+    assert error["job"] == "job" and "KeyError" in error["error"]
+
+
+def test_a_grace_no_run_could_meet_is_refused(world):
+    with pytest.raises(core.JobError, match="at least 2m"):
+        world.add(misfire_grace_s=60)
+    world.add(misfire_grace_s=120)
+    assert world.fired(1, 0) == 1
+
+
+@pytest.mark.parametrize("policy", [{"paused": True}, {"machine": "another-machine"}])
+def test_a_job_that_is_not_ours_to_run_is_not_an_error(world, policy):
+    job = world.add(machine=policy.get("machine"))
+    job["trigger"] = {"kind": "from-the-future"}
+    core.jobs_store(world.root)["job"] = {**job, "paused": policy.get("paused", False)}
+    assert world.tick()["errors"] == []
+
+
+def test_a_look_that_could_not_start_is_tried_at_the_next_tick(world):
+    world.add(every="1d")
+
+    def broken(name, *, root):
+        raise OSError("no processes left")
+
+    assert world.tick(look=broken)["errors"]
+    assert core.state_store(world.root)["job"] == {}
+    world.tick()
+    assert world.looked == ["job"]
+
+
+def test_a_check_leaves_nothing_running(tmp_path):
+    marker = tmp_path / "pid"
+    child = "import time; time.sleep(60)"
+    code = (
+        "import subprocess, sys; "
+        f"p = subprocess.Popen([sys.executable, '-c', {child!r}]); "
+        f"open({str(marker)!r}, 'w').write(str(p.pid)); sys.exit(1)"
+    )
+    asked = {"check": core.command_task([sys.executable, "-c", code]), "timeout_s": 20}
+    assert checks.ask({"name": "job", "trigger": asked}) == (False, "")
+    pid = int(marker.read_text())
+    for _ in range(100):  # an orphan is reaped by whoever adopted it
+        if not core._alive(pid) or _is_zombie(pid):
+            break
+        time.sleep(0.05)
+    assert not core._alive(pid) or _is_zombie(pid)
+
+
+def _is_zombie(pid):
+    said = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)  # fmt: skip
+    return said.stdout.strip().startswith("Z")
+
+
+def test_what_a_check_prints_is_not_kept_whole(tmp_path):
+    code = (
+        "import sys, time\n"
+        "for _ in range(40): print('x' * 100_000); sys.stdout.flush(); time.sleep(0.01)\n"
+        "print('the end'); sys.exit(3)"
+    )
+    log = tmp_path / "log"
+    task = core.command_task([sys.executable, "-c", code])
+    ended = core.run_command(task, os.environ, log, 20, max_log_bytes=300_000)
+    assert ended == ("failed", 3, "")
+    assert log.stat().st_size < 3_000_000 and core.tail(log).endswith("the end")
+
+
+def test_an_environment_file_that_is_not_text_is_no_answer(tmp_path):
+    env_file = tmp_path / "env"
+    env_file.write_bytes(b"NAME=caf\xe9\n")
+    task = {**core.command_task([sys.executable, "-c", ""]), "env_file": str(env_file)}
+    answer, why = checks.ask(
+        {"name": "job", "trigger": {"check": task, "timeout_s": 5}}
+    )
+    assert answer is None and "UnicodeDecodeError" in why
+
+
+def test_a_run_started_again_keeps_its_date(world):
+    world.add()
+    world.say(1), world.tick()
+    world.say(0), world.tick()
+    assert world.tick(spawn=lambda *a, **k: None)["fired"]  # it never comes up
+    world.tick(minutes=30)
+    (record,) = core.runs("job", root=world.root)
+    assert record["scheduled_for"] == "2026-12-02T10:02:00+00:00"
+
+
+def test_a_change_acted_on_keeps_what_was_seen(world):
+    """After a run, the memory still says when it was asked and what it answered."""
+    world.add(every="5m")
+    world.say(1), world.tick()
+    world.say(0), world.tick(minutes=5)
+    world.tick()
+    state = core.state_store(world.root)["job"]
+    assert state["seen"]["answer"] is True and state["look_at"] == "2026-12-02T10:06:00+00:00"  # fmt: skip
+
+
+def test_a_job_whose_state_is_busy_is_not_asked_beside_its_error(world, monkeypatch):
+    world.add()
+    monkeypatch.setattr(triggers, "due", lambda *a, **k: 1 / 0)
+    result = world.tick()
+    assert len(result["errors"]) == 1 and world.looked == []
+
+
+def test_a_look_writes_under_the_jobs_lock(world, monkeypatch):
+    """Or a tick that claims a run meanwhile would have its claim erased."""
+    world.add()
+    real, said = triggers.seen_after, []
+
+    def another_writer():
+        try:
+            with core.job_state_lock("job", root=world.root, wait=0):
+                said.append("free")
+        except core.StateLockTimeout:
+            said.append("held")
+
+    def seen_after(*a, **k):
+        other = threading.Thread(target=another_writer)
+        other.start()
+        other.join()
+        return real(*a, **k)
+
+    monkeypatch.setattr(triggers, "seen_after", seen_after)
+    checks.look("job", root=world.root, now=world.now)
+    assert said == ["held"]
+
+
 def test_a_damaged_memory_is_a_first_look(world):
     world.add()
     for seen in ("text", {"answer": False, "became_true": 7}, {"unknown": [1]}):
@@ -303,6 +462,17 @@ def test_two_changes_within_a_second_have_two_keys():
 def add(root, clock, *, dry_run=False, **more):
     given = {"command": "echo hi", "when": "test -e /nowhere", **more}
     return tools.add("job", root=root, clock=clock, dry_run=dry_run, **given)
+
+
+def test_the_check_runs_as_the_job_does(root, clock, tmp_path):
+    env_file = tmp_path / "job.env"
+    env_file.write_text("FROM_FILE=yes\n")
+    done = add(root, clock, when="printenv X | tee /nowhere", cwd=str(tmp_path),
+               env=["X=1"], env_file=str(env_file))  # fmt: skip
+    check = done["job"]["trigger"]["check"]
+    assert check["cwd"] == str(tmp_path) and check["env_file"] == str(env_file)
+    assert core.get_job("job", root=root)["trigger"]["check"]["env"]["X"] == "1"
+    assert any("|" in w for w in done["warnings"])  # no shell reads it
 
 
 def test_adding_a_condition(root, clock):

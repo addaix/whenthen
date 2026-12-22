@@ -30,6 +30,9 @@ from .store import file_lock, lock_path
 #: Looks in a row without an answer before ``status`` calls it a problem.
 UNKNOWN_IN_A_ROW = 3
 
+#: How much of a check's output is kept while it runs (only its end is ever shown).
+MAX_OUTPUT_BYTES = 1_000_000
+
 #: Seconds past its time limit after which a look that never reported is called lost.
 LOST_LOOK_S = 120
 
@@ -51,9 +54,10 @@ def ask(job: Mapping[str, Any]) -> tuple[bool | None, str]:
             env = core.task_environment(task, name=job["name"], occurrence="")
             with core._stoppable():
                 status, code, detail = core.run_command(
-                    task, env, log, trigger["timeout_s"]
-                )
-        except OSError as e:  # its environment file is gone, the disk is full
+                    task, env, log, trigger["timeout_s"],
+                    max_log_bytes=MAX_OUTPUT_BYTES, leave_nothing=True,
+                )  # fmt: skip
+        except (OSError, ValueError) as e:  # its environment file is gone or unreadable
             return None, f"{type(e).__name__}: {e}"
         answer = answer_of(status, code)
         if answer is not None:
@@ -101,7 +105,8 @@ def look(
             seen = triggers.seen_after(
                 state, answer, now=now or core.utcnow(), detail=detail
             )
-            states[name] = {**state, "seen": seen}
+            reported = {k: v for k, v in state.items() if k != "asking_since"}
+            states[name] = {**reported, "seen": seen}
     changed = seen.get("became_true") != triggers.seen_of(state).get("became_true")
     return {**out, "recorded": True, "became_true": changed}
 
@@ -139,15 +144,11 @@ def problem(
             f"{unknown.get('since')} ({unknown.get('detail')}), so the job will not run: "
             f"`whenthen check {name}` asks it now"
         )
-    began, last = (
-        triggers.read_instant(t) for t in (state.get("look_at"), seen.get("at"))
-    )
-    if began is None:
-        return None
+    since = triggers.read_instant(state.get("asking_since"))
     limit = timedelta(seconds=job["trigger"]["timeout_s"] + LOST_LOOK_S)
-    if now - began > limit and (last is None or last < began):
+    if since and now - since > limit:
         return (
-            f"{name}: its check was started at {core.iso(began)} and never reported: read the end "
-            f"of the clock log, then `whenthen check {name}`"
+            f"{name}: its check has been started since {core.iso(since)} and never reported, so the "
+            f"job will not run: read the end of the clock log, then `whenthen check {name}`"
         )
     return None

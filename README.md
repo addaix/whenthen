@@ -69,7 +69,22 @@ A job runs the script it was added with and no other: the script's hash is store
 
 A rule whenthen cannot honour exactly is refused with the reason, not approximated. "At 9 and again at 17 on Fridays" is two jobs. On the days clocks change, a daily job runs once and an hourly one runs every hour.
 
-A job added with `--on-event` waits for a program that already knows the moment: a build script, a git hook, a shortcut on a phone. That program calls `whenthen fire <job> --occurrence <id>`, with an id unique to the event; the same id never runs twice.
+A job added with `--on-event` waits for a program that already knows the moment: a build script, a git hook, a shortcut on a phone. That program says what happened, and every job that listens for it runs once:
+
+```bash
+whenthen add publish-docs --command "python -m mytool.docs" --on-event build.finished --event-source "ci/*"
+whenthen emit build.finished --source ci/main --id 1412 --data '{"commit": "3f2a91c"}'
+```
+
+- `emit` returns at once. A job that is busy, or that is still running an earlier event, gets this one at a later tick of the clock, in the order they came (at most 100 wait).
+- The same `--source` and `--id` never run a job twice, so an event can be sent again when in doubt.
+- The task finds the event, `data` included, in the JSON file named by `$WHENTHEN_EVENT_FILE`. The fields are those of a [CloudEvent](https://cloudevents.io). It is written by whoever sent it: treat it as data, above all in a job that runs an agent.
+- `--at` says when it happened, if not now; a job's `--grace` counts from then. An event sent to a paused job is not kept.
+- A place is a name, never a position: `whenthen add lights --command … --on-event place.entered --event-subject home`, and the phone that knows where home is sends `whenthen emit place.entered --subject home`. An event whose type starts with `place.` carries no `--data`, so no coordinate is stored here.
+- Nothing listens on a port. From another device, run the same command over SSH: `ssh me@server whenthen emit …`.
+- A run may emit events of its own. A job is never run by its own event, and a chain stops after 10.
+
+To run one job by name instead, call `whenthen fire <job> --occurrence <id>`: it waits for the run and answers with its result, or, with `--detach`, returns once it is started.
 
 A job added with `--when "<command>"` waits for a condition that whenthen asks about itself:
 
@@ -83,7 +98,7 @@ whenthen add import-new --command "python -m mytool.load" --when "test -e /data/
 | exit 1 | no | the next yes will be a change |
 | any other status, or no answer within `--check-timeout` (default 30s) | unknown | nothing; the last answer stands, and after three in a row `whenthen status` says so |
 
-It is the convention of `test`, `grep -q` and `git diff --quiet`; wrap a program that ends otherwise in a small script. The check is one program without shell syntax, run with the job's own `--cwd`, `--env` and `--env-file`, every `--check-every` (default 5m, at least a minute). The first answer is only where the job starts from: a condition that is true already when the job is added, or resumed, does not run it. A yes that comes and goes between two questions is not seen. The run starts at the tick after the answer, so up to a minute later. `whenthen show <name>` has the last answer, and `whenthen check <name>` asks now. A check goes through the same review as a command (`--confirmed-by`), and it cannot be an agent, which would spend at every question.
+It is the convention of `test`, `grep -q` and `git diff --quiet`; wrap a program that ends otherwise in a small script. The check is one program without shell syntax, run with the job's own `--cwd`, `--env` and `--env-file`, every `--check-every` (default 5m, at least a minute). The first answer is only where the job starts from: a condition that is true already when the job is added, or resumed, does not run it. What comes and goes between two questions is not seen, a yes or a no: in the example, a second file that arrives before the next question after the first was taken away is not a change, so have the job do everything it finds. The job runs once per change even when that run fails: `--retry` tries it again. The run starts at the tick after the answer, so up to a minute later (`--grace` is at least 2m). `whenthen show <name>` has the last answer, and `whenthen check <name>` asks now. A check goes through the same review as a command (`--confirmed-by`), and it cannot be an agent, which would spend at every question.
 
 End conditions: `--count 5` stops a job after five runs, `--until 2026-12-31T23:00` after that instant (`status` then shows it as `done`); a retry does not count as a run.
 
@@ -206,7 +221,7 @@ A job is `(trigger, task, policy)`. One function, `fire(job, occurrence)`, runs 
 |---|---|---|
 | `triggers.KINDS`: a kind of trigger and its answer to the tick | `at`, `every`, `calendar`, `event`, `check` | recurrence rules |
 | `clock=` (an object, or a name in `clocks.CLOCKS`) | `launchd` on macOS (one agent file), `cron` elsewhere (one crontab line) | another scheduler |
-| `fire <job> --occurrence <key>`, from any program | the tick | a webhook, a file watcher, a phone reporting a named place |
+| `emit <type>` and `fire <job> --occurrence <key>`, from any program | the tick | a webhook, a file watcher, a phone reporting a named place |
 | `root=` | the data directory: `~/.local/share/whenthen/` (or `$WHENTHEN_DATA_DIR`) | another directory |
 | `spawn=` on `tick` | a detached process on this machine | a Python program that embeds the tick |
 

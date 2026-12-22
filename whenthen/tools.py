@@ -162,6 +162,12 @@ def _when_text(when: datetime | None, now: datetime) -> str | None:
     return f"{triggers.format_instant(when)} ({relative})"
 
 
+def _event_flags(trigger: dict[str, Any]) -> str:
+    """What to give ``emit`` for an event this trigger listens for."""
+    only = (f"--{k} {shlex.quote(trigger[k])}" for k in ("source", "subject") if trigger.get(k))  # fmt: skip
+    return " ".join([str(trigger.get("event")), *only])
+
+
 def _echo(job: dict[str, Any], upcoming: list[datetime], now: datetime) -> str:
     """The one line a person checks before trusting a job."""
     text = f"{job['name']}: runs `{core.describe_task(job['task'])}` "
@@ -170,7 +176,8 @@ def _echo(job: dict[str, Any], upcoming: list[datetime], now: datetime) -> str:
         return (
             text
             + triggers.describe(job["trigger"])
-            + f": `whenthen fire {job['name']} --occurrence <unique id>`."
+            + f": `whenthen emit {_event_flags(job['trigger'])} --id <unique id>`, or "
+            f"`whenthen fire {job['name']} --occurrence <unique id>`."
         )
     if polled:
         text += f"each time `{core.describe_task(job['trigger']['check'])}` turns from no to yes, "
@@ -1009,6 +1016,7 @@ def fire(
     source: str = "manual",
     coalesced: bool = False,
     attempt: int = 1,
+    detach: bool = False,
     root: str | None = None,
 ) -> dict[str, Any]:
     """Run a job for one occurrence. The entry point for the tick and for outside events.
@@ -1016,7 +1024,15 @@ def fire(
     ``occurrence`` is a key that makes the run happen at most once: fire the same key
     twice and the second call does nothing. ``attempt`` above 1 is the tick starting
     a retry (see ``add --retry``).
+
+    With ``detach`` this only starts the run and returns ``{"status": "started"}`` at
+    once; a key that already has a record is answered ``duplicate`` either way. How it
+    ended, or that the job was busy and nothing ran, is then for ``whenthen runs`` to say.
     """
+    if detach:
+        return core.fire_detached(
+            name, occurrence=occurrence, scheduled_for=scheduled_for, source=source, root=root
+        )  # fmt: skip
     setting = alerts.on_failure_setting(root)
     if setting:  # the previous run may have been killed before it could be looked at
         alerts.watch(name, root=root, setting=setting)
@@ -1084,6 +1100,12 @@ def emit(
     )
     if not result["jobs"]:
         result["note"] = f"no job here listens for {type!r}"
+    late = any(job["status"] == "queued" for job in result["jobs"])
+    if late and core.clock_heartbeat(root=root)["stale"]:
+        result["note"] = (
+            "no clock ticks here, so a queued event waits for the next emit: "
+            "`whenthen clock install`"
+        )
     if any(job["status"] == "refused" for job in result["jobs"]):
         result.exit_status = 1
     return result
