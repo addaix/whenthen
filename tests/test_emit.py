@@ -347,11 +347,99 @@ def test_what_becomes_of_an_event_is_said_as_it_is(world, root, monkeypatch):
 def test_no_more_events_wait_than_a_job_has_runs_left(world, root, monkeypatch):
     world.add(count=2)
     free = world.busy(monkeypatch)
-    assert [world.statuses(id=i)["job"] for i in "123"] == ["queued", "queued", "done"]
+    assert [world.statuses(id=i)["job"] for i in "123"] == ["queued", "queued", "refused"]
     free()
     for _ in range(3):
         world.tick()
     assert [r["status"] for r in core.runs("job", root=root)] == ["ok", "ok"]
+
+
+def test_the_last_run_of_a_count_is_not_promised_while_an_event_waits(world, root, started, monkeypatch):  # fmt: skip
+    world.add(count=1, misfire_grace_s=60)
+    free = world.busy(monkeypatch)
+    assert [world.statuses(id=i)["job"] for i in "12"] == ["queued", "refused"]
+    world.now += 5 * MINUTE
+    free()
+    world.tick()  # the first is missed: it used up no run
+    assert [r["status"] for r in core.runs("job", root=root)] == ["missed"]
+    assert [world.statuses(id=i)["job"] for i in "23"] == ["started", "done"]
+    assert started == [("job", "2")]
+    assert core.job_state(core.get_job("job", root=root), root=root) == "done"
+
+
+def test_a_missed_event_does_not_begin_the_count_again(world, root, started):
+    world.add(count=2, misfire_grace_s=60)
+    world.emit(id="1")
+    assert world.statuses(id="2", at=world.now - 10 * MINUTE) == {"job": "missed"}
+    assert [world.statuses(id=i)["job"] for i in "345"] == ["started", "done", "done"]
+
+
+def test_an_event_does_not_run_again_once_its_record_is_dropped(world, root, started, monkeypatch):  # fmt: skip
+    monkeypatch.setitem(core._fire.__kwdefaults__, "keep_runs", 5)
+    monkeypatch.setitem(core.fire.__kwdefaults__, "keep_runs", 5)
+    world.now = core.utcnow()
+    world.add(code="print(1)")
+    world.emit(id="1")
+    for n in range(8):  # each its own record, and none moves the last event
+        core.fire("job", occurrence=f"hand-{n}", root=root)
+    world.tick(minutes=5)
+    assert started == [("job", "1")]
+    assert len(core.runs("job", root=root)) == 6  # the five kept, and that one
+    world.emit(id="2")
+    core.fire("job", occurrence="hand-9", root=root)
+    assert not core.event_path("job", "1", root).exists()  # and only while it is the last
+
+
+def test_an_event_whose_start_is_lost_waits_for_a_retry(world, root, started, tmp_path):
+    """Started, it would end the retry of the run that held the job."""
+    ready = tmp_path / "ready"
+    world.now = core.utcnow()
+    code = f"import os, sys; sys.exit(not os.path.exists({str(ready)!r}))"
+    world.add(code=code, retry=1, retry_after_s=60)
+    world.emit(id="1", spawn=lambda occurrence, *, root: None)
+    core.fire("job", occurrence="by-hand", root=root)
+    ready.write_text("")
+    for _ in range(4):
+        world.tick(minutes=2)
+    assert started == [("job", "by-hand"), ("job", "1")]
+    assert {r["occurrence"]: r["status"] for r in core.runs("job", root=root)} == {"by-hand": "ok", "1": "ok"}  # fmt: skip
+
+
+def test_a_relative_data_folder_is_the_same_one_for_the_run(world, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    job = {"task": core.command_task(["true"])}
+    env = core.task_environment(job["task"], name="job", occurrence="1", root="data")
+    assert env["WHENTHEN_DATA_DIR"] == str(tmp_path / "data")
+    code = f"import os; os.chdir({str(tmp_path.parent)!r}); {SAY}"
+    task = core.command_task([sys.executable, "-c", code])
+    core.put_job(core.make_job("rel", trigger=triggers.build(now=NOW, on_event="e"), task=task, now=NOW), root="data")  # fmt: skip
+    core.emit("e", id="1", root="data", now=NOW, spawn=lambda o, *, root: core.fire(o["job"], occurrence=o["key"], root=root))  # fmt: skip
+    assert core.runs("rel", root="data")[0]["last_line"] == "1 None"
+
+
+@pytest.mark.parametrize("bad", [5, ["x"], {"a": 1}, ""])
+def test_a_damaged_last_occurrence_stops_no_run(world, root, bad):
+    world.add(code="print(1)")
+    core.state_store(root)["job"] = {"last_key": bad, "retry": {"key": "", "at": core.iso(NOW)}}  # fmt: skip
+    assert world.tick()["errors"] == []
+    assert core.fire("job", root=root)["status"] == "ok"
+    assert world.tick()["errors"] == []
+    assert world.statuses(id="1") == {"job": "started"}
+
+
+def test_a_paused_job_is_run_by_hand_detached_or_not(world, root):
+    world.add(code="print(1)")
+    core.set_paused("job", True, root=root)
+    assert core.fire("job", root=root)["status"] == "ok"
+    said = core.fire_detached("job", root=root, spawn=lambda occurrence, *, root: None)
+    assert said["status"] == "started"
+
+
+def test_a_job_without_its_policy_is_said(world, root):
+    path = core.data_dir(root) / "jobs" / "job.json"
+    world.add()
+    path.write_text(json.dumps({k: v for k, v in json.loads(path.read_text()).items() if k != "policy"}))  # fmt: skip
+    assert [u["job"] for u in world.emit(id="1")["unreadable"]] == ["job"]
 
 
 def test_a_damaged_job_is_said_apart_and_stops_no_event(world, root):
@@ -408,6 +496,11 @@ def test_only_a_star_is_a_pattern(pattern, source, runs):
         {"subject": "48.8566,2.3522"}, {"subject": "-33.85 151.21"}, {"subject": "home", "source": "geo:48.85,2.35"},
         {"subject": "home", "id": "48.85;2.35"}, {"type": "Place.entered", "subject": "home", "data": {"lat": 1}},
         {"type": "place:entered", "subject": "home", "data": {"lat": 1}},
+        *({"subject": s} for s in (
+            "48.8584° N, 2.2945° E", "lat 48.8584 / lon 2.2945", "lat=48", "48,8584 2,2945", "+48.8584+002.2945/",
+            "48°51'30\"N 2°17'40\"E", "N48.8584 E2.2945", "(48.8584),(2.2945)", "8FW4V75V+8Q",
+            "https://maps.example/@48.8584,2.2945,17z", "https://maps.example/?q=48.8584&ll=2.2945",
+        )),
     ],
 )  # fmt: skip
 def test_a_place_says_no_position(world, event):
@@ -419,6 +512,18 @@ def test_a_number_in_another_event_is_no_position(world):
     world.add()
     assert world.statuses(subject="v1.2 1.3") == {"job": "started"}
     assert world.statuses("place.entered", subject="Platform 2.5") == {}
+
+
+@pytest.mark.parametrize(
+    "given",
+    [
+        {"source": "192.168.1.20"}, {"source": "100.101.102.3"}, {"source": "phone/18.10.2"}, {"id": "2026.12.22"},
+        {"source": "shortcuts/3.14.15"}, {"id": "1766400000.123456"}, {"id": "2026-12-22T10:00:00.123+01:00"},
+        {"subject": "Room 1.2-1.4"}, {"subject": "Gate 12.5 B 3.1"}, {"subject": "Doors 09.30-10.15"},
+    ],
+)  # fmt: skip
+def test_a_name_with_numbers_is_no_position(world, given):
+    world.emit("place.entered", **{"subject": "home", **given})
 
 
 # The verbs

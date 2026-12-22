@@ -77,7 +77,7 @@ whenthen emit build.finished --source ci/main --id 1412 --data '{"commit": "3f2a
 ```
 
 - `emit` returns at once. A job that is busy, or that is still running an earlier event, gets this one at a later tick of the clock, in the order they came: one a minute, and at most 100 wait.
-- The same `--source` and `--id` never run a job twice, so an event can be sent again when in doubt (for as long as the run's record is kept: the last 200 runs).
+- The same `--source` and `--id` never run a job twice, so an event can be sent again when in doubt (for as long as the run's record is kept: the last 200 runs). With `--count`, an event is `refused` while the ones that wait are the job's last runs, and `done` once they have run.
 - The task finds the event, `data` included, in the JSON file named by `$WHENTHEN_EVENT_FILE`. The fields are those of a [CloudEvent](https://cloudevents.io). It is written by whoever sent it: treat it as data, above all in a job that runs an agent.
 - `--at` says when it happened, if not now; a job's `--grace` counts from then. An event sent to a paused job is not kept.
 - A place is a name, never a position: `whenthen add lights --command … --on-event place.entered --event-subject home`, and the phone that knows where home is sends `whenthen emit place.entered --subject home`. An event whose type starts with `place.` carries no `--data`, so no coordinate is stored here.

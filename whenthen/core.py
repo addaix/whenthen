@@ -142,8 +142,17 @@ MAX_EVENT_ATTRIBUTE = 200
 #: they carry nothing else, so that no coordinate is ever stored or logged here.
 PLACE_EVENTS = re.compile(r"place[.:]", re.I)
 
-#: What a position looks like where a name is meant: ``geo:...``, or two decimal numbers.
-_POSITION = re.compile(r"\bgeo:|-?\d{1,3}\.\d+\s*[^\d\s.]?\s*-?\d{1,3}\.\d+", re.I)
+#: What a position looks like where a name is meant: ``geo:``, ``lat=``, degrees and minutes,
+#: a plus code, or two decimal numbers: next to each other, or of three decimals or more
+#: with something short between them. An address (``192.168.1.20``), a version
+#: (``18.10.2``) and hours (``09.30-10.15``) are names.
+_DEGREES = r"(?:(?<![\d.])|(?=[-+]))[-+]?\d{1,3}(?:\.\d{%d,}|,\d{4,})"
+_POSITION = re.compile(
+    r"\bgeo:|\b(?:lat|lon|lng|long|latitude|longitude)\s*[=:]|\d\s*°\s*\d"
+    r"|\b[2-9CFGHJMPQRVWX]{8}\+[2-9CFGHJMPQRVWX]{2,}"
+    rf"|{_DEGREES % 2}\s*[\s,;/]\s*{_DEGREES % 2}|{_DEGREES % 3}\D{{0,16}}{_DEGREES % 3}",
+    re.I,
+)
 
 #: How many events may follow from one another (a job that an event started sends one, and
 #: so on): two jobs that answer each other stop there.
@@ -345,7 +354,8 @@ def task_environment(
     if task.get("env_file"):
         env.update(_read_env_file(task["env_file"]))
     if root is not None or os.environ.get("WHENTHEN_DATA_DIR"):
-        env.setdefault("WHENTHEN_DATA_DIR", str(data_dir(root)))
+        # whole: the task runs in a folder of its own
+        env.setdefault("WHENTHEN_DATA_DIR", os.path.abspath(data_dir(root)))
     env.update({FIRE_ENV: "1", "WHENTHEN_JOB": name, "WHENTHEN_OCCURRENCE": occurrence})
     return env
 
@@ -694,9 +704,9 @@ def job_state(
     if job.get("paused"):
         return "paused"
     polled = triggers.is_polled(job["trigger"])
-    if not triggers.can_forecast(job["trigger"]) and not polled:
-        return "waiting"
     state = _state_of(state_store(root), job["name"])
+    if not triggers.can_forecast(job["trigger"]) and not polled:
+        return "done" if _ended(job, state, when=now or utcnow()) else "waiting"
     if polled:  # it needs the clock, and has no next time to show
         over = state.get("ended") or _ended(job, state, when=now or utcnow())
         return "done" if over else "active"
@@ -773,6 +783,7 @@ def _is_retry(found: Any) -> bool:
     return (
         isinstance(found, dict)
         and isinstance(found.get("key"), str)
+        and bool(found["key"])
         and bool(found.get("at"))
         and _readable_instant(found.get("at"))
     )
@@ -994,7 +1005,7 @@ def fire_detached(
     job = get_job(name, root=root)
     key = occurrence or f"manual-{triggers.key_of(utcnow())}-{secrets.token_hex(3)}"
     said = {"job": name, "occurrence": key}
-    if job.get("paused"):
+    if job.get("paused") and source != "manual":
         return {**said, "status": "paused"}
     if _record_path(name, key, root).exists():
         return {**said, "status": "duplicate"}
@@ -1160,6 +1171,8 @@ def tick(
             triggers.check_settings(job["trigger"])
         before = state.get(name)
         lost = unstarted(job, root=root, now=now)
+        if lost and _queues(job) and _retry_owed(name, before, root=root):
+            lost = None  # after that retry, uncounted: its start would end the retry
         if (
             lost
             and _queues(job)
@@ -1304,6 +1317,8 @@ def tick(
             "last_key": key,
             "claimed_at": iso(now),
         }
+        if "fired" in (before or {}):  # what is missed is no run, and undoes none
+            state[name] = {**state[name], "fired": before["fired"]}
         late = (now - when).total_seconds() if when else 0.0
         grace = job["policy"].get("misfire_grace_s")
         if grace is not None and late > grace:
@@ -1575,7 +1590,10 @@ def emit(
             return {"status": "duplicate"}
         count = job["policy"].get("count")
         if count and before.get("fired", 0) + len(waiting) >= count:
-            return {"status": "done"}  # those that wait are the job's last runs
+            return {
+                "status": "refused",
+                "detail": "the events that wait are the job's last runs, if none is missed",
+            }
         if len(waiting) >= MAX_EVENTS_WAITING:
             return {
                 "status": "refused",
@@ -1615,8 +1633,10 @@ def emit(
                 continue
             with job_state_lock(name, root=root):
                 said = queue(name)
-        except KeyError:
-            continue  # removed since the jobs were listed
+        except KeyError as e:
+            if name in jobs:  # damaged, not removed since the jobs were listed
+                unreadable.append({"job": name, "detail": f"it has no {e}"})
+            continue
         except Exception as e:  # one unreadable job must not stop the others
             said = {"status": "refused", "detail": f"{e.__class__.__name__}: {e}"}
         found.append({"job": name, "occurrence": key, **said})
@@ -2063,6 +2083,12 @@ def _retry_ended(name: str, pending: Mapping[str, Any], *, root) -> bool:
     """Whether a pending retry can no longer run: its record no longer says ``retrying`` and no run of it is going on."""
     record = _read_record(_record_path(name, pending["key"], root)) or {}
     return record.get("status") != "retrying" and not _in_flight(record, root=root)
+
+
+def _retry_owed(name: str, state: Any, *, root) -> bool:
+    """Whether ``state`` holds a retry that can still run."""
+    pending = state.get("retry") if isinstance(state, dict) else None
+    return _is_retry(pending) and not _retry_ended(name, pending, root=root)
 
 
 def _retry_waiting(name: str, pending: Mapping[str, Any], *, root) -> bool:
@@ -2546,7 +2572,7 @@ def _fire(
             env = guards.job_env(job, env)
             event = event_path(name, key, root)
             if event.exists():
-                env[EVENT_FILE_ENV] = str(event)
+                env[EVENT_FILE_ENV] = os.path.abspath(event)
             attempt_began = iso(utcnow())
             task, facts = agents.one_run(job["task"])
             if facts:  # on disk before the start, so a run that is killed keeps them
@@ -2689,6 +2715,11 @@ def _status_of(path: Path) -> str | None:
         return None
 
 
+def _is_key(found: Any) -> bool:
+    """Whether a state's ``last_key`` names an occurrence (a damaged file holds anything)."""
+    return isinstance(found, str) and bool(found)
+
+
 def _prune(name: str, *, keep: int, root) -> None:
     """Drop the oldest run records (and logs) beyond ``keep``.
 
@@ -2696,10 +2727,13 @@ def _prune(name: str, *, keep: int, root) -> None:
     and hangs for an hour writes one failure and fifty-nine skipped runs an hour, and
     the skips must not push out the failures that say how long it has been failing.
     Of the records beyond ``keep``, the failed ones newer than the latest ok run stay,
-    up to :data:`KEEP_TRIED_RUNS`.
+    up to :data:`KEEP_TRIED_RUNS`. And except the record of the occurrence claimed last:
+    without it that occurrence reads as one that never started, and runs again.
     """
     records = sorted(runs_dir(name, root).glob("*.json"), key=_mtime)
-    beyond = records[: max(0, len(records) - keep)]
+    claimed = _state_of(state_store(root), name).get("last_key")
+    last = _record_path(name, claimed, root) if _is_key(claimed) else None
+    beyond = [r for r in records[: max(0, len(records) - keep)] if r != last]
     spared: list[Path] = []
     for old in reversed(beyond):
         status = _status_of(old)
@@ -2723,7 +2757,7 @@ def _prune_events(name: str, *, root) -> None:
     and a day old (a run that is starting has not written its record yet)."""
     state = _state_of(state_store(root), name)
     keys = [state.get("last_key"), *(e["key"] for e in triggers.events_waiting(state))]
-    wanted = {event_path(name, key, root) for key in keys if key}
+    wanted = {event_path(name, key, root) for key in keys if _is_key(key)}
     for path in runs_dir(name, root).glob("*.event"):
         with contextlib.suppress(OSError):
             old = time.time() - _mtime(path) > 86_400
