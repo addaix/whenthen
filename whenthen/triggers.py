@@ -31,6 +31,7 @@ can be read back to a person in plain words and checked.
 from __future__ import annotations
 
 import calendar as calendar_module
+import fnmatch
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone, tzinfo
@@ -92,6 +93,7 @@ _INSTANT_SHAPE = re.compile(
 )
 
 _EVENT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,79}")
+EVENT_NAME_RULE = "use letters, digits, '.', '_', '-' and ':' (up to 80)"
 
 
 class TriggerError(WhenthenError, ValueError):
@@ -698,6 +700,9 @@ class Kind:
     look_due: (
         Callable[[Mapping[str, Any], Mapping[str, Any], datetime], bool] | None
     ) = None
+    #: Whether its occurrences are put in the job's state from outside, one by one. Each
+    #: is run: a later one never replaces one whose run has not come up.
+    queued: bool = False
 
 
 def _stamp(when: datetime) -> str:
@@ -763,15 +768,82 @@ def _timed(
     )
 
 
-def _never_due(
+def is_event_name(text: str) -> bool:
+    """Whether ``text`` can name an event (:data:`EVENT_NAME_RULE`)."""
+    return _EVENT_NAME.fullmatch(text) is not None
+
+
+def listens_for(trigger: Mapping[str, Any], event: Mapping[str, Any]) -> bool:
+    """Whether a job with ``trigger`` runs for ``event`` (its CloudEvents attributes).
+
+    The type is matched exactly; the source and the subject, when the trigger names them,
+    as patterns with ``*``.
+
+    >>> t = {'kind': 'event', 'event': 'build.finished', 'source': 'ci/*'}
+    >>> listens_for(t, {'type': 'build.finished', 'source': 'ci/main'})
+    True
+    >>> listens_for(t, {'type': 'build.finished'})
+    False
+    """
+    if trigger.get("kind") != "event" or trigger.get("event") != event.get("type"):
+        return False
+    return all(
+        fnmatch.fnmatchcase(str(event.get(name) or ""), str(trigger[name]))
+        for name in ("source", "subject")
+        if trigger.get(name)
+    )
+
+
+def events_waiting(state: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The events in a job's state that no run was started for, oldest first, each
+    ``{"key", "at"}``. What cannot be read is left out.
+
+    >>> at = '2026-12-02T10:00:00+00:00'
+    >>> two = [{'key': 'a', 'at': at}, {'key': 'b', 'at': at}]
+    >>> [e['key'] for e in events_waiting({'events': two, 'handled': 'a'})]
+    ['b']
+    """
+    found = state.get("events")
+    events = [
+        e
+        for e in (found if isinstance(found, list) else ())
+        if isinstance(e, dict)
+        and isinstance(e.get("key"), str)
+        and e["key"]
+        and read_instant(e.get("at"))
+    ]
+    keys = [e["key"] for e in events]
+    done = state.get("handled")
+    return events[keys.index(done) + 1 :] if done in keys else events
+
+
+def _event_due(
     trigger: Mapping[str, Any],
     *,
     state: Mapping[str, Any],
     since: datetime,
     now: datetime,
     **_,
-) -> None:
-    return None
+) -> Due | None:
+    """The oldest event not handled. It stays in the list until the next one is taken, so
+    a claim that is given back finds it there, whatever was added meanwhile."""
+    waiting = events_waiting(state)
+    if not waiting:
+        return None
+    first = waiting[0]
+    return Due(
+        first["key"],
+        read_instant(first["at"]),
+        False,
+        {"events": waiting, "handled": first["key"], "last_occurrence": first["at"]},
+    )
+
+
+def _forget_events(
+    trigger: Mapping[str, Any], state: Mapping[str, Any], now: datetime
+) -> dict[str, Any]:
+    """Resumed: what was waiting is not replayed."""
+    return {}
 
 
 def seen_of(state: Mapping[str, Any]) -> dict[str, Any]:
@@ -863,14 +935,14 @@ def _forget_looks(
 
 
 #: kind -> how it is evaluated. A new kind of condition is an entry here, plus its
-#: wording in :func:`describe` and its flags in :func:`build`. ``event`` is the kind
-#: the tick never finds due: its job runs only when something outside calls ``fire``
-#: with a key of its own.
+#: wording in :func:`describe` and its flags in :func:`build`. ``event`` is due when
+#: something outside put an event in the job's state (:func:`whenthen.core.emit`); its job
+#: also runs when something outside calls ``fire`` with a key of its own.
 KINDS: dict[str, Kind] = {
     "at": _timed(_at_next, _at_prev, recurring=False),
     "every": _timed(_every_next, _every_prev),
     "calendar": _timed(_calendar_next, _calendar_prev),
-    "event": Kind(due=_never_due, recurring=False),
+    "event": Kind(due=_event_due, recurring=False, skip_to=_forget_events, queued=True),
     # not recurring: a change found while the job is busy waits for it, as an event does
     "check": Kind(
         due=_check_due,
@@ -1133,7 +1205,11 @@ def describe(trigger: Mapping[str, Any]) -> str:
             text += " in " + ", ".join(MONTHS[m - 1] for m in trigger["months"])
         return text + text_end + (f" ({trigger['tz']})" if trigger.get("tz") else "")
     if kind == "event":
-        return f"whenever the event {trigger.get('event')!r} is fired from outside"
+        whose = f" from {trigger['source']!r}" if trigger.get("source") else ""
+        whose += f" about {trigger['subject']!r}" if trigger.get("subject") else ""
+        return (
+            f"whenever the event {trigger.get('event')!r}{whose} is fired from outside"
+        )
     if kind == "check":
         often = format_duration(trigger["every_s"])
         return f"when its check becomes true (asked every {often})"
@@ -1178,6 +1254,8 @@ def build(
     months: str | Iterable[Any] | None = None,
     tz: str | None = None,
     on_event: str | None = None,
+    event_source: str | None = None,
+    event_subject: str | None = None,
     nth: str | Iterable[Any] | None = None,
     every_weeks: int | str | None = None,
     every_days: int | str | None = None,
@@ -1191,7 +1269,8 @@ def build(
 
     ``at`` or ``in_`` make a one-off, ``every`` an interval, ``cron`` or ``times``
     (with ``weekdays``, ``days``, ``months``) a calendar rule, ``on_event`` a job
-    that runs only when something outside fires it. ``check`` (a command task) makes one
+    that runs only when something outside says so (``event_source`` and ``event_subject``
+    narrow whose event, and about what, with ``*``). ``check`` (a command task) makes one
     that runs when the command's answer becomes true, asked every ``check_every``.
 
     >>> now = datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc)
@@ -1226,14 +1305,21 @@ def build(
         )
     if (check_every or check_timeout) and not check:
         raise TriggerError("--check-every and --check-timeout go with --when")
+    if (event_source or event_subject) and not on_event:
+        raise TriggerError("--event-source and --event-subject go with --on-event")
     if check:
         return _check_trigger(check, every=check_every, timeout=check_timeout)
     if on_event:
-        if not _EVENT_NAME.fullmatch(on_event):
+        if not is_event_name(on_event):
             raise TriggerError(
-                f"{on_event!r} cannot be an event name: use letters, digits, '.', '_', '-' and ':' (up to 80)"
+                f"{on_event!r} cannot be an event name: {EVENT_NAME_RULE}"
             )
-        return {"kind": "event", "event": on_event}
+        only = {"source": event_source, "subject": event_subject}
+        return {
+            "kind": "event",
+            "event": on_event,
+            **{name: wanted for name, wanted in only.items() if wanted},
+        }
     if at:
         when = parse_instant(at, now=now, tz=tz)
         if when <= now:

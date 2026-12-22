@@ -350,6 +350,8 @@ def add(
     anchor: str | None = None,
     tz: str | None = None,
     on_event: str | None = None,
+    event_source: str | None = None,
+    event_subject: str | None = None,
     when: str | None = None,
     check_every: str | None = None,
     check_timeout: str | None = None,
@@ -409,7 +411,10 @@ def add(
     default today); ``except_days`` skips MM-DD or YYYY-MM-DD days. ``tz`` is an IANA
     zone for wall-clock times; default this machine's.
     Or ``on_event`` (a name): no time at all, the job runs only when something
-    outside calls ``whenthen fire <job> --occurrence <unique id>``.
+    outside says so: ``whenthen emit <name> --id <unique id>``, for every job that
+    listens, or ``whenthen fire <job> --occurrence <unique id>``. ``event_source`` and
+    ``event_subject`` listen only for an emitted event whose source or subject match
+    (``*`` for any text).
     Or ``when`` (one program with its arguments): the job runs each time that command's
     answer turns from no (exit 1) to yes (exit 0), and once only while it stays yes. It
     is asked every ``check_every`` (default 5m) and given ``check_timeout`` (default
@@ -500,6 +505,7 @@ def add(
     trigger = triggers.build(
         now=now, at=at, in_=in_, every=every, cron=cron, times=times,
         weekdays=weekdays, days=days, months=months, tz=tz, on_event=on_event,
+        event_source=event_source, event_subject=event_subject,
         nth=nth, every_weeks=every_weeks, every_days=every_days,
         except_days=except_days, anchor=anchor,
         check=check, check_every=check_every, check_timeout=check_timeout,
@@ -643,6 +649,7 @@ def _summary(job: dict[str, Any], *, root, now: datetime) -> dict[str, Any]:
     latest = core.runs(job["name"], limit=1, root=root)
     nxt = core.next_run(job, root=root, now=now)
     state = core.job_state(job, root=root, now=now)
+    waiting = core.events_waiting(job["name"], root=root)
     return {
         "name": job["name"],
         "state": state,
@@ -652,6 +659,7 @@ def _summary(job: dict[str, Any], *, root, now: datetime) -> dict[str, Any]:
         if latest
         else None,
         "command": core.describe_task(job["task"]),
+        **({"events_waiting": waiting} if waiting else {}),
         **(
             {"check": checks.summary(job, root=root)}
             if triggers.is_polled(job["trigger"])
@@ -1028,6 +1036,56 @@ def fire(
         url = (job.get("policy") or {}).get("ping_url")
         if url:  # the job's own dead-man ping: only a run that succeeded sends it
             result["ping"] = _ping.request(url)
+    return result
+
+
+def emit(
+    type: str,
+    *,
+    id: str | None = None,
+    source: str | None = None,
+    subject: str | None = None,
+    data: str | None = None,
+    from_: str | None = None,
+    at: str | None = None,
+    root: str | None = None,
+) -> dict[str, Any]:
+    """Say that something happened. Every job added with ``--on-event`` for it runs once.
+
+    Returns at once: free jobs are started, and a busy one runs it at a later tick, so
+    that needs the clock. ``type`` is what happened (``build.finished``). ``source`` (who
+    says so) and ``id`` tell one event from another: the same two never run a job twice,
+    so an event can be sent again. Without ``id`` every call is a new event. ``subject``
+    is what it is about, and ``at`` (an ISO time) when it happened, if not now: a job's
+    ``--grace`` counts from then.
+
+    ``data`` (JSON) or ``from_`` (``--from``: a file of JSON, ``-`` for stdin) goes with
+    it. A run finds the whole event in the JSON file named by ``$WHENTHEN_EVENT_FILE``,
+    kept as long as its record. That text is the sender's: a task treats it as data.
+
+    Exits 1 when a job's state could not take the event: send it again.
+    """
+    payload = None
+    if data is not None or from_ is not None:
+        try:
+            payload = json.loads(_text_from(data, from_, what="the data"))
+        except ValueError as e:
+            raise core.JobError(f"the data of an event is JSON: {e}") from e
+    result = Result(
+        core.emit(
+            type,
+            id=id,
+            source=source,
+            subject=subject,
+            data=payload,
+            at=triggers.instant(at) if at else None,
+            root=root,
+        )
+    )
+    if not result["jobs"]:
+        result["note"] = f"no job here listens for {type!r}"
+    if any(job["status"] == "refused" for job in result["jobs"]):
+        result.exit_status = 1
     return result
 
 
@@ -1426,7 +1484,7 @@ def install_skills(
 #: server, an HTTP service): the single list they are generated from.
 verbs: list[Callable[..., Any]] = [
     add, ls, show, rm, pause, resume, run, runs, log, status,
-    intents, intent_add, intent_rm, script_put, fire,
+    intents, intent_add, intent_rm, script_put, fire, emit,
 ]  # fmt: skip
 
 #: Plumbing for the machine whenthen runs on. Command line only: these install or

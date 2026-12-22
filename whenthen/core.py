@@ -44,7 +44,9 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Iterable, Iterator, Mapping, MutableMapping, Sequence
+from collections.abc import (
+    Collection, Iterable, Iterator, Mapping, MutableMapping, Sequence,
+)  # fmt: skip
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -120,6 +122,16 @@ DFLT_RETRY_AFTER_S = 60
 
 #: The most retries a job can ask for.
 MAX_RETRIES = 10
+
+#: Where a run started by an event (:func:`emit`) finds it: a JSON file, a CloudEvent.
+EVENT_FILE_ENV = "WHENTHEN_EVENT_FILE"
+
+#: The largest event, its data included, and how many may wait for one job.
+MAX_EVENT_BYTES = 64_000
+MAX_EVENTS_WAITING = 100
+
+#: The longest id, source or subject of an event.
+MAX_EVENT_ATTRIBUTE = 200
 
 #: A claimed occurrence whose run never started, or a retry that never ran (the job was busy,
 #: or its run never came up), is started again at most this many times.
@@ -562,6 +574,8 @@ def set_paused(
         with job_state_lock(name, root=root):
             state = state_store(root)
             before = state.get(name) or {}
+            for event in triggers.events_waiting(before):  # not replayed: nor kept
+                event_path(name, event["key"], root).unlink(missing_ok=True)
             state[name] = {
                 **triggers.skip_to(job["trigger"], before, now or utcnow()),
                 **(
@@ -939,8 +953,12 @@ def tick(
     now: datetime | None = None,
     spawn: Callable[..., None] | None = None,
     look: Callable[..., Any] | None = None,
+    only: Collection[str] | None = None,
 ) -> dict[str, Any]:
     """Fire every job that is due at ``now``; return what was done.
+
+    ``only`` looks at those jobs and no other, and is not the clock's tick: it leaves the
+    heartbeat, by which a stopped clock is told, as it is.
 
     The tick asks each job's trigger one question (:func:`whenthen.triggers.due`) and
     knows nothing about instants. Each due occurrence is claimed (its key and the
@@ -1048,11 +1066,7 @@ def tick(
                     "respawned": True,
                 },
             }
-        if (
-            lost
-            and job["policy"].get("catch_up") == "all"
-            and _known_recurring(job["trigger"])
-        ):
+        if lost and _each_counts(job):
             # started again MAX_RESPAWNS times and it never came up: its occurrence is given
             # up with a record, as a retry's is, before the next one is claimed over it
             # (#134). A one-off has no next occurrence to claim over it: its claim stays, as
@@ -1121,9 +1135,9 @@ def tick(
             return None
         if _ended(job, before or {}) or (before or {}).get("ended"):
             return None
-        if job["policy"].get("catch_up") == "all" and _claim_unstarted(
-            name, before or {}, root=root, now=now
-        ):
+        if (
+            job["policy"].get("catch_up") == "all" or _each_counts(job)
+        ) and _claim_unstarted(name, before or {}, root=root, now=now):
             # its last claim has not started yet (a run's record is its first write): a
             # later occurrence claimed now would overwrite it before `unstarted` starts it
             # again, and that run would be lost without a record (#132)
@@ -1209,7 +1223,7 @@ def tick(
             # what happens to a claim that cannot be given back (read now: the job may be
             # removed or replaced before the give-back ends)
             "then": f"started again after {UNSTARTED_SECONDS}s"
-            if job["policy"].get("catch_up") == "all"
+            if job["policy"].get("catch_up") == "all" or _each_counts(job)
             else "replaced by the next occurrence",
         }
 
@@ -1250,7 +1264,8 @@ def tick(
         if not mine:
             return {**result, "skipped": "another tick is running"}
         jobs, state = jobs_store(root), state_store(root)
-        for name in list(jobs):
+        names = [name for name in jobs if only is None or name in only]
+        for name in names:
             try:
                 try:  # one writer of its state (#123)
                     with job_state_lock(name, root=root, wait=TICK_STATE_LOCK_WAIT_S):
@@ -1281,7 +1296,7 @@ def tick(
                 )
         # after every due run has started: asking is never what makes one late
         broken = {e["job"] for e in result["errors"]} | set(result["busy"])
-        for name in list(jobs):
+        for name in names:
             if name in broken:
                 continue
             try:
@@ -1294,6 +1309,8 @@ def tick(
                 result["errors"].append(
                     {"job": name, "error": f"its check: {type(e).__name__}: {e}"}
                 )
+        if only is not None:
+            return result
         stamp = {
             "last_tick": iso(now),
             "errors": result["errors"],
@@ -1302,6 +1319,138 @@ def tick(
         write_atomic(heartbeat_path(root), json.dumps(stamp) + "\n")
         _trim(clock_log_path(root))
     return result
+
+
+# -------------------------------------------------------------------------- the events
+
+
+def events_waiting(name: str, *, root: str | os.PathLike[str] | None = None) -> int:
+    """How many events wait for job ``name`` to be free."""
+    return len(triggers.events_waiting(_state_of(state_store(root), name)))
+
+
+def _check_attribute(value: str | None, what: str, *, spaces: bool = True) -> None:
+    if value is None:
+        return
+    if not value.strip() or len(value) > MAX_EVENT_ATTRIBUTE or not value.isprintable():
+        raise JobError(
+            f"an event's {what} is one line of 1 to {MAX_EVENT_ATTRIBUTE} characters"
+        )
+    if not spaces and any(c.isspace() for c in value):
+        raise JobError(f"an event's {what} has no spaces; got {value!r}")
+
+
+def emit(
+    type: str,
+    *,
+    id: str | None = None,
+    source: str | None = None,
+    subject: str | None = None,
+    data: Any = None,
+    at: datetime | None = None,
+    root: str | os.PathLike[str] | None = None,
+    now: datetime | None = None,
+    spawn: Callable[..., None] | None = None,
+) -> dict[str, Any]:
+    """Say that something happened: every job that listens for it runs once, and this
+    returns at once.
+
+    The event is put in each job's state, then the jobs that are free are started
+    (:func:`tick` with ``only``); the others' runs start at a later tick, oldest event
+    first. An event is the same event when its ``source`` and ``id`` are, and sending it
+    again is safe. ``at`` is when it happened: a job's grace counts from it.
+
+    The task finds the event, its ``data`` included, as a JSON file (a CloudEvent) at
+    :data:`EVENT_FILE_ENV`. It is written by whoever sent it.
+
+    Returns the ``event`` without its data and, under ``jobs``, what became of it for each
+    job that listens: ``started``, ``queued``, ``duplicate``, ``paused``, ``done``,
+    ``itself`` (a job is not run by its own event), or ``refused`` with why: send that
+    one again.
+    """
+    now = now or utcnow()
+    if not triggers.is_event_name(type):
+        raise JobError(f"{type!r} cannot be an event type: {triggers.EVENT_NAME_RULE}")
+    _check_attribute(id, "id")
+    _check_attribute(source, "source", spaces=False)
+    _check_attribute(subject, "subject")
+    happened = min(at or now, now)  # a sender whose clock is ahead is not in the future
+    event = {
+        "specversion": "1.0",
+        "type": type,
+        "id": id or secrets.token_hex(8),
+        "source": source or "whenthen",
+        **({"subject": subject} if subject else {}),
+        "time": iso(happened),
+        **({} if data is None else {"data": data}),
+    }
+    text = json.dumps(event, indent=2, ensure_ascii=False) + "\n"
+    if len(text.encode("utf-8")) > MAX_EVENT_BYTES:
+        raise JobError(
+            f"an event is at most {MAX_EVENT_BYTES} bytes: put what is larger in a file and name it"
+        )
+    key = f"{source} {event['id']}" if source else event["id"]
+    jobs, state = jobs_store(root), state_store(root)
+
+    def queue(name: str) -> dict[str, Any]:
+        job = jobs[name]
+        if job.get("paused"):
+            return {
+                "status": "paused",
+                "detail": "the event was not kept: send it again",
+            }
+        before = _state_of(state, name)
+        if before.get("ended") or _ended(job, before, when=happened):
+            return {"status": "done"}
+        waiting = triggers.events_waiting(before)
+        if (
+            key in (before.get("last_key"), *(e["key"] for e in waiting))
+            or _record_path(name, key, root).exists()
+        ):
+            return {"status": "duplicate"}
+        if len(waiting) >= MAX_EVENTS_WAITING:
+            return {
+                "status": "refused",
+                "detail": f"{len(waiting)} events wait for this job",
+            }
+        kept = event_path(name, key, root)
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        write_atomic(kept, text)
+        state[name] = {
+            **before,
+            "events": [
+                *_dicts(before.get("events")),
+                {"key": key, "at": event["time"]},
+            ],
+        }
+        return {"status": "queued"}
+
+    found: list[dict[str, Any]] = []
+    for name in list(jobs):
+        try:
+            job = jobs[name]
+            if not triggers.listens_for(job["trigger"], event) or not belongs_here(job):
+                continue
+            if os.environ.get(FIRE_ENV) and os.environ.get("WHENTHEN_JOB") == name:
+                found.append({"job": name, "occurrence": key, "status": "itself"})
+                continue
+            with job_state_lock(name, root=root):
+                said = queue(name)
+        except KeyError:
+            continue  # removed since the jobs were listed
+        except Exception as e:  # one unreadable job must not stop the others
+            said = {"status": "refused", "detail": f"{e.__class__.__name__}: {e}"}
+        found.append({"job": name, "occurrence": key, **said})
+    queued = [job for job in found if job["status"] == "queued"]
+    if queued:
+        ticked = tick(root=root, now=now, spawn=spawn, only={j["job"] for j in queued})
+        started = {(f["job"], f["occurrence"]) for f in ticked["fired"]}
+        for job in queued:
+            if (job["job"], key) in started:
+                job["status"] = "started"
+            else:
+                job["detail"] = "it starts at a tick of the clock, once the job is free"
+    return {"event": {k: v for k, v in event.items() if k != "data"}, "jobs": found}
 
 
 def _trim(
@@ -1369,6 +1518,11 @@ def _write_record(
         json.dumps(record, indent=2, sort_keys=True) + "\n",
         mtime=mtime,
     )
+
+
+def event_path(name: str, occurrence: str, root) -> Path:
+    """Where the event an occurrence is a run of is kept, beside its run record."""
+    return _record_path(name, occurrence, root).with_suffix(".event")
 
 
 #: What ``os.link`` answers on a file system that cannot make hard links.
@@ -1703,6 +1857,16 @@ def _known_recurring(trigger: Mapping[str, Any]) -> bool:
         return triggers.kind_of(trigger).recurring
     except triggers.TriggerError:
         return False
+
+
+def _each_counts(job: Mapping[str, Any]) -> bool:
+    """Whether each of a job's occurrences is to be run, so that one whose run never came
+    up is given up with a record before the next is claimed: a recurring job that catches
+    up on all, or one that events are queued for."""
+    if job["policy"].get("catch_up") == "all" and _known_recurring(job["trigger"]):
+        return True
+    kind = triggers.KINDS.get(job["trigger"].get("kind"))
+    return kind is not None and kind.queued
 
 
 def _give_up_claim(
@@ -2131,6 +2295,9 @@ def _fire(
             if reason:
                 return finish("error", exit_code=None, detail=reason)
             env = guards.job_env(job, env)
+            event = event_path(name, key, root)
+            if event.exists():
+                env[EVENT_FILE_ENV] = str(event)
             attempt_began = iso(utcnow())
             task, facts = agents.one_run(job["task"])
             if facts:  # on disk before the start, so a run that is killed keeps them
@@ -2294,7 +2461,7 @@ def _prune(name: str, *, keep: int, root) -> None:
     for old in beyond:
         if old in spared:
             continue
-        for path in (old, old.with_suffix(".log")):
+        for path in (old, old.with_suffix(".log"), old.with_suffix(".event")):
             try:
                 path.unlink()
             except OSError:
