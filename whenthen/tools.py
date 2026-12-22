@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
 
-from . import agents, alerts, core, risk, triggers
+from . import agents, alerts, checks, core, guards, risk, triggers
 from . import ping as _ping
 from . import vocabulary as _intents
 from ._bundled import claude_homes, install_bundled
@@ -165,13 +165,16 @@ def _when_text(when: datetime | None, now: datetime) -> str | None:
 def _echo(job: dict[str, Any], upcoming: list[datetime], now: datetime) -> str:
     """The one line a person checks before trusting a job."""
     text = f"{job['name']}: runs `{core.describe_task(job['task'])}` "
-    if not triggers.can_forecast(job["trigger"]):
+    polled = triggers.is_polled(job["trigger"])
+    if not triggers.can_forecast(job["trigger"]) and not polled:
         return (
             text
             + triggers.describe(job["trigger"])
             + f": `whenthen fire {job['name']} --occurrence <unique id>`."
         )
-    if not upcoming:
+    if polled:
+        text += f"each time `{core.describe_task(job['trigger']['check'])}` turns from no to yes, "
+    elif not upcoming:
         return text + triggers.describe(job["trigger"]) + "; it will not fire again."
     if job["trigger"].get("kind") == "at":
         return text + f"once, {_when_text(upcoming[0], now)}."
@@ -198,6 +201,13 @@ def _echo(job: dict[str, Any], upcoming: list[datetime], now: datetime) -> str:
             text += (
                 " (never on exit " + " or ".join(map(str, policy["no_retry_on"])) + ")"
             )
+    if polled:
+        limit = triggers.format_duration(job["trigger"]["timeout_s"])
+        return (
+            text
+            + f". Exit 0 is yes, 1 is no, anything else (or {limit} without an answer) "
+            "is unknown and changes nothing; a yes to the first question is not a change."
+        )
     text += f"; next {_when_text(upcoming[0], now)}"
     if len(upcoming) > 1:
         text += ", then " + ", ".join(triggers.format_instant(w) for w in upcoming[1:])
@@ -340,6 +350,9 @@ def add(
     anchor: str | None = None,
     tz: str | None = None,
     on_event: str | None = None,
+    when: str | None = None,
+    check_every: str | None = None,
+    check_timeout: str | None = None,
     cwd: str | None = None,
     env: list[str] | None = None,
     env_file: str | None = None,
@@ -397,6 +410,11 @@ def add(
     zone for wall-clock times; default this machine's.
     Or ``on_event`` (a name): no time at all, the job runs only when something
     outside calls ``whenthen fire <job> --occurrence <unique id>``.
+    Or ``when`` (one program with its arguments): the job runs each time that command's
+    answer turns from no (exit 1) to yes (exit 0), and once only while it stays yes. It
+    is asked every ``check_every`` (default 5m) and given ``check_timeout`` (default
+    30s), with the job's own ``cwd``, ``env`` and ``env_file``; any other ending is
+    unknown, which runs nothing. The first answer is the starting point, not a change.
 
     ``dry_run`` checks everything and stores nothing. ``timeout``, ``grace``, ``jitter`` and
     ``delay`` are durations; ``jitter`` (5m) adds a wait between 0 and that, fixed for each
@@ -468,11 +486,23 @@ def add(
         task["script_sha256"] = script_hash
     if call:
         _check_call_where_it_runs(call, task)
+    check = None
+    if when:
+        check = core.command_task(
+            shlex.split(when), cwd=cwd or intent_cwd,
+            env=_pairs(env, what="--env"), env_file=env_file,
+        )  # fmt: skip
+        if guards.is_agent(check):
+            raise core.JobError(
+                "a check cannot run an agent: it is asked every few minutes, and each "
+                "time would spend. Give --when a plain command"
+            )
     trigger = triggers.build(
         now=now, at=at, in_=in_, every=every, cron=cron, times=times,
         weekdays=weekdays, days=days, months=months, tz=tz, on_event=on_event,
         nth=nth, every_weeks=every_weeks, every_days=every_days,
         except_days=except_days, anchor=anchor,
+        check=check, check_every=check_every, check_timeout=check_timeout,
     )  # fmt: skip
     confirmed_by = (confirmed_by or "").strip() or None
     failure_task = None
@@ -485,6 +515,10 @@ def add(
             cwd=cwd,
         )
     reasons = risk.review(task, root=root, reviewer=reviewer)
+    if check:
+        reasons += [
+            f"its check: {r}" for r in risk.review(check, root=root, reviewer=reviewer)
+        ]
     if failure_task:
         reasons += [
             f"its failure command: {r}"
@@ -540,7 +574,12 @@ def add(
         "echo": _echo(job, upcoming, now),
         "next": [w.isoformat(timespec="seconds") for w in upcoming],
         "job": _without_secrets(job),
-        "warnings": _shell_warnings(shlex.split(command)) if command else [],
+        "warnings": [
+            w
+            for given in (command, when)
+            if given
+            for w in _shell_warnings(shlex.split(given))
+        ],
         "review": {
             "marked": bool(reasons),
             "reasons": reasons,
@@ -557,7 +596,7 @@ def add(
     core.put_job(job, replace=replace, root=root)
     result["registered"] = True
     try:
-        if triggers.can_forecast(
+        if triggers.needs_clock(
             trigger
         ):  # a job that waits for an event needs no clock
             result["clock"] = _install_clock(clock, root, keep_pin=True)
@@ -613,6 +652,11 @@ def _summary(job: dict[str, Any], *, root, now: datetime) -> dict[str, Any]:
         if latest
         else None,
         "command": core.describe_task(job["task"]),
+        **(
+            {"check": checks.summary(job, root=root)}
+            if triggers.is_polled(job["trigger"])
+            else {}
+        ),
     }
 
 
@@ -824,6 +868,13 @@ def status(
             problems.append(
                 f"{job['name']}: the occurrence {lost['occurrence']} was claimed at {lost['claimed_at']} and its run never started: read the end of the clock log, then `whenthen run {job['name']}`"
             )
+        if (
+            job in active
+            and triggers.is_polled(job["trigger"])
+            and core.belongs_here(job)
+            and (unsure := checks.problem(job, now=now, root=root))
+        ):
+            problems.append(unsure)
         nxt = None if job.get("paused") else core.next_run(job, root=root, now=now)
         if nxt is not None and (now - nxt).total_seconds() > OVERDUE_SECONDS:
             overdue.append(
@@ -892,6 +943,15 @@ def tick(*, root: str | None = None) -> dict[str, Any]:
             result["report_error"] = f"{type(e).__name__}: {e}"
         result["ping"] = _ping.send(root=root)  # last: it says the whole tick ran
     return result
+
+
+def check(name: str, *, root: str | None = None) -> dict[str, Any]:
+    """Ask a job's condition (``add --when``) once, and remember the answer. The tick starts this.
+
+    Asking by hand is harmless and counts as one look: when the answer has just become
+    true, the next tick runs the job.
+    """
+    return checks.look(name, root=root)
 
 
 def ping(
@@ -1374,6 +1434,7 @@ verbs: list[Callable[..., Any]] = [
 machine_verbs: list[Callable[..., Any]] = [
     clock,
     tick,
+    check,
     call,
     install_skills,
     on_failure,

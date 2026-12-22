@@ -12,6 +12,10 @@ A trigger is a JSON-ready dict with a ``kind``. Three kinds are about time:
 and one is not: ``{"kind": "event", "event": "build-finished"}``, a job the tick
 never finds due, which runs only when something outside calls ``fire``.
 
+The last kind is a condition whenthen asks about itself: ``{"kind": "check", "check":
+<a command task>, "every_s": 300, "timeout_s": 30, "fires": "on_becoming_true"}``. It is
+due once each time the answer turns from no to yes, never again while it stays yes.
+
 Everything here is pure: no clock is read, no file is touched. A caller passes the
 instants and the remembered state in. That is what lets :func:`whenthen.core.tick`
 derive "what is due" from the records alone. The tick asks one question of a
@@ -53,6 +57,16 @@ _SEARCH_DAYS = 366 * 8
 #: The smallest interval an ``every`` trigger may have. The clock ticks once a minute,
 #: so anything shorter could not be honoured.
 MIN_EVERY_SECONDS = 60
+
+#: How often a check is asked, and how long it may take, unless the job says otherwise.
+DFLT_CHECK_EVERY_S = 300
+DFLT_CHECK_TIMEOUT_S = 30
+
+#: A look may start this much early: ticks are a minute apart, give or take a few seconds.
+LOOK_SLACK_S = 10
+
+#: A check's answer in words; ``None`` is "it could not say", which is not "no".
+ANSWERS = {True: "yes", False: "no", None: "unknown"}
 
 #: The longest duration accepted (ten years): beyond it the arithmetic is a typo, not a plan.
 MAX_DURATION_SECONDS = 10 * 366 * 86400
@@ -679,6 +693,11 @@ class Kind:
     skip_to: Callable[
         [Mapping[str, Any], Mapping[str, Any], datetime], dict[str, Any]
     ] = _keep_state
+    #: For a condition somebody must ask about: ``(trigger, state, now)``, whether it is
+    #: time to ask again. The tick then starts a look, which records what ``due`` reads.
+    look_due: (
+        Callable[[Mapping[str, Any], Mapping[str, Any], datetime], bool] | None
+    ) = None
 
 
 def _stamp(when: datetime) -> str:
@@ -755,6 +774,94 @@ def _never_due(
     return None
 
 
+def seen_of(state: Mapping[str, Any]) -> dict[str, Any]:
+    """What the looks at a check left in the job's state (empty when unreadable)."""
+    seen = state.get("seen")
+    return dict(seen) if isinstance(seen, dict) else {}
+
+
+def read_instant(text: Any) -> datetime | None:
+    """A stored instant, or ``None`` for anything that is not one."""
+    try:
+        return instant(text)
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+def seen_after(
+    state: Mapping[str, Any], answer: bool | None, *, now: datetime, detail: str = ""
+) -> dict[str, Any]:
+    """What to remember once a check answered: the last answer, and when it last became true.
+
+    Only a no followed by a yes is a change. The first answer is where the job starts
+    from, and an unknown one (``None``) is counted and leaves the last answer standing.
+
+    >>> now = datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc)
+    >>> first = seen_after({}, True, now=now)
+    >>> first["answer"], first["became_true"]
+    (True, None)
+    >>> no = seen_after({"seen": first}, False, now=now)
+    >>> unsure = seen_after({"seen": no}, None, now=now, detail="exit status 2")
+    >>> unsure["answer"], unsure["unknown"]["times"]
+    (False, 1)
+    >>> seen_after({"seen": unsure}, True, now=now)["became_true"]
+    '2026-12-02T10:00:00+00:00'
+    """
+    seen = seen_of(state)
+    before, edge = seen.get("answer"), seen.get("became_true")
+    if answer is None:
+        last = seen.get("unknown")
+        last = last if isinstance(last, dict) else {}
+        times = last.get("times")
+        unknown = {
+            "times": (times if isinstance(times, int) else 0) + 1,
+            "since": last.get("since") or _stamp(now),
+            "detail": detail,
+        }
+        return {**seen, "at": _stamp(now), "unknown": unknown}
+    if answer and before is False:
+        # a key per change: two within one second are told apart
+        again = read_instant(edge)
+        at = _stamp(now)
+        edge = (
+            at if edge != at or again is None else _stamp(again + timedelta(seconds=1))
+        )
+    return {"at": _stamp(now), "answer": answer, "became_true": edge}
+
+
+def _check_due(
+    trigger: Mapping[str, Any],
+    *,
+    state: Mapping[str, Any],
+    since: datetime,
+    now: datetime,
+    **_,
+) -> Due | None:
+    """The last change to true, once: a newer one replaces one not yet acted on."""
+    edge = seen_of(state).get("became_true")
+    when = read_instant(edge)
+    if when is None or edge == state.get("handled"):
+        return None
+    kept = {k: state[k] for k in ("seen", "look_at") if k in state}
+    return Due(key_of(when), when, False, {**kept, "handled": edge})
+
+
+def _check_look_due(
+    trigger: Mapping[str, Any], state: Mapping[str, Any], now: datetime
+) -> bool:
+    last = read_instant(state.get("look_at"))
+    if last is None or last > now:  # never asked, or the clock was ahead
+        return True
+    return (now - last).total_seconds() >= trigger["every_s"] - LOOK_SLACK_S
+
+
+def _forget_looks(
+    trigger: Mapping[str, Any], state: Mapping[str, Any], now: datetime
+) -> dict[str, Any]:
+    """Resumed: the next answer is where the job starts from, as when it was added."""
+    return {}
+
+
 #: kind -> how it is evaluated. A new kind of condition is an entry here, plus its
 #: wording in :func:`describe` and its flags in :func:`build`. ``event`` is the kind
 #: the tick never finds due: its job runs only when something outside calls ``fire``
@@ -764,6 +871,13 @@ KINDS: dict[str, Kind] = {
     "every": _timed(_every_next, _every_prev),
     "calendar": _timed(_calendar_next, _calendar_prev),
     "event": Kind(due=_never_due, recurring=False),
+    # not recurring: a change found while the job is busy waits for it, as an event does
+    "check": Kind(
+        due=_check_due,
+        recurring=False,
+        skip_to=_forget_looks,
+        look_due=_check_look_due,
+    ),
 }
 
 
@@ -779,8 +893,33 @@ def kind_of(trigger: Mapping[str, Any]) -> Kind:
 
 
 def can_forecast(trigger: Mapping[str, Any]) -> bool:
-    """Whether the trigger's next fire time can be computed (false for an event)."""
+    """Whether the trigger's next fire time can be computed (false for an event or a check)."""
     return kind_of(trigger).next_after is not None
+
+
+def is_polled(trigger: Mapping[str, Any]) -> bool:
+    """Whether the trigger is a condition the tick has to ask about."""
+    return kind_of(trigger).look_due is not None
+
+
+def needs_clock(trigger: Mapping[str, Any]) -> bool:
+    """Whether the job depends on the tick (an event's job runs without one)."""
+    return can_forecast(trigger) or is_polled(trigger)
+
+
+def look_due(
+    trigger: Mapping[str, Any], *, state: Mapping[str, Any], now: datetime
+) -> bool:
+    """Whether it is time to ask the trigger's condition again (never, for one that has none).
+
+    >>> t = {'kind': 'check', 'every_s': 300}
+    >>> at = lambda m: datetime(2026, 12, 2, 10, m, tzinfo=timezone.utc)
+    >>> asked = {'look_at': at(0).isoformat()}
+    >>> [look_due(t, state=s, now=at(m)) for s, m in (({}, 0), (asked, 4), (asked, 5))]
+    [True, False, True]
+    """
+    ask = kind_of(trigger).look_due
+    return ask is not None and ask(trigger, state, now)
 
 
 def next_fire(trigger: Mapping[str, Any], after: datetime) -> datetime | None:
@@ -938,6 +1077,11 @@ def describe(trigger: Mapping[str, Any]) -> str:
     'at 07:00 on mon, tue, wed, thu, fri (Europe/Paris)'
     >>> describe({'kind': 'every', 'seconds': 5400, 'anchor': '2026-12-02T10:00:00+00:00'})
     'every 1h 30m'
+    >>> describe({'kind': 'check', 'every_s': 300})
+    'when its check becomes true (asked every 5m)'
+
+    A check's command is left out on purpose: these words go into failure reports,
+    which promise not to hold a command line.
     """
     kind = trigger.get("kind")
     if kind == "at":
@@ -990,7 +1134,35 @@ def describe(trigger: Mapping[str, Any]) -> str:
         return text + text_end + (f" ({trigger['tz']})" if trigger.get("tz") else "")
     if kind == "event":
         return f"whenever the event {trigger.get('event')!r} is fired from outside"
+    if kind == "check":
+        often = format_duration(trigger["every_s"])
+        return f"when its check becomes true (asked every {often})"
     return f"when the {kind!r} trigger fires"
+
+
+def _check_trigger(
+    check: Mapping[str, Any], *, every: str | None, timeout: str | None
+) -> Trigger:
+    every_s = parse_duration(every).total_seconds() if every else DFLT_CHECK_EVERY_S
+    timeout_s = (
+        parse_duration(timeout).total_seconds() if timeout else DFLT_CHECK_TIMEOUT_S
+    )
+    if every_s < MIN_EVERY_SECONDS:
+        raise TriggerError(
+            f"--check-every is at least {MIN_EVERY_SECONDS}s: the clock ticks once a minute"
+        )
+    if timeout_s > every_s:
+        raise TriggerError(
+            f"--check-timeout ({format_duration(timeout_s)}) must fit in --check-every "
+            f"({format_duration(every_s)}), or one look would still run when the next is due"
+        )
+    return {
+        "kind": "check",
+        "check": dict(check),
+        "every_s": every_s,
+        "timeout_s": timeout_s,
+        "fires": "on_becoming_true",
+    }
 
 
 def build(
@@ -1011,12 +1183,16 @@ def build(
     every_days: int | str | None = None,
     except_days: str | Iterable[Any] | None = None,
     anchor: str | None = None,
+    check: Mapping[str, Any] | None = None,
+    check_every: str | None = None,
+    check_timeout: str | None = None,
 ) -> Trigger:
     """One trigger from the flat fields a command line carries; exactly one form.
 
     ``at`` or ``in_`` make a one-off, ``every`` an interval, ``cron`` or ``times``
     (with ``weekdays``, ``days``, ``months``) a calendar rule, ``on_event`` a job
-    that runs only when something outside fires it.
+    that runs only when something outside fires it. ``check`` (a command task) makes one
+    that runs when the command's answer becomes true, asked every ``check_every``.
 
     >>> now = datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc)
     >>> build(now=now, in_='10h')
@@ -1031,11 +1207,12 @@ def build(
         "cron": cron,
         "times": times,
         "on-event": on_event,
+        "when": check,
     }
     given = [name for name, value in forms.items() if value]
     if len(given) != 1:
         raise TriggerError(
-            "say when with exactly one of: --at, --in, --every, --cron, --times, --on-event"
+            "say when with exactly one of: --at, --in, --every, --cron, --times, --on-event, --when"
             + (
                 f" (got {', '.join('--' + g for g in given)})"
                 if given
@@ -1047,6 +1224,10 @@ def build(
         raise TriggerError(
             "--weekdays, --days, --months, --nth, --every-weeks, --every-days, --except and --anchor go with --times"
         )
+    if (check_every or check_timeout) and not check:
+        raise TriggerError("--check-every and --check-timeout go with --when")
+    if check:
+        return _check_trigger(check, every=check_every, timeout=check_timeout)
     if on_event:
         if not _EVENT_NAME.fullmatch(on_event):
             raise TriggerError(

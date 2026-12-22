@@ -633,9 +633,13 @@ def job_state(
     """``paused``, ``done`` (it will never fire again), ``waiting`` (for an event) or ``active``."""
     if job.get("paused"):
         return "paused"
-    if not triggers.can_forecast(job["trigger"]):
+    polled = triggers.is_polled(job["trigger"])
+    if not triggers.can_forecast(job["trigger"]) and not polled:
         return "waiting"
     state = _state_of(state_store(root), job["name"])
+    if polled:  # it needs the clock, and has no next time to show
+        over = state.get("ended") or _ended(job, state, when=now or utcnow())
+        return "done" if over else "active"
     if _ended(job, state, when=now or utcnow()) or triggers.finished(
         job["trigger"], state=state, since=_since(job), now=now
     ):
@@ -910,6 +914,11 @@ def _spawn_fire(occurrence: Mapping[str, Any], *, root) -> None:
     spawn_detached(argv, root=root)
 
 
+def _spawn_look(name: str, *, root) -> None:
+    """Start ``whenthen check`` detached: a check that hangs holds up no tick."""
+    spawn_detached([sys.executable, "-m", "whenthen", "check", name], root=root)
+
+
 def spawn_detached(argv: list[str], *, root: str | os.PathLike[str] | None) -> None:
     """Start ``argv`` in a session of its own, pointed at ``root``; what it cannot say goes to the clock log."""
     env = dict(os.environ)
@@ -929,6 +938,7 @@ def tick(
     root: str | os.PathLike[str] | None = None,
     now: datetime | None = None,
     spawn: Callable[..., None] | None = None,
+    look: Callable[..., Any] | None = None,
 ) -> dict[str, Any]:
     """Fire every job that is due at ``now``; return what was done.
 
@@ -951,6 +961,10 @@ def tick(
     in-process holds nothing another run of the job needs; a start that fails gives
     the occurrence back, except what another writer changed meanwhile.
 
+    A job with a condition (``--when``) is asked about when it is time:
+    ``look(name, *, root)`` starts that (default: a detached ``whenthen check``), and a
+    later tick finds in the job's state what the look answered. ``looking`` lists them.
+
     A job whose state another writer holds past :data:`TICK_STATE_LOCK_WAIT_S` is
     listed under ``busy`` and left to the next tick. A failed start whose claim could
     not be given back even then is listed under ``not_given_back``, with what happens to
@@ -962,6 +976,7 @@ def tick(
     """
     now = now or utcnow()
     spawn = spawn or _spawn_fire
+    look = look or _spawn_look
     result: dict[str, Any] = {
         "ticked_at": iso(now),
         "fired": [],
@@ -971,7 +986,30 @@ def tick(
         "elsewhere": [],
         "busy": [],
         "not_given_back": [],
+        "looking": [],
     }
+
+    def claim_look(name: str) -> bool:
+        """Whether to ask job ``name``'s condition now; the state then says it was started."""
+        job = jobs.get(name)
+        if not job or job.get("paused") or not belongs_here(job):
+            return False
+        now_state = _state_of(state, name)
+        if now_state.get("ended") or _ended(job, now_state, when=now):
+            return False
+        if not triggers.look_due(job["trigger"], state=now_state, now=now):
+            return False
+        state[name] = {**now_state, "look_at": iso(now)}
+        return True
+
+    def ask(name: str) -> None:
+        if not triggers.is_polled(jobs[name]["trigger"]):
+            return
+        with job_state_lock(name, root=root, wait=TICK_STATE_LOCK_WAIT_S):
+            mine = claim_look(name)
+        if mine:
+            look(name, root=root)
+            result["looking"].append(name)
 
     def claim(name: str) -> dict[str, Any] | None:
         """Read job ``name``'s state and claim what is due, under its state lock;
@@ -1240,6 +1278,21 @@ def tick(
             except Exception as e:  # one unreadable job must not stop the others
                 result["errors"].append(
                     {"job": name, "error": f"{type(e).__name__}: {e}"}
+                )
+        # after every due run has started: asking is never what makes one late
+        broken = {e["job"] for e in result["errors"]} | set(result["busy"])
+        for name in list(jobs):
+            if name in broken:
+                continue
+            try:
+                ask(name)
+            except StateLockTimeout:
+                result["busy"].append(name)
+            except KeyError:
+                continue  # removed since the tick listed the jobs
+            except Exception as e:
+                result["errors"].append(
+                    {"job": name, "error": f"its check: {type(e).__name__}: {e}"}
                 )
         stamp = {
             "last_tick": iso(now),

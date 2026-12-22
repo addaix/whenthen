@@ -137,7 +137,7 @@ One-command test of the whole path with every seam on a test double: `pytest tes
 | run records, logs, `status` reporting failing jobs, overdue jobs and a stopped clock | telling the person without being asked: a push, an entry in an attention list, a dead-man ping |
 | commands, stored scripts, Python functions | a first-class agent task with its own limits and result contract |
 | the vocabulary, contributed as JSON; a job bound to its script's hash | packages shipping their entries; typed parameters |
-| jobs that wait for an event sent by an outside program (`--on-event`, then `fire <job> --occurrence <key>`) | conditions whenthen itself watches: predicates polled by the tick; a receiver for events (a payload, a place as a named-place event from a phone, never coordinates in the store) |
+| jobs that wait for an event sent by an outside program (`--on-event`, then `fire <job> --occurrence <key>`) | conditions whenthen itself watches: predicates polled by the tick (since built: `--when`); a receiver for events (a payload, a place as a named-place event from a phone, never coordinates in the store) |
 | this machine (the record stores the machine it was added on; nothing reads it yet) | honouring that field when a data root is shared; fan-out to other machines |
 | owner's-words rule and risk review in the skill | a risk floor enforced in code |
 
