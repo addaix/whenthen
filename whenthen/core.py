@@ -1770,13 +1770,19 @@ def _supersede_retries(name: str, *, but: str, root) -> None:
         for record in iter_runs(name, root=root):
             if record.get("status") == "retrying" and record.get("occurrence") != but:
                 try:
-                    when = _record_path(name, record["occurrence"], root).stat().st_mtime
+                    when = (
+                        _record_path(name, record["occurrence"], root).stat().st_mtime
+                    )
                 except FileNotFoundError:
                     continue  # pruned since it was read: writing it would bring it back as new
                 except OSError:
                     when = None  # it is there but cannot be dated: end it all the same, dated now
                 _write_record(
-                    name, record["occurrence"], _superseded(record), root=root, mtime=when
+                    name,
+                    record["occurrence"],
+                    _superseded(record),
+                    root=root,
+                    mtime=when,
                 )
 
 
