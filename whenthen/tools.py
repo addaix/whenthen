@@ -619,7 +619,9 @@ def _read_jobs(root) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
                 raise core.StateFileError(problem)
             core.describe_task(job["task"])
             triggers.describe(job["trigger"])
-            if triggers.has_check(job["trigger"]):  # what every listing and `status` will ask of it
+            if triggers.has_check(
+                job["trigger"]
+            ):  # what every listing and `status` will ask of it
                 checks.summary(job, root=root)
                 checks.problem(job, now=_now(), root=root)
             good.append(job)
@@ -656,7 +658,11 @@ def _summary(job: dict[str, Any], *, root, now: datetime) -> dict[str, Any]:
         if latest
         else None,
         "command": core.describe_task(job["task"]),
-        **({"check": checks.summary(job, root=root)} if triggers.has_check(job["trigger"]) else {}),
+        **(
+            {"check": checks.summary(job, root=root)}
+            if triggers.has_check(job["trigger"])
+            else {}
+        ),
     }
 
 
