@@ -1618,7 +1618,9 @@ def emit(
             job = jobs[name]
         except KeyError:
             continue  # removed since the jobs were listed
-        except Exception as e:  # nobody can say what it listens for: `ls` says it is damaged
+        except (
+            Exception
+        ) as e:  # nobody can say what it listens for: `ls` says it is damaged
             unreadable.append({"job": name, "detail": f"{e.__class__.__name__}: {e}"})
             continue
         try:
