@@ -1349,8 +1349,12 @@ def tick(
         if found is None:
             return None
         if _record_path(name, found.key, root).exists():
-            if not _known_recurring(job["trigger"]) and _in_flight(
-                _read_record(_record_path(name, found.key, root)) or {}, root=root
+            if (
+                not _known_recurring(job["trigger"])
+                and job["policy"].get("overlap", "skip") != "allow"
+                and _in_flight(
+                    _read_record(_record_path(name, found.key, root)) or {}, root=root
+                )
             ):
                 return None  # someone starts it now, and may yet find the job busy
             # it has a record, so it was handled, whatever the state says (the clock was put
@@ -2223,23 +2227,28 @@ def _would_be_replaced(
     job: Mapping[str, Any], state: Mapping[str, Any], *, now: datetime
 ) -> bool:
     """Whether a run started now is stopped by the next tick, for an occurrence that is due
-    already: under ``replace`` that one starts first."""
+    already: under ``replace`` that one starts first. Not where each occurrence counts: a
+    retry that waited for the last one missed would never be made. Nor for a trigger that
+    cannot be read here: that is no reason to keep back a retry."""
     policy = job["policy"]
     if (
         policy.get("overlap") != "replace"
+        or policy.get("catch_up") == "all"
         or not _known_recurring(job["trigger"])
         or _ended(job, state)
         or _ended_for_good(job, state, now=now)
     ):
         return False
-    found = triggers.due(
-        job["trigger"],
-        state=state,
-        since=_since(job),
-        now=now,
-        all_missed=policy.get("catch_up") == "all",
-        until=policy.get("until"),
-    )
+    try:
+        found = triggers.due(
+            job["trigger"],
+            state=state,
+            since=_since(job),
+            now=now,
+            until=policy.get("until"),
+        )
+    except triggers.TriggerError:
+        return False
     grace = policy.get("misfire_grace_s")
     return found is not None and not (
         grace is not None

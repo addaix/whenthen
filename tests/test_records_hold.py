@@ -425,6 +425,67 @@ def test_a_retry_due_with_the_next_occurrence_is_not_started_to_be_replaced(
     assert started == [first]
 
 
+def test_replace_with_catch_up_all_makes_every_retry_of_a_backlog(root, outcome):
+    """Another missed occurrence is due at every tick, and each of them counts."""
+    outcome[:] = [FAILED, ("ok", 0, "")] * 4
+    policy = {"overlap": "replace", "catch_up": "all", "retry": 1, "retry_after_s": 30}
+    put(root, when={"every": "10m"}, **policy)
+    log = []
+    for i in range(40, 49):
+        tick(root, NOW + i * M, log)
+    assert [key[9:13] for key in ran(log)] == ["1010", "1020", "1030", "1040"]
+
+
+@pytest.mark.parametrize("last", [{"count": 1}, {"until": core.iso(NOW + 15 * M)}])
+def test_the_last_retry_under_replace_waits_for_no_occurrence(root, outcome, last):
+    """The job is over: the occurrence that would come next is never claimed."""
+    outcome[:] = [FAILED, ("ok", 0, "")]
+    policy = {"overlap": "replace", "retry": 1, "retry_after_s": 600, **last}
+    put(root, when={"every": "10m"}, **policy)
+    log = []
+    # the first tick past `until` ends the job, the next one retries
+    for at in (10, 21, 22):
+        tick(root, NOW + at * M, log)
+    assert [(key[9:13], n, status) for key, n, status in log][1:] == [("1010", 2, "ok")]
+
+
+def test_a_trigger_that_cannot_be_read_here_keeps_no_retry_back(
+    root, outcome, monkeypatch
+):
+    outcome[:] = [FAILED, ("ok", 0, "")]
+    put(root, when={"every": "10m"}, overlap="replace", retry=1, retry_after_s=60)
+    log = []
+    tick(root, NOW + 10 * M, log)
+
+    def unreadable(*args, **kwargs):
+        raise triggers.TriggerError("unknown time zone")
+
+    monkeypatch.setattr(triggers, "due", unreadable)
+    tick(root, NOW + 12 * M, log)
+    assert [(n, status) for _, n, status in log] == [(1, "retrying"), (2, "ok")]
+
+
+@pytest.mark.parametrize("overlap, next_one", [("allow", ["e2"]), ("skip", [])])
+def test_an_event_started_by_hand_holds_the_queue_only_where_it_may_find_it_busy(
+    root, outcome, overlap, next_one
+):
+    put(root, when={"on_event": "e.v"}, overlap=overlap)
+
+    def fails(o, *, root):
+        raise OSError("no fork")
+
+    for event in ("e1", "e2"):
+        core.emit("e.v", id=event, root=root, now=NOW, spawn=fails)
+    mine = {"job": "j", "occurrence": "e1", "status": "started", "pid": os.getpid()}
+    mine["machine"] = core.this_machine()
+    core._write_record("j", "e1", mine, root=root)
+    log = []
+    with file_lock(core.run_lock_path(root, "j", "e1")):
+        for i in range(1, 5):
+            tick(root, NOW + i * M, log)
+    assert ran(log) == next_one
+
+
 def test_an_event_someone_else_starts_now_stays_queued(root, outcome):
     """That start may find the job busy and take its record back: the event must be left."""
     put(root, when={"on_event": "e.v"})
