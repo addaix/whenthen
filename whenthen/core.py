@@ -2136,7 +2136,7 @@ def _fire(
                 with contextlib.suppress(StateLockTimeout):
                     _drop_own_retry(name, key, root=root)
                 record.pop("retry_at", None)
-            return finish(
+            done = finish(
                 status,
                 exit_code=code,
                 detail=detail,
@@ -2145,6 +2145,11 @@ def _fire(
                 last_line=tail(log_path, since=before),
                 **more,
             )
+            if status == "retrying" and not next_retry_stored():
+                # a newer occurrence took the retry away between its store and this record,
+                # and passed over a record that still said `started` (#142)
+                return finish_superseded(detail or "the attempt failed")
+            return done
     except _Stopped:
         record.pop("retry_at", None)
         if not ran:

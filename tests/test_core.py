@@ -3230,6 +3230,23 @@ def test_a_retry_that_starts_while_its_record_is_being_ended(
     assert ended["status"] == "failed" and counter.read_text() == "1"
 
 
+def test_a_retry_taken_away_before_its_record_is_written_ends(root, tmp_path, monkeypatch):
+    """A newer occurrence comes after the retry is stored and before the record says
+    `retrying`: nothing would start that retry, or end its record."""
+    _event_retry_job(root, tmp_path)
+    store = core._replace_retry
+
+    def then_a_newer_one(name, pending, *, root):
+        store(name, pending, root=root)
+        core._supersede_retries(name, but="e-2", root=root)
+
+    monkeypatch.setattr(core, "_replace_retry", then_a_newer_one)
+    first = core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    (record,) = core.runs("evt", root=root)
+    assert first["status"] == record["status"] == "failed"
+    assert "taken away" in record["detail"] and "retry_at" not in record
+
+
 def test_a_retry_that_cannot_get_the_state_lock_waits_for_a_later_tick(
     root, tmp_path, monkeypatch
 ):
