@@ -1304,11 +1304,17 @@ def _record_path(name: str, occurrence: str, root) -> Path:
 
 
 def _write_record(
-    name: str, occurrence: str, record: Mapping[str, Any], *, root
+    name: str,
+    occurrence: str,
+    record: Mapping[str, Any],
+    *,
+    root,
+    mtime: float | None = None,
 ) -> None:
     write_atomic(
         _record_path(name, occurrence, root),
         json.dumps(record, indent=2, sort_keys=True) + "\n",
+        mtime=mtime,
     )
 
 
@@ -1759,14 +1765,14 @@ def _supersede_retries(name: str, *, but: str, root) -> None:
             _set_retry(name, None, root=root)  # a retry that is not one cannot run
     for record in iter_runs(name, root=root):
         if record.get("status") == "retrying" and record.get("occurrence") != but:
-            path = _record_path(name, record["occurrence"], root)
-            when = _mtime(path)
-            _write_record(name, record["occurrence"], _superseded(record), root=root)
-            if when:
-                try:
-                    os.utime(path, (when, when))
-                except OSError:
-                    pass  # pruned meanwhile: nothing to keep in place
+            when = _mtime(_record_path(name, record["occurrence"], root))
+            _write_record(
+                name,
+                record["occurrence"],
+                _superseded(record),
+                root=root,
+                mtime=when or None,  # 0: pruned meanwhile, dated now
+            )
 
 
 _NEWER = "a newer occurrence started before this one's retry ran"
