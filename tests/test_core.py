@@ -3187,3 +3187,15 @@ def test_a_retrying_record_pruned_while_superseding_is_not_written_again(
     monkeypatch.setattr(core, "iter_runs", pruned_after_the_read)
     core._supersede_retries("evt", but="e-2", root=root)
     assert not path.exists()
+
+
+def test_a_retrying_record_dated_1970_is_still_ended(root, tmp_path):
+    """#143 review: a file time of 0 is a date, not a pruned record."""
+    import os
+
+    _event_retry_job(root, tmp_path)
+    core.fire("evt", occurrence="e-1", source="hook", root=root, now=NOW)
+    path = core._record_path("evt", "e-1", root)
+    os.utime(path, (0, 0))
+    core._supersede_retries("evt", but="e-2", root=root)
+    assert core._read_record(path)["status"] == "failed" and path.stat().st_mtime == 0
