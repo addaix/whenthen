@@ -653,8 +653,6 @@ def job_state(
         return "waiting"
     state = _state_of(state_store(root), job["name"])
     if polled:  # it needs the clock, and has no next time to show
-        triggers.describe(job["trigger"]), describe_task(job["trigger"]["check"])
-        float(job["trigger"]["timeout_s"])  # a damaged check is said here, not later
         over = state.get("ended") or _ended(job, state, when=now or utcnow())
         return "done" if over else "active"
     if _ended(job, state, when=now or utcnow()) or triggers.finished(

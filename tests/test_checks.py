@@ -297,14 +297,43 @@ def test_status_says_when_no_look_ever_reports(world, every):
     assert checks.problem(job, now=world.now, root=world.root) is None
 
 
-@pytest.mark.parametrize("field", ["every_s", "check", "timeout_s"])
-def test_a_damaged_check_hides_no_other_job(world, field):
+@pytest.mark.parametrize("paused", [False, True])
+@pytest.mark.parametrize(
+    "damage",
+    [{"every_s": None}, {"check": None}, {"timeout_s": None}, {"timeout_s": "30"}, {"timeout_s": float("nan")}],
+)  # fmt: skip
+def test_a_damaged_check_hides_no_other_job(world, clock, damage, paused):
     world.add("fine")
     broken = world.add("hurt")
-    del broken["trigger"][field]
-    core.jobs_store(world.root)["hurt"] = broken
+    broken["trigger"].update(damage)
+    core.jobs_store(world.root)["hurt"] = {**broken, "paused": paused}
+    core.state_store(world.root)["hurt"] = {"asking_since": core.iso(NOW)}
     rows = {row["name"]: row["state"] for row in tools.ls(root=world.root)}
     assert rows == {"fine": "active", "hurt": "unreadable"}
+    said = tools.status(root=world.root, clock=clock)["problems"]
+    assert any("hurt" in line for line in said)
+
+
+@pytest.mark.parametrize(
+    "seen", [{"unknown": [1]}, {"unknown": {"times": "x"}}, {"answer": "maybe", "at": "x"}]
+)  # fmt: skip
+def test_a_damaged_memory_hides_no_other_job(world, clock, seen):
+    world.add("fine")
+    world.add("hurt")
+    core.state_store(world.root)["hurt"] = {"seen": seen}
+    rows = {row["name"]: row["state"] for row in tools.ls(root=world.root)}
+    assert rows == {"fine": "active", "hurt": "unreadable"}
+    tools.status(root=world.root, clock=clock)
+
+
+def test_a_paused_job_of_an_unknown_kind_is_listed(world, clock):
+    world.add("fine")
+    later = world.add("later")
+    later.update(trigger={"kind": "from-the-future"}, paused=True)
+    core.jobs_store(world.root)["later"] = later
+    rows = {row["name"]: row["state"] for row in tools.ls(root=world.root)}
+    assert rows == {"fine": "active", "later": "paused"}
+    tools.status(root=world.root, clock=clock)
 
 
 def test_a_check_the_tick_cannot_read_is_an_error_not_a_removed_job(world):
