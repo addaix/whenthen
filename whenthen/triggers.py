@@ -777,6 +777,15 @@ def is_event_name(text: str) -> bool:
     return _EVENT_NAME.fullmatch(text) is not None
 
 
+def _only_stars(pattern: str) -> str:
+    """``pattern`` for :mod:`fnmatch`, where ``*`` alone is special.
+
+    >>> fnmatch.fnmatchcase("ci/[main]?", _only_stars("ci/[*]?"))
+    True
+    """
+    return pattern.replace("[", "[[]").replace("?", "[?]")
+
+
 def listens_for(trigger: Mapping[str, Any], event: Mapping[str, Any]) -> bool:
     """Whether a job with ``trigger`` runs for ``event`` (its CloudEvents attributes).
 
@@ -792,7 +801,7 @@ def listens_for(trigger: Mapping[str, Any], event: Mapping[str, Any]) -> bool:
     if trigger.get("kind") != "event" or trigger.get("event") != event.get("type"):
         return False
     return all(
-        fnmatch.fnmatchcase(str(event.get(name) or ""), str(trigger[name]))
+        fnmatch.fnmatchcase(str(event.get(name) or ""), _only_stars(str(trigger[name])))
         for name in ("source", "subject")
         if trigger.get(name)
     )
@@ -846,8 +855,8 @@ def _event_due(
 def _forget_events(
     trigger: Mapping[str, Any], state: Mapping[str, Any], now: datetime
 ) -> dict[str, Any]:
-    """Resumed: what was waiting is not replayed."""
-    return {}
+    """Resumed: what was waiting is not replayed. A retry is of a run that did start."""
+    return {"retry": state["retry"]} if state.get("retry") else {}
 
 
 def check_settings(trigger: Mapping[str, Any]) -> None:

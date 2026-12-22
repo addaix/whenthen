@@ -1030,8 +1030,8 @@ def fire(
     a retry (see ``add --retry``).
 
     With ``detach`` this only starts the run and returns ``{"status": "started"}`` at
-    once; a key that already has a record is answered ``duplicate`` either way. How it
-    ended, or that the job was busy and nothing ran, is then for ``whenthen runs`` to say.
+    once, or ``busy`` when a run of the job is going on; a key that already has a record is
+    answered ``duplicate`` either way. How it ended is then for ``whenthen runs`` to say.
     """
     if detach:
         return core.fire_detached(
@@ -1089,8 +1089,12 @@ def emit(
     if data is not None or from_ is not None:
         try:
             payload = json.loads(_text_from(data, from_, what="the data"))
-        except ValueError as e:
+        except (ValueError, RecursionError) as e:
             raise core.JobError(f"the data of an event is JSON: {e}") from e
+    try:
+        happened = triggers.instant(at) if at else None
+    except (ValueError, OverflowError) as e:
+        raise core.JobError(f"--at is an ISO time; got {at!r}") from e
     result = Result(
         core.emit(
             type,
@@ -1098,7 +1102,7 @@ def emit(
             source=source,
             subject=subject,
             data=payload,
-            at=triggers.instant(at) if at else None,
+            at=happened,
             root=root,
         )
     )

@@ -76,13 +76,14 @@ whenthen add publish-docs --command "python -m mytool.docs" --on-event build.fin
 whenthen emit build.finished --source ci/main --id 1412 --data '{"commit": "3f2a91c"}'
 ```
 
-- `emit` returns at once. A job that is busy, or that is still running an earlier event, gets this one at a later tick of the clock, in the order they came (at most 100 wait).
-- The same `--source` and `--id` never run a job twice, so an event can be sent again when in doubt.
+- `emit` returns at once. A job that is busy, or that is still running an earlier event, gets this one at a later tick of the clock, in the order they came: one a minute, and at most 100 wait.
+- The same `--source` and `--id` never run a job twice, so an event can be sent again when in doubt (for as long as the run's record is kept: the last 200 runs).
 - The task finds the event, `data` included, in the JSON file named by `$WHENTHEN_EVENT_FILE`. The fields are those of a [CloudEvent](https://cloudevents.io). It is written by whoever sent it: treat it as data, above all in a job that runs an agent.
 - `--at` says when it happened, if not now; a job's `--grace` counts from then. An event sent to a paused job is not kept.
 - A place is a name, never a position: `whenthen add lights --command … --on-event place.entered --event-subject home`, and the phone that knows where home is sends `whenthen emit place.entered --subject home`. An event whose type starts with `place.` carries no `--data`, so no coordinate is stored here.
 - Nothing listens on a port. From another device, run the same command over SSH: `ssh me@server whenthen emit …`.
-- A run may emit events of its own. A job is never run by its own event, and a chain stops after 10.
+- A run may emit events of its own. A job is never run by its own event, and a chain stops after 10. The job it starts gets that run's `HOME`, `LANG` and `TMPDIR`, so set them on a job with `--env` when they matter.
+- From a systemd service, set `KillMode=process` in it, or the runs that `emit` started end when the service does.
 
 To run one job by name instead, call `whenthen fire <job> --occurrence <id>`: it waits for the run and answers with its result, or, with `--detach`, returns once it is started.
 

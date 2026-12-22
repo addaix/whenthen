@@ -228,6 +228,23 @@ def test_the_events_file_goes_with_its_record(world, root, monkeypatch):
     assert left == {"2.event", "3.event"}
 
 
+def test_the_file_of_an_event_that_never_ran_goes_after_a_day(world, root):
+    lost = lambda occurrence, *, root: None  # noqa: E731
+    world.add()
+    world.emit(id="lost", spawn=lost)
+    core.set_paused("job", True, root=root)
+    core.set_paused("job", False, root=root)  # what was claimed is forgotten
+    left = core.event_path("job", "lost", root)
+    world.emit(id="1")
+    assert left.exists()  # its run may be starting
+    os.utime(left, (time.time() - 90_000,) * 2)
+    world.emit(id="2", spawn=lost)
+    os.utime(core.event_path("job", "2", root), (time.time() - 90_000,) * 2)
+    core.fire("job", occurrence="by-hand", root=root)
+    assert not left.exists()
+    assert core.event_path("job", "2", root).exists()  # claimed: its run may still come
+
+
 def test_a_job_is_not_run_by_its_own_event_and_a_chain_ends(world, root, monkeypatch):
     world.add("a", on="ping")
     world.add("b", on="ping")
@@ -288,7 +305,167 @@ def test_what_cannot_be_an_event_is_refused(world, event):
         world.emit(**event)
 
 
+def test_an_event_waits_for_a_run_that_took_the_job_first(world, root, started, monkeypatch):  # fmt: skip
+    """Claimed, and another run holds the job when its start comes: it waits, however long."""
+    world.add()
+    lost = lambda occurrence, *, root: None  # noqa: E731
+    assert world.statuses(id="1", spawn=lost) == {"job": "started"}
+    free = world.busy(monkeypatch)
+    for _ in range(10):
+        done = world.tick(minutes=5)
+        assert (done["fired"], done["given_up"]) == ([], [])
+    free()
+    world.tick()
+    assert started == [("job", "1")]
+    assert [r["status"] for r in core.runs("job", root=root)] == ["ok"]
+
+
+def test_a_pause_keeps_the_retry_of_a_run_that_did_start(world, root):
+    world.now = core.utcnow()
+    world.add(code="raise SystemExit(1)", retry=1, retry_after_s=60)
+    assert world.statuses(id="1") == {"job": "started"}
+    core.set_paused("job", True, root=root)
+    core.set_paused("job", False, root=root)
+    fired = [f for _ in range(4) for f in world.tick()["fired"]]
+    assert [f.get("retry") for f in fired] == [2]
+    assert core.runs("job", root=root)[0]["status"] == "failed"
+
+
+def test_what_becomes_of_an_event_is_said_as_it_is(world, root, monkeypatch):
+    world.add("late", misfire_grace_s=600)
+    assert world.statuses(id="1", at=NOW - 20 * MINUTE) == {"late": "missed"}
+    core.remove_job("late", root=root)
+
+    def broken(occurrence, *, root):
+        raise OSError("no processes left")
+
+    world.add("job")
+    (said,) = world.emit(id="1", spawn=broken)["jobs"]
+    assert said["status"] == "queued" and "no processes left" in said["detail"]
+
+
+def test_no_more_events_wait_than_a_job_has_runs_left(world, root, monkeypatch):
+    world.add(count=2)
+    free = world.busy(monkeypatch)
+    assert [world.statuses(id=i)["job"] for i in "123"] == ["queued", "queued", "done"]
+    free()
+    for _ in range(3):
+        world.tick()
+    assert [r["status"] for r in core.runs("job", root=root)] == ["ok", "ok"]
+
+
+def test_a_damaged_job_is_said_apart_and_stops_no_event(world, root):
+    world.add()
+    for text in ("{not json", '{"name": "broken"}'):
+        (core.data_dir(root) / "jobs" / "broken.json").write_text(text)
+        out = world.emit(id=text[:6].strip().replace(" ", ""))
+        assert [j["status"] for j in out["jobs"]] == ["started"]
+        assert [u["job"] for u in out["unreadable"]] == ["broken"]
+    out = tools.emit("nobody.listens", root=root)
+    assert out.exit_status == 0 and "no job here listens" in out["note"]
+
+
+def test_a_refused_event_ends_with_one(world, root, monkeypatch):
+    monkeypatch.setattr(core, "MAX_EVENTS_WAITING", 0)
+    world.add()
+    assert tools.emit("build.done", root=root).exit_status == 1
+
+
+def test_events_sent_at_the_same_time_are_all_kept(world, root, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    world.add()
+    free = world.busy(monkeypatch)  # kept: the job is free again once this is dropped
+    real = core.write_atomic
+
+    def slow(path, text):
+        time.sleep(0.02)  # between reading the job's state and writing it back
+        return real(path, text)
+
+    monkeypatch.setattr(core, "write_atomic", slow)
+    with ThreadPoolExecutor(8) as pool:
+        said = list(pool.map(lambda n: world.statuses(id=str(n))["job"], range(8)))
+    assert said == ["queued"] * 8
+    assert core.events_waiting("job", root=root) == 8
+    free()
+
+
+@pytest.mark.parametrize(
+    ("pattern", "source", "runs"),
+    [
+        ("ci/[main]", "ci/[main]", True), ("ci/[main]", "ci/m", False),
+        ("a?c", "abc", False), ("a?c", "a?c", True), ("[*]", "[x]", True), ("*", "", True),
+    ],
+)  # fmt: skip
+def test_only_a_star_is_a_pattern(pattern, source, runs):
+    trigger = {"kind": "event", "event": "e", "source": pattern}
+    assert triggers.listens_for(trigger, {"type": "e", "source": source}) is runs
+
+
+@pytest.mark.parametrize(
+    "event",
+    [
+        {"subject": "48.8566,2.3522"}, {"subject": "-33.85 151.21"}, {"subject": "home", "source": "geo:48.85,2.35"},
+        {"subject": "home", "id": "48.85;2.35"}, {"type": "Place.entered", "subject": "home", "data": {"lat": 1}},
+        {"type": "place:entered", "subject": "home", "data": {"lat": 1}},
+    ],
+)  # fmt: skip
+def test_a_place_says_no_position(world, event):
+    with pytest.raises(core.JobError, match="no position"):
+        world.emit(**{"type": "place.entered", **event})
+
+
+def test_a_number_in_another_event_is_no_position(world):
+    world.add()
+    assert world.statuses(subject="v1.2 1.3") == {"job": "started"}
+    assert world.statuses("place.entered", subject="Platform 2.5") == {}
+
+
 # The verbs
+
+
+@pytest.mark.parametrize(
+    "given",
+    [
+        {"at": "tomorrow"}, {"at": "0001-01-01T00:00:00+14:00"}, {"data": '"\\ud800"'},
+        {"data": "[" * 20_000 + "]" * 20_000}, {"data": "NaN"}, {"data": "1e999"},
+    ],
+)  # fmt: skip
+def test_what_cannot_be_sent_is_one_line(root, given):
+    with pytest.raises(core.WhenthenError):
+        tools.emit("e", root=root, **given)
+
+
+def finished(name, root, *, count=1):
+    for _ in range(200):
+        found = core.runs(name, root=root)
+        if len(found) >= count and all(r["status"] != "started" for r in found):
+            return found
+        time.sleep(0.1)
+    raise AssertionError(f"{name} did not end: {core.runs(name, root=root)}")
+
+
+def test_an_id_may_start_with_a_dash(root):
+    tools.add("job", command=f'{sys.executable} -c ""', on_event="e", confirmed_by="a test", root=root)  # fmt: skip
+    assert tools.emit("e", id="-abc", root=root)["jobs"][0]["status"] == "started"
+    (record,) = finished("job", root)
+    assert (record["occurrence"], record["status"]) == ("-abc", "ok")
+
+
+def test_a_run_that_emits_is_heard_in_its_own_installation(root, monkeypatch, tmp_path):
+    monkeypatch.setenv("WHENTHEN_DATA_DIR", str(tmp_path / "the-default-one"))
+    here = os.pathsep.join(sys.path)
+    tools.add("a", command=f"{sys.executable} -m whenthen emit b.go", env=[f"PYTHONPATH={here}"], on_event="a.go", confirmed_by="a test", root=root)  # fmt: skip
+    tools.add("b", command=f'{sys.executable} -c ""', on_event="b.go", confirmed_by="a test", root=root)  # fmt: skip
+    tools.emit("a.go", root=root)
+    assert finished("a", root)[0]["status"] == "ok"
+    assert finished("b", root)[0]["status"] == "ok"
+
+
+def test_a_detached_fire_says_that_the_job_is_busy(root, monkeypatch):
+    tools.add("job", command="echo hi", on_event="e", root=root)
+    monkeypatch.setattr(core, "running", lambda name, **k: {"status": "started"})
+    assert tools.fire("job", occurrence="k", detach=True, root=root)["status"] == "busy"
 
 
 def test_the_verb_takes_json_and_says_when_nobody_listens(root, tmp_path, monkeypatch):
