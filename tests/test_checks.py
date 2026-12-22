@@ -504,7 +504,7 @@ def test_the_last_words_of_a_command_outlive_the_emptying(tmp_path):
 
     path = tmp_path / "log"
     path.write_bytes(b"x" * 50_000 + b"\nthe end\n")
-    with open(path, "ab") as log:
+    with open(path, "r+b", buffering=0) as log:
         assert core._wait_emptying(Ended(), log, 20, max_bytes=20_000) == 3
     assert core.tail(path).endswith("the end") and path.stat().st_size <= 10_000
 
@@ -535,8 +535,35 @@ def test_what_is_written_while_a_log_is_cut_stays_last(tmp_path, monkeypatch):
         return real(fd, data, at)
 
     monkeypatch.setattr(core.os, "pwrite", pwrite)
-    core._keep_end(log, 100)
+    with open(log, "r+b", buffering=0) as cut:
+        core._keep_end(cut, 100)
     assert log.stat().st_size == 100 and core.tail(log) == "the end"
+
+
+def test_a_check_that_takes_its_log_away_still_answers(tmp_path):
+    """One that clears the temporary folder, say."""
+    log = tmp_path / "log"
+    code = (
+        "import os, sys, time\n"
+        f"os.remove({str(log)!r}); print('x' * 400_000); sys.stdout.flush(); time.sleep(0.6)"
+    )
+    task = core.command_task([sys.executable, "-c", code])
+    ended = core.run_command(task, os.environ, log, 20, max_log_bytes=300_000)
+    assert ended == ("ok", 0, "")
+
+
+def test_whatever_goes_wrong_while_a_check_runs_it_is_stopped(tmp_path, monkeypatch):
+    started = []
+
+    def fails(process, *args, **kwargs):
+        started.append(process)
+        raise OSError("disk full")
+
+    monkeypatch.setattr(core, "_wait_emptying", fails)
+    task = core.command_task([sys.executable, "-c", "import time; time.sleep(60)"])
+    with pytest.raises(OSError, match="disk full"):
+        core.run_command(task, os.environ, tmp_path / "log", 20, max_log_bytes=10)
+    assert started[0].poll() is not None
 
 
 def test_an_environment_file_that_is_not_text_is_no_answer(tmp_path):
