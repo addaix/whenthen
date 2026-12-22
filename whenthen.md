@@ -1,4 +1,4 @@
-> built 2026-12-21 23:04 UTC from 245425f (main) · whenthen 0.0.76. Details: build_info.json
+> built 2026-12-22 00:53 UTC from 86d2ac6 (main) · whenthen 0.0.77. Details: build_info.json
 
 # index.html.md
 
@@ -2632,16 +2632,16 @@ test, a `dol` store over S3) can stand in for it: that is the `store` seam.
 
 ### Functions
 
-| [`check_name`](_autosummary/whenthen.store.html.md#whenthen.store.check_name)(name, \*[, what])         | `name` if it is a usable key (lowercase letters, digits, `.`, `_`, `-`).          |
-|---------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
-| [`clock_log_path`](_autosummary/whenthen.store.html.md#whenthen.store.clock_log_path)([root])               | Where a crash of the tick, or of a run it started, is appended.                   |
-| [`data_dir`](_autosummary/whenthen.store.html.md#whenthen.store.data_dir)([root])                     | The data root: `root`, else `$WHENTHEN_DATA_DIR`, else `~/.local/share/whenthen`. |
-| [`file_lock`](_autosummary/whenthen.store.html.md#whenthen.store.file_lock)(path, \*[, wait])          | Hold an exclusive lock on `path` for the block; yields `False` if it is taken.    |
-| [`heartbeat_path`](_autosummary/whenthen.store.html.md#whenthen.store.heartbeat_path)([root])               | Where the tick writes the time of its last run.                                   |
-| [`lock_held`](_autosummary/whenthen.store.html.md#whenthen.store.lock_held)(path)                      | Whether someone holds the exclusive lock on `path`, without taking it.            |
-| [`lock_path`](_autosummary/whenthen.store.html.md#whenthen.store.lock_path)(root, name)                | The lock file called `name` (`tick`, or `job.<job name>`).                        |
-| [`scripts_dir`](_autosummary/whenthen.store.html.md#whenthen.store.scripts_dir)([root])                  | Where stored scripts live.                                                        |
-| [`write_atomic`](_autosummary/whenthen.store.html.md#whenthen.store.write_atomic)(path, text, \*[, mode]) | Replace `path` with `text` in one step, so a reader never sees half a file.       |
+| [`check_name`](_autosummary/whenthen.store.html.md#whenthen.store.check_name)(name, \*[, what])                | `name` if it is a usable key (lowercase letters, digits, `.`, `_`, `-`).          |
+|----------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`clock_log_path`](_autosummary/whenthen.store.html.md#whenthen.store.clock_log_path)([root])                      | Where a crash of the tick, or of a run it started, is appended.                   |
+| [`data_dir`](_autosummary/whenthen.store.html.md#whenthen.store.data_dir)([root])                            | The data root: `root`, else `$WHENTHEN_DATA_DIR`, else `~/.local/share/whenthen`. |
+| [`file_lock`](_autosummary/whenthen.store.html.md#whenthen.store.file_lock)(path, \*[, wait])                 | Hold an exclusive lock on `path` for the block; yields `False` if it is taken.    |
+| [`heartbeat_path`](_autosummary/whenthen.store.html.md#whenthen.store.heartbeat_path)([root])                      | Where the tick writes the time of its last run.                                   |
+| [`lock_held`](_autosummary/whenthen.store.html.md#whenthen.store.lock_held)(path)                             | Whether someone holds the exclusive lock on `path`, without taking it.            |
+| [`lock_path`](_autosummary/whenthen.store.html.md#whenthen.store.lock_path)(root, name)                       | The lock file called `name` (`tick`, or `job.<job name>`).                        |
+| [`scripts_dir`](_autosummary/whenthen.store.html.md#whenthen.store.scripts_dir)([root])                         | Where stored scripts live.                                                        |
+| [`write_atomic`](_autosummary/whenthen.store.html.md#whenthen.store.write_atomic)(path, text, \*[, mode, mtime]) | Replace `path` with `text` in one step, so a reader never sees half a file.       |
 
 ### Classes
 
@@ -2758,9 +2758,12 @@ Where stored scripts live.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### whenthen.store.write_atomic(path, text, `*`, mode=384)
+### whenthen.store.write_atomic(path, text, `*`, mode=384, mtime=None)
 
 Replace `path` with `text` in one step, so a reader never sees half a file.
+
+`mtime` (default: now) dates the new file, set before it takes `path`’s place, so
+no write that lands after it can be given that date by mistake.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -3735,18 +3738,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-21 23:04 UTC** from commit 245425f on branch main, for **whenthen 0.0.76** (from pyproject.toml).
+This documentation was built on **2026-12-22 00:53 UTC** from commit 86d2ac6 on branch main, for **whenthen 0.0.77** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.76) is behind the latest release on PyPI (0.0.77): `pip install whenthen` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 245425fab4d197eb917df41bbc9d8b4bd23d53fa |
+| Commit              | 86d2ac636766a3e440c42490cd965ef6beb8d003 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -3757,9 +3758,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/whenthen                                                               |
-| Run          | 50920586731                                                                   |
+| Run          | 50938994364                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 245425fab4d197eb917df41bbc9d8b4bd23d53fa (in the history of the built commit) |
+| Event commit | 86d2ac636766a3e440c42490cd965ef6beb8d003 (in the history of the built commit) |
 
 ## Tools
 
@@ -3784,13 +3785,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.77, newer than the documented version (0.0.76).
+Latest release: 0.0.77, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 245425fab4d197eb917df41bbc9d8b4bd23d53fa
+git checkout 86d2ac636766a3e440c42490cd965ef6beb8d003
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

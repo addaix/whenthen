@@ -22,16 +22,16 @@ test, a `dol` store over S3) can stand in for it: that is the `store` seam.
 
 ### Functions
 
-| [`check_name`](#whenthen.store.check_name)(name, \*[, what])         | `name` if it is a usable key (lowercase letters, digits, `.`, `_`, `-`).          |
-|---------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
-| [`clock_log_path`](#whenthen.store.clock_log_path)([root])               | Where a crash of the tick, or of a run it started, is appended.                   |
-| [`data_dir`](#whenthen.store.data_dir)([root])                     | The data root: `root`, else `$WHENTHEN_DATA_DIR`, else `~/.local/share/whenthen`. |
-| [`file_lock`](#whenthen.store.file_lock)(path, \*[, wait])          | Hold an exclusive lock on `path` for the block; yields `False` if it is taken.    |
-| [`heartbeat_path`](#whenthen.store.heartbeat_path)([root])               | Where the tick writes the time of its last run.                                   |
-| [`lock_held`](#whenthen.store.lock_held)(path)                      | Whether someone holds the exclusive lock on `path`, without taking it.            |
-| [`lock_path`](#whenthen.store.lock_path)(root, name)                | The lock file called `name` (`tick`, or `job.<job name>`).                        |
-| [`scripts_dir`](#whenthen.store.scripts_dir)([root])                  | Where stored scripts live.                                                        |
-| [`write_atomic`](#whenthen.store.write_atomic)(path, text, \*[, mode]) | Replace `path` with `text` in one step, so a reader never sees half a file.       |
+| [`check_name`](#whenthen.store.check_name)(name, \*[, what])                | `name` if it is a usable key (lowercase letters, digits, `.`, `_`, `-`).          |
+|----------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`clock_log_path`](#whenthen.store.clock_log_path)([root])                      | Where a crash of the tick, or of a run it started, is appended.                   |
+| [`data_dir`](#whenthen.store.data_dir)([root])                            | The data root: `root`, else `$WHENTHEN_DATA_DIR`, else `~/.local/share/whenthen`. |
+| [`file_lock`](#whenthen.store.file_lock)(path, \*[, wait])                 | Hold an exclusive lock on `path` for the block; yields `False` if it is taken.    |
+| [`heartbeat_path`](#whenthen.store.heartbeat_path)([root])                      | Where the tick writes the time of its last run.                                   |
+| [`lock_held`](#whenthen.store.lock_held)(path)                             | Whether someone holds the exclusive lock on `path`, without taking it.            |
+| [`lock_path`](#whenthen.store.lock_path)(root, name)                       | The lock file called `name` (`tick`, or `job.<job name>`).                        |
+| [`scripts_dir`](#whenthen.store.scripts_dir)([root])                         | Where stored scripts live.                                                        |
+| [`write_atomic`](#whenthen.store.write_atomic)(path, text, \*[, mode, mtime]) | Replace `path` with `text` in one step, so a reader never sees half a file.       |
 
 ### Classes
 
@@ -148,9 +148,12 @@ Where stored scripts live.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### whenthen.store.write_atomic(path, text, `*`, mode=384)
+### whenthen.store.write_atomic(path, text, `*`, mode=384, mtime=None)
 
 Replace `path` with `text` in one step, so a reader never sees half a file.
+
+`mtime` (default: now) dates the new file, set before it takes `path`’s place, so
+no write that lands after it can be given that date by mistake.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
