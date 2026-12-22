@@ -21,7 +21,7 @@
 - [whenthen.triggers](_autosummary/whenthen.triggers.html.md): Triggers: the “when” of a job, as plain data, and the maths that says when it is due.
 - [whenthen.vocabulary](_autosummary/whenthen.vocabulary.html.md): The vocabulary: names for tasks that come back, each one a command template.
 - [For AI agents](ai-agents.html.md): whenthen ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 00:53 UTC from commit 86d2ac6 on branch main, for whenthe...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 01:03 UTC from commit 48e7874 on branch main, for whenthe...
 
 ## Optional
 
