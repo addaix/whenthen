@@ -36,7 +36,7 @@
 <link href="../search.html" rel="search" title="Search"/>
 <link href="../genindex.html" rel="index" title="Index"/>
 <link href="whenthen.core.html" rel="next" title="whenthen.core"/>
-<link href="whenthen.alerts.html" rel="prev" title="whenthen.alerts"/>
+<link href="whenthen.checks.html" rel="prev" title="whenthen.checks"/>
 </head>
 <body :class="{ 'overflow-hidden': showSidebar }" class="min-h-screen font-sans antialiased bg-background text-foreground" x-data="{ showSidebar: false, showScrollTop: false }">
 <div @click.self="showSidebar = false" class="fixed inset-0 z-50 overflow-hidden bg-background/80 backdrop-blur-sm md:hidden" x-cloak="" x-show="showSidebar"></div><div class="relative flex flex-col min-h-screen" id="page"><a class="absolute top-0 left-0 z-[100] block bg-background p-4 text-xl transition -translate-x-full opacity-0 focus:translate-x-0 focus:opacity-100" href="#content">
@@ -86,6 +86,7 @@
 <li class="toctree-l2 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="whenthen.html">whenthen<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
 <li class="toctree-l3"><a class="reference internal" href="whenthen.agents.html">whenthen.agents</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.alerts.html">whenthen.alerts</a></li>
+<li class="toctree-l3"><a class="reference internal" href="whenthen.checks.html">whenthen.checks</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">whenthen.clocks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.core.html">whenthen.core</a></li>
 <li class="toctree-l3"><a class="reference internal" href="whenthen.errors.html">whenthen.errors</a></li>
@@ -840,7 +841,7 @@ the tick import whenthen from that folder, ahead of an editable install.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=5c6fbccc"></script>
+<script src="../_static/documentation_options.js?v=cfefb2bf"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -27,6 +27,7 @@ command line hides both, except `--clock` on the `clock` verb.
 | [`add`](#whenthen.tools.add)(name, \*[, command, intent, script, ...])      | Add a job: what to run, and when.                                                             |
 |-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
 | [`call`](#whenthen.tools.call)(ref, \*[, kwargs, check])                     | Call a Python function (`package.module:function`) with JSON keyword arguments.               |
+| [`check`](#whenthen.tools.check)(name, \*[, root])                            | Ask a job's condition (`add --when`) once, and remember the answer.                           |
 | [`clock`](#whenthen.tools.clock)([action, pin, root, clock])                  | The clock that wakes whenthen each minute: `status`, `install` or `remove`.                   |
 | [`fire`](#whenthen.tools.fire)(name, \*[, occurrence, scheduled_for, ...])   | Run a job for one occurrence.                                                                 |
 | [`install_skills`](#whenthen.tools.install_skills)(\*[, home, force, dry_run])         | Link the bundled skill and agent into Claude Code homes.                                      |
@@ -67,7 +68,7 @@ Bases: [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](h
 
 A verb’s result that also says how a command line should exit (`exit_status`).
 
-### whenthen.tools.add(name, `*`, command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after=None, no_retry_on=None, retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
+### whenthen.tools.add(name, `*`, command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, when=None, check_every=None, check_timeout=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after=None, no_retry_on=None, retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -91,6 +92,11 @@ default today); `except_days` skips MM-DD or YYYY-MM-DD days. `tz` is an IANA
 zone for wall-clock times; default this machine’s.
 Or `on_event` (a name): no time at all, the job runs only when something
 outside calls `whenthen fire <job> --occurrence <unique id>`.
+Or `when` (one program with its arguments): the job runs each time that command’s
+answer turns from no (exit 1) to yes (exit 0), and once only while it stays yes. It
+is asked every `check_every` (default 5m) and given `check_timeout` (default
+30s), with the job’s own `cwd`, `env` and `env_file`; any other ending is
+unknown, which runs nothing. The first answer is the starting point, not a change.
 
 `dry_run` checks everything and stores nothing. `timeout`, `grace`, `jitter` and
 `delay` are durations; `jitter` (5m) adds a wait between 0 and that, fixed for each
@@ -132,6 +138,16 @@ What a job made with `--call` runs. An exception is the run’s failure.
 
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
+
+### whenthen.tools.check(name, `*`, root=None)
+
+Ask a job’s condition (`add --when`) once, and remember the answer. The tick starts this.
+
+Asking by hand is harmless and counts as one look: when the answer has just become
+true, the next tick runs the job.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.tools.clock(action='status', `*`, pin=False, root=None, clock=None)
 
@@ -217,7 +233,7 @@ The jobs: name, state, when, next fire, last run, command. `all` includes finish
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### whenthen.tools.machine_verbs *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[..., [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]* *= [<function clock>, <function tick>, <function call>, <function install_skills>, <function on_failure>, <function report>, <function ping>]*
+### whenthen.tools.machine_verbs *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[..., [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]* *= [<function clock>, <function tick>, <function check>, <function call>, <function install_skills>, <function on_failure>, <function report>, <function ping>]*
 
 these install or
 remove an OS entry, run arbitrary importable code, or write into a Claude home.

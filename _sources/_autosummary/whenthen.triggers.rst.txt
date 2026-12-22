@@ -9,6 +9,10 @@ whenthen.triggers
    .. autosummary::
    
       MIN_EVERY_SECONDS
+      MAX_CHECK_DAYS
+      DFLT_CHECK_EVERY_S
+      LOOK_SLACK_S
+      ANSWERS
       MAX_DURATION_SECONDS
       MAX_YEARS_AWAY
       KINDS
@@ -20,22 +24,30 @@ whenthen.triggers
       build
       calendar
       can_forecast
+      check_settings
       describe
       due
       finished
       first_unhandled
       format_duration
       format_instant
+      has_check
       instant
+      is_polled
       key_of
       kind_of
       local_zone_name
+      look_due
       min_gap_seconds
+      needs_clock
       next_fire
       parse_cron
       parse_duration
       parse_instant
       prev_fire
+      read_instant
+      seen_after
+      seen_of
       skip_to
       upcoming
       zone_of

@@ -85,6 +85,7 @@
 <li class="toctree-l2" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="_autosummary/whenthen.html">whenthen<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul x-cloak="" x-show="expanded">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.agents.html">whenthen.agents</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.alerts.html">whenthen.alerts</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.checks.html">whenthen.checks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.clocks.html">whenthen.clocks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.core.html">whenthen.core</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/whenthen.errors.html">whenthen.errors</a></li>
@@ -219,10 +220,40 @@
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--on-event</span> <span class="pre">build-finished</span></code></p></td>
 <td><p>no time: the job runs when another program says so (below)</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--when</span> <span class="pre">"test</span> <span class="pre">-e</span> <span class="pre">/data/new.csv"</span></code></p></td>
+<td><p>no time: the job runs each time that command’s answer turns from no to yes (below)</p></td>
+</tr>
 </tbody>
 </table>
 <p>A rule whenthen cannot honour exactly is refused with the reason, not approximated. “At 9 and again at 17 on Fridays” is two jobs. On the days clocks change, a daily job runs once and an hourly one runs every hour.</p>
 <p>A job added with <code class="docutils literal notranslate"><span class="pre">--on-event</span></code> waits for a program that already knows the moment: a build script, a git hook, a shortcut on a phone. That program calls <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">fire</span> <span class="pre">&lt;job&gt;</span> <span class="pre">--occurrence</span> <span class="pre">&lt;id&gt;</span></code>, with an id unique to the event; the same id never runs twice.</p>
+<p>A job added with <code class="docutils literal notranslate"><span class="pre">--when</span> <span class="pre">"&lt;command&gt;"</span></code> waits for a condition that whenthen asks about itself:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><code><span id="line-1">whenthen<span class="w"> </span>add<span class="w"> </span>import-new<span class="w"> </span>--command<span class="w"> </span><span class="s2">"python -m mytool.load"</span><span class="w"> </span>--when<span class="w"> </span><span class="s2">"test -e /data/new.csv"</span><span class="w"> </span>--check-every<span class="w"> </span>10m
+</span></code></pre></div>
+</div>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>The check ends with</p></th>
+<th class="head"><p>Answer</p></th>
+<th class="head"><p>What happens</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>exit 0</p></td>
+<td><p>yes</p></td>
+<td><p>after a no: the job runs, once. While it stays yes: nothing</p></td>
+</tr>
+<tr class="row-odd"><td><p>exit 1</p></td>
+<td><p>no</p></td>
+<td><p>the next yes will be a change</p></td>
+</tr>
+<tr class="row-even"><td><p>any other status, or no answer within <code class="docutils literal notranslate"><span class="pre">--check-timeout</span></code> (default 30s)</p></td>
+<td><p>unknown</p></td>
+<td><p>nothing; the last answer stands, and after three in a row <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">status</span></code> says so</p></td>
+</tr>
+</tbody>
+</table>
+<p>It is the convention of <code class="docutils literal notranslate"><span class="pre">test</span></code>, <code class="docutils literal notranslate"><span class="pre">grep</span> <span class="pre">-q</span></code> and <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">diff</span> <span class="pre">--quiet</span></code>; wrap a program that ends otherwise in a small script. The check is one program without shell syntax, run with the job’s own <code class="docutils literal notranslate"><span class="pre">--cwd</span></code>, <code class="docutils literal notranslate"><span class="pre">--env</span></code> and <code class="docutils literal notranslate"><span class="pre">--env-file</span></code>, every <code class="docutils literal notranslate"><span class="pre">--check-every</span></code> (default 5m, at least a minute). The first answer is only where the job starts from: a condition that is true already when the job is added, or resumed, does not run it. What comes and goes between two questions is not seen, a yes or a no: in the example, a second file that arrives before the next question after the first was taken away is not a change, so have the job do everything it finds. The job runs once per change even when that run fails: <code class="docutils literal notranslate"><span class="pre">--retry</span></code> tries it again. The run starts at the tick after the answer, so up to a minute later (<code class="docutils literal notranslate"><span class="pre">--grace</span></code> is at least 2m). <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">show</span> <span class="pre">&lt;name&gt;</span></code> has the last answer, and <code class="docutils literal notranslate"><span class="pre">whenthen</span> <span class="pre">check</span> <span class="pre">&lt;name&gt;</span></code> asks now. A check goes through the same review as a command (<code class="docutils literal notranslate"><span class="pre">--confirmed-by</span></code>), and it cannot be an agent, which would spend at every question.</p>
 <p>End conditions: <code class="docutils literal notranslate"><span class="pre">--count</span> <span class="pre">5</span></code> stops a job after five runs, <code class="docutils literal notranslate"><span class="pre">--until</span> <span class="pre">2026-12-31T23:00</span></code> after that instant (<code class="docutils literal notranslate"><span class="pre">status</span></code> then shows it as <code class="docutils literal notranslate"><span class="pre">done</span></code>); a retry does not count as a run.</p>
 <p>Per-job failure command: <code class="docutils literal notranslate"><span class="pre">add</span> <span class="pre">--on-failure-command</span> <span class="pre">"{python}</span> <span class="pre">-m</span> <span class="pre">mytool.alert"</span></code> sends that job’s failure and recovery reports to its own command instead of the installation’s (which must still be set: it holds the streak and the time limit). It is reviewed with the job, so <code class="docutils literal notranslate"><span class="pre">--confirmed-by</span></code> covers both. <code class="docutils literal notranslate"><span class="pre">on-failure</span> <span class="pre">--command</span></code> goes through the same risk floor: a marked command is refused without <code class="docutils literal notranslate"><span class="pre">--confirmed-by</span> <span class="pre">&lt;who&gt;</span></code>, which is kept with the setting. A report for a job that was removed goes to the installation’s command.</p>
 <p>Per-job ping: <code class="docutils literal notranslate"><span class="pre">--ping-url</span> <span class="pre">https://hc-ping.com/&lt;id&gt;</span></code> requests that URL after each run of that job that succeeds (a failed run sends nothing, and that silence is what the outside monitor notices). The URL is a credential: <code class="docutils literal notranslate"><span class="pre">show</span></code> and the echo line print only <code class="docutils literal notranslate"><span class="pre">https://host/…</span></code>.</p>
@@ -327,8 +358,8 @@
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">triggers.KINDS</span></code>: a kind of trigger and its answer to the tick</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">at</span></code>, <code class="docutils literal notranslate"><span class="pre">every</span></code>, <code class="docutils literal notranslate"><span class="pre">calendar</span></code>, <code class="docutils literal notranslate"><span class="pre">event</span></code></p></td>
-<td><p>a condition polled each minute, recurrence rules</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">at</span></code>, <code class="docutils literal notranslate"><span class="pre">every</span></code>, <code class="docutils literal notranslate"><span class="pre">calendar</span></code>, <code class="docutils literal notranslate"><span class="pre">event</span></code>, <code class="docutils literal notranslate"><span class="pre">check</span></code></p></td>
+<td><p>recurrence rules</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">clock=</span></code> (an object, or a name in <code class="docutils literal notranslate"><span class="pre">clocks.CLOCKS</span></code>)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">launchd</span></code> on macOS (one agent file), <code class="docutils literal notranslate"><span class="pre">cron</span></code> elsewhere (one crontab line)</p></td>
@@ -368,7 +399,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 07:08 UTC from <a href="https://github.com/addaix/whenthen/commit/7e713257f63a1c3b408f83a789249e23fdc8b059">7e71325</a> (main) · whenthen 0.0.80 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 10:38 UTC from <a href="https://github.com/addaix/whenthen/commit/2f4539c16d6077f94f163b221aea40260f873cb4">2f4539c</a> (main) · whenthen 0.0.82 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -401,7 +432,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=5c6fbccc"></script>
+<script src="_static/documentation_options.js?v=cfefb2bf"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

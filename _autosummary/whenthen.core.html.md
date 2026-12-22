@@ -34,6 +34,8 @@ that embeds the tick; default a detached process).
 | [`STALE_CLOCK_SECONDS`](#whenthen.core.STALE_CLOCK_SECONDS)    | The clock is called stale when its last tick is older than this many seconds.                                                                                   |
 | [`UNSTARTED_SECONDS`](#whenthen.core.UNSTARTED_SECONDS)      | An occurrence the tick claimed is reported if it has no run record after this long.                                                                             |
 | [`MAX_CLOCK_LOG_BYTES`](#whenthen.core.MAX_CLOCK_LOG_BYTES)    | The clock's own log (what the tick wrote to stderr) is cut back when it passes this size.                                                                       |
+| [`LOG_LOOK_S`](#whenthen.core.LOG_LOOK_S)             | Seconds between two looks at a log that is kept short while its task runs.                                                                                      |
+| [`LOG_KEPT_BYTES`](#whenthen.core.LOG_KEPT_BYTES)         |                                                                                                                                                                 |
 | [`DFLT_KEEP_RUNS`](#whenthen.core.DFLT_KEEP_RUNS)         | Run records (and their logs) kept per job; older ones are dropped after each run.                                                                               |
 | [`KEEP_TRIED_RUNS`](#whenthen.core.KEEP_TRIED_RUNS)        | Beyond those, this many older failed runs of a streak that is still going are kept too, so that a job whose runs are mostly skipped still shows its failures.   |
 | [`MAX_DELAY_SECONDS`](#whenthen.core.MAX_DELAY_SECONDS)      | The longest a job's start may be delayed after the tick finds it due.                                                                                           |
@@ -44,6 +46,7 @@ that embeds the tick; default a detached process).
 | [`AGENT_LOG_BYTES`](#whenthen.core.AGENT_LOG_BYTES)        | How much of the end of a run's log is read for an agent's result.                                                                                               |
 | [`DFLT_RETRY_AFTER_S`](#whenthen.core.DFLT_RETRY_AFTER_S)     | Seconds between a failed attempt and its retry when the job gives no `retry_after`.                                                                             |
 | [`MAX_RETRIES`](#whenthen.core.MAX_RETRIES)            | The most retries a job can ask for.                                                                                                                             |
+| [`MIN_CHECK_GRACE_S`](#whenthen.core.MIN_CHECK_GRACE_S)      | its run starts a tick after the answer.                                                                                                                         |
 | [`MAX_RESPAWNS`](#whenthen.core.MAX_RESPAWNS)           | A claimed occurrence whose run never started, or a retry that never ran (the job was busy, or its run never came up), is started again at most this many times. |
 | [`STATE_LOCK_WAIT_S`](#whenthen.core.STATE_LOCK_WAIT_S)      | How long a reader-writer of a job's state waits for another one to finish.                                                                                      |
 | [`TICK_STATE_LOCK_WAIT_S`](#whenthen.core.TICK_STATE_LOCK_WAIT_S) | it holds the tick lock meanwhile, so a job held longer is left to the next tick rather than delaying every other job (#128).                                    |
@@ -72,7 +75,7 @@ that embeds the tick; default a detached process).
 | [`refuse_inside_a_run`](#whenthen.core.refuse_inside_a_run)(what)                         | Raise when this process was started by whenthen: a scheduled run may not `what`.                   |
 | [`remove_job`](#whenthen.core.remove_job)(name, \*[, root])                      | Take a job out of the schedule.                                                                    |
 | [`resolve_program`](#whenthen.core.resolve_program)(program, \*[, path, cwd])         | The absolute path of `program`, looked up on `path` as the scheduler would.                        |
-| [`run_command`](#whenthen.core.run_command)(task, env, log_path, timeout_s)       | Run the task; return `(status, exit_code, detail)`.                                                |
+| [`run_command`](#whenthen.core.run_command)(task, env, log_path, timeout_s, \*)   | Run the task; return `(status, exit_code, detail)`.                                                |
 | [`run_lock_path`](#whenthen.core.run_lock_path)(root, name, key)                    | The lock one run (a job's occurrence) holds from before its record is written until it ends.       |
 | [`running`](#whenthen.core.running)(name, \*[, root, not_pid])                | The record of a run of `name` that is going on right now, if there is one (not `not_pid`'s).       |
 | [`runs`](#whenthen.core.runs)(name, \*[, limit, root])                     | A job's latest run records, newest first.                                                          |
@@ -84,7 +87,7 @@ that embeds the tick; default a detached process).
 | [`tail`](#whenthen.core.tail)(path, \*[, limit, since])                    | The last non-empty line of a log written after byte `since`, read from its tail only.              |
 | [`task_environment`](#whenthen.core.task_environment)(task, \*, name, occurrence)      | The environment a task runs with: a small base, the task's own, the file's, ours.                  |
 | [`this_machine`](#whenthen.core.this_machine)()                                    | The name a new job is bound to: a stable one (on macOS the host name changes with the network).    |
-| [`tick`](#whenthen.core.tick)(\*[, root, now, spawn])                      | Fire every job that is due at `now`; return what was done.                                         |
+| [`tick`](#whenthen.core.tick)(\*[, root, now, spawn, look])                | Fire every job that is due at `now`; return what was done.                                         |
 | [`unstarted`](#whenthen.core.unstarted)(job, \*[, root, now])                   | The occurrence the tick claimed for `job` that never got a run record, if any.                     |
 | [`utcnow`](#whenthen.core.utcnow)()                                          | Now, in UTC.                                                                                       |
 | [`within_end`](#whenthen.core.within_end)(job, instants, \*[, fired])            | The instants that fall inside the job's own end conditions (`until`, and `count` less `fired`).    |
@@ -141,6 +144,14 @@ Beyond those, this many older failed runs of a streak that is still going are ke
 too, so that a job whose runs are mostly skipped still shows its failures. It is
 also the longest failure streak a job can be asked to reach.
 
+### whenthen.core.LOG_KEPT_BYTES *= 4096*
+
+… and how much of its end is kept when it is emptied.
+
+### whenthen.core.LOG_LOOK_S *= 0.05*
+
+Seconds between two looks at a log that is kept short while its task runs.
+
 ### whenthen.core.MAX_CLOCK_LOG_BYTES *= 1000000*
 
 The clock’s own log (what the tick wrote to stderr) is cut back when it passes this size.
@@ -161,6 +172,13 @@ The most retries a job can ask for.
 ### whenthen.core.MIN_CATCH_UP_GAP_S *= 120.0*
 
 `catch_up=all` starts one occurrence per tick (a minute), so gaps must be at least two ticks.
+
+### whenthen.core.MIN_CHECK_GRACE_S *= 120*
+
+its run starts a tick after the answer.
+
+* **Type:**
+  The shortest grace of a job with a check
 
 ### whenthen.core.PROBE_GRACE_S *= 0.1*
 
@@ -430,9 +448,12 @@ found, every tick, silently” into an error the person sees at once.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### whenthen.core.run_command(task, env, log_path, timeout_s)
+### whenthen.core.run_command(task, env, log_path, timeout_s, `*`, max_log_bytes=None, leave_nothing=False)
 
 Run the task; return `(status, exit_code, detail)`. Output goes to the log.
+
+`max_log_bytes` empties the log (but for its end) each time it passes that size, for
+output nobody keeps. `leave_nothing` also stops what the task left running when it ended.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
@@ -518,7 +539,7 @@ The name a new job is bound to: a stable one (on macOS the host name changes wit
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### whenthen.core.tick(`*`, root=None, now=None, spawn=None)
+### whenthen.core.tick(`*`, root=None, now=None, spawn=None, look=None)
 
 Fire every job that is due at `now`; return what was done.
 
@@ -540,6 +561,10 @@ the tick (and for tests); the tick that cron runs always uses the default. It is
 called once the job’s state lock is let go, so a `spawn` that runs the task
 in-process holds nothing another run of the job needs; a start that fails gives
 the occurrence back, except what another writer changed meanwhile.
+
+A job with a condition (`--when`) is asked about when it is time:
+`look(name, *, root)` starts that (default: a detached `whenthen check`), and a
+later tick finds in the job’s state what the look answered. `looking` lists them.
 
 A job whose state another writer holds past [`TICK_STATE_LOCK_WAIT_S`](#whenthen.core.TICK_STATE_LOCK_WAIT_S) is
 listed under `busy` and left to the next tick. A failed start whose claim could

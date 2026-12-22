@@ -38,6 +38,7 @@
 
    agents
    alerts
+   checks
    clocks
    core
    errors

@@ -4,9 +4,10 @@
 
 ## Pages in this subsection
 
-- [whenthen](whenthen.html.md): whenthen: run a task at a time, on a schedule or on an event.
+- [whenthen](whenthen.html.md): whenthen: run a task at a time, on a schedule, on an event or when a condition comes true.
 - [whenthen.agents](whenthen.agents.html.md): Agent tasks: a headless agent run described by what matters, not by a hand-built command line.
 - [whenthen.alerts](whenthen.alerts.html.md): Telling someone when a job keeps failing, and when it works again.
+- [whenthen.checks](whenthen.checks.html.md): Checks: asking a job’s condition, and remembering what it answered.
 - [whenthen.clocks](whenthen.clocks.html.md): The clock: the one OS entry that wakes whenthen once a minute.
 - [whenthen.core](whenthen.core.html.md): The engine: a job is (trigger, task, policy); a tick finds what is due; fire runs it.
 - [whenthen.errors](whenthen.errors.html.md): The one base class of every error whenthen raises on purpose.

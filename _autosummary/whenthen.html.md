@@ -1,6 +1,6 @@
 # whenthen
 
-whenthen: run a task at a time, on a schedule or on an event.
+whenthen: run a task at a time, on a schedule, on an event or when a condition comes true.
 
 One light interface for scheduling commands, made to be driven by AI agents:
 
@@ -54,7 +54,7 @@ Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exceptio
 
 What was asked cannot be done; the message says why and what to do.
 
-### whenthen.add(name, `*`, command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after=None, no_retry_on=None, retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
+### whenthen.add(name, `*`, command=None, intent=None, script=None, call=None, param=None, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, tz=None, on_event=None, when=None, check_every=None, check_timeout=None, cwd=None, env=None, env_file=None, timeout=None, grace=None, delay=None, jitter=None, overlap='skip', on_failure_streak=None, ping_url=None, on_failure_command=None, owner_repo=None, subscription_only=None, agent=None, agent_from=None, agent_tools=None, agent_budget=None, agent_model=None, machine=None, until=None, count=None, catch_up='latest', retry=None, retry_after=None, no_retry_on=None, retry_on=None, confirmed_by=None, source=None, quote=None, replace=False, dry_run=False, root=None, clock=None, reviewer=None)
 
 Add a job: what to run, and when. Returns the record, an echo line and the next fire times.
 
@@ -78,6 +78,11 @@ default today); `except_days` skips MM-DD or YYYY-MM-DD days. `tz` is an IANA
 zone for wall-clock times; default this machine’s.
 Or `on_event` (a name): no time at all, the job runs only when something
 outside calls `whenthen fire <job> --occurrence <unique id>`.
+Or `when` (one program with its arguments): the job runs each time that command’s
+answer turns from no (exit 1) to yes (exit 0), and once only while it stays yes. It
+is asked every `check_every` (default 5m) and given `check_timeout` (default
+30s), with the job’s own `cwd`, `env` and `env_file`; any other ending is
+unknown, which runs nothing. The first answer is the starting point, not a change.
 
 `dry_run` checks everything and stores nothing. `timeout`, `grace`, `jitter` and
 `delay` are durations; `jitter` (5m) adds a wait between 0 and that, fixed for each
@@ -247,6 +252,7 @@ when `ok` is false, so another program can check health with one call.
 | [`agents`](whenthen.agents.html.md#module-whenthen.agents)             | Agent tasks: a headless agent run described by what matters, not by a hand-built command line.   |
 |--------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
 | [`alerts`](whenthen.alerts.html.md#module-whenthen.alerts)             | Telling someone when a job keeps failing, and when it works again.                               |
+| [`checks`](whenthen.checks.html.md#module-whenthen.checks)             | Checks: asking a job's condition, and remembering what it answered.                              |
 | [`clocks`](whenthen.clocks.html.md#module-whenthen.clocks)             | The clock: the one OS entry that wakes whenthen once a minute.                                   |
 | [`core`](whenthen.core.html.md#module-whenthen.core)                 | The engine: a job is `(trigger, task, policy)`; a tick finds what is due; `fire` runs it.        |
 | [`errors`](whenthen.errors.html.md#module-whenthen.errors)             | The one base class of every error whenthen raises on purpose.                                    |

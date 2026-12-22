@@ -14,6 +14,10 @@ A trigger is a JSON-ready dict with a `kind`. Three kinds are about time:
 and one is not: `{"kind": "event", "event": "build-finished"}`, a job the tick
 never finds due, which runs only when something outside calls `fire`.
 
+The last kind is a condition whenthen asks about itself: `{"kind": "check", "check":
+<a command task>, "every_s": 300, "timeout_s": 30}`. It is
+due once each time the answer turns from no to yes, never again while it stays yes.
+
 Everything here is pure: no clock is read, no file is touched. A caller passes the
 instants and the remembered state in. That is what lets [`whenthen.core.tick()`](whenthen.core.html.md#whenthen.core.tick)
 derive “what is due” from the records alone. The tick asks one question of a
@@ -27,37 +31,49 @@ can be read back to a person in plain words and checked.
 
 ### Module Attributes
 
-| [`MIN_EVERY_SECONDS`](#whenthen.triggers.MIN_EVERY_SECONDS)    | The smallest interval an `every` trigger may have.   |
-|-----------------------------------------------------------------------|------------------------------------------------------|
-| [`MAX_DURATION_SECONDS`](#whenthen.triggers.MAX_DURATION_SECONDS) | beyond it the arithmetic is a typo, not a plan.      |
-| [`MAX_YEARS_AWAY`](#whenthen.triggers.MAX_YEARS_AWAY)       | a typo in the year, not a plan.                      |
-| [`KINDS`](#whenthen.triggers.KINDS)                | kind -> how it is evaluated.                         |
+| [`MIN_EVERY_SECONDS`](#whenthen.triggers.MIN_EVERY_SECONDS)    | The smallest interval an `every` trigger may have.                                   |
+|-----------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| [`MAX_CHECK_DAYS`](#whenthen.triggers.MAX_CHECK_DAYS)       | a hundred years.                                                                     |
+| [`DFLT_CHECK_EVERY_S`](#whenthen.triggers.DFLT_CHECK_EVERY_S)   | How often a check is asked, and how long it may take, unless the job says otherwise. |
+| [`LOOK_SLACK_S`](#whenthen.triggers.LOOK_SLACK_S)         | ticks are a minute apart, give or take a few seconds.                                |
+| [`ANSWERS`](#whenthen.triggers.ANSWERS)              | A check's answer in words; `None` is "it could not say", which is not "no".          |
+| [`MAX_DURATION_SECONDS`](#whenthen.triggers.MAX_DURATION_SECONDS) | beyond it the arithmetic is a typo, not a plan.                                      |
+| [`MAX_YEARS_AWAY`](#whenthen.triggers.MAX_YEARS_AWAY)       | a typo in the year, not a plan.                                                      |
+| [`KINDS`](#whenthen.triggers.KINDS)                | kind -> how it is evaluated.                                                         |
 
 ### Functions
 
-| [`build`](#whenthen.triggers.build)(\*, now[, at, in_, every, cron, times, ...])   | One trigger from the flat fields a command line carries; exactly one form.                                                     |
-|-------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
-| [`calendar`](#whenthen.triggers.calendar)(\*, times[, weekdays, days, months, ...])   | A calendar trigger from plain fields, validated.                                                                               |
-| [`can_forecast`](#whenthen.triggers.can_forecast)(trigger)                                | Whether the trigger's next fire time can be computed (false for an event).                                                     |
-| [`describe`](#whenthen.triggers.describe)(trigger)                                    | A trigger in plain words, for the line a person checks.                                                                        |
-| [`due`](#whenthen.triggers.due)(trigger, \*, state, since, now[, ...])           | The occurrence to fire now, or `None`.                                                                                         |
-| [`finished`](#whenthen.triggers.finished)(trigger, \*, state, since[, now])           | Whether the trigger will never fire again.                                                                                     |
-| [`first_unhandled`](#whenthen.triggers.first_unhandled)(trigger, \*, state, since[, now])    | The first occurrence not yet handled; `None` if finished or not forecastable.                                                  |
-| [`format_duration`](#whenthen.triggers.format_duration)(seconds)                             | Seconds as `2d 3h`, `9h 12m` or `45s`: the two largest units.                                                                  |
-| [`format_instant`](#whenthen.triggers.format_instant)(when[, tz])                           | An instant as a person reads it: `Thu 3 Dec 2026 07:00 CET`.                                                                   |
-| [`instant`](#whenthen.triggers.instant)(text)                                        | A stored instant back as an aware datetime (stored instants carry an offset).                                                  |
-| [`key_of`](#whenthen.triggers.key_of)(when)                                         | The occurrence key of a scheduled instant: UTC, to the second, safe in a file name.                                            |
-| [`kind_of`](#whenthen.triggers.kind_of)(trigger)                                     | The [`Kind`](#whenthen.triggers.Kind) that evaluates `trigger`; an unknown kind is an error that names it. |
-| [`local_zone_name`](#whenthen.triggers.local_zone_name)()                                    | This machine's IANA zone name (`Europe/Paris`), or `None` if it cannot be told.                                                |
-| [`min_gap_seconds`](#whenthen.triggers.min_gap_seconds)(trigger, \*, after[, look])          | The shortest time between two runs of the trigger, from its next `look` occurrences (`None`: fewer than two).                  |
-| [`next_fire`](#whenthen.triggers.next_fire)(trigger, after)                            | The first instant strictly after `after` at which `trigger` fires, if any.                                                     |
-| [`parse_cron`](#whenthen.triggers.parse_cron)(expression, \*[, tz])                     | A five-field cron expression as a calendar trigger (or an `every` hint refused).                                               |
-| [`parse_duration`](#whenthen.triggers.parse_duration)(text)                                 | A duration such as `90s`, `20m`, `3h`, `2d`, `1w` or `1h30m`.                                                                  |
-| [`parse_instant`](#whenthen.triggers.parse_instant)(text, \*, now[, tz])                   | An instant from `2026-12-03T07:00` (no offset: read in `tz`) or `07:00`.                                                       |
-| [`prev_fire`](#whenthen.triggers.prev_fire)(trigger, now)                              | The latest instant at or before `now` at which `trigger` fires, if any.                                                        |
-| [`skip_to`](#whenthen.triggers.skip_to)(trigger, state, now)                         | The state that forgets every occurrence before `now`.                                                                          |
-| [`upcoming`](#whenthen.triggers.upcoming)(trigger, \*, after[, count])                | The next `count` instants `trigger` fires after `after` (fewer if it ends).                                                    |
-| [`zone_of`](#whenthen.triggers.zone_of)(tz)                                          | The `tzinfo` for an IANA name; `None` means this machine's own zone.                                                           |
+| [`build`](#whenthen.triggers.build)(\*, now[, at, in_, every, cron, times, ...])   | One trigger from the flat fields a command line carries; exactly one form.                                                                                   |
+|-------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`calendar`](#whenthen.triggers.calendar)(\*, times[, weekdays, days, months, ...])   | A calendar trigger from plain fields, validated.                                                                                                             |
+| [`can_forecast`](#whenthen.triggers.can_forecast)(trigger)                                | Whether the trigger's next fire time can be computed (false for an event or a check).                                                                        |
+| [`check_settings`](#whenthen.triggers.check_settings)(trigger)                              | Raise a [`TriggerError`](#whenthen.triggers.TriggerError) unless a check's settings can be used as they are.                                     |
+| [`describe`](#whenthen.triggers.describe)(trigger)                                    | A trigger in plain words, for the line a person checks.                                                                                                      |
+| [`due`](#whenthen.triggers.due)(trigger, \*, state, since, now[, ...])           | The occurrence to fire now, or `None`.                                                                                                                       |
+| [`finished`](#whenthen.triggers.finished)(trigger, \*, state, since[, now])           | Whether the trigger will never fire again.                                                                                                                   |
+| [`first_unhandled`](#whenthen.triggers.first_unhandled)(trigger, \*, state, since[, now])    | The first occurrence not yet handled; `None` if finished or not forecastable.                                                                                |
+| [`format_duration`](#whenthen.triggers.format_duration)(seconds)                             | Seconds as `2d 3h`, `9h 12m` or `45s`: the two largest units.                                                                                                |
+| [`format_instant`](#whenthen.triggers.format_instant)(when[, tz])                           | An instant as a person reads it: `Thu 3 Dec 2026 07:00 CET`.                                                                                                 |
+| [`has_check`](#whenthen.triggers.has_check)(trigger)                                   | [`is_polled()`](#whenthen.triggers.is_polled), and no for a kind this version does not know, which a paused job or a waiting retry may be of. |
+| [`instant`](#whenthen.triggers.instant)(text)                                        | A stored instant back as an aware datetime (stored instants carry an offset).                                                                                |
+| [`is_polled`](#whenthen.triggers.is_polled)(trigger)                                   | Whether the trigger is a condition the tick has to ask about.                                                                                                |
+| [`key_of`](#whenthen.triggers.key_of)(when)                                         | The occurrence key of a scheduled instant: UTC, to the second, safe in a file name.                                                                          |
+| [`kind_of`](#whenthen.triggers.kind_of)(trigger)                                     | The [`Kind`](#whenthen.triggers.Kind) that evaluates `trigger`; an unknown kind is an error that names it.                               |
+| [`local_zone_name`](#whenthen.triggers.local_zone_name)()                                    | This machine's IANA zone name (`Europe/Paris`), or `None` if it cannot be told.                                                                              |
+| [`look_due`](#whenthen.triggers.look_due)(trigger, \*, state, now)                    | Whether it is time to ask the trigger's condition again (never, for one that has none).                                                                      |
+| [`min_gap_seconds`](#whenthen.triggers.min_gap_seconds)(trigger, \*, after[, look])          | The shortest time between two runs of the trigger, from its next `look` occurrences (`None`: fewer than two).                                                |
+| [`needs_clock`](#whenthen.triggers.needs_clock)(trigger)                                 | Whether the job depends on the tick (an event's job runs without one).                                                                                       |
+| [`next_fire`](#whenthen.triggers.next_fire)(trigger, after)                            | The first instant strictly after `after` at which `trigger` fires, if any.                                                                                   |
+| [`parse_cron`](#whenthen.triggers.parse_cron)(expression, \*[, tz])                     | A five-field cron expression as a calendar trigger (or an `every` hint refused).                                                                             |
+| [`parse_duration`](#whenthen.triggers.parse_duration)(text)                                 | A duration such as `90s`, `20m`, `3h`, `2d`, `1w` or `1h30m`.                                                                                                |
+| [`parse_instant`](#whenthen.triggers.parse_instant)(text, \*, now[, tz])                   | An instant from `2026-12-03T07:00` (no offset: read in `tz`) or `07:00`.                                                                                     |
+| [`prev_fire`](#whenthen.triggers.prev_fire)(trigger, now)                              | The latest instant at or before `now` at which `trigger` fires, if any.                                                                                      |
+| [`read_instant`](#whenthen.triggers.read_instant)(text)                                   | A stored instant, or `None` for anything that is not one.                                                                                                    |
+| [`seen_after`](#whenthen.triggers.seen_after)(state, answer, \*, now[, detail])         | What to remember once a check answered: the last answer, and when it last became true.                                                                       |
+| [`seen_of`](#whenthen.triggers.seen_of)(state)                                       | What the looks at a check left in the job's state, less what cannot be read.                                                                                 |
+| [`skip_to`](#whenthen.triggers.skip_to)(trigger, state, now)                         | The state that forgets every occurrence before `now`.                                                                                                        |
+| [`upcoming`](#whenthen.triggers.upcoming)(trigger, \*, after[, count])                | The next `count` instants `trigger` fires after `after` (fewer if it ends).                                                                                  |
+| [`zone_of`](#whenthen.triggers.zone_of)(tz)                                          | The `tzinfo` for an IANA name; `None` means this machine's own zone.                                                                                         |
 
 ### Classes
 
@@ -70,6 +86,14 @@ can be read back to a person in plain words and checked.
 | [`TriggerError`](#whenthen.triggers.TriggerError)   | A trigger could not be read, or would never fire.   |
 |-----------------------------------------------------------------|-----------------------------------------------------|
 
+### whenthen.triggers.ANSWERS *= {False: 'no', None: 'unknown', True: 'yes'}*
+
+A check’s answer in words; `None` is “it could not say”, which is not “no”.
+
+### whenthen.triggers.DFLT_CHECK_EVERY_S *= 300*
+
+How often a check is asked, and how long it may take, unless the job says otherwise.
+
 ### *class* whenthen.triggers.Due(key, scheduled_for, coalesced, state)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
@@ -81,14 +105,14 @@ the instant it was meant for, when the kind has one; `coalesced` says earlier
 occurrences were skipped in its favour; `state` is what the kind wants
 remembered so that the same occurrence is not found again.
 
-### whenthen.triggers.KINDS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Kind](#whenthen.triggers.Kind)]* *= {'at': Kind(due=<function \_timed.<locals>.due>, recurring=False, next_after=<function \_at_next>, previous=<function \_at_prev>, cursor=<function \_timed.<locals>.cursor>, skip_to=<function \_timed.<locals>.skip_to>), 'calendar': Kind(due=<function \_timed.<locals>.due>, recurring=True, next_after=<function \_calendar_next>, previous=<function \_calendar_prev>, cursor=<function \_timed.<locals>.cursor>, skip_to=<function \_timed.<locals>.skip_to>), 'event': Kind(due=<function \_never_due>, recurring=False, next_after=None, previous=None, cursor=None, skip_to=<function \_keep_state>), 'every': Kind(due=<function \_timed.<locals>.due>, recurring=True, next_after=<function \_every_next>, previous=<function \_every_prev>, cursor=<function \_timed.<locals>.cursor>, skip_to=<function \_timed.<locals>.skip_to>)}*
+### whenthen.triggers.KINDS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Kind](#whenthen.triggers.Kind)]* *= {'at': Kind(due=<function \_timed.<locals>.due>, recurring=False, next_after=<function \_at_next>, previous=<function \_at_prev>, cursor=<function \_timed.<locals>.cursor>, skip_to=<function \_timed.<locals>.skip_to>, look_due=None), 'calendar': Kind(due=<function \_timed.<locals>.due>, recurring=True, next_after=<function \_calendar_next>, previous=<function \_calendar_prev>, cursor=<function \_timed.<locals>.cursor>, skip_to=<function \_timed.<locals>.skip_to>, look_due=None), 'check': Kind(due=<function \_check_due>, recurring=False, next_after=None, previous=None, cursor=None, skip_to=<function \_forget_looks>, look_due=<function \_check_look_due>), 'event': Kind(due=<function \_never_due>, recurring=False, next_after=None, previous=None, cursor=None, skip_to=<function \_keep_state>, look_due=None), 'every': Kind(due=<function \_timed.<locals>.due>, recurring=True, next_after=<function \_every_next>, previous=<function \_every_prev>, cursor=<function \_timed.<locals>.cursor>, skip_to=<function \_timed.<locals>.skip_to>, look_due=None)}*
 
 kind -> how it is evaluated. A new kind of condition is an entry here, plus its
 wording in [`describe()`](#whenthen.triggers.describe) and its flags in [`build()`](#whenthen.triggers.build). `event` is the kind
 the tick never finds due: its job runs only when something outside calls `fire`
 with a key of its own.
 
-### *class* whenthen.triggers.Kind(due, recurring=True, next_after=None, previous=None, cursor=None, skip_to=<function \_keep_state>)
+### *class* whenthen.triggers.Kind(due, recurring=True, next_after=None, previous=None, cursor=None, skip_to=<function \_keep_state>, look_due=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -107,10 +131,32 @@ are handled. A kind without `next_after` cannot be forecast: it is shown as
 waiting, never as finished. `skip_to(trigger, state, now)` gives the state that
 forgets everything before `now` (a paused job being resumed).
 
+#### look_due *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[Callable](https://docs.python.org/3/library/typing.html#typing.Callable)[[[Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Any](https://docs.python.org/3/library/typing.html#typing.Any)], [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Any](https://docs.python.org/3/library/typing.html#typing.Any)], [datetime](https://docs.python.org/3/library/datetime.html#datetime.datetime)], [bool](https://docs.python.org/3/builtins/functions.html#bool)]]* *= None*
+
+`(trigger, state, now)`, whether it is
+time to ask again. The tick then starts a look, which records what `due` reads.
+
+* **Type:**
+  For a condition somebody must ask about
+
 #### recurring *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
 Whether another occurrence follows by itself. When false (a one-off, an event),
 an occurrence that could not run because the job was busy is not used up.
+
+### whenthen.triggers.LOOK_SLACK_S *= 10*
+
+ticks are a minute apart, give or take a few seconds.
+
+* **Type:**
+  A look may start this much early
+
+### whenthen.triggers.MAX_CHECK_DAYS *= 36500*
+
+a hundred years.
+
+* **Type:**
+  The longest a check’s interval or time limit can be, in days
 
 ### whenthen.triggers.MAX_DURATION_SECONDS *= 316224000*
 
@@ -137,13 +183,14 @@ Bases: [`WhenthenError`](whenthen.errors.html.md#whenthen.errors.WhenthenError),
 
 A trigger could not be read, or would never fire.
 
-### whenthen.triggers.build(`*`, now, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None)
+### whenthen.triggers.build(`*`, now, at=None, in_=None, every=None, cron=None, times=None, weekdays=None, days=None, months=None, tz=None, on_event=None, nth=None, every_weeks=None, every_days=None, except_days=None, anchor=None, check=None, check_every=None, check_timeout=None)
 
 One trigger from the flat fields a command line carries; exactly one form.
 
 `at` or `in_` make a one-off, `every` an interval, `cron` or `times`
 (with `weekdays`, `days`, `months`) a calendar rule, `on_event` a job
-that runs only when something outside fires it.
+that runs only when something outside fires it. `check` (a command task) makes one
+that runs when the command’s answer becomes true, asked every `check_every`.
 
 ```pycon
 >>> now = datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc)
@@ -182,10 +229,27 @@ in `tz`). `except_days` skips `MM-DD` or `YYYY-MM-DD` days.
 
 ### whenthen.triggers.can_forecast(trigger)
 
-Whether the trigger’s next fire time can be computed (false for an event).
+Whether the trigger’s next fire time can be computed (false for an event or a check).
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### whenthen.triggers.check_settings(trigger)
+
+Raise a [`TriggerError`](#whenthen.triggers.TriggerError) unless a check’s settings can be used as they are.
+
+The tick, the listing and the look all come through here, so a job that is listed as
+one that will not run is one that does not.
+
+```pycon
+>>> check_settings({'kind': 'check', 'check': {'argv': ['true']}, 'every_s': 300, 'timeout_s': None})
+Traceback (most recent call last):
+...
+whenthen.triggers.TriggerError: the check's timeout_s is not a time between 0 and 36500 days: None
+```
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.triggers.describe(trigger)
 
@@ -196,7 +260,12 @@ A trigger in plain words, for the line a person checks.
 'at 07:00 on mon, tue, wed, thu, fri (Europe/Paris)'
 >>> describe({'kind': 'every', 'seconds': 5400, 'anchor': '2026-12-02T10:00:00+00:00'})
 'every 1h 30m'
+>>> describe({'kind': 'check', 'every_s': 300})
+'when its check becomes true (asked every 5m)'
 ```
+
+A check’s command is left out on purpose: these words go into failure reports,
+which promise not to hold a command line.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -264,12 +333,32 @@ An instant as a person reads it: `Thu 3 Dec 2026 07:00 CET`.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### whenthen.triggers.has_check(trigger)
+
+[`is_polled()`](#whenthen.triggers.is_polled), and no for a kind this version does not know, which a paused job
+or a waiting retry may be of.
+
+```pycon
+>>> has_check({'kind': 'check'}), has_check({'kind': 'from-the-future'})
+(True, False)
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 ### whenthen.triggers.instant(text)
 
 A stored instant back as an aware datetime (stored instants carry an offset).
 
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime)
+
+### whenthen.triggers.is_polled(trigger)
+
+Whether the trigger is a condition the tick has to ask about.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### whenthen.triggers.key_of(when)
 
@@ -301,6 +390,21 @@ rule (started by cron, with another environment) reads the clock the same way.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+### whenthen.triggers.look_due(trigger, `*`, state, now)
+
+Whether it is time to ask the trigger’s condition again (never, for one that has none).
+
+```pycon
+>>> t = {'kind': 'check', 'every_s': 300}
+>>> at = lambda m: datetime(2026, 12, 2, 10, m, tzinfo=timezone.utc)
+>>> asked = {'look_at': at(0).isoformat()}
+>>> [look_due(t, state=s, now=at(m)) for s, m in (({}, 0), (asked, 4), (asked, 5))]
+[True, False, True]
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 ### whenthen.triggers.min_gap_seconds(trigger, `*`, after, look=60)
 
 The shortest time between two runs of the trigger, from its next `look` occurrences (`None`: fewer than two).
@@ -313,6 +417,13 @@ The shortest time between two runs of the trigger, from its next `look` occurren
 
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.triggers.needs_clock(trigger)
+
+Whether the job depends on the tick (an event’s job runs without one).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### whenthen.triggers.next_fire(trigger, after)
 
@@ -384,6 +495,48 @@ The latest instant at or before `now` at which `trigger` fires, if any.
 
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.triggers.read_instant(text)
+
+A stored instant, or `None` for anything that is not one.
+
+* **Return type:**
+  [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### whenthen.triggers.seen_after(state, answer, `*`, now, detail='')
+
+What to remember once a check answered: the last answer, and when it last became true.
+
+Only a no followed by a yes is a change. The first answer is where the job starts
+from, and an unknown one (`None`) is counted and leaves the last answer standing.
+
+```pycon
+>>> now = datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc)
+>>> first = seen_after({}, True, now=now)
+>>> first["answer"], first["became_true"]
+(True, None)
+>>> no = seen_after({"seen": first}, False, now=now)
+>>> unsure = seen_after({"seen": no}, None, now=now, detail="exit status 2")
+>>> unsure["answer"], unsure["unknown"]["times"]
+(False, 1)
+>>> seen_after({"seen": unsure}, True, now=now)["became_true"]
+'2026-12-02T10:00:00+00:00'
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### whenthen.triggers.seen_of(state)
+
+What the looks at a check left in the job’s state, less what cannot be read.
+
+```pycon
+>>> seen_of({'seen': {'answer': 'maybe', 'at': 'x', 'became_true': 7, 'unknown': [1]}})
+{}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
 ### whenthen.triggers.skip_to(trigger, state, now)
 

@@ -19,6 +19,7 @@ whenthen.tools
    
       add
       call
+      check
       clock
       fire
       install_skills

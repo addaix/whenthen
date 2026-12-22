@@ -65,10 +65,25 @@ A job runs the script it was added with and no other: the script’s hash is sto
 | `--cron "0 6 * * 1-6"`                                                             | a five-field cron expression, converted to the calendar form                                                                                  |
 | `--tz Europe/Paris`                                                                | the zone for wall-clock times (default: the machine’s, stored by name when the job is added)                                                  |
 | `--on-event build-finished`                                                        | no time: the job runs when another program says so (below)                                                                                    |
+| `--when "test -e /data/new.csv"`                                                   | no time: the job runs each time that command’s answer turns from no to yes (below)                                                            |
 
 A rule whenthen cannot honour exactly is refused with the reason, not approximated. “At 9 and again at 17 on Fridays” is two jobs. On the days clocks change, a daily job runs once and an hourly one runs every hour.
 
 A job added with `--on-event` waits for a program that already knows the moment: a build script, a git hook, a shortcut on a phone. That program calls `whenthen fire <job> --occurrence <id>`, with an id unique to the event; the same id never runs twice.
+
+A job added with `--when "<command>"` waits for a condition that whenthen asks about itself:
+
+```bash
+whenthen add import-new --command "python -m mytool.load" --when "test -e /data/new.csv" --check-every 10m
+```
+
+| The check ends with                                                   | Answer   | What happens                                                                        |
+|-----------------------------------------------------------------------|----------|-------------------------------------------------------------------------------------|
+| exit 0                                                                | yes      | after a no: the job runs, once. While it stays yes: nothing                         |
+| exit 1                                                                | no       | the next yes will be a change                                                       |
+| any other status, or no answer within `--check-timeout` (default 30s) | unknown  | nothing; the last answer stands, and after three in a row `whenthen status` says so |
+
+It is the convention of `test`, `grep -q` and `git diff --quiet`; wrap a program that ends otherwise in a small script. The check is one program without shell syntax, run with the job’s own `--cwd`, `--env` and `--env-file`, every `--check-every` (default 5m, at least a minute). The first answer is only where the job starts from: a condition that is true already when the job is added, or resumed, does not run it. What comes and goes between two questions is not seen, a yes or a no: in the example, a second file that arrives before the next question after the first was taken away is not a change, so have the job do everything it finds. The job runs once per change even when that run fails: `--retry` tries it again. The run starts at the tick after the answer, so up to a minute later (`--grace` is at least 2m). `whenthen show <name>` has the last answer, and `whenthen check <name>` asks now. A check goes through the same review as a command (`--confirmed-by`), and it cannot be an agent, which would spend at every question.
 
 End conditions: `--count 5` stops a job after five runs, `--until 2026-12-31T23:00` after that instant (`status` then shows it as `done`); a retry does not count as a run.
 
@@ -189,7 +204,7 @@ A job is `(trigger, task, policy)`. One function, `fire(job, occurrence)`, runs 
 
 | Seam                                                           | Default                                                                  | Could be                                                   |
 |----------------------------------------------------------------|--------------------------------------------------------------------------|------------------------------------------------------------|
-| `triggers.KINDS`: a kind of trigger and its answer to the tick | `at`, `every`, `calendar`, `event`                                       | a condition polled each minute, recurrence rules           |
+| `triggers.KINDS`: a kind of trigger and its answer to the tick | `at`, `every`, `calendar`, `event`, `check`                              | recurrence rules                                           |
 | `clock=` (an object, or a name in `clocks.CLOCKS`)             | `launchd` on macOS (one agent file), `cron` elsewhere (one crontab line) | another scheduler                                          |
 | `fire <job> --occurrence <key>`, from any program              | the tick                                                                 | a webhook, a file watcher, a phone reporting a named place |
 | `root=`                                                        | the data directory: `~/.local/share/whenthen/` (or `$WHENTHEN_DATA_DIR`) | another directory                                          |
