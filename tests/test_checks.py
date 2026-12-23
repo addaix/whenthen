@@ -796,3 +796,19 @@ def test_the_last_words_of_a_check_that_is_stopped_are_kept(tmp_path):
     task = core.command_task([sys.executable, "-c", code])
     status, _, _ = core.run_command(task, os.environ, log, 1.5, max_log_bytes=10_000)
     assert status == "timeout" and core.tail(log) == "told to stop"
+
+
+def test_a_check_that_says_a_lot_when_it_is_stopped_ends_in_its_own_way(tmp_path):
+    """Its output goes to a pipe: read while whenthen waits for it to end, or it would block."""
+    done = tmp_path / "done"
+    code = (
+        "import os, signal, sys, time\n"
+        "def end(*a):\n"
+        "    os.write(1, b'z' * 500_000); open(sys.argv[1], 'w').close(); os._exit(0)\n"
+        "signal.signal(signal.SIGTERM, end)\n"
+        "print('ready', flush=True); time.sleep(60)"
+    )
+    task = core.command_task([sys.executable, "-c", code, str(done)])
+    began = time.monotonic()
+    status, _, _ = core.run_command(task, os.environ, tmp_path / "log", 1.5, max_log_bytes=10_000)
+    assert status == "timeout" and done.exists() and time.monotonic() - began < 5

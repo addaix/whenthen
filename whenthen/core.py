@@ -36,7 +36,7 @@ import json
 import os
 import re
 import secrets
-import select
+import selectors
 import shlex
 import shutil
 import signal
@@ -45,6 +45,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import urllib.parse
 from collections.abc import (
     Collection, Iterable, Iterator, Mapping, MutableMapping, Sequence,
@@ -147,26 +148,42 @@ MAX_EVENT_ATTRIBUTE = 200
 #: they carry nothing else, so that no coordinate is ever stored or logged here.
 PLACE_EVENTS = re.compile(r"place[.:]", re.I)
 
-#: What a position looks like where a name is meant: ``geo:``, ``lat=48``, degrees and
-#: minutes, a plus code, or two numbers: decimal ones with a comma or a semicolon between
+#: What a position looks like where a name is meant (the text as :func:`_says_position`
+#: reads it: plain signs, one space at most): ``geo:``; ``lat`` or its like beside a number;
+#: degrees; a plus code; or two numbers: decimal ones with a comma or a semicolon between
 #: them, or with a compass letter each; next to each other when one has two decimals; of
 #: three decimals or more with something short between them; or one of three decimals beside
 #: a whole one. An address (``192.168.1.20``), a version (``18.10.2``), hours
-#: (``09.30-10.15``) and ``Room 1.2-1.4`` are names. A name refused by mistake costs another
-#: name; a position let through is stored, so a doubtful one is refused.
+#: (``09.30-10.15``) and ``Room 1.2-1.4`` are names. A name refused by mistake (``Python
+#: 3.12/3.9``) costs another name; a position let through is stored, so a doubtful one is
+#: refused. Every repeat here is bounded: the text is a stranger's.
 _DEGREES = r"(?:(?<![\d.])|(?=[-+]))[-+]?\d{1,3}(?:\.\d{%d,}|,\d{4,})"
 _WHOLE = r"[-+]?\d{1,3}(?![\d.])"
-_BESIDE = r"\s*°?\s*[NSEW]?\s*[\s,;:/]\s*[NSEW]?\s*"
+_BESIDE = r" ?°? ?[NSEW]? ?[ ,;:/|_+&] ?[NSEW]? ?"
+_LABEL = r"\b(?:lat|lon|lng|long|latitude|longitude)"
+_COMPASS = r"(?:north|south|east|west|[NSEW])?"
 _POSITION = re.compile(
-    r"\bgeo:|\d\s*°\s*\d"
-    r"|\b(?:lat|lon|lng|long|latitude|longitude)\s*[=:]\s*[\"'(]?\s*[NSEW]?\s*[-+]?\d"
+    r"\bgeo:|\d ?° ?\d"
+    rf"|{_LABEL} ?[=:]\W{{0,8}}{_COMPASS}\W{{0,4}}\d"
+    rf"|{_LABEL}\W{{1,8}}{_COMPASS}\W{{0,4}}\d{{1,3}}[.,]\d"
     r"|\b[2-9CFGHJMPQRVWX]{8}\+[2-9CFGHJMPQRVWX]{2,}"
-    rf"|{_DEGREES % 1}\s*[,;]\s*{_DEGREES % 1}"
-    rf"|{_DEGREES % 1}\s*°?\s*[NS]\b\W*{_DEGREES % 1}\s*°?\s*[EW]\b"
+    rf"|{_DEGREES % 1} ?[,;] ?{_DEGREES % 1}"
+    rf"|{_DEGREES % 1} ?° ?[NSEW]? ?[,;:/]? ?[NSEW]? ?{_DEGREES % 1}"
+    r"|(?<![\d.,])[-+]?\d{1,3},\d+ ?; ?[-+]?\d{1,3},\d"
+    rf"|{_DEGREES % 1} ?°? ?[NS]\b\W{{0,8}}{_DEGREES % 1} ?°? ?[EW]\b"
     rf"|{_DEGREES % 2}{_BESIDE}{_DEGREES % 1}|{_DEGREES % 1}{_BESIDE}{_DEGREES % 2}"
-    rf"|{_DEGREES % 3}\s*[,;]\s*{_WHOLE}|(?<![\d.,]){_WHOLE}\s*[,;]\s*{_DEGREES % 3}"
+    rf"|{_DEGREES % 3} ?[,;] ?{_WHOLE}|(?<![\d.,]){_WHOLE} ?[,;] ?{_DEGREES % 3}"
     rf"|{_DEGREES % 3}\D{{0,16}}{_DEGREES % 3}",
     re.I,
+)
+
+#: Signs that stand for another in a position: the minus and dashes, and the ordinal ``º``.
+_PLAIN_SIGNS = str.maketrans(
+    {
+        **dict.fromkeys("\u2212\u2010\u2011\u2012\u2013\u2014", "-"),
+        "\u00ba": "°",
+        "\u02da": "°",
+    }
 )
 
 
@@ -176,11 +193,14 @@ def _says_position(text: str) -> bool:
     >>> [_says_position(t) for t in ('home', '48.8584,2', 'q=48.85%2C2.35', 'long:term')]
     [False, True, True, False]
     """
-    for _ in range(3):  # quoted twice, in a link inside a link
-        if _POSITION.search(text):
+    for _ in range(
+        4
+    ):  # as written, then quoted once, twice, three times (links in links)
+        plain = unicodedata.normalize("NFKC", text.translate(_PLAIN_SIGNS))
+        if _POSITION.search(" ".join(plain.split())):
             return True
         text = urllib.parse.unquote(text)
-    return bool(_POSITION.search(text))
+    return False
 
 
 #: How many events may follow from one another (a job that an event started sends one, and
@@ -194,8 +214,8 @@ MIN_CHECK_GRACE_S = 120
 #: or its run never came up), is started again at most this many times.
 MAX_RESPAWNS = 3
 
-#: How long after a job's files changed the tick still looks for records that say
-#: ``retrying`` with no retry left: longer than a claim may take to start its run.
+#: How often the tick looks for records that say ``retrying`` with no retry left (each look
+#: reads every record kept).
 LOST_RETRY_LOOK_S = 600
 
 #: Reading a stored definition or state raises one of these when it was damaged.
@@ -1308,6 +1328,9 @@ def tick(
             # it was skipped, refused, killed or stopped: its occurrence is over (#57)
             _drop_own_retry(name, pending["key"], root=root)
             before, pending = state.get(name), None
+        if pending and (sooner := _brought_back(job, pending, now)):
+            _set_retry(name, sooner, root=root)
+            before, pending = state.get(name), sooner
         # a retry that is running holds up the next occurrence only for a job that skips:
         # `replace` stops it, and `allow` runs beside it
         beside = (
@@ -1320,7 +1343,7 @@ def tick(
         if (
             pending
             and not beside
-            and _retry_due(job, pending, now)
+            and triggers.instant(pending["at"]) <= now
             and not _would_be_replaced(job, before, now=now)
         ):
             claimed = pending.get("claimed_at")
@@ -1597,17 +1620,27 @@ def tick(
                 )
         if only is not None:
             return result
-        looked = _lost_retries_looked_for(root)
-        for name in names:
-            if looked and _changed_at(name, root) < looked - LOST_RETRY_LOOK_S:
-                continue
-            with contextlib.suppress(
-                StateLockTimeout, *_DAMAGED
-            ):  # the next tick looks
-                end_lost_retries(name)
+        looked = _lost_retries_looked(root)  # by each machine that ticks in this root
+        last = looked.get(this_machine())
+        if last is None or not 0 <= (now - last).total_seconds() < LOST_RETRY_LOOK_S:
+            seen_all = not broken
+            for name in names:
+                if name in broken:
+                    continue
+                try:
+                    end_lost_retries(name)
+                except StateLockTimeout:
+                    seen_all = False  # the next tick looks again
+                except Exception as e:
+                    seen_all = False
+                    result["errors"].append(
+                        {"job": name, "error": f"its records: {type(e).__name__}: {e}"}
+                    )
+            if seen_all:
+                looked[this_machine()] = now
         stamp = {
             "last_tick": iso(now),
-            "lost_retries": True,
+            "lost_retries": {machine: iso(at) for machine, at in looked.items()},
             "errors": result["errors"],
             "elsewhere": result["elsewhere"],
         }
@@ -1680,8 +1713,11 @@ def emit(
     _check_attribute(source, "source", spaces=False)
     _check_attribute(subject, "subject")
     about_place = PLACE_EVENTS.match(type)
-    says_where = any(_says_position(text or "") for text in (id, source, subject))
-    if about_place and (data is not None or not subject or says_where):
+    if about_place and (
+        data is not None
+        or not subject
+        or any(_says_position(text or "") for text in (id, source, subject))
+    ):
         raise JobError(
             f"{type!r} says which place by its name, with --subject, and carries no --data "
             "and no position: where the place is stays with the device that knows"
@@ -2052,6 +2088,15 @@ def run_command(
         # a log kept short is written here, from a pipe: cut under a task that writes to it,
         # it could lose the task's last words (#152)
         piped = max_log_bytes is not None
+
+        def last_words() -> None:
+            if process is not None and process.stdout is not None:
+                with contextlib.suppress(OSError):
+                    _copy_said(process.stdout, log, 0)
+
+        def stop() -> None:
+            _stop(process, meanwhile=last_words)
+
         try:
             try:
                 try:
@@ -2081,9 +2126,9 @@ def run_command(
                     )  # fmt: skip
                 )
                 if leave_nothing and not _group_gone(process.pid):
-                    _stop(process)
+                    stop()
             except subprocess.TimeoutExpired:
-                _stop(process)
+                stop()
                 return (
                     "timeout",
                     None,
@@ -2092,7 +2137,7 @@ def run_command(
             except (KeyboardInterrupt, _Stopped):
                 if process is None:
                     raise
-                _stop(process)
+                stop()
                 return (
                     "interrupted",
                     None,
@@ -2102,14 +2147,11 @@ def run_command(
             # whatever went wrong here (a stop that came between two lines above, too), the
             # task is not left behind; one that is gone already is left alone
             if process is not None:
-                _stop(process)
+                stop()
             raise
         finally:
             if process is not None and process.stdout is not None:
-                with contextlib.suppress(
-                    OSError
-                ):  # the last words of one that was stopped
-                    _copy_said(process.stdout, log, 0)
+                last_words()
                 process.stdout.close()
     return ("ok" if code == 0 else "failed"), code, ""
 
@@ -2166,7 +2208,11 @@ def _copy_said(pipe: Any, log: Any, wait: float) -> None:
     """Append to ``log`` what is in ``pipe``, waiting at most ``wait`` seconds for something
     to come; at most what a pipe can hold, since what a task left running may never stop."""
     os.set_blocking(pipe.fileno(), False)
-    select.select([pipe], [], [], wait)
+    with (
+        selectors.DefaultSelector() as ready
+    ):  # not `select`: a process may hold over 1024 files
+        ready.register(pipe, selectors.EVENT_READ)
+        ready.select(wait)
     for _ in range(MAX_PIPE_BYTES // _PIPE_READ):
         try:
             said = os.read(pipe.fileno(), _PIPE_READ)
@@ -2215,7 +2261,12 @@ def _undisturbed():
         signal.raise_signal(came[0])
 
 
-def _stop(process: subprocess.Popen, *, patience_s: float = 5.0) -> None:
+def _stop(
+    process: subprocess.Popen,
+    *,
+    patience_s: float = 5.0,
+    meanwhile: Callable[[], None] | None = None,
+) -> None:
     """Stop a run and everything it started: ask, wait a little, then insist.
 
     A second request to stop, while this waits, is held back until the task is gone: acted
@@ -2223,18 +2274,26 @@ def _stop(process: subprocess.Popen, *, patience_s: float = 5.0) -> None:
 
     The task is the leader of its own process group. The group is asked to stop;
     whatever is left of it after ``patience_s`` (a child that ignores the request,
-    even when the task itself has gone) is killed.
+    even when the task itself has gone) is killed. ``meanwhile`` is called as it waits: a
+    task whose output goes to a pipe cannot end while nobody reads what it says.
     """
     with _undisturbed():
-        _stop_group(process, patience_s=patience_s)
+        _stop_group(process, patience_s=patience_s, meanwhile=meanwhile)
 
 
-def _stop_group(process: subprocess.Popen, *, patience_s: float) -> None:
+def _stop_group(
+    process: subprocess.Popen,
+    *,
+    patience_s: float,
+    meanwhile: Callable[[], None] | None,
+) -> None:
     pgid = process.pid
     with contextlib.suppress(ProcessLookupError, PermissionError):
         os.killpg(pgid, signal.SIGTERM)
     deadline = time.monotonic() + patience_s
     while time.monotonic() < deadline:
+        if meanwhile is not None:
+            meanwhile()
         process.poll()  # reap the task, so that a group of one counts as gone
         if process.returncode is not None and _group_gone(pgid):
             return
@@ -2332,17 +2391,19 @@ def _retry_owed(name: str, state: Any, *, root) -> bool:
     return _is_retry(pending) and not _retry_ended(name, pending, root=root)
 
 
-def _retry_due(
+def _brought_back(
     job: Mapping[str, Any], pending: Mapping[str, Any], now: datetime
-) -> bool:
-    """Whether a stored retry's time has come. One further ahead than its own delay was
-    stored while the clock was ahead: it is due, not left to wait for that date (#150)."""
-    ahead = (triggers.instant(pending["at"]) - now).total_seconds()
+) -> dict[str, Any] | None:
+    """The retry with its delay counted from ``now``, when it is further ahead than that
+    delay: it was stored while the clock was ahead, and would wait for that date (#150).
+    ``None`` for any other, one that a small correction of the clock put ahead included."""
     delay = (job.get("policy") or {}).get("retry_after_s")
     if not isinstance(delay, (int, float)) or isinstance(delay, bool) or delay <= 0:
         delay = DFLT_RETRY_AFTER_S
-    # a clock corrected by a little is no such clock: that retry waits as long as it was told
-    return ahead <= 0 or ahead > delay + UNSTARTED_SECONDS
+    ahead = (triggers.instant(pending["at"]) - now).total_seconds()
+    if ahead <= delay + UNSTARTED_SECONDS:
+        return None
+    return {**pending, "at": iso(now + timedelta(seconds=delay))}
 
 
 def _has_the_job(name: str, record: Mapping[str, Any], *, root) -> bool:
@@ -2354,18 +2415,14 @@ def _has_the_job(name: str, record: Mapping[str, Any], *, root) -> bool:
     )
 
 
-def _lost_retries_looked_for(root) -> float:
-    """When a tick last ended the lost retries (#152); 0 when none ever did."""
-    path = heartbeat_path(root)
-    beat = _read_record(path) or {}
-    return _mtime(path) if beat.get("lost_retries") else 0.0
-
-
-def _changed_at(name: str, root) -> float:
-    """When a file of job ``name`` was last changed: its definition, its state or its records."""
-    kept = data_dir(root)
-    files = (kept / "jobs" / f"{name}.json", kept / "state" / f"{name}.json")
-    return max(_mtime(path) for path in (*files, runs_dir(name, root)))
+def _lost_retries_looked(root) -> dict[str, datetime]:
+    """When each machine last looked at every job's records for a lost retry (#152)."""
+    stamp = (_read_record(heartbeat_path(root)) or {}).get("lost_retries")
+    looked = {}
+    for machine, at in (stamp if isinstance(stamp, dict) else {}).items():
+        with contextlib.suppress(*_DAMAGED):
+            looked[machine] = triggers.instant(at)
+    return looked
 
 
 def still_waits(name: str, *, root: str | os.PathLike[str] | None = None) -> bool:
@@ -2374,10 +2431,19 @@ def still_waits(name: str, *, root: str | os.PathLike[str] | None = None) -> boo
     :func:`tick` leaves alone (#149)."""
     try:
         job = jobs_store(root)[name]
-        if job.get("paused") or triggers.has_check(job["trigger"]):
+        if (
+            job.get("paused")
+            or not belongs_here(job)
+            or triggers.has_check(job["trigger"])
+        ):
             return False
-        waits = _retry_owed(name, state_store(root).get(name), root=root)
-        return waits or unstarted(job, root=root) is not None
+        now_state = state_store(root).get(name)
+        if _retry_owed(name, now_state, root=root):
+            return _respawns(now_state["retry"]) < MAX_RESPAWNS
+        return (
+            _respawns(now_state) < MAX_RESPAWNS
+            and unstarted(job, root=root) is not None
+        )
     except _DAMAGED:
         return False
 
@@ -2748,6 +2814,13 @@ def _fire(
             "detail": "the job is paused: nothing was run",
         }
     if attempt == 1 and defined_at not in (None, job.get("created_at")):
+        # no record (it would keep a one-off added again for that instant from running), but
+        # a word where the tick's runs say theirs: the clock's log
+        print(
+            f"whenthen: {name}: the run due {scheduled_for or key} was not made: the job was "
+            "replaced, or added again, before it started",
+            file=sys.stderr,
+        )
         return {
             "job": name,
             "occurrence": key,

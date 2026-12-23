@@ -5,6 +5,7 @@ a stop, a tick cut short, a pause: each used to lose a run, repeat one, or leave
 that never ended.
 """
 
+import contextlib
 import os
 import signal
 import subprocess
@@ -42,9 +43,9 @@ def outcome(monkeypatch):
 FAILED = ("failed", 1, "")
 
 
-def put(root, *, when, now=NOW, replace=False, says="x", **policy):
+def put(root, *, when, name="j", now=NOW, replace=False, says="x", **policy):
     made = core.make_job(
-        "j",
+        name,
         trigger=triggers.build(now=now, **when),
         task=core.command_task(["/bin/echo", says]),
         now=now,
@@ -639,47 +640,106 @@ def test_a_retry_of_a_job_defined_again_does_not_stay_retrying(root, outcome, ag
         core.remove_job("j", root=root)
     put(root, when={"every": "1h"}, now=NOW + H + M, replace=again == "replaced")
     log = []
-    tick(root, NOW + H + 2 * M, log)
+    tick(root, NOW + H + 11 * M, log)
     assert (statuses(root), log) == (["failed"], [])
 
 
 def test_what_a_run_killed_while_it_ended_older_retries_left_is_ended(root, outcome):
     """A one-off, so that no later occurrence ends it. The retry that waits is left alone."""
     outcome[:] = [FAILED]
-    put(root, when={"in_": "5m"}, **RETRY)
+    put(root, when={"in_": "5m"}, retry=1, retry_after_s=3600)
     tick(root, NOW + 6 * M)
     other = {**newest(root), "occurrence": "older"}
     core._write_record("j", "older", other, root=root)
-    tick(root, NOW + 7 * M)
+    tick(root, NOW + 16 * M)
     found = {r["occurrence"]: r["status"] for r in core.runs("j", root=root)}
     assert found.pop("older") == "failed" and list(found.values()) == ["retrying"]
 
 
-def test_lost_retries_are_looked_for_only_where_something_changed(root, monkeypatch):
-    put(root, when={"every": "1h"})
+def _looks(monkeypatch):
     looked = []
     real = core._end_retrying
     monkeypatch.setattr(
         core, "_end_retrying", lambda name, **k: (looked.append(name), real(name, **k))
     )
-    tick(root, NOW + M)
-    long_ago = (0, core.time.time() - 2 * core.LOST_RETRY_LOOK_S)
-    kept = store.data_dir(root)
-    files = [kept / "jobs" / "j.json", kept / "state" / "j.json", core.runs_dir("j", root)]
-    for path in files:
-        if path.exists():
-            os.utime(path, long_ago)
-    tick(root, NOW + 2 * M)
-    assert looked == ["j"]
-    put(root, when={"every": "1h"}, replace=True)
-    tick(root, NOW + 3 * M)
+    return looked
+
+
+def test_lost_retries_are_looked_for_now_and_then_by_each_machine(root, monkeypatch):
+    put(root, when={"every": "1d"})
+    looked = _looks(monkeypatch)
+    for minute in range(12):
+        tick(root, NOW + minute * M)
     assert looked == ["j", "j"]
+    put(root, when={"every": "1d"}, name="other")
+    monkeypatch.setattr(core, "this_machine", lambda: "elsewhere")
+    monkeypatch.setattr(core, "belongs_here", lambda job: job["name"] == "other")
+    tick(root, NOW + 12 * M)
+    assert looked == ["j", "j", "other"], "what one machine looked at says nothing for another"
+    monkeypatch.undo()
+    looked = _looks(monkeypatch)
+    tick(root, NOW - 30 * M)  # the clock was put back
+    assert looked == ["j", "other"]
+
+
+def test_a_look_that_found_a_job_locked_is_made_again(root, monkeypatch):
+    put(root, when={"every": "1d"})
+    put(root, when={"every": "1d"}, name="other")
+    looked = _looks(monkeypatch)
+    real, held = core.job_state_lock, ["j"]
+
+    @contextlib.contextmanager
+    def lock(name, **kwargs):
+        if name in held and sys._getframe(2).f_code.co_name == "end_lost_retries":
+            raise core.StateLockTimeout("held")
+        with real(name, **kwargs) as got:
+            yield got
+
+    monkeypatch.setattr(core, "job_state_lock", lock)
+    tick(root, NOW)
+    held.clear()
+    tick(root, NOW + M)
+    tick(root, NOW + 2 * M)
+    assert looked == ["other", "j", "other"]
+
+
+@pytest.mark.parametrize("odd", ["a name", "a lock", "a definition", "a folder"])
+def test_one_odd_file_stops_no_tick_and_no_other_job(root, outcome, odd):
+    outcome[:] = [FAILED]
+    put(root, when={"in_": "5m"}, **RETRY)
+    put(root, when={"every": "1d"}, name="a-first")
+    tick(root, NOW + 6 * M)
+    kept = store.data_dir(root)
+    core._write_record("j", "older", {**newest(root), "occurrence": "older"}, root=root)
+    core._write_record("a-first", "older", {**newest(root), "job": "a-first", "occurrence": "older"}, root=root)
+    if odd == "a name":
+        (kept / "jobs" / "good copy.json").write_text((kept / "jobs" / "j.json").read_text())
+    elif odd == "a lock":
+        made = core._state_lock_path("a-first", root)
+        made.unlink(missing_ok=True)
+        made.mkdir()
+    elif odd == "a definition":
+        (kept / "jobs" / "a-first.json").chmod(0)
+    else:
+        core.runs_dir("a-first", root).chmod(0o500)
+    try:
+        for minute in (20, 21, 40):
+            result = core.tick(root=root, now=NOW + minute * M, spawn=never_starts)
+            assert len({e["job"] for e in result["errors"]}) == 1, result["errors"]
+            assert core.clock_heartbeat(root=root, now=NOW + minute * M)["stale"] is False
+    finally:
+        core.runs_dir("a-first", root).chmod(0o700)
+        (kept / "jobs" / "a-first.json").chmod(0o600)
+    found = {r["occurrence"]: r["status"] for r in core.runs("j", root=root)}
+    assert found["older"] == "failed"
 
 
 @pytest.mark.parametrize("when", [{"on_event": "e.v"}, {"every": "1d"}])
-def test_a_retry_stored_while_the_clock_was_ahead_is_due_now(root, outcome, when):
+def test_a_retry_stored_while_the_clock_was_ahead_waits_its_delay_from_now(
+    root, outcome, when
+):
     outcome[:] = [FAILED, ("ok", 0, "")]
-    put(root, when=when, retry=1, retry_after_s=60)
+    put(root, when=when, retry=1, retry_after_s=600)
     ahead = NOW + 30 * 24 * H
     if "on_event" in when:
         core.emit("e.v", id="e1", root=root, now=ahead, spawn=never_starts)
@@ -689,8 +749,11 @@ def test_a_retry_stored_while_the_clock_was_ahead_is_due_now(root, outcome, when
         tick(root, ahead)
     assert statuses(root) == ["retrying"]
     log = []
-    tick(root, NOW + 5 * M, log)
-    assert [(n, status) for _, n, status in log] == [(2, "ok")]
+    for minute in (0, 1, 9):
+        tick(root, NOW + minute * M, log)
+    assert [n for _, n, _ in log if n > 1] == []
+    tick(root, NOW + 10 * M, log)
+    assert [(n, status) for _, n, status in log if n > 1] == [(2, "ok")]
 
 
 def test_a_retry_waits_its_delay_through_a_small_correction(root, outcome):
@@ -706,7 +769,7 @@ def test_a_retry_waits_its_delay_through_a_small_correction(root, outcome):
 
 
 def test_an_occurrence_claimed_for_another_definition_does_not_run_the_new_task(
-    root, outcome
+    root, outcome, capsys
 ):
     put(root, when={"every": "10m"}, says="old")
     claimed = []
@@ -714,6 +777,7 @@ def test_an_occurrence_claimed_for_another_definition_does_not_run_the_new_task(
     put(root, when={"every": "10m"}, says="new", now=NOW + 11 * M, replace=True, count=1)
     (o,) = claimed
     late = core.fire("j", occurrence=o["key"], source="tick", defined_at=o["defined_at"], root=root)
+    assert "was not made: the job was replaced" in capsys.readouterr().err
     assert (late["status"], late["recorded"], statuses(root)) == ("replaced", False, [])
     log = []
     tick(root, NOW + 21 * M, log)
@@ -839,3 +903,32 @@ def test_a_damaged_job_keeps_no_retry_back_and_status_says_so(root, outcome, dam
     tick(root, NOW + 12 * M, log)
     assert [(n, status) for _, n, status in log] == [(1, "retrying"), (2, "ok")]
     assert "except" not in said()[0]
+
+
+def test_a_retry_lost_with_its_state_file_does_not_stay_retrying(root, outcome):
+    """``status`` says to remove a damaged one: nothing says that something changed."""
+    outcome[:] = [FAILED]
+    put(root, when={"on_event": "e.v"}, retry=1, retry_after_s=3600)
+    core.fire("j", occurrence="e1", source="tick", root=root, now=NOW)
+    tick(root, NOW + 6 * M)
+    path = store.data_dir(root) / "state" / "j.json"
+    path.write_text("{")
+    tick(root, NOW + 20 * M)
+    assert statuses(root) == ["retrying"], "a damaged state cannot say that it holds none"
+    path.unlink()
+    tick(root, NOW + 31 * M)
+    assert "retrying" not in statuses(root)
+
+
+def test_what_is_not_started_again_is_not_said_to_wait(root, outcome, monkeypatch):
+    outcome[:] = [FAILED]
+    put(root, when={"every": "10m"}, retry=1, retry_after_s=60)
+    tick(root, NOW + 10 * M)
+    assert core.still_waits("j", root=root)
+    monkeypatch.setattr(core, "belongs_here", lambda job: False)
+    assert not core.still_waits("j", root=root)
+    monkeypatch.undo()
+    state = core.state_store(root)["j"]
+    given_up = {**state["retry"], "respawns": core.MAX_RESPAWNS}
+    core.state_store(root)["j"] = {**state, "retry": given_up}
+    assert not core.still_waits("j", root=root)
