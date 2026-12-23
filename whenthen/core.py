@@ -219,7 +219,15 @@ MAX_RESPAWNS = 3
 LOST_RETRY_LOOK_S = 600
 
 #: Reading a stored definition or state raises one of these when it was damaged.
-_DAMAGED = (ValueError, KeyError, TypeError, AttributeError, OverflowError)
+#: (``RecursionError``: JSON nested too deep.)
+_DAMAGED = (
+    ValueError,
+    KeyError,
+    TypeError,
+    AttributeError,
+    OverflowError,
+    RecursionError,
+)
 
 _OWNER_REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9_.-]+")
 
@@ -659,15 +667,14 @@ def remove_job(name: str, *, root: str | os.PathLike[str] | None = None) -> Path
     # the definition and the state go together (#128)
     with job_state_lock(name, root=root):
         job = get_job(name, root=root)
-        waited = _state_of(state_store(root), name).get("retry")
         kept = data_dir(root) / "removed" / f"{name}.{triggers.key_of(utcnow())}.json"
         write_atomic(kept, json.dumps(job, indent=2, sort_keys=True) + "\n")
         del jobs_store(root)[name]
         _forget_state(name, root)
         # its lock file too: one that waits on it finds it gone and locks the new one
         _state_lock_path(name, root).unlink(missing_ok=True)
-        with contextlib.suppress(OSError):  # the job is gone, whatever its record says
-            _end_retry_record(name, waited, _REMOVED, root=root)
+        with contextlib.suppress(OSError, *_DAMAGED):  # the job is gone all the same
+            _end_retrying(name, but=None, detail=_REMOVED, root=root)
     return kept
 
 
@@ -2218,21 +2225,23 @@ def _copy_said(pipe: Any, log: Any, wait: float) -> None:
         selectors.DefaultSelector() as ready
     ):  # not `select`: a process may hold over 1024 files
         ready.register(pipe, selectors.EVENT_READ)
-        came = ready.select(wait)
-    if (
-        came and wait
-    ):  # let a little more come: one look for each small write costs more
-        time.sleep(min(wait, 0.02))
+        ready.select(wait)
+    came = 0
     for _ in range(MAX_PIPE_BYTES // _PIPE_READ):
         try:
             said = os.read(pipe.fileno(), _PIPE_READ)
         except BlockingIOError:
-            return
+            break
         if not said:  # closed, though the task may go on
             time.sleep(wait)
             return
         log.write(said)
         log.flush()
+        came += len(said)
+    if 0 < came < _PIPE_READ // 4 and wait:
+        # a look for each small write would keep a processor busy; longer than this, and one
+        # that writes much would wait for us
+        time.sleep(min(wait, 0.001))
 
 
 def _group_gone(pgid: int) -> bool:
@@ -2349,7 +2358,7 @@ def _jitter(job: Mapping[str, Any], key: str) -> float:
 def _read_record(path: Path) -> dict[str, Any] | None:
     try:
         found = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
     return found if isinstance(found, dict) else None
 
@@ -2404,29 +2413,19 @@ def _retry_owed(name: str, state: Any, *, root) -> bool:
 def _brought_back(
     job: Mapping[str, Any], pending: Mapping[str, Any], now: datetime
 ) -> dict[str, Any] | None:
-    """The retry with the time it is to run at now, or ``None`` when that is the one it has.
+    """The retry with its delay counted from ``now``, when it is further ahead than that
+    delay: it was stored while the clock was ahead, and would wait for that date (#150).
+    ``None`` for any other, one that a small correction of the clock put ahead included.
 
-    One further ahead than its delay was stored while the clock was ahead, and would wait
-    for that date (#150): it waits its delay from ``now``. The time it was given stays
-    beside, as ``given``, and counts again once it is that near: the clock was behind for a
-    while, and a long delay is not cut short by it. A small correction moves nothing.
-    """
+    A clock that is behind for a while looks the same: that retry may then run before its
+    delay is over, once the clock is right. Early is the lesser mistake."""
     delay = (job.get("policy") or {}).get("retry_after_s")
     if not isinstance(delay, (int, float)) or isinstance(delay, bool) or delay <= 0:
         delay = DFLT_RETRY_AFTER_S
-
-    def too_far(at: str) -> bool:
-        ahead = (triggers.instant(at) - now).total_seconds()
-        return ahead > delay + UNSTARTED_SECONDS
-
-    given = pending.get("given") or pending["at"]
-    if not too_far(given):
-        if "given" not in pending:
-            return None
-        return {**{k: v for k, v in pending.items() if k != "given"}, "at": given}
-    if not too_far(pending["at"]):
+    ahead = (triggers.instant(pending["at"]) - now).total_seconds()
+    if ahead <= delay + UNSTARTED_SECONDS:
         return None
-    return {**pending, "at": iso(now + timedelta(seconds=delay)), "given": given}
+    return {**pending, "at": iso(now + timedelta(seconds=delay))}
 
 
 def _has_the_job(name: str, record: Mapping[str, Any], *, root) -> bool:
@@ -3291,7 +3290,7 @@ def iter_runs(
     for path in paths:
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             continue
         if not _is_record(record):
             continue

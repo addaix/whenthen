@@ -954,17 +954,14 @@ def test_a_time_no_clock_can_say_in_the_heartbeat_does_not_stop_it(root):
     assert core.clock_heartbeat(root=root, now=NOW + M)["stale"] is False
 
 
-def test_a_clock_behind_for_a_while_does_not_cut_a_long_delay_short(root, outcome):
+def test_a_retry_brought_back_is_moved_once_and_its_record_says_when(root, outcome):
     outcome[:] = [FAILED]
-    put(root, when={"on_event": "e.v"}, retry=1, retry_after_s=6 * 3600)
-    core.fire("j", occurrence="e1", source="tick", root=root, now=NOW)
-    due = core.state_store(root)["j"]["retry"]["at"]
-    tick(root, NOW - 365 * 24 * H)
-    assert newest(root)["retry_at"] == core.state_store(root)["j"]["retry"]["at"] != due
-    log = []
-    tick(root, NOW + 2 * M, log)
-    assert core.state_store(root)["j"]["retry"]["at"] == newest(root)["retry_at"] == due
-    assert log == [] and "given" not in core.state_store(root)["j"]["retry"]
+    put(root, when={"on_event": "e.v"}, **RETRY)
+    core.fire("j", occurrence="e1", source="tick", root=root, now=NOW + 24 * H)
+    for minute in (0, 1, 5):
+        tick(root, NOW + minute * M)
+        due = core.state_store(root)["j"]["retry"]["at"]
+        assert due == newest(root)["retry_at"] == core.iso(NOW + 10 * M)
 
 
 def test_a_retry_moved_while_its_run_ends_is_still_its_own(root, outcome, monkeypatch):
@@ -982,9 +979,28 @@ def test_a_retry_moved_while_its_run_ends_is_still_its_own(root, outcome, monkey
     assert core.fire("j", occurrence="e1", root=root, now=NOW)["status"] == "retrying"
 
 
-def test_a_job_removed_while_its_retry_waits_leaves_no_record_retrying(root, outcome):
+@pytest.mark.parametrize("state", ["sound", "{", "null", "[]", "{}"])
+def test_a_job_removed_while_its_retry_waits_leaves_no_record_retrying(
+    root, outcome, state
+):
     outcome[:] = [FAILED]
     put(root, when={"every": "1h"}, **RETRY)
     tick(root, NOW + H)
+    if state != "sound":
+        (store.data_dir(root) / "state" / "j.json").write_text(state)
     core.remove_job("j", root=root)
     assert statuses(root) == ["failed"] and "removed" in newest(root)["detail"]
+
+
+@pytest.mark.parametrize("where", ["jobs", "state", "clock"])
+def test_a_file_nested_too_deep_stops_neither_status_nor_the_clock(root, where):
+    put(root, when={"every": "1d"})
+    put(root, when={"every": "1d"}, name="other")
+    tick(root, NOW)
+    beat = core.heartbeat_path(root)
+    path = beat if where == "clock" else store.data_dir(root) / where / "j.json"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text("[" * 200_000)
+    tick(root, NOW + M)
+    assert core.clock_heartbeat(root=root, now=NOW + M)["stale"] is False
+    assert tools.status(root=root, clock=NoClock())["ok"] is False

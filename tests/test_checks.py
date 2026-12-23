@@ -786,6 +786,13 @@ def test_a_check_that_closes_its_output_or_says_a_lot_ends_all_the_same(tmp_path
     assert (tmp_path / "log").stat().st_size <= core.MAX_PIPE_BYTES + 1000
 
 
+def test_a_check_that_says_a_lot_is_not_held_up_by_who_reads_it(tmp_path):
+    code = "import os\nfor _ in range(40_000): os.write(1, b'y' * 4096)"
+    task = core.command_task([sys.executable, "-c", code])
+    got = core.run_command(task, os.environ, tmp_path / "log", 6, max_log_bytes=10_000)
+    assert got == ("ok", 0, "")
+
+
 def test_the_last_words_of_a_check_that_is_stopped_are_kept(tmp_path):
     code = (
         "import signal, sys, time\n"
