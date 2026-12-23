@@ -501,7 +501,7 @@ def test_only_a_star_is_a_pattern(pattern, source, runs):
             "48°51'30\"N 2°17'40\"E", "N48.8584 E2.2945", "(48.8584),(2.2945)", "8FW4V75V+8Q",
             "https://maps.example/@48.8584,2.2945,17z", "https://maps.example/?q=48.8584&ll=2.2945",
             "51.5,-0.1278", "48.9,2.4", "48.85:2.35", "48.85N,2.35E", "48.9 N 2.4 E", "N48.85 E2.35", "48.8584,2",
-            "48,2.2945", "https://maps.example/?q=48.85%2C2.35", "x?u=https%3A%2F%2Fm.example%2F%3Fq%3D48.85%252C2.35",
+            "48,2.2945", "https://maps.example/?q=48.85%2C2.35", "lat=minus 33.92", "latitude:approx.48.85", "lat: about 48.8", "lat=(home)48.85", "x?u=https%3A%2F%2Fm.example%2F%3Fq%3D48.85%252C2.35",
             "lat: 48", "long=-2", "lat=N48", "lat=\u221233.92 lon=\u221270.71", "\u221233.92,\u221270.71",
             "lat:[48.9] lon:[2.4]", "lat={48.85}", "lat=<48.85>", "lat==48.9", "latitude: ~48.85", "lat=south 33.9",
             "lat 48.9 lon 2.4", "48.9\u00b0, 2.4\u00b0", "48.9\u00ba 2.4\u00ba", "48.85\uff0c2.35", "48,85;2,35",

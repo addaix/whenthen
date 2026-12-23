@@ -6,6 +6,7 @@ that never ended.
 """
 
 import contextlib
+import json
 import os
 import signal
 import subprocess
@@ -15,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from whenthen import alerts, core, store, triggers
+from whenthen import alerts, core, store, tools, triggers
 from whenthen.store import file_lock
 
 NOW = datetime(2026, 12, 2, 10, 0, tzinfo=timezone.utc)
@@ -41,6 +42,13 @@ def outcome(monkeypatch):
 
 
 FAILED = ("failed", 1, "")
+
+
+class NoClock:
+    """A machine with no scheduler: nothing real is asked."""
+
+    def status(self, *a, **k):
+        return {"installed": False}
 
 
 def put(root, *, when, name="j", now=NOW, replace=False, says="x", **policy):
@@ -682,7 +690,7 @@ def test_lost_retries_are_looked_for_now_and_then_by_each_machine(root, monkeypa
     assert looked == ["j", "other"]
 
 
-def test_a_look_that_found_a_job_locked_is_made_again(root, monkeypatch):
+def test_a_job_found_locked_holds_up_no_other_and_is_looked_at_next_time(root, monkeypatch):
     put(root, when={"every": "1d"})
     put(root, when={"every": "1d"}, name="other")
     looked = _looks(monkeypatch)
@@ -698,8 +706,8 @@ def test_a_look_that_found_a_job_locked_is_made_again(root, monkeypatch):
     monkeypatch.setattr(core, "job_state_lock", lock)
     tick(root, NOW)
     held.clear()
-    tick(root, NOW + M)
-    tick(root, NOW + 2 * M)
+    for minute in range(1, 11):
+        tick(root, NOW + minute * M)
     assert looked == ["other", "j", "other"]
 
 
@@ -725,8 +733,10 @@ def test_one_odd_file_stops_no_tick_and_no_other_job(root, outcome, odd):
     try:
         for minute in (20, 21, 40):
             result = core.tick(root=root, now=NOW + minute * M, spawn=never_starts)
-            assert len({e["job"] for e in result["errors"]}) == 1, result["errors"]
+            said = {e["job"] for e in result["errors"]}  # its records are looked at now and then
+            assert len(said) == (0 if odd == "a folder" and minute == 21 else 1), said
             assert core.clock_heartbeat(root=root, now=NOW + minute * M)["stale"] is False
+        assert tools.status(root=root, clock=NoClock())["ok"] is False
     finally:
         core.runs_dir("a-first", root).chmod(0o700)
         (kept / "jobs" / "a-first.json").chmod(0o600)
@@ -932,3 +942,49 @@ def test_what_is_not_started_again_is_not_said_to_wait(root, outcome, monkeypatc
     given_up = {**state["retry"], "respawns": core.MAX_RESPAWNS}
     core.state_store(root)["j"] = {**state, "retry": given_up}
     assert not core.still_waits("j", root=root)
+
+
+def test_a_time_no_clock_can_say_in_the_heartbeat_does_not_stop_it(root):
+    put(root, when={"every": "1d"})
+    tick(root, NOW)
+    found = json.loads(core.heartbeat_path(root).read_text())
+    found["lost_retries"]["other"] = "0001-01-01T00:00:00+14:00"
+    core.heartbeat_path(root).write_text(json.dumps(found))
+    tick(root, NOW + M)
+    assert core.clock_heartbeat(root=root, now=NOW + M)["stale"] is False
+
+
+def test_a_clock_behind_for_a_while_does_not_cut_a_long_delay_short(root, outcome):
+    outcome[:] = [FAILED]
+    put(root, when={"on_event": "e.v"}, retry=1, retry_after_s=6 * 3600)
+    core.fire("j", occurrence="e1", source="tick", root=root, now=NOW)
+    due = core.state_store(root)["j"]["retry"]["at"]
+    tick(root, NOW - 365 * 24 * H)
+    assert newest(root)["retry_at"] == core.state_store(root)["j"]["retry"]["at"] != due
+    log = []
+    tick(root, NOW + 2 * M, log)
+    assert core.state_store(root)["j"]["retry"]["at"] == newest(root)["retry_at"] == due
+    assert log == [] and "given" not in core.state_store(root)["j"]["retry"]
+
+
+def test_a_retry_moved_while_its_run_ends_is_still_its_own(root, outcome, monkeypatch):
+    outcome[:] = [FAILED]
+    put(root, when={"on_event": "e.v"}, **RETRY)
+    real = core._set_retry
+
+    def then_a_tick(name, retry, *, root):
+        real(name, retry, root=root)
+        if retry:
+            monkeypatch.setattr(core, "_set_retry", real)
+            real(name, {**retry, "at": core.iso(NOW + 5 * M)}, root=root)
+
+    monkeypatch.setattr(core, "_set_retry", then_a_tick)
+    assert core.fire("j", occurrence="e1", root=root, now=NOW)["status"] == "retrying"
+
+
+def test_a_job_removed_while_its_retry_waits_leaves_no_record_retrying(root, outcome):
+    outcome[:] = [FAILED]
+    put(root, when={"every": "1h"}, **RETRY)
+    tick(root, NOW + H)
+    core.remove_job("j", root=root)
+    assert statuses(root) == ["failed"] and "removed" in newest(root)["detail"]

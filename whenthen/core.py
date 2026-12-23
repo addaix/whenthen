@@ -164,7 +164,7 @@ _LABEL = r"\b(?:lat|lon|lng|long|latitude|longitude)"
 _COMPASS = r"(?:north|south|east|west|[NSEW])?"
 _POSITION = re.compile(
     r"\bgeo:|\d ?° ?\d"
-    rf"|{_LABEL} ?[=:]\W{{0,8}}{_COMPASS}\W{{0,4}}\d"
+    rf"|{_LABEL} ?[=:].{{0,16}}\d"
     rf"|{_LABEL}\W{{1,8}}{_COMPASS}\W{{0,4}}\d{{1,3}}[.,]\d"
     r"|\b[2-9CFGHJMPQRVWX]{8}\+[2-9CFGHJMPQRVWX]{2,}"
     rf"|{_DEGREES % 1} ?[,;] ?{_DEGREES % 1}"
@@ -659,12 +659,15 @@ def remove_job(name: str, *, root: str | os.PathLike[str] | None = None) -> Path
     # the definition and the state go together (#128)
     with job_state_lock(name, root=root):
         job = get_job(name, root=root)
+        waited = _state_of(state_store(root), name).get("retry")
         kept = data_dir(root) / "removed" / f"{name}.{triggers.key_of(utcnow())}.json"
         write_atomic(kept, json.dumps(job, indent=2, sort_keys=True) + "\n")
         del jobs_store(root)[name]
         _forget_state(name, root)
         # its lock file too: one that waits on it finds it gone and locks the new one
         _state_lock_path(name, root).unlink(missing_ok=True)
+        with contextlib.suppress(OSError):  # the job is gone, whatever its record says
+            _end_retry_record(name, waited, _REMOVED, root=root)
     return kept
 
 
@@ -1328,9 +1331,10 @@ def tick(
             # it was skipped, refused, killed or stopped: its occurrence is over (#57)
             _drop_own_retry(name, pending["key"], root=root)
             before, pending = state.get(name), None
-        if pending and (sooner := _brought_back(job, pending, now)):
-            _set_retry(name, sooner, root=root)
-            before, pending = state.get(name), sooner
+        if pending and (moved := _brought_back(job, pending, now)):
+            _set_retry(name, moved, root=root)
+            _say_retry_at(name, moved, root=root)
+            before, pending = state.get(name), moved
         # a retry that is running holds up the next occurrence only for a job that skips:
         # `replace` stops it, and `allow` runs beside it
         beside = (
@@ -1623,21 +1627,20 @@ def tick(
         looked = _lost_retries_looked(root)  # by each machine that ticks in this root
         last = looked.get(this_machine())
         if last is None or not 0 <= (now - last).total_seconds() < LOST_RETRY_LOOK_S:
-            seen_all = not broken
             for name in names:
                 if name in broken:
                     continue
                 try:
                     end_lost_retries(name)
                 except StateLockTimeout:
-                    seen_all = False  # the next tick looks again
+                    pass  # held by another writer: the next look
                 except Exception as e:
-                    seen_all = False
                     result["errors"].append(
                         {"job": name, "error": f"its records: {type(e).__name__}: {e}"}
                     )
-            if seen_all:
-                looked[this_machine()] = now
+            # also when a job could not be looked at: a file that stays bad would have every
+            # tick read every record
+            looked[this_machine()] = now
         stamp = {
             "last_tick": iso(now),
             "lost_retries": {machine: iso(at) for machine, at in looked.items()},
@@ -2095,7 +2098,10 @@ def run_command(
                     _copy_said(process.stdout, log, 0)
 
         def stop() -> None:
-            _stop(process, **({"meanwhile": last_words} if piped else {}))
+            if piped:
+                _stop(process, meanwhile=last_words)
+            else:
+                _stop(process)
 
         try:
             try:
@@ -2212,7 +2218,11 @@ def _copy_said(pipe: Any, log: Any, wait: float) -> None:
         selectors.DefaultSelector() as ready
     ):  # not `select`: a process may hold over 1024 files
         ready.register(pipe, selectors.EVENT_READ)
-        ready.select(wait)
+        came = ready.select(wait)
+    if (
+        came and wait
+    ):  # let a little more come: one look for each small write costs more
+        time.sleep(min(wait, 0.02))
     for _ in range(MAX_PIPE_BYTES // _PIPE_READ):
         try:
             said = os.read(pipe.fileno(), _PIPE_READ)
@@ -2394,16 +2404,29 @@ def _retry_owed(name: str, state: Any, *, root) -> bool:
 def _brought_back(
     job: Mapping[str, Any], pending: Mapping[str, Any], now: datetime
 ) -> dict[str, Any] | None:
-    """The retry with its delay counted from ``now``, when it is further ahead than that
-    delay: it was stored while the clock was ahead, and would wait for that date (#150).
-    ``None`` for any other, one that a small correction of the clock put ahead included."""
+    """The retry with the time it is to run at now, or ``None`` when that is the one it has.
+
+    One further ahead than its delay was stored while the clock was ahead, and would wait
+    for that date (#150): it waits its delay from ``now``. The time it was given stays
+    beside, as ``given``, and counts again once it is that near: the clock was behind for a
+    while, and a long delay is not cut short by it. A small correction moves nothing.
+    """
     delay = (job.get("policy") or {}).get("retry_after_s")
     if not isinstance(delay, (int, float)) or isinstance(delay, bool) or delay <= 0:
         delay = DFLT_RETRY_AFTER_S
-    ahead = (triggers.instant(pending["at"]) - now).total_seconds()
-    if ahead <= delay + UNSTARTED_SECONDS:
+
+    def too_far(at: str) -> bool:
+        ahead = (triggers.instant(at) - now).total_seconds()
+        return ahead > delay + UNSTARTED_SECONDS
+
+    given = pending.get("given") or pending["at"]
+    if not too_far(given):
+        if "given" not in pending:
+            return None
+        return {**{k: v for k, v in pending.items() if k != "given"}, "at": given}
+    if not too_far(pending["at"]):
         return None
-    return {**pending, "at": iso(now + timedelta(seconds=delay))}
+    return {**pending, "at": iso(now + timedelta(seconds=delay)), "given": given}
 
 
 def _has_the_job(name: str, record: Mapping[str, Any], *, root) -> bool:
@@ -2421,7 +2444,9 @@ def _lost_retries_looked(root) -> dict[str, datetime]:
     looked = {}
     for machine, at in (stamp if isinstance(stamp, dict) else {}).items():
         with contextlib.suppress(*_DAMAGED):
-            looked[machine] = triggers.instant(at)
+            found = triggers.instant(at)
+            iso(found)  # it is written again: a time that cannot be is left out here
+            looked[machine] = found
     return looked
 
 
@@ -2444,7 +2469,7 @@ def still_waits(name: str, *, root: str | os.PathLike[str] | None = None) -> boo
             _respawns(now_state) < MAX_RESPAWNS
             and unstarted(job, root=root) is not None
         )
-    except _DAMAGED:
+    except (OSError, *_DAMAGED):  # one that cannot be opened included
         return False
 
 
@@ -2693,6 +2718,7 @@ _LOST_RETRY = "nothing was left to start its retry (the job was paused, replaced
 _MISSED_PAUSED = "its retry came due while the job was paused: not run"
 _REDEFINED = "the job was replaced or removed while this ran: not retried"
 _REDEFINED_SINCE = "the job was replaced before this one's retry ran"
+_REMOVED = "the job was removed before this one's retry ran"
 _REPLACED = "another occurrence's retry replaced this one's before it ran (a job holds one retry)"
 
 
@@ -2702,6 +2728,17 @@ def _end_retry_record(name: str, pending: Any, detail: str, *, root) -> None:
     record = _read_record(_record_path(name, key, root)) if _is_key(key) else None
     if record and record.get("status") == "retrying":
         _write_record(name, key, _superseded(record, detail=detail), root=root)
+
+
+def _say_retry_at(name: str, pending: Mapping[str, Any], *, root) -> None:
+    """Put the time a waiting retry now has in its record, which keeps its own time."""
+    path = _record_path(name, pending["key"], root)
+    record = _read_record(path)
+    if record and record.get("status") == "retrying":
+        record["retry_at"] = pending["at"]
+        _write_record(
+            name, pending["key"], record, root=root, mtime=path.stat().st_mtime
+        )
 
 
 def _superseded(record: Mapping[str, Any], *, detail: str = _NEWER) -> dict[str, Any]:
@@ -2931,7 +2968,7 @@ def _fire(
             isinstance(pending, dict)
             and pending.get("key") == key
             and pending.get("attempt") == attempt + 1
-            and pending.get("at") == stored_retry
+            and stored_retry is not None  # its time may have been moved (_brought_back)
         )
 
     def finish_superseded(detail: str) -> dict[str, Any]:
