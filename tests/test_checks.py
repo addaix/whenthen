@@ -731,3 +731,91 @@ def test_the_default_look_really_asks(root, tmp_path):
             break
         time.sleep(0.1)
     assert checks.summary(made, root=root)["answer"] == "no"
+
+
+def test_a_look_by_hand_keeps_a_state_file_that_is_not_json(world):
+    world.add()
+    path = core.data_dir(world.root) / "state" / "job.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('{"fired": 3, "seen": {"ans')
+    assert checks.look("job", root=world.root, now=NOW)["recorded"]
+    assert path.with_suffix(".damaged").read_text() == '{"fired": 3, "seen": {"ans'
+    assert "seen" in core.state_store(world.root)["job"]
+    assert list(core.state_store(world.root)) == ["job"]
+
+
+def test_the_end_of_a_log_shorter_than_what_is_kept_is_all_of_it(tmp_path):
+    """Its size was read when it was longer, and something else cut it since."""
+    path = tmp_path / "log"
+    path.write_bytes(b"the end\n")
+    with open(path, "r+b", buffering=0) as log:
+        core._keep_end(log, 100)
+    assert path.read_bytes() == b"the end\n"
+
+
+def test_the_last_words_said_just_before_the_cut_are_kept(tmp_path, monkeypatch):
+    """The task goes on, and ends, while its log is being cut (#152)."""
+    go = tmp_path / "go"
+    code = (
+        "import os, sys, time\n"
+        "print('x' * 50_000, flush=True)\n"
+        f"while not os.path.exists({str(go)!r}): time.sleep(0.01)\n"
+        "print('the end', flush=True); sys.exit(3)"
+    )
+    real = os.ftruncate
+
+    def ftruncate(fd, size):
+        if not go.exists():
+            go.touch()
+            time.sleep(0.5)
+        return real(fd, size)
+
+    monkeypatch.setattr(core.os, "ftruncate", ftruncate)
+    log = tmp_path / "log"
+    task = core.command_task([sys.executable, "-c", code])
+    ended = core.run_command(task, os.environ, log, 20, max_log_bytes=10_000)
+    assert ended == ("failed", 3, "") and core.tail(log) == "the end"
+
+
+def test_a_check_that_closes_its_output_or_says_a_lot_ends_all_the_same(tmp_path):
+    for code in ("import os, time; os.close(1); os.close(2); time.sleep(0.3)",
+                 "import os\nfor _ in range(200): os.write(1, b'y' * 100_000)"):  # fmt: skip
+        task = core.command_task([sys.executable, "-c", code])
+        got = core.run_command(task, os.environ, tmp_path / "log", 20, max_log_bytes=1000)
+        assert got == ("ok", 0, "")
+    assert (tmp_path / "log").stat().st_size <= core.MAX_PIPE_BYTES + 1000
+
+
+def test_a_check_that_says_a_lot_is_not_held_up_by_who_reads_it(tmp_path):
+    code = "import os\nfor _ in range(40_000): os.write(1, b'y' * 4096)"
+    task = core.command_task([sys.executable, "-c", code])
+    got = core.run_command(task, os.environ, tmp_path / "log", 6, max_log_bytes=10_000)
+    assert got == ("ok", 0, "")
+
+
+def test_the_last_words_of_a_check_that_is_stopped_are_kept(tmp_path):
+    code = (
+        "import signal, sys, time\n"
+        "signal.signal(signal.SIGTERM, lambda *a: (print('told to stop', flush=True), sys.exit(4)))\n"
+        "print('ready', flush=True); time.sleep(60)"
+    )
+    log = tmp_path / "log"
+    task = core.command_task([sys.executable, "-c", code])
+    status, _, _ = core.run_command(task, os.environ, log, 1.5, max_log_bytes=10_000)
+    assert status == "timeout" and core.tail(log) == "told to stop"
+
+
+def test_a_check_that_says_a_lot_when_it_is_stopped_ends_in_its_own_way(tmp_path):
+    """Its output goes to a pipe: read while whenthen waits for it to end, or it would block."""
+    done = tmp_path / "done"
+    code = (
+        "import os, signal, sys, time\n"
+        "def end(*a):\n"
+        "    os.write(1, b'z' * 500_000); open(sys.argv[1], 'w').close(); os._exit(0)\n"
+        "signal.signal(signal.SIGTERM, end)\n"
+        "print('ready', flush=True); time.sleep(60)"
+    )
+    task = core.command_task([sys.executable, "-c", code, str(done)])
+    began = time.monotonic()
+    status, _, _ = core.run_command(task, os.environ, tmp_path / "log", 1.5, max_log_bytes=10_000)
+    assert status == "timeout" and done.exists() and time.monotonic() - began < 5

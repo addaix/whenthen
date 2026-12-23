@@ -658,6 +658,15 @@ def _read_jobs(root) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     return good, unreadable
 
 
+def _but_what_waits(name: str, root) -> str:
+    """What still runs of a damaged job, in words: a run that began, or was claimed, before the damage."""
+    if not core.still_waits(name, root=root):
+        return ""
+    return (
+        ", except for the one that waits already (a retry, or a run that was claimed)"
+    )
+
+
 def _summary(job: dict[str, Any], *, root, now: datetime) -> dict[str, Any]:
     latest = core.runs(job["name"], limit=1, root=root)
     nxt = core.next_run(job, root=root, now=now)
@@ -835,11 +844,11 @@ def status(
     for row in unreadable:
         if row.get("state_file"):
             problems.append(
-                f"{row['name']}: its state file ({row['state_file']} in the data directory) is damaged ({row['error']}), so the job will not run. Remove that file to start the job afresh: it forgets how many times the job has run, so a job with a count or an end may run again"
+                f"{row['name']}: its state file ({row['state_file']} in the data directory) is damaged ({row['error']}), so the job will not run{_but_what_waits(row['name'], root)}. Remove that file to start the job afresh: it forgets how many times the job has run, so a job with a count or an end may run again"
             )
             continue
         problems.append(
-            f"{row['name']}: this job's record cannot be read or evaluated ({row['error']}); it will not run. Add it again with --replace, or remove its file"
+            f"{row['name']}: this job's record cannot be read or evaluated ({row['error']}); it will not run{_but_what_waits(row['name'], root)}. Add it again with --replace, or remove its file"
         )
     known = {row["name"] for row in unreadable}
     for error in beat.get("tick_errors", []):
@@ -1022,6 +1031,7 @@ def fire(
     source: str = "manual",
     coalesced: bool = False,
     attempt: int = 1,
+    defined_at: str | None = None,
     detach: bool = False,
     root: str | None = None,
 ) -> dict[str, Any]:
@@ -1029,7 +1039,8 @@ def fire(
 
     ``occurrence`` is a key that makes the run happen at most once: fire the same key
     twice and the second call does nothing. ``attempt`` above 1 is the tick starting
-    a retry (see ``add --retry``).
+    a retry (see ``add --retry``), and ``defined_at`` says which definition of the job it
+    claimed the occurrence for: one replaced since is not run.
 
     With ``detach`` this only starts the run and returns ``{"status": "started"}`` at
     once, or ``busy`` when a run of the job is going on; a key that already has a record is
@@ -1049,6 +1060,7 @@ def fire(
         source=source,
         coalesced=coalesced,
         attempt=attempt,
+        defined_at=defined_at,
         root=root,
     )
     if setting:

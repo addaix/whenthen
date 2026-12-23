@@ -500,6 +500,12 @@ def test_only_a_star_is_a_pattern(pattern, source, runs):
             "48.8584° N, 2.2945° E", "lat 48.8584 / lon 2.2945", "lat=48", "48,8584 2,2945", "+48.8584+002.2945/",
             "48°51'30\"N 2°17'40\"E", "N48.8584 E2.2945", "(48.8584),(2.2945)", "8FW4V75V+8Q",
             "https://maps.example/@48.8584,2.2945,17z", "https://maps.example/?q=48.8584&ll=2.2945",
+            "51.5,-0.1278", "48.9,2.4", "48.85:2.35", "48.85N,2.35E", "48.9 N 2.4 E", "N48.85 E2.35", "48.8584,2",
+            "48,2.2945", "https://maps.example/?q=48.85%2C2.35", "lat=minus 33.92", "latitude:approx.48.85", "lat: about 48.8", "lat=(home)48.85", "x?u=https%3A%2F%2Fm.example%2F%3Fq%3D48.85%252C2.35",
+            "lat: 48", "long=-2", "lat=N48", "lat=\u221233.92 lon=\u221270.71", "\u221233.92,\u221270.71",
+            "lat:[48.9] lon:[2.4]", "lat={48.85}", "lat=<48.85>", "lat==48.9", "latitude: ~48.85", "lat=south 33.9",
+            "lat 48.9 lon 2.4", "48.9\u00b0, 2.4\u00b0", "48.9\u00ba 2.4\u00ba", "48.85\uff0c2.35", "48,85;2,35",
+            "48.85      ,      2.35", "48.85|2.35", "48.85+2.35", "ll=48.85&2.35",
         )),
     ],
 )  # fmt: skip
@@ -519,7 +525,10 @@ def test_a_number_in_another_event_is_no_position(world):
     [
         {"source": "192.168.1.20"}, {"source": "100.101.102.3"}, {"source": "phone/18.10.2"}, {"id": "2026.12.22"},
         {"source": "shortcuts/3.14.15"}, {"id": "1766400000.123456"}, {"id": "2026-12-22T10:00:00.123+01:00"},
-        {"subject": "Room 1.2-1.4"}, {"subject": "Gate 12.5 B 3.1"}, {"subject": "Doors 09.30-10.15"},
+        {"subject": "long:term"}, {"source": "lat=home"}, {"subject": "Room 12, 3"}, {"subject": "Gate 12.5 S"},
+        {"source": "10.0.0.7:8080"}, {"source": "http://192.168.1.20:8080/a%20b"}, {"id": "10:00:01.25"},
+        {"subject": "Long 5 pier"}, {"subject": "Lat floor 3"},
+        {"subject": "100% open"}, {"source": "phone/18.10.2,iOS"}, {"subject": "Room 1.2-1.4"}, {"subject": "Gate 12.5 B 3.1"}, {"subject": "Doors 09.30-10.15"},
     ],
 )  # fmt: skip
 def test_a_name_with_numbers_is_no_position(world, given):
@@ -629,3 +638,11 @@ def test_emit_starts_a_real_run(root):
             break
         time.sleep(0.1)
     assert core.tail(core.runs_dir("job", root) / found[0]["log"]) == "1 hello"
+
+
+def test_a_long_text_of_spaces_is_read_at_once(world):
+    began = time.process_time()
+    for made in ("1.25" + " " * 190 + "kg", "1.25 " * 40, "lat=" + " " * 190 + "x", "1.234" + "-" * 190,
+                 "1.2" + " \u00b0" * 90, "%25" * 60, "lat " * 50, "1,2;" * 50):  # fmt: skip
+        core._says_position(made)
+    assert time.process_time() - began < 1

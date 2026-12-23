@@ -21,6 +21,7 @@ import json
 import os
 import re
 import time
+import shutil
 import tempfile
 from collections.abc import MutableMapping
 from pathlib import Path
@@ -121,9 +122,16 @@ class JsonFiles(MutableMapping[str, Any]):
     ({'x': 1}, ['a-job'], False)
     """
 
-    def __init__(self, rootdir: str | os.PathLike[str]) -> None:
-        """Keep the documents as files under ``rootdir`` (not created until the first write)."""
+    def __init__(
+        self, rootdir: str | os.PathLike[str], *, keep_damaged: bool = False
+    ) -> None:
+        """Keep the documents as files under ``rootdir`` (not created until the first write).
+
+        With ``keep_damaged``, a file that is not JSON is kept as ``<key>.damaged`` when a
+        document is written over it.
+        """
         self.rootdir: Path = Path(rootdir)
+        self.keep_damaged = keep_damaged
 
     def _path(self, key: str) -> Path:
         return self.rootdir / f"{check_name(key, what='key')}.json"
@@ -151,9 +159,19 @@ class JsonFiles(MutableMapping[str, Any]):
 
     def __setitem__(self, key: str, value: Any) -> None:
         """Write ``value`` as JSON to ``key``, atomically: a reader never sees half a file."""
-        write_atomic(
-            self._path(key), json.dumps(value, indent=2, sort_keys=True) + "\n"
-        )
+        path, text = self._path(key), json.dumps(value, indent=2, sort_keys=True) + "\n"
+        if self.keep_damaged:
+            self._keep_if_damaged(path)
+        write_atomic(path, text)
+
+    def _keep_if_damaged(self, path: Path) -> None:
+        with contextlib.suppress(OSError):  # none there, or nowhere to keep it
+            held = path.read_bytes()
+            try:
+                json.loads(held.decode("utf-8"))
+            except ValueError:
+                if held.strip():
+                    shutil.copy2(path, path.with_suffix(".damaged"))
 
     def __delitem__(self, key: str) -> None:
         """Remove the document at ``key``; ``KeyError`` if there is none."""
