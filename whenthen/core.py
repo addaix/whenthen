@@ -2095,7 +2095,7 @@ def run_command(
                     _copy_said(process.stdout, log, 0)
 
         def stop() -> None:
-            _stop(process, meanwhile=last_words)
+            _stop(process, **({"meanwhile": last_words} if piped else {}))
 
         try:
             try:
