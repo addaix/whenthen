@@ -36,6 +36,7 @@ import json
 import os
 import re
 import secrets
+import select
 import shlex
 import shutil
 import signal
@@ -44,6 +45,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 from collections.abc import (
     Collection, Iterable, Iterator, Mapping, MutableMapping, Sequence,
 )  # fmt: skip
@@ -88,6 +90,9 @@ MAX_CLOCK_LOG_BYTES = 1_000_000
 LOG_LOOK_S = 0.05
 #: ... and how much of its end is kept when it is emptied.
 LOG_KEPT_BYTES = 4096
+#: What a pipe can hold at most (Linux, unprivileged), and how much is read of it at a time.
+MAX_PIPE_BYTES = 1 << 20
+_PIPE_READ = 1 << 16
 
 #: Run records (and their logs) kept per job; older ones are dropped after each run.
 DFLT_KEEP_RUNS = 200
@@ -142,17 +147,41 @@ MAX_EVENT_ATTRIBUTE = 200
 #: they carry nothing else, so that no coordinate is ever stored or logged here.
 PLACE_EVENTS = re.compile(r"place[.:]", re.I)
 
-#: What a position looks like where a name is meant: ``geo:``, ``lat=``, degrees and minutes,
-#: a plus code, or two decimal numbers: next to each other, or of three decimals or more
-#: with something short between them. An address (``192.168.1.20``), a version
-#: (``18.10.2``) and hours (``09.30-10.15``) are names.
+#: What a position looks like where a name is meant: ``geo:``, ``lat=48``, degrees and
+#: minutes, a plus code, or two numbers: decimal ones with a comma or a semicolon between
+#: them, or with a compass letter each; next to each other when one has two decimals; of
+#: three decimals or more with something short between them; or one of three decimals beside
+#: a whole one. An address (``192.168.1.20``), a version (``18.10.2``), hours
+#: (``09.30-10.15``) and ``Room 1.2-1.4`` are names. A name refused by mistake costs another
+#: name; a position let through is stored, so a doubtful one is refused.
 _DEGREES = r"(?:(?<![\d.])|(?=[-+]))[-+]?\d{1,3}(?:\.\d{%d,}|,\d{4,})"
+_WHOLE = r"[-+]?\d{1,3}(?![\d.])"
+_BESIDE = r"\s*°?\s*[NSEW]?\s*[\s,;:/]\s*[NSEW]?\s*"
 _POSITION = re.compile(
-    r"\bgeo:|\b(?:lat|lon|lng|long|latitude|longitude)\s*[=:]|\d\s*°\s*\d"
+    r"\bgeo:|\d\s*°\s*\d"
+    r"|\b(?:lat|lon|lng|long|latitude|longitude)\s*[=:]\s*[\"'(]?\s*[NSEW]?\s*[-+]?\d"
     r"|\b[2-9CFGHJMPQRVWX]{8}\+[2-9CFGHJMPQRVWX]{2,}"
-    rf"|{_DEGREES % 2}\s*[\s,;/]\s*{_DEGREES % 2}|{_DEGREES % 3}\D{{0,16}}{_DEGREES % 3}",
+    rf"|{_DEGREES % 1}\s*[,;]\s*{_DEGREES % 1}"
+    rf"|{_DEGREES % 1}\s*°?\s*[NS]\b\W*{_DEGREES % 1}\s*°?\s*[EW]\b"
+    rf"|{_DEGREES % 2}{_BESIDE}{_DEGREES % 1}|{_DEGREES % 1}{_BESIDE}{_DEGREES % 2}"
+    rf"|{_DEGREES % 3}\s*[,;]\s*{_WHOLE}|(?<![\d.,]){_WHOLE}\s*[,;]\s*{_DEGREES % 3}"
+    rf"|{_DEGREES % 3}\D{{0,16}}{_DEGREES % 3}",
     re.I,
 )
+
+
+def _says_position(text: str) -> bool:
+    """Whether ``text`` holds a position, as written or once what a link quotes is read.
+
+    >>> [_says_position(t) for t in ('home', '48.8584,2', 'q=48.85%2C2.35', 'long:term')]
+    [False, True, True, False]
+    """
+    for _ in range(3):  # quoted twice, in a link inside a link
+        if _POSITION.search(text):
+            return True
+        text = urllib.parse.unquote(text)
+    return bool(_POSITION.search(text))
+
 
 #: How many events may follow from one another (a job that an event started sends one, and
 #: so on): two jobs that answer each other stop there.
@@ -164,6 +193,13 @@ MIN_CHECK_GRACE_S = 120
 #: A claimed occurrence whose run never started, or a retry that never ran (the job was busy,
 #: or its run never came up), is started again at most this many times.
 MAX_RESPAWNS = 3
+
+#: How long after a job's files changed the tick still looks for records that say
+#: ``retrying`` with no retry left: longer than a claim may take to start its run.
+LOST_RETRY_LOOK_S = 600
+
+#: Reading a stored definition or state raises one of these when it was damaged.
+_DAMAGED = (ValueError, KeyError, TypeError, AttributeError, OverflowError)
 
 _OWNER_REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9_.-]+")
 
@@ -232,7 +268,7 @@ def jobs_store(root: str | os.PathLike[str] | None = None) -> MutableMapping[str
 
 def state_store(root: str | os.PathLike[str] | None = None) -> MutableMapping[str, Any]:
     """Per job, the last occurrence the tick handled."""
-    return JsonFiles(data_dir(root) / "state")
+    return JsonFiles(data_dir(root) / "state", keep_damaged=True)
 
 
 def runs_dir(name: str, root: str | os.PathLike[str] | None = None) -> Path:
@@ -1014,8 +1050,8 @@ def running(
 def _spawn_fire(occurrence: Mapping[str, Any], *, root) -> None:
     """Start ``whenthen fire`` detached, so a long run never holds up the next tick.
 
-    ``occurrence`` has ``job``, ``key``, ``scheduled_for`` (an ISO instant or ``None``)
-    and ``coalesced``. A spawner must ignore fields it does not know.
+    ``occurrence`` has ``job``, ``key``, ``scheduled_for`` (an ISO instant or ``None``),
+    ``coalesced`` and ``defined_at`` (which definition of the job it is a run of). A spawner must ignore fields it does not know.
     """
 
     def option(flag: str, value: str) -> list[str]:
@@ -1031,6 +1067,8 @@ def _spawn_fire(occurrence: Mapping[str, Any], *, root) -> None:
         argv.append("--coalesced")
     if occurrence.get("attempt", 1) > 1:
         argv += ["--attempt", str(occurrence["attempt"])]
+    if occurrence.get("defined_at"):
+        argv += ["--defined-at", occurrence["defined_at"]]
     spawn_detached(argv, root=root)
 
 
@@ -1239,6 +1277,7 @@ def tick(
                 "key": lost["occurrence"],
                 "scheduled_for": before.get("last_occurrence"),
                 "coalesced": False,
+                "defined_at": job.get("created_at"),
             }
             return {
                 "start": again,
@@ -1248,11 +1287,11 @@ def tick(
                     "respawned": True,
                 },
             }
-        if lost and _each_counts(job):
+        if lost and (_each_counts(job) or _happens_once(job)):
             # started again MAX_RESPAWNS times and it never came up: its occurrence is given
             # up with a record, as a retry's is, before the next one is claimed over it
-            # (#134). A one-off has no next occurrence to claim over it: its claim stays, as
-            # does one of a kind this version does not know (and its due retry still starts).
+            # (#134), or because it is the whole job (#152). The claim of a kind this version
+            # does not know stays (and its due retry still starts).
             gave_up = _give_up_claim(job, lost, before, root=root, now=now)
             if gave_up is None:
                 return None  # its run came up after all and is writing its record: wait
@@ -1281,7 +1320,7 @@ def tick(
         if (
             pending
             and not beside
-            and triggers.instant(pending["at"]) <= now
+            and _retry_due(job, pending, now)
             and not _would_be_replaced(job, before, now=now)
         ):
             claimed = pending.get("claimed_at")
@@ -1317,6 +1356,7 @@ def tick(
                     "start": {
                         "job": name, "key": pending["key"], "attempt": pending["attempt"],
                         "scheduled_for": pending.get("scheduled_for"), "coalesced": False,
+                        "defined_at": job.get("created_at"),
                     },
                     "fired": {
                         "job": name,
@@ -1349,13 +1389,13 @@ def tick(
         if found is None:
             return None
         if _record_path(name, found.key, root).exists():
-            if (
+            theirs = _read_record(_record_path(name, found.key, root)) or {}
+            going_on = (
                 not _known_recurring(job["trigger"])
                 and job["policy"].get("overlap", "skip") != "allow"
-                and _in_flight(
-                    _read_record(_record_path(name, found.key, root)) or {}, root=root
-                )
-            ):
+                and _in_flight(theirs, root=root)
+            )
+            if going_on and not _has_the_job(name, theirs, root=root):
                 return None  # someone starts it now, and may yet find the job busy
             # it has a record, so it was handled, whatever the state says (the clock was put
             # back, or a tick was cut short): not started, not counted, its record kept
@@ -1363,6 +1403,8 @@ def tick(
                 **found.state,
                 **_carried(before or {}),
                 "last_key": found.key,
+                # started again after all, should that run take its record back
+                **({"claimed_at": iso(now)} if going_on else {}),
             }
             return None
         if _ended(job, before or {}, when=found.scheduled_for or now):
@@ -1420,6 +1462,7 @@ def tick(
             "key": key,
             "scheduled_for": iso(when) if when else None,
             "coalesced": found.coalesced,
+            "defined_at": job.get("created_at"),
         }
         wrote = {**claimed, "fired": (before or {}).get("fired", 0) + 1}
         state[name] = wrote
@@ -1436,7 +1479,9 @@ def tick(
             # what happens to a claim that cannot be given back (read now: the job may be
             # removed or replaced before the give-back ends)
             "then": f"started again after {UNSTARTED_SECONDS}s"
-            if job["policy"].get("catch_up") == "all" or _each_counts(job)
+            if job["policy"].get("catch_up") == "all"
+            or _each_counts(job)
+            or _happens_once(job)
             else "replaced by the next occurrence",
         }
 
@@ -1472,6 +1517,29 @@ def tick(
             state[name] = out
         else:
             _forget_state(name, root)
+
+    def end_lost_retries(name: str) -> None:
+        """End each record that says ``retrying`` while the job's state holds no retry for
+        it: whatever took that retry away (a claim whose run then found the job paused, a
+        run killed at the wrong moment, a job replaced or added again) left nothing to
+        start it, and the record would say so for good (#152)."""
+        if name not in jobs or not belongs_here(jobs[name]):
+            return
+        with job_state_lock(name, root=root, wait=TICK_STATE_LOCK_WAIT_S):
+            now_state = state.get(name)
+            if not isinstance(now_state, dict):
+                if name in state:  # damaged: it cannot say that it holds none
+                    return
+                now_state = {}
+            if _claim_unstarted(name, now_state, root=root, now=now):
+                return  # the run that starts ends the retries of older occurrences itself
+            retry = now_state.get("retry")
+            _end_retrying(
+                name,
+                but=retry["key"] if _is_retry(retry) else None,
+                detail=_LOST_RETRY,
+                root=root,
+            )
 
     # each claim is made under its job's own lock; the tick's lock keeps the clock's ticks
     # from piling up, and an event must not make the clock miss one
@@ -1529,8 +1597,17 @@ def tick(
                 )
         if only is not None:
             return result
+        looked = _lost_retries_looked_for(root)
+        for name in names:
+            if looked and _changed_at(name, root) < looked - LOST_RETRY_LOOK_S:
+                continue
+            with contextlib.suppress(
+                StateLockTimeout, *_DAMAGED
+            ):  # the next tick looks
+                end_lost_retries(name)
         stamp = {
             "last_tick": iso(now),
+            "lost_retries": True,
             "errors": result["errors"],
             "elsewhere": result["elsewhere"],
         }
@@ -1603,7 +1680,7 @@ def emit(
     _check_attribute(source, "source", spaces=False)
     _check_attribute(subject, "subject")
     about_place = PLACE_EVENTS.match(type)
-    says_where = any(_POSITION.search(text or "") for text in (id, source, subject))
+    says_where = any(_says_position(text or "") for text in (id, source, subject))
     if about_place and (data is not None or not subject or says_where):
         raise JobError(
             f"{type!r} says which place by its name, with --subject, and carries no --data "
@@ -1971,22 +2048,37 @@ def run_command(
     # the second handle cuts the log short: opened now, since the task may take the file away
     with open(log_path, "ab") as log, open(log_path, "r+b", buffering=0) as cut:
         os.chmod(log_path, 0o600)
-        try:
-            process = subprocess.Popen(
-                task["argv"], cwd=cwd, env=dict(env),
-                stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-                start_new_session=True,
-            )  # fmt: skip
-        except OSError as e:
-            return "error", 127, f"could not start {task['argv'][0]}: {e.strerror or e}"
+        process = None
+        # a log kept short is written here, from a pipe: cut under a task that writes to it,
+        # it could lose the task's last words (#152)
+        piped = max_log_bytes is not None
         try:
             try:
+                try:
+                    # a stop that came inside would leave a task that nobody knows of
+                    with _undisturbed():
+                        process = subprocess.Popen(
+                            task["argv"], cwd=cwd, env=dict(env),
+                            stdin=subprocess.DEVNULL, stderr=subprocess.STDOUT,
+                            stdout=subprocess.PIPE if piped else log,
+                            start_new_session=True,
+                        )  # fmt: skip
+                except OSError as e:
+                    return (
+                        "error",
+                        127,
+                        f"could not start {task['argv'][0]}: {e.strerror or e}",
+                    )
                 code = (
                     process.wait(timeout=timeout_s)
-                    if max_log_bytes is None
+                    if not piped
                     else _wait_emptying(
-                        process, cut, timeout_s, max_bytes=max_log_bytes
-                    )
+                        process,
+                        cut,
+                        timeout_s,
+                        max_bytes=max_log_bytes,
+                        copy=functools.partial(_copy_said, process.stdout, log),
+                    )  # fmt: skip
                 )
                 if leave_nothing and not _group_gone(process.pid):
                     _stop(process)
@@ -1998,6 +2090,8 @@ def run_command(
                     f"stopped after {triggers.format_duration(timeout_s)}",
                 )
             except (KeyboardInterrupt, _Stopped):
+                if process is None:
+                    raise
                 _stop(process)
                 return (
                     "interrupted",
@@ -2007,8 +2101,16 @@ def run_command(
         except BaseException:
             # whatever went wrong here (a stop that came between two lines above, too), the
             # task is not left behind; one that is gone already is left alone
-            _stop(process)
+            if process is not None:
+                _stop(process)
             raise
+        finally:
+            if process is not None and process.stdout is not None:
+                with contextlib.suppress(
+                    OSError
+                ):  # the last words of one that was stopped
+                    _copy_said(process.stdout, log, 0)
+                process.stdout.close()
     return ("ok" if code == 0 else "failed"), code, ""
 
 
@@ -2024,7 +2126,7 @@ def _keep_end(log: Any, kept: int, *, tries: int = 20) -> None:
     fd = log.fileno()
     for _ in range(tries):
         size = os.fstat(fd).st_size
-        end = os.pread(fd, kept, size - kept)
+        end = os.pread(fd, kept, max(0, size - kept))
         os.pwrite(fd, end, 0)
         if os.fstat(fd).st_size == size:
             break
@@ -2032,19 +2134,49 @@ def _keep_end(log: Any, kept: int, *, tries: int = 20) -> None:
 
 
 def _wait_emptying(
-    process: subprocess.Popen, log: Any, timeout_s: float | None, *, max_bytes: int
+    process: subprocess.Popen,
+    log: Any,
+    timeout_s: float | None,
+    *,
+    max_bytes: int,
+    copy: Callable[[float], None] | None = None,
 ) -> int:
     """Wait for ``process``, emptying ``log`` (as :func:`_keep_end`) whenever it is too long, but
-    for its end: the process may have said its last words and ended since it was looked at."""
+    for its end: the process may have said its last words and ended since it was looked at.
+
+    ``copy(wait)`` puts in the log what the process said since, waiting that long for
+    something to come: nobody else then writes to it, and no line is lost to a cut."""
     deadline = None if timeout_s is None else time.monotonic() + timeout_s
     while True:
         try:
-            return process.wait(timeout=LOG_LOOK_S)
+            code = process.wait(timeout=LOG_LOOK_S if copy is None else 0)
         except subprocess.TimeoutExpired:
-            if os.fstat(log.fileno()).st_size > max_bytes:
-                _keep_end(log, min(LOG_KEPT_BYTES, max_bytes // 2))
-            if deadline is not None and time.monotonic() >= deadline:
-                raise
+            code = None
+        if copy is not None:  # after that look: all that an ended process said is there
+            copy(LOG_LOOK_S if code is None else 0)
+        if code is not None:
+            return code
+        if os.fstat(log.fileno()).st_size > max_bytes:
+            _keep_end(log, min(LOG_KEPT_BYTES, max_bytes // 2))
+        if deadline is not None and time.monotonic() >= deadline:
+            raise subprocess.TimeoutExpired(process.args, timeout_s)
+
+
+def _copy_said(pipe: Any, log: Any, wait: float) -> None:
+    """Append to ``log`` what is in ``pipe``, waiting at most ``wait`` seconds for something
+    to come; at most what a pipe can hold, since what a task left running may never stop."""
+    os.set_blocking(pipe.fileno(), False)
+    select.select([pipe], [], [], wait)
+    for _ in range(MAX_PIPE_BYTES // _PIPE_READ):
+        try:
+            said = os.read(pipe.fileno(), _PIPE_READ)
+        except BlockingIOError:
+            return
+        if not said:  # closed, though the task may go on
+            time.sleep(wait)
+            return
+        log.write(said)
+        log.flush()
 
 
 def _group_gone(pgid: int) -> bool:
@@ -2200,6 +2332,56 @@ def _retry_owed(name: str, state: Any, *, root) -> bool:
     return _is_retry(pending) and not _retry_ended(name, pending, root=root)
 
 
+def _retry_due(
+    job: Mapping[str, Any], pending: Mapping[str, Any], now: datetime
+) -> bool:
+    """Whether a stored retry's time has come. One further ahead than its own delay was
+    stored while the clock was ahead: it is due, not left to wait for that date (#150)."""
+    ahead = (triggers.instant(pending["at"]) - now).total_seconds()
+    delay = (job.get("policy") or {}).get("retry_after_s")
+    if not isinstance(delay, (int, float)) or isinstance(delay, bool) or delay <= 0:
+        delay = DFLT_RETRY_AFTER_S
+    # a clock corrected by a little is no such clock: that retry waits as long as it was told
+    return ahead <= 0 or ahead > delay + UNSTARTED_SECONDS
+
+
+def _has_the_job(name: str, record: Mapping[str, Any], *, root) -> bool:
+    """Whether the run of ``record``, which is going on, holds the job's lock: it is held,
+    and no other run is going on. That run will not find the job busy any more."""
+    return (
+        lock_held(lock_path(root, f"job.{name}"))
+        and running(name, root=root, not_pid=record.get("pid")) is None
+    )
+
+
+def _lost_retries_looked_for(root) -> float:
+    """When a tick last ended the lost retries (#152); 0 when none ever did."""
+    path = heartbeat_path(root)
+    beat = _read_record(path) or {}
+    return _mtime(path) if beat.get("lost_retries") else 0.0
+
+
+def _changed_at(name: str, root) -> float:
+    """When a file of job ``name`` was last changed: its definition, its state or its records."""
+    kept = data_dir(root)
+    files = (kept / "jobs" / f"{name}.json", kept / "state" / f"{name}.json")
+    return max(_mtime(path) for path in (*files, runs_dir(name, root)))
+
+
+def still_waits(name: str, *, root: str | os.PathLike[str] | None = None) -> bool:
+    """Whether the tick would still start something of a job whose definition or state is
+    damaged: a retry, or a claimed run that never came up. Not of one with a check, which
+    :func:`tick` leaves alone (#149)."""
+    try:
+        job = jobs_store(root)[name]
+        if job.get("paused") or triggers.has_check(job["trigger"]):
+            return False
+        waits = _retry_owed(name, state_store(root).get(name), root=root)
+        return waits or unstarted(job, root=root) is not None
+    except _DAMAGED:
+        return False
+
+
 def _retry_waiting(name: str, pending: Mapping[str, Any], *, root) -> bool:
     """Whether a retry's record still says ``retrying``: no attempt of it is running or ran."""
     record = _read_record(_record_path(name, pending["key"], root)) or {}
@@ -2235,11 +2417,11 @@ def _would_be_replaced(
         policy.get("overlap") != "replace"
         or policy.get("catch_up") == "all"
         or not _known_recurring(job["trigger"])
-        or _ended(job, state)
-        or _ended_for_good(job, state, now=now)
     ):
         return False
     try:
+        if _ended(job, state) or _ended_for_good(job, state, now=now):
+            return False
         found = triggers.due(
             job["trigger"],
             state=state,
@@ -2247,7 +2429,7 @@ def _would_be_replaced(
             now=now,
             until=policy.get("until"),
         )
-    except triggers.TriggerError:
+    except _DAMAGED:
         return False
     grace = policy.get("misfire_grace_s")
     return found is not None and not (
@@ -2277,6 +2459,13 @@ def _each_counts(job: Mapping[str, Any]) -> bool:
     if job["policy"].get("catch_up") == "all" and _known_recurring(job["trigger"]):
         return True
     return _queues(job)
+
+
+def _happens_once(job: Mapping[str, Any]) -> bool:
+    """Whether an occurrence of the job is not followed by another by itself (a one-off, a
+    condition): nothing would ever be claimed over one whose run never came up."""
+    kind = triggers.KINDS.get(job["trigger"].get("kind"))
+    return kind is not None and not kind.recurring
 
 
 def _queues(job: Mapping[str, Any]) -> bool:
@@ -2410,26 +2599,31 @@ def _supersede_retries(name: str, *, but: str, root) -> None:
             _set_retry(name, None, root=root)
         elif "retry" in _state_of(states, name) and not isinstance(retry, dict):
             _set_retry(name, None, root=root)  # a retry that is not one cannot run
-        for record in iter_runs(name, root=root):
-            if record.get("status") == "retrying" and record.get("occurrence") != but:
-                try:
-                    when = (
-                        _record_path(name, record["occurrence"], root).stat().st_mtime
-                    )
-                except FileNotFoundError:
-                    continue  # pruned since it was read: writing it would bring it back as new
-                except OSError:
-                    when = None  # it is there but cannot be dated: end it all the same, dated now
-                _write_record(
-                    name,
-                    record["occurrence"],
-                    _superseded(record),
-                    root=root,
-                    mtime=when,
-                )
+        _end_retrying(name, but=but, detail=_NEWER, root=root)
+
+
+def _end_retrying(name: str, *, but: str | None, detail: str, root) -> None:
+    """End every record that says ``retrying``, except ``but``'s, each keeping its time.
+    For a caller that holds the job's state lock."""
+    for record in iter_runs(name, root=root):
+        if record.get("status") == "retrying" and record.get("occurrence") != but:
+            try:
+                when = _record_path(name, record["occurrence"], root).stat().st_mtime
+            except FileNotFoundError:
+                continue  # pruned since it was read: writing it would bring it back as new
+            except OSError:
+                when = None  # it is there but cannot be dated: end it all the same, dated now
+            _write_record(
+                name,
+                record["occurrence"],
+                _superseded(record, detail=detail),
+                root=root,
+                mtime=when,
+            )
 
 
 _NEWER = "a newer occurrence started before this one's retry ran"
+_LOST_RETRY = "nothing was left to start its retry (the job was paused, replaced or added again, or a run was killed, at that moment): not run"
 _MISSED_PAUSED = "its retry came due while the job was paused: not run"
 _REDEFINED = "the job was replaced or removed while this ran: not retried"
 _REDEFINED_SINCE = "the job was replaced before this one's retry ran"
@@ -2477,6 +2671,7 @@ def fire(
     source: str = "manual",
     coalesced: bool = False,
     attempt: int = 1,
+    defined_at: str | None = None,
     root: str | os.PathLike[str] | None = None,
     now: datetime | None = None,
     keep_runs: int = DFLT_KEEP_RUNS,
@@ -2500,8 +2695,8 @@ def fire(
         try:
             return _fire(
                 name, occurrence=key, scheduled_for=scheduled_for, source=source,
-                coalesced=coalesced, attempt=attempt, root=root, now=started,
-                keep_runs=keep_runs,
+                coalesced=coalesced, attempt=attempt, defined_at=defined_at, root=root,
+                now=started, keep_runs=keep_runs,
             )  # fmt: skip
         finally:
             path.unlink(missing_ok=True)
@@ -2515,6 +2710,7 @@ def _fire(
     source: str = "manual",
     coalesced: bool = False,
     attempt: int = 1,
+    defined_at: str | None = None,
     root: str | os.PathLike[str] | None = None,
     now: datetime | None = None,
     keep_runs: int = DFLT_KEEP_RUNS,
@@ -2523,6 +2719,9 @@ def _fire(
 
     ``attempt`` above 1 is the tick starting a retry of an occurrence whose run record
     says ``retrying``; it is the only way a key already recorded runs again.
+    ``defined_at`` is the definition the tick claimed the occurrence for (its
+    ``created_at``): a first attempt does not run another one's task (``status: replaced``,
+    nothing recorded).
 
     ``occurrence`` is the key that makes the run happen at most once: the tick passes
     the scheduled instant, an event source passes the event's id (any non-empty
@@ -2547,6 +2746,14 @@ def _fire(
             "status": "paused",
             "recorded": False,
             "detail": "the job is paused: nothing was run",
+        }
+    if attempt == 1 and defined_at not in (None, job.get("created_at")):
+        return {
+            "job": name,
+            "occurrence": key,
+            "status": "replaced",
+            "recorded": False,
+            "detail": "the job was replaced before this occurrence started: nothing was run",
         }
     record_path = _record_path(name, key, root)
     log_path = record_path.with_suffix(".log")

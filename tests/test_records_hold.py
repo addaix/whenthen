@@ -597,3 +597,245 @@ def test_a_one_off_that_found_the_job_busy_runs_once_it_is_free(
     for m in range(15, 30):
         tick(root, at + m * M, log)
     assert len(ran(log)) == 1
+
+
+# Records that said ``retrying`` for good, and the other rare moments of #152 ----------------
+
+RETRY = {"retry": 1, "retry_after_s": 600}
+
+
+def never_starts(o, *, root):
+    """A detached start that never comes up."""
+
+
+def statuses(root):
+    return [r["status"] for r in core.runs("j", root=root)]
+
+
+def test_a_retry_dropped_for_a_run_that_found_the_job_paused_does_not_stay_retrying(
+    root, outcome
+):
+    outcome[:] = [FAILED]
+    put(root, when={"every": "10m"}, until=core.iso(NOW + 25 * M), **{**RETRY, "retry_after_s": 1500})
+    tick(root, NOW + 10 * M)
+    claimed = []
+    core.tick(root=root, now=NOW + 20 * M, spawn=lambda o, *, root: claimed.append(o))
+    core.set_paused("j", True, root=root)
+    late = core.fire("j", occurrence=claimed[0]["key"], source="tick", root=root)
+    assert late["status"] == "paused" and statuses(root) == ["retrying"]
+    tick(root, NOW + 21 * M)
+    assert statuses(root) == ["retrying"], "its start is recent: it may yet come up"
+    tick(root, NOW + 30 * M)
+    assert statuses(root) == ["failed"]
+    assert "nothing was left to start its retry" in newest(root)["detail"]
+
+
+@pytest.mark.parametrize("again", ["replaced", "removed and added"])
+def test_a_retry_of_a_job_defined_again_does_not_stay_retrying(root, outcome, again):
+    outcome[:] = [FAILED]
+    put(root, when={"every": "1h"}, **RETRY)
+    tick(root, NOW + H)
+    if again != "replaced":
+        core.remove_job("j", root=root)
+    put(root, when={"every": "1h"}, now=NOW + H + M, replace=again == "replaced")
+    log = []
+    tick(root, NOW + H + 2 * M, log)
+    assert (statuses(root), log) == (["failed"], [])
+
+
+def test_what_a_run_killed_while_it_ended_older_retries_left_is_ended(root, outcome):
+    """A one-off, so that no later occurrence ends it. The retry that waits is left alone."""
+    outcome[:] = [FAILED]
+    put(root, when={"in_": "5m"}, **RETRY)
+    tick(root, NOW + 6 * M)
+    other = {**newest(root), "occurrence": "older"}
+    core._write_record("j", "older", other, root=root)
+    tick(root, NOW + 7 * M)
+    found = {r["occurrence"]: r["status"] for r in core.runs("j", root=root)}
+    assert found.pop("older") == "failed" and list(found.values()) == ["retrying"]
+
+
+def test_lost_retries_are_looked_for_only_where_something_changed(root, monkeypatch):
+    put(root, when={"every": "1h"})
+    looked = []
+    real = core._end_retrying
+    monkeypatch.setattr(
+        core, "_end_retrying", lambda name, **k: (looked.append(name), real(name, **k))
+    )
+    tick(root, NOW + M)
+    long_ago = (0, core.time.time() - 2 * core.LOST_RETRY_LOOK_S)
+    kept = store.data_dir(root)
+    files = [kept / "jobs" / "j.json", kept / "state" / "j.json", core.runs_dir("j", root)]
+    for path in files:
+        if path.exists():
+            os.utime(path, long_ago)
+    tick(root, NOW + 2 * M)
+    assert looked == ["j"]
+    put(root, when={"every": "1h"}, replace=True)
+    tick(root, NOW + 3 * M)
+    assert looked == ["j", "j"]
+
+
+@pytest.mark.parametrize("when", [{"on_event": "e.v"}, {"every": "1d"}])
+def test_a_retry_stored_while_the_clock_was_ahead_is_due_now(root, outcome, when):
+    outcome[:] = [FAILED, ("ok", 0, "")]
+    put(root, when=when, retry=1, retry_after_s=60)
+    ahead = NOW + 30 * 24 * H
+    if "on_event" in when:
+        core.emit("e.v", id="e1", root=root, now=ahead, spawn=never_starts)
+        core.state_store(root)["j"] = {}
+        core.fire("j", occurrence="e1", source="tick", root=root, now=ahead)
+    else:
+        tick(root, ahead)
+    assert statuses(root) == ["retrying"]
+    log = []
+    tick(root, NOW + 5 * M, log)
+    assert [(n, status) for _, n, status in log] == [(2, "ok")]
+
+
+def test_a_retry_waits_its_delay_through_a_small_correction(root, outcome):
+    outcome[:] = [FAILED, ("ok", 0, "")]
+    put(root, when={"every": "1h"}, retry=1, retry_after_s=600)
+    log = []
+    tick(root, NOW + H, log)
+    for at in (-M, 5 * M, 9 * M):  # put back by a minute, then on
+        tick(root, NOW + H + at, log)
+    assert [n for _, n, _ in log] == [1]
+    tick(root, NOW + H + 11 * M, log)
+    assert [n for _, n, _ in log] == [1, 2]
+
+
+def test_an_occurrence_claimed_for_another_definition_does_not_run_the_new_task(
+    root, outcome
+):
+    put(root, when={"every": "10m"}, says="old")
+    claimed = []
+    core.tick(root=root, now=NOW + 10 * M, spawn=lambda o, *, root: claimed.append(o))
+    put(root, when={"every": "10m"}, says="new", now=NOW + 11 * M, replace=True, count=1)
+    (o,) = claimed
+    late = core.fire("j", occurrence=o["key"], source="tick", defined_at=o["defined_at"], root=root)
+    assert (late["status"], late["recorded"], statuses(root)) == ("replaced", False, [])
+    log = []
+    tick(root, NOW + 21 * M, log)
+    assert [status for _, _, status in log] == ["ok"]
+
+
+def test_the_definition_reaches_the_process_that_runs_it(root, monkeypatch):
+    put(root, when={"every": "10m"})
+    argv = []
+    monkeypatch.setattr(core, "spawn_detached", lambda words, *, root: argv.extend(words))
+    core.tick(root=root, now=NOW + 10 * M)
+    at = argv.index("--defined-at")
+    assert argv[at + 1] == core.get_job("j", root=root)["created_at"]
+
+
+def test_a_stop_while_the_task_is_being_started_leaves_no_task(tmp_path, monkeypatch):
+    made = []
+
+    class Popen(subprocess.Popen):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            made.append(self)
+            os.kill(os.getpid(), signal.SIGTERM)
+            core.time.sleep(0.05)  # it is handled in here, with the task already there
+
+    monkeypatch.setattr(core.subprocess, "Popen", Popen)
+    sleeps = core.command_task(["sleep", "60"])
+    try:
+        with core._stoppable():
+            status, _, _ = core.run_command(sleeps, {}, tmp_path / "log", None)
+        assert status == "interrupted" and made[0].poll() is not None
+    finally:
+        if made[0].poll() is None:
+            made[0].kill()
+            made[0].wait()
+
+
+def _by_hand(root, key):
+    record = {"job": "j", "occurrence": key, "status": "started", "pid": os.getpid()}
+    core._write_record("j", key, {**record, "machine": core.this_machine()}, root=root)
+
+
+def test_an_event_started_by_hand_holds_the_queue_until_it_has_the_job(root, outcome):
+    """Under ``replace``: from there on the next event replaces it, however long it runs."""
+    put(root, when={"on_event": "e.v"}, overlap="replace")
+
+    def fails(o, *, root):
+        raise OSError("no fork")
+
+    for event in ("e1", "e2"):
+        core.emit("e.v", id=event, root=root, now=NOW, spawn=fails)
+    _by_hand(root, "e1")
+    started = []
+
+    def starts(o, *, root):
+        started.append(o["key"])
+
+    with file_lock(core.run_lock_path(root, "j", "e1")):
+        core.tick(root=root, now=NOW + M, spawn=starts)
+        core.tick(root=root, now=NOW + 2 * M, spawn=starts)
+        assert started == []
+        with file_lock(store.lock_path(root, "job.j")):
+            core.tick(root=root, now=NOW + 3 * M, spawn=starts)
+            core.tick(root=root, now=NOW + 4 * M, spawn=starts)
+    assert started == ["e2"]
+
+
+def test_an_event_whose_run_by_hand_took_its_record_back_is_started_again(root, outcome):
+    """Something else held the job's lock after all: the event is not lost."""
+    put(root, when={"on_event": "e.v"}, overlap="replace")
+
+    def fails(o, *, root):
+        raise OSError("no fork")
+
+    core.emit("e.v", id="e1", root=root, now=NOW, spawn=fails)
+    _by_hand(root, "e1")
+    with (
+        file_lock(core.run_lock_path(root, "j", "e1")),
+        file_lock(store.lock_path(root, "job.j")),
+    ):
+        tick(root, NOW + M)
+    core._record_path("j", "e1", root).unlink()
+    log = []
+    tick(root, NOW + 5 * M, log)
+    assert log == [("e1", 1, "ok")]
+
+
+def test_a_retry_runs_after_the_until_that_ended_the_job(root, outcome):
+    outcome[:] = [FAILED, ("ok", 0, "")]
+    policy = {"until": core.iso(NOW + 15 * M), "retry": 1, "retry_after_s": 1500}
+    put(root, when={"every": "10m"}, overlap="replace", **policy)
+    log = []
+    for at in (10, 21, 36, 37, 60, 90):
+        tick(root, NOW + at * M, log)
+        if at == 36:
+            assert [(n, status) for _, n, status in log] == [(1, "retrying"), (2, "ok")]
+    assert len(log) == 2
+
+
+@pytest.mark.parametrize(
+    "damage", [{"last_occurrence": "soon"}, {"trigger": {"kind": "every"}}, {"until": "x"}, {"count": "x"}]
+)  # fmt: skip
+def test_a_damaged_job_keeps_no_retry_back_and_status_says_so(root, outcome, damage):
+    from tests.conftest import FakeClock
+    from whenthen import tools
+
+    outcome[:] = [FAILED, ("ok", 0, "")]
+    put(root, when={"every": "10m"}, overlap="replace", retry=1, retry_after_s=60)
+    log = []
+    tick(root, NOW + 10 * M, log)
+    jobs, states = core.jobs_store(root), core.state_store(root)
+    if "last_occurrence" in damage:
+        states["j"] = {**states["j"], **damage}
+    elif "trigger" in damage:
+        jobs["j"] = {**jobs["j"], **damage}
+    else:
+        jobs["j"] = {**jobs["j"], "policy": {**jobs["j"]["policy"], **damage}}
+
+    def said():
+        return [p for p in tools.status(root=root, clock=FakeClock())["problems"] if "will not run" in p]
+
+    assert "except for the one that waits already" in said()[0]
+    tick(root, NOW + 12 * M, log)
+    assert [(n, status) for _, n, status in log] == [(1, "retrying"), (2, "ok")]
+    assert "except" not in said()[0]

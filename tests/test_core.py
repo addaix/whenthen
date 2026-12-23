@@ -3007,9 +3007,9 @@ def test_a_catch_up_all_claim_that_never_comes_up_is_given_up_with_a_record(root
     assert record["status"] in core.FAILED_STATUSES
 
 
-def test_a_one_off_catch_up_all_claim_past_its_restarts_is_not_given_up(root):
-    """#135 review: a one-off has no next occurrence to claim over its lost claim, so the
-    claim stays (main's behaviour), rather than a ``missed`` record that burns its key."""
+def test_a_one_off_claim_past_its_restarts_is_given_up_with_a_record(root):
+    """#152: a one-off has no next occurrence to claim over its lost claim, so nothing would
+    ever say that it did not run: an ``error``, as for any run that never came up."""
     core.put_job(
         core.make_job(
             "once",
@@ -3026,11 +3026,13 @@ def test_a_one_off_catch_up_all_claim_past_its_restarts_is_not_given_up(root):
 
     t = NOW + timedelta(minutes=6)
     core.tick(root=root, now=t, spawn=not_started)
+    given_up = []
     for _ in range(4 * (core.MAX_RESPAWNS + 2)):
         t += timedelta(seconds=core.UNSTARTED_SECONDS + 1)
-        assert core.tick(root=root, now=t, spawn=not_started)["given_up"] == []
-    assert core.runs("once", root=root) == []
-    assert core.unstarted(core.get_job("once", root=root), root=root, now=t)
+        given_up += core.tick(root=root, now=t, spawn=not_started)["given_up"]
+    assert [g["job"] for g in given_up] == ["once"]
+    assert [r["status"] for r in core.runs("once", root=root)] == ["error"]
+    assert not core.unstarted(core.get_job("once", root=root), root=root, now=t)
 
 
 def test_a_lost_claim_whose_run_holds_its_lock_is_waited_for(root):
