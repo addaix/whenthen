@@ -175,56 +175,62 @@ that embeds the tick; default a detached process).</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.LOG_KEPT_BYTES" title="whenthen.core.LOG_KEPT_BYTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LOG_KEPT_BYTES</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.DFLT_KEEP_RUNS" title="whenthen.core.DFLT_KEEP_RUNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_KEEP_RUNS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.MAX_PIPE_BYTES" title="whenthen.core.MAX_PIPE_BYTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_PIPE_BYTES</span></code></a></p></td>
+<td><p>What a pipe can hold at most (Linux, unprivileged), and how much is read of it at a time.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.DFLT_KEEP_RUNS" title="whenthen.core.DFLT_KEEP_RUNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_KEEP_RUNS</span></code></a></p></td>
 <td><p>Run records (and their logs) kept per job; older ones are dropped after each run.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.KEEP_TRIED_RUNS" title="whenthen.core.KEEP_TRIED_RUNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KEEP_TRIED_RUNS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.KEEP_TRIED_RUNS" title="whenthen.core.KEEP_TRIED_RUNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KEEP_TRIED_RUNS</span></code></a></p></td>
 <td><p>Beyond those, this many older failed runs of a streak that is still going are kept too, so that a job whose runs are mostly skipped still shows its failures.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.MAX_DELAY_SECONDS" title="whenthen.core.MAX_DELAY_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_DELAY_SECONDS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.MAX_DELAY_SECONDS" title="whenthen.core.MAX_DELAY_SECONDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_DELAY_SECONDS</span></code></a></p></td>
 <td><p>The longest a job's start may be delayed after the tick finds it due.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.MIN_CATCH_UP_GAP_S" title="whenthen.core.MIN_CATCH_UP_GAP_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_CATCH_UP_GAP_S</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.MIN_CATCH_UP_GAP_S" title="whenthen.core.MIN_CATCH_UP_GAP_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_CATCH_UP_GAP_S</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">catch_up=all</span></code> starts one occurrence per tick (a minute), so gaps must be at least two ticks.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.PROBE_GRACE_S" title="whenthen.core.PROBE_GRACE_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PROBE_GRACE_S</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.PROBE_GRACE_S" title="whenthen.core.PROBE_GRACE_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PROBE_GRACE_S</span></code></a></p></td>
 <td><p>Seconds a run that replaces the previous one waits for it to end (it is stopped, then killed).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.ANY_MACHINE" title="whenthen.core.ANY_MACHINE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ANY_MACHINE</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.ANY_MACHINE" title="whenthen.core.ANY_MACHINE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ANY_MACHINE</span></code></a></p></td>
 <td><p>the tick never skips it.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.FAILED_STATUSES" title="whenthen.core.FAILED_STATUSES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FAILED_STATUSES</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.FAILED_STATUSES" title="whenthen.core.FAILED_STATUSES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FAILED_STATUSES</span></code></a></p></td>
 <td><p>Run statuses that mean the task did not do its work.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.AGENT_LOG_BYTES" title="whenthen.core.AGENT_LOG_BYTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AGENT_LOG_BYTES</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.AGENT_LOG_BYTES" title="whenthen.core.AGENT_LOG_BYTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">AGENT_LOG_BYTES</span></code></a></p></td>
 <td><p>How much of the end of a run's log is read for an agent's result.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.DFLT_RETRY_AFTER_S" title="whenthen.core.DFLT_RETRY_AFTER_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_RETRY_AFTER_S</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.DFLT_RETRY_AFTER_S" title="whenthen.core.DFLT_RETRY_AFTER_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_RETRY_AFTER_S</span></code></a></p></td>
 <td><p>Seconds between a failed attempt and its retry when the job gives no <code class="docutils literal notranslate"><span class="pre">retry_after</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.MAX_RETRIES" title="whenthen.core.MAX_RETRIES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_RETRIES</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.MAX_RETRIES" title="whenthen.core.MAX_RETRIES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_RETRIES</span></code></a></p></td>
 <td><p>The most retries a job can ask for.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.EVENT_FILE_ENV" title="whenthen.core.EVENT_FILE_ENV"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EVENT_FILE_ENV</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.EVENT_FILE_ENV" title="whenthen.core.EVENT_FILE_ENV"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EVENT_FILE_ENV</span></code></a></p></td>
 <td><p>a JSON file, a CloudEvent.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.MAX_EVENT_BYTES" title="whenthen.core.MAX_EVENT_BYTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_EVENT_BYTES</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.MAX_EVENT_BYTES" title="whenthen.core.MAX_EVENT_BYTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_EVENT_BYTES</span></code></a></p></td>
 <td><p>The largest event, its data included, and how many may wait for one job.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.MAX_EVENT_ATTRIBUTE" title="whenthen.core.MAX_EVENT_ATTRIBUTE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_EVENT_ATTRIBUTE</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.MAX_EVENT_ATTRIBUTE" title="whenthen.core.MAX_EVENT_ATTRIBUTE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_EVENT_ATTRIBUTE</span></code></a></p></td>
 <td><p>The longest id, source or subject of an event.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.PLACE_EVENTS" title="whenthen.core.PLACE_EVENTS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PLACE_EVENTS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.PLACE_EVENTS" title="whenthen.core.PLACE_EVENTS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PLACE_EVENTS</span></code></a></p></td>
 <td><p>its name is the subject, and they carry nothing else, so that no coordinate is ever stored or logged here.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.MAX_EVENT_HOPS" title="whenthen.core.MAX_EVENT_HOPS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_EVENT_HOPS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.MAX_EVENT_HOPS" title="whenthen.core.MAX_EVENT_HOPS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_EVENT_HOPS</span></code></a></p></td>
 <td><p>How many events may follow from one another (a job that an event started sends one, and so on): two jobs that answer each other stop there.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.MIN_CHECK_GRACE_S" title="whenthen.core.MIN_CHECK_GRACE_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_CHECK_GRACE_S</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.MIN_CHECK_GRACE_S" title="whenthen.core.MIN_CHECK_GRACE_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MIN_CHECK_GRACE_S</span></code></a></p></td>
 <td><p>its run starts a tick after the answer.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.MAX_RESPAWNS" title="whenthen.core.MAX_RESPAWNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_RESPAWNS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.MAX_RESPAWNS" title="whenthen.core.MAX_RESPAWNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_RESPAWNS</span></code></a></p></td>
 <td><p>A claimed occurrence whose run never started, or a retry that never ran (the job was busy, or its run never came up), is started again at most this many times.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.LOST_RETRY_LOOK_S" title="whenthen.core.LOST_RETRY_LOOK_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LOST_RETRY_LOOK_S</span></code></a></p></td>
+<td><p>How often the tick looks for records that say <code class="docutils literal notranslate"><span class="pre">retrying</span></code> with no retry left (each look reads every record kept).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.STATE_LOCK_WAIT_S" title="whenthen.core.STATE_LOCK_WAIT_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STATE_LOCK_WAIT_S</span></code></a></p></td>
 <td><p>How long a reader-writer of a job's state waits for another one to finish.</p></td>
@@ -339,25 +345,28 @@ that embeds the tick; default a detached process).</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.state_store" title="whenthen.core.state_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">state_store</span></code></a>([root])</p></td>
 <td><p>Per job, the last occurrence the tick handled.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.tail" title="whenthen.core.tail"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tail</span></code></a>(path, *[, limit, since])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.still_waits" title="whenthen.core.still_waits"><code class="xref py py-obj docutils literal notranslate"><span class="pre">still_waits</span></code></a>(name, *[, root])</p></td>
+<td><p>Whether the tick would still start something of a job whose definition or state is damaged: a retry, or a claimed run that never came up.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.tail" title="whenthen.core.tail"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tail</span></code></a>(path, *[, limit, since])</p></td>
 <td><p>The last non-empty line of a log written after byte <code class="docutils literal notranslate"><span class="pre">since</span></code>, read from its tail only.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.task_environment" title="whenthen.core.task_environment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">task_environment</span></code></a>(task, *, name, occurrence)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.task_environment" title="whenthen.core.task_environment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">task_environment</span></code></a>(task, *, name, occurrence)</p></td>
 <td><p>The environment a task runs with: a small base, the task's own, the file's, ours.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.this_machine" title="whenthen.core.this_machine"><code class="xref py py-obj docutils literal notranslate"><span class="pre">this_machine</span></code></a>()</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.this_machine" title="whenthen.core.this_machine"><code class="xref py py-obj docutils literal notranslate"><span class="pre">this_machine</span></code></a>()</p></td>
 <td><p>The name a new job is bound to: a stable one (on macOS the host name changes with the network).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.tick" title="whenthen.core.tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick</span></code></a>(*[, root, now, spawn, look, only])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.tick" title="whenthen.core.tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick</span></code></a>(*[, root, now, spawn, look, only])</p></td>
 <td><p>Fire every job that is due at <code class="docutils literal notranslate"><span class="pre">now</span></code>; return what was done.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.unstarted" title="whenthen.core.unstarted"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unstarted</span></code></a>(job, *[, root, now])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.unstarted" title="whenthen.core.unstarted"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unstarted</span></code></a>(job, *[, root, now])</p></td>
 <td><p>The occurrence the tick claimed for <code class="docutils literal notranslate"><span class="pre">job</span></code> that never got a run record, if any.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.utcnow" title="whenthen.core.utcnow"><code class="xref py py-obj docutils literal notranslate"><span class="pre">utcnow</span></code></a>()</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.utcnow" title="whenthen.core.utcnow"><code class="xref py py-obj docutils literal notranslate"><span class="pre">utcnow</span></code></a>()</p></td>
 <td><p>Now, in UTC.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#whenthen.core.within_end" title="whenthen.core.within_end"><code class="xref py py-obj docutils literal notranslate"><span class="pre">within_end</span></code></a>(job, instants, *[, fired])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#whenthen.core.within_end" title="whenthen.core.within_end"><code class="xref py py-obj docutils literal notranslate"><span class="pre">within_end</span></code></a>(job, instants, *[, fired])</p></td>
 <td><p>The instants that fall inside the job's own end conditions (<code class="docutils literal notranslate"><span class="pre">until</span></code>, and <code class="docutils literal notranslate"><span class="pre">count</span></code> less <code class="docutils literal notranslate"><span class="pre">fired</span></code>).</p></td>
 </tr>
 </tbody>
@@ -452,6 +461,12 @@ also the longest failure streak a job can be asked to reach.</p>
 <dd><p>Seconds between two looks at a log that is kept short while its task runs.</p>
 </dd></dl>
 <dl class="py data">
+<dt class="sig sig-object py" id="whenthen.core.LOST_RETRY_LOOK_S">
+<span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">LOST_RETRY_LOOK_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">600</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.LOST_RETRY_LOOK_S" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.LOST_RETRY_LOOK_S'">¶</a></dt>
+<dd><p>How often the tick looks for records that say <code class="docutils literal notranslate"><span class="pre">retrying</span></code> with no retry left (each look
+reads every record kept).</p>
+</dd></dl>
+<dl class="py data">
 <dt class="sig sig-object py" id="whenthen.core.MAX_CLOCK_LOG_BYTES">
 <span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">MAX_CLOCK_LOG_BYTES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1000000</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.MAX_CLOCK_LOG_BYTES" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.MAX_CLOCK_LOG_BYTES'">¶</a></dt>
 <dd><p>The clock’s own log (what the tick wrote to stderr) is cut back when it passes this size.</p>
@@ -476,6 +491,11 @@ also the longest failure streak a job can be asked to reach.</p>
 <span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">MAX_EVENT_HOPS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">10</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.MAX_EVENT_HOPS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.MAX_EVENT_HOPS'">¶</a></dt>
 <dd><p>How many events may follow from one another (a job that an event started sends one, and
 so on): two jobs that answer each other stop there.</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="whenthen.core.MAX_PIPE_BYTES">
+<span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">MAX_PIPE_BYTES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1048576</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.MAX_PIPE_BYTES" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.MAX_PIPE_BYTES'">¶</a></dt>
+<dd><p>What a pipe can hold at most (Linux, unprivileged), and how much is read of it at a time.</p>
 </dd></dl>
 <dl class="py data">
 <dt class="sig sig-object py" id="whenthen.core.MAX_RESPAWNS">
@@ -674,7 +694,7 @@ runs of an earlier definition of the job, which say nothing about this one.</p>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="whenthen.core.fire">
-<span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">fire</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">occurrence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scheduled_for</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'manual'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">coalesced</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">attempt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keep_runs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">200</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/core.html#fire"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.fire" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.fire'">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">fire</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">occurrence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">scheduled_for</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'manual'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">coalesced</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">attempt</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">defined_at</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keep_runs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">200</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/core.html#fire"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.fire" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.fire'">¶</a></dt>
 <dd><p>Run job <code class="docutils literal notranslate"><span class="pre">name</span></code> once, for one occurrence, and return the run record (see <code class="xref py py-func docutils literal notranslate"><span class="pre">_fire()</span></code>).</p>
 <p>The run holds its own lock for as long as it lasts, so that a <code class="docutils literal notranslate"><span class="pre">started</span></code> record
 can be told from one a dead run left.</p>
@@ -990,6 +1010,18 @@ so does that of a one-off or an event, whose run is all there is of it.</p>
 </dl>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="whenthen.core.still_waits">
+<span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">still_waits</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/core.html#still_waits"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.still_waits" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.still_waits'">¶</a></dt>
+<dd><p>Whether the tick would still start something of a job whose definition or state is
+damaged: a retry, or a claimed run that never came up. Not of one with a check, which
+<a class="reference internal" href="#whenthen.core.tick" title="whenthen.core.tick"><code class="xref py py-func docutils literal notranslate"><span class="pre">tick()</span></code></a> leaves alone (#149).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="whenthen.core.tail">
 <span class="sig-prename descclassname"><span class="pre">whenthen.core.</span></span><span class="sig-name descname"><span class="pre">tail</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">4096</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">since</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/whenthen/core.html#tail"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#whenthen.core.tail" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#whenthen.core.tail'">¶</a></dt>
 <dd><p>The last non-empty line of a log written after byte <code class="docutils literal notranslate"><span class="pre">since</span></code>, read from its tail only.</p>
@@ -1108,11 +1140,13 @@ process never came up (a broken interpreter, a bad flag), nothing else would say
 <li><a :data-current="activeSection === '#whenthen.core.KEEP_TRIED_RUNS'" class="reference internal" href="#whenthen.core.KEEP_TRIED_RUNS"><code class="docutils literal notranslate"><span class="pre">KEEP_TRIED_RUNS</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.LOG_KEPT_BYTES'" class="reference internal" href="#whenthen.core.LOG_KEPT_BYTES"><code class="docutils literal notranslate"><span class="pre">LOG_KEPT_BYTES</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.LOG_LOOK_S'" class="reference internal" href="#whenthen.core.LOG_LOOK_S"><code class="docutils literal notranslate"><span class="pre">LOG_LOOK_S</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.core.LOST_RETRY_LOOK_S'" class="reference internal" href="#whenthen.core.LOST_RETRY_LOOK_S"><code class="docutils literal notranslate"><span class="pre">LOST_RETRY_LOOK_S</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.MAX_CLOCK_LOG_BYTES'" class="reference internal" href="#whenthen.core.MAX_CLOCK_LOG_BYTES"><code class="docutils literal notranslate"><span class="pre">MAX_CLOCK_LOG_BYTES</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.MAX_DELAY_SECONDS'" class="reference internal" href="#whenthen.core.MAX_DELAY_SECONDS"><code class="docutils literal notranslate"><span class="pre">MAX_DELAY_SECONDS</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.MAX_EVENT_ATTRIBUTE'" class="reference internal" href="#whenthen.core.MAX_EVENT_ATTRIBUTE"><code class="docutils literal notranslate"><span class="pre">MAX_EVENT_ATTRIBUTE</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.MAX_EVENT_BYTES'" class="reference internal" href="#whenthen.core.MAX_EVENT_BYTES"><code class="docutils literal notranslate"><span class="pre">MAX_EVENT_BYTES</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.MAX_EVENT_HOPS'" class="reference internal" href="#whenthen.core.MAX_EVENT_HOPS"><code class="docutils literal notranslate"><span class="pre">MAX_EVENT_HOPS</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.core.MAX_PIPE_BYTES'" class="reference internal" href="#whenthen.core.MAX_PIPE_BYTES"><code class="docutils literal notranslate"><span class="pre">MAX_PIPE_BYTES</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.MAX_RESPAWNS'" class="reference internal" href="#whenthen.core.MAX_RESPAWNS"><code class="docutils literal notranslate"><span class="pre">MAX_RESPAWNS</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.MAX_RETRIES'" class="reference internal" href="#whenthen.core.MAX_RETRIES"><code class="docutils literal notranslate"><span class="pre">MAX_RETRIES</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.MIN_CATCH_UP_GAP_S'" class="reference internal" href="#whenthen.core.MIN_CATCH_UP_GAP_S"><code class="docutils literal notranslate"><span class="pre">MIN_CATCH_UP_GAP_S</span></code></a></li>
@@ -1159,6 +1193,7 @@ process never came up (a broken interpreter, a bad flag), nothing else would say
 <li><a :data-current="activeSection === '#whenthen.core.spawn_detached'" class="reference internal" href="#whenthen.core.spawn_detached"><code class="docutils literal notranslate"><span class="pre">spawn_detached()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.state_problem'" class="reference internal" href="#whenthen.core.state_problem"><code class="docutils literal notranslate"><span class="pre">state_problem()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.state_store'" class="reference internal" href="#whenthen.core.state_store"><code class="docutils literal notranslate"><span class="pre">state_store()</span></code></a></li>
+<li><a :data-current="activeSection === '#whenthen.core.still_waits'" class="reference internal" href="#whenthen.core.still_waits"><code class="docutils literal notranslate"><span class="pre">still_waits()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.tail'" class="reference internal" href="#whenthen.core.tail"><code class="docutils literal notranslate"><span class="pre">tail()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.task_environment'" class="reference internal" href="#whenthen.core.task_environment"><code class="docutils literal notranslate"><span class="pre">task_environment()</span></code></a></li>
 <li><a :data-current="activeSection === '#whenthen.core.this_machine'" class="reference internal" href="#whenthen.core.this_machine"><code class="docutils literal notranslate"><span class="pre">this_machine()</span></code></a></li>
@@ -1179,7 +1214,7 @@ process never came up (a broken interpreter, a bad flag), nothing else would say
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=6b9736a6"></script>
+<script src="../_static/documentation_options.js?v=a01ea66b"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

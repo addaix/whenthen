@@ -1,4 +1,4 @@
-> built 2026-12-22 16:25 UTC from ad8eb7a (main) · whenthen 0.0.83. Details: build_info.json
+> built 2026-12-23 22:13 UTC from 15aba03 (main) · whenthen 0.0.84. Details: build_info.json
 
 # index.html.md
 
@@ -28,7 +28,7 @@ A laptop that was asleep runs what it missed, once, when it wakes.
 
 ## Made for agents
 
-A person rarely types these commands. An agent reads “update my feeds every weekday at six”, emits typed flags, and whenthen checks them and answers with the sentence above, which the agent reads back. The command never parses English, and never stores a cron expression: models get schedules wrong often enough ([research](docs/research/README.md)) that a deterministic check and a plain read-back sit between the sentence and the schedule.
+A person rarely types these commands. An agent reads “update my feeds every weekday at six”, emits typed flags, and whenthen checks them and answers with the sentence above, which the agent reads back. The command never parses English, and never stores a cron expression: models get schedules wrong often enough ([research]()) that a deterministic check and a plain read-back sit between the sentence and the schedule.
 
 Two things ship for Claude Code and are linked into `~/.claude` by one command:
 
@@ -84,7 +84,7 @@ whenthen emit build.finished --source ci/main --id 1412 --data '{"commit": "3f2a
 - The same `--source` and `--id` never run a job twice, so an event can be sent again when in doubt (for as long as the run’s record is kept: the last 200 runs). With `--count`, an event is `refused` while the ones that wait are the job’s last runs, and `done` once they have run.
 - The task finds the event, `data` included, in the JSON file named by `$WHENTHEN_EVENT_FILE`. The fields are those of a [CloudEvent](https://cloudevents.io). It is written by whoever sent it: treat it as data, above all in a job that runs an agent.
 - `--at` says when it happened, if not now; a job’s `--grace` counts from then. An event sent to a paused job is not kept.
-- A place is a name, never a position: `whenthen add lights --command … --on-event place.entered --event-subject home`, and the phone that knows where home is sends `whenthen emit place.entered --subject home`. An event whose type starts with `place.` carries no `--data`, so no coordinate is stored here.
+- A place is a name, never a position: `whenthen add lights --command … --on-event place.entered --event-subject home`, and the phone that knows where home is sends `whenthen emit place.entered --subject home`. An event whose type starts with `place.` carries no `--data`, so no coordinate is stored here; a name that could be read as one (`Python 3.12/3.9`) is refused too.
 - Nothing listens on a port. From another device, run the same command over SSH: `ssh me@server whenthen emit …`.
 - A run may emit events of its own. A job is never run by its own event, and a chain stops after 10. The job it starts gets that run’s `HOME`, `LANG` and `TMPDIR`, so set them on a job with `--env` when they matter.
 - From a systemd service, set `KillMode=process` in it, or the runs that `emit` started end when the service does.
@@ -103,7 +103,7 @@ whenthen add import-new --command "python -m mytool.load" --when "test -e /data/
 | exit 1                                                                | no       | the next yes will be a change                                                       |
 | any other status, or no answer within `--check-timeout` (default 30s) | unknown  | nothing; the last answer stands, and after three in a row `whenthen status` says so |
 
-It is the convention of `test`, `grep -q` and `git diff --quiet`; wrap a program that ends otherwise in a small script. The check is one program without shell syntax, run with the job’s own `--cwd`, `--env` and `--env-file`, every `--check-every` (default 5m, at least a minute). The first answer is only where the job starts from: a condition that is true already when the job is added, or resumed, does not run it. What comes and goes between two questions is not seen, a yes or a no: in the example, a second file that arrives before the next question after the first was taken away is not a change, so have the job do everything it finds. The job runs once per change even when that run fails: `--retry` tries it again. The run starts at the tick after the answer, so up to a minute later (`--grace` is at least 2m). `whenthen show <name>` has the last answer, and `whenthen check <name>` asks now. A check goes through the same review as a command (`--confirmed-by`), and it cannot be an agent, which would spend at every question.
+It is the convention of `test`, `grep -q` and `git diff --quiet`; wrap a program that ends otherwise in a small script. Its output goes to whenthen through a pipe that closes when the check ends, so a program it leaves running must write elsewhere. The check is one program without shell syntax, run with the job’s own `--cwd`, `--env` and `--env-file`, every `--check-every` (default 5m, at least a minute). The first answer is only where the job starts from: a condition that is true already when the job is added, or resumed, does not run it. What comes and goes between two questions is not seen, a yes or a no: in the example, a second file that arrives before the next question after the first was taken away is not a change, so have the job do everything it finds. The job runs once per change even when that run fails: `--retry` tries it again. The run starts at the tick after the answer, so up to a minute later (`--grace` is at least 2m). `whenthen show <name>` has the last answer, and `whenthen check <name>` asks now. A check goes through the same review as a command (`--confirmed-by`), and it cannot be an agent, which would spend at every question.
 
 End conditions: `--count 5` stops a job after five runs, `--until 2026-12-31T23:00` after that instant (`status` then shows it as `done`); a retry does not count as a run.
 
@@ -232,9 +232,9 @@ A job is `(trigger, task, policy)`. One function, `fire(job, occurrence)`, runs 
 
 Conditions that whenthen itself watches (a state, a place) are the next phase: each is one more entry in `KINDS`.
 
-The reasoning is in [the decision record](docs/adr/0001-home-language-seams-and-v1.md); the evidence in [the research](docs/research/README.md).
+The reasoning is in [the decision record](); the evidence in [the research]().
 
-A package that installs its own launchd agent, systemd timer or crontab line can hand that schedule over: [how](docs/handing-a-schedule-to-whenthen.md).
+A package that installs its own launchd agent, systemd timer or crontab line can hand that schedule over: [how]().
 
 ## Limits
 
@@ -399,13 +399,14 @@ Exits 1 when a job’s state could not take the event: send it again.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.fire(name, `*`, occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, detach=False, root=None)
+### whenthen.fire(name, `*`, occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, defined_at=None, detach=False, root=None)
 
 Run a job for one occurrence. The entry point for the tick and for outside events.
 
 `occurrence` is a key that makes the run happen at most once: fire the same key
 twice and the second call does nothing. `attempt` above 1 is the tick starting
-a retry (see `add --retry`).
+a retry (see `add --retry`), and `defined_at` says which definition of the job it
+claimed the occurrence for: one replaced since is not run.
 
 With `detach` this only starts the run and returns `{"status": "started"}` at
 once, or `busy` when a run of the job is going on; a key that already has a record is
@@ -1663,6 +1664,7 @@ that embeds the tick; default a detached process).
 | [`MAX_CLOCK_LOG_BYTES`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_CLOCK_LOG_BYTES)    | The clock's own log (what the tick wrote to stderr) is cut back when it passes this size.                                                                       |
 | [`LOG_LOOK_S`](_autosummary/whenthen.core.html.md#whenthen.core.LOG_LOOK_S)             | Seconds between two looks at a log that is kept short while its task runs.                                                                                      |
 | [`LOG_KEPT_BYTES`](_autosummary/whenthen.core.html.md#whenthen.core.LOG_KEPT_BYTES)         |                                                                                                                                                                 |
+| [`MAX_PIPE_BYTES`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_PIPE_BYTES)         | What a pipe can hold at most (Linux, unprivileged), and how much is read of it at a time.                                                                       |
 | [`DFLT_KEEP_RUNS`](_autosummary/whenthen.core.html.md#whenthen.core.DFLT_KEEP_RUNS)         | Run records (and their logs) kept per job; older ones are dropped after each run.                                                                               |
 | [`KEEP_TRIED_RUNS`](_autosummary/whenthen.core.html.md#whenthen.core.KEEP_TRIED_RUNS)        | Beyond those, this many older failed runs of a streak that is still going are kept too, so that a job whose runs are mostly skipped still shows its failures.   |
 | [`MAX_DELAY_SECONDS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_DELAY_SECONDS)      | The longest a job's start may be delayed after the tick finds it due.                                                                                           |
@@ -1680,6 +1682,7 @@ that embeds the tick; default a detached process).
 | [`MAX_EVENT_HOPS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_EVENT_HOPS)         | How many events may follow from one another (a job that an event started sends one, and so on): two jobs that answer each other stop there.                     |
 | [`MIN_CHECK_GRACE_S`](_autosummary/whenthen.core.html.md#whenthen.core.MIN_CHECK_GRACE_S)      | its run starts a tick after the answer.                                                                                                                         |
 | [`MAX_RESPAWNS`](_autosummary/whenthen.core.html.md#whenthen.core.MAX_RESPAWNS)           | A claimed occurrence whose run never started, or a retry that never ran (the job was busy, or its run never came up), is started again at most this many times. |
+| [`LOST_RETRY_LOOK_S`](_autosummary/whenthen.core.html.md#whenthen.core.LOST_RETRY_LOOK_S)      | How often the tick looks for records that say `retrying` with no retry left (each look reads every record kept).                                                |
 | [`STATE_LOCK_WAIT_S`](_autosummary/whenthen.core.html.md#whenthen.core.STATE_LOCK_WAIT_S)      | How long a reader-writer of a job's state waits for another one to finish.                                                                                      |
 | [`TICK_STATE_LOCK_WAIT_S`](_autosummary/whenthen.core.html.md#whenthen.core.TICK_STATE_LOCK_WAIT_S) | it holds the tick lock meanwhile, so a job held longer is left to the next tick rather than delaying every other job (#128).                                    |
 
@@ -1720,6 +1723,7 @@ that embeds the tick; default a detached process).
 | [`spawn_detached`](_autosummary/whenthen.core.html.md#whenthen.core.spawn_detached)(argv, \*, root)                    | Start `argv` in a session of its own, pointed at `root`; what it cannot say goes to the clock log.                                                                 |
 | [`state_problem`](_autosummary/whenthen.core.html.md#whenthen.core.state_problem)(name, \*[, root])                   | What is wrong with job `name`'s state file, in words; `None` when it is fine or absent.                                                                            |
 | [`state_store`](_autosummary/whenthen.core.html.md#whenthen.core.state_store)([root])                               | Per job, the last occurrence the tick handled.                                                                                                                     |
+| [`still_waits`](_autosummary/whenthen.core.html.md#whenthen.core.still_waits)(name, \*[, root])                     | Whether the tick would still start something of a job whose definition or state is damaged: a retry, or a claimed run that never came up.                          |
 | [`tail`](_autosummary/whenthen.core.html.md#whenthen.core.tail)(path, \*[, limit, since])                    | The last non-empty line of a log written after byte `since`, read from its tail only.                                                                              |
 | [`task_environment`](_autosummary/whenthen.core.html.md#whenthen.core.task_environment)(task, \*, name, occurrence)      | The environment a task runs with: a small base, the task's own, the file's, ours.                                                                                  |
 | [`this_machine`](_autosummary/whenthen.core.html.md#whenthen.core.this_machine)()                                    | The name a new job is bound to: a stable one (on macOS the host name changes with the network).                                                                    |
@@ -1795,6 +1799,11 @@ also the longest failure streak a job can be asked to reach.
 
 Seconds between two looks at a log that is kept short while its task runs.
 
+### whenthen.core.LOST_RETRY_LOOK_S *= 600*
+
+How often the tick looks for records that say `retrying` with no retry left (each look
+reads every record kept).
+
 ### whenthen.core.MAX_CLOCK_LOG_BYTES *= 1000000*
 
 The clock’s own log (what the tick wrote to stderr) is cut back when it passes this size.
@@ -1815,6 +1824,10 @@ The largest event, its data included, and how many may wait for one job.
 
 How many events may follow from one another (a job that an event started sends one, and
 so on): two jobs that answer each other stop there.
+
+### whenthen.core.MAX_PIPE_BYTES *= 1048576*
+
+What a pipe can hold at most (Linux, unprivileged), and how much is read of it at a time.
 
 ### whenthen.core.MAX_RESPAWNS *= 3*
 
@@ -1974,7 +1987,7 @@ The SHA-256 of a file’s bytes, as hex.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### whenthen.core.fire(name, `*`, occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, root=None, now=None, keep_runs=200)
+### whenthen.core.fire(name, `*`, occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, defined_at=None, root=None, now=None, keep_runs=200)
 
 Run job `name` once, for one occurrence, and return the run record (see `_fire()`).
 
@@ -2227,6 +2240,15 @@ Per job, the last occurrence the tick handled.
 
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
+
+### whenthen.core.still_waits(name, `*`, root=None)
+
+Whether the tick would still start something of a job whose definition or state is
+damaged: a retry, or a claimed run that never came up. Not of one with a check, which
+[`tick()`](_autosummary/whenthen.core.html.md#whenthen.core.tick) leaves alone (#149).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### whenthen.core.tail(path, `*`, limit=4096, since=0)
 
@@ -2793,8 +2815,8 @@ A person’s own rules live in `risk.json` in the data root:
 ```
 
 An entry is a program (`rsync`) or a program and the words that follow it
-(`gh issue`). `deny` marks, `allow` unmarks what the built-in rules mark \*for that
-program\*, and `deny` wins. A file that is there but is not valid is an error, never
+(`gh issue`). `deny` marks, `allow` unmarks what the built-in rules mark *for that
+program*, and `deny` wins. A file that is there but is not valid is an error, never
 silently no rules.
 
 ```pycon
@@ -2933,8 +2955,8 @@ test, a `dol` store over S3) can stand in for it: that is the `store` seam.
 
 ### Classes
 
-| [`JsonFiles`](_autosummary/whenthen.store.html.md#whenthen.store.JsonFiles)(rootdir)   | A folder of `<key>.json` files as a mapping from key to the decoded document.   |
-|-----------------------------------------------------------------------|---------------------------------------------------------------------------------|
+| [`JsonFiles`](_autosummary/whenthen.store.html.md#whenthen.store.JsonFiles)(rootdir, \*[, keep_damaged])   | A folder of `<key>.json` files as a mapping from key to the decoded document.   |
+|-------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
 
 ### Exceptions
 
@@ -2951,7 +2973,7 @@ A name that cannot be used as a job, intent or script name.
 
 Where the records live when nothing says otherwise.
 
-### *class* whenthen.store.JsonFiles(rootdir)
+### *class* whenthen.store.JsonFiles(rootdir, `*`, keep_damaged=False)
 
 Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
@@ -3248,13 +3270,14 @@ Exits 1 when a job’s state could not take the event: send it again.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.fire(name, `*`, occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, detach=False, root=None)
+### whenthen.tools.fire(name, `*`, occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, defined_at=None, detach=False, root=None)
 
 Run a job for one occurrence. The entry point for the tick and for outside events.
 
 `occurrence` is a key that makes the run happen at most once: fire the same key
 twice and the second call does nothing. `attempt` above 1 is the tick starting
-a retry (see `add --retry`).
+a retry (see `add --retry`), and `defined_at` says which definition of the job it
+claimed the occurrence for: one replaced since is not run.
 
 With `detach` this only starts the run and returns `{"status": "started"}` at
 once, or `busy` when a run of the job is going on; a key that already has a record is
@@ -4273,16 +4296,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 16:25 UTC** from commit ad8eb7a on branch main, for **whenthen 0.0.83** (from pyproject.toml).
+This documentation was built on **2026-12-23 22:13 UTC** from commit 15aba03 on branch main, for **whenthen 0.0.84** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.84) is behind the latest release on PyPI (0.0.85): `pip install whenthen` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | ad8eb7a0ccf2ccc544876059741c6bec09f0e38e |
+| Commit              | 15aba03ff1f3807e47ff936b6f61327dc6006be8 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4293,15 +4318,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/whenthen                                                               |
-| Run          | 51108482865                                                                   |
+| Run          | 51450205198                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | ad8eb7a0ccf2ccc544876059741c6bec09f0e38e (in the history of the built commit) |
+| Event commit | 15aba03ff1f3807e47ff936b6f61327dc6006be8 (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.26  |
+| epythet  | 0.2.32  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -4320,14 +4345,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.83, the same as the documented version.
+Latest release: 0.0.85, newer than the documented version (0.0.84).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout ad8eb7a0ccf2ccc544876059741c6bec09f0e38e
-pip install "epythet==0.2.26"
+git checkout 15aba03ff1f3807e47ff936b6f61327dc6006be8
+pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

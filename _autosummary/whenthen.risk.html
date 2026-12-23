@@ -148,8 +148,8 @@ reasons, and cannot remove the built-in ones.</p>
 </span></code></pre></div>
 </div>
 <p>An entry is a program (<code class="docutils literal notranslate"><span class="pre">rsync</span></code>) or a program and the words that follow it
-(<code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">issue</span></code>). <code class="docutils literal notranslate"><span class="pre">deny</span></code> marks, <code class="docutils literal notranslate"><span class="pre">allow</span></code> unmarks what the built-in rules mark *for that
-program*, and <code class="docutils literal notranslate"><span class="pre">deny</span></code> wins. A file that is there but is not valid is an error, never
+(<code class="docutils literal notranslate"><span class="pre">gh</span> <span class="pre">issue</span></code>). <code class="docutils literal notranslate"><span class="pre">deny</span></code> marks, <code class="docutils literal notranslate"><span class="pre">allow</span></code> unmarks what the built-in rules mark <em>for that
+program</em>, and <code class="docutils literal notranslate"><span class="pre">deny</span></code> wins. A file that is there but is not valid is an error, never
 silently no rules.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">classify</span><span class="p">({</span><span class="s1">'argv'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'/usr/bin/rm'</span><span class="p">,</span> <span class="s1">'-rf'</span><span class="p">,</span> <span class="s1">'x'</span><span class="p">]})</span>
 </span><span id="line-2"><span class="go">['deletes files (rm)']</span>
@@ -311,7 +311,7 @@ model-backed review) is added to the floor and cannot take any of it away.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=6b9736a6"></script>
+<script src="../_static/documentation_options.js?v=a01ea66b"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

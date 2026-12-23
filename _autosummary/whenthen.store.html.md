@@ -35,8 +35,8 @@ test, a `dol` store over S3) can stand in for it: that is the `store` seam.
 
 ### Classes
 
-| [`JsonFiles`](#whenthen.store.JsonFiles)(rootdir)   | A folder of `<key>.json` files as a mapping from key to the decoded document.   |
-|-----------------------------------------------------------------------|---------------------------------------------------------------------------------|
+| [`JsonFiles`](#whenthen.store.JsonFiles)(rootdir, \*[, keep_damaged])   | A folder of `<key>.json` files as a mapping from key to the decoded document.   |
+|-------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
 
 ### Exceptions
 
@@ -53,7 +53,7 @@ A name that cannot be used as a job, intent or script name.
 
 Where the records live when nothing says otherwise.
 
-### *class* whenthen.store.JsonFiles(rootdir)
+### *class* whenthen.store.JsonFiles(rootdir, `*`, keep_damaged=False)
 
 Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 

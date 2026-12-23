@@ -24,8 +24,8 @@ A person’s own rules live in `risk.json` in the data root:
 ```
 
 An entry is a program (`rsync`) or a program and the words that follow it
-(`gh issue`). `deny` marks, `allow` unmarks what the built-in rules mark \*for that
-program\*, and `deny` wins. A file that is there but is not valid is an error, never
+(`gh issue`). `deny` marks, `allow` unmarks what the built-in rules mark *for that
+program*, and `deny` wins. A file that is there but is not valid is an error, never
 silently no rules.
 
 ```pycon

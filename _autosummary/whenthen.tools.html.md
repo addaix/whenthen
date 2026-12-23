@@ -187,13 +187,14 @@ Exits 1 when a job’s state could not take the event: send it again.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### whenthen.tools.fire(name, `*`, occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, detach=False, root=None)
+### whenthen.tools.fire(name, `*`, occurrence=None, scheduled_for=None, source='manual', coalesced=False, attempt=1, defined_at=None, detach=False, root=None)
 
 Run a job for one occurrence. The entry point for the tick and for outside events.
 
 `occurrence` is a key that makes the run happen at most once: fire the same key
 twice and the second call does nothing. `attempt` above 1 is the tick starting
-a retry (see `add --retry`).
+a retry (see `add --retry`), and `defined_at` says which definition of the job it
+claimed the occurrence for: one replaced since is not run.
 
 With `detach` this only starts the run and returns `{"status": "started"}` at
 once, or `busy` when a run of the job is going on; a key that already has a record is

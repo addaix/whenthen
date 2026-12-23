@@ -15,6 +15,7 @@ whenthen.core
       MAX_CLOCK_LOG_BYTES
       LOG_LOOK_S
       LOG_KEPT_BYTES
+      MAX_PIPE_BYTES
       DFLT_KEEP_RUNS
       KEEP_TRIED_RUNS
       MAX_DELAY_SECONDS
@@ -32,6 +33,7 @@ whenthen.core
       MAX_EVENT_HOPS
       MIN_CHECK_GRACE_S
       MAX_RESPAWNS
+      LOST_RETRY_LOOK_S
       STATE_LOCK_WAIT_S
       TICK_STATE_LOCK_WAIT_S
    
@@ -73,6 +75,7 @@ whenthen.core
       spawn_detached
       state_problem
       state_store
+      still_waits
       tail
       task_environment
       this_machine
