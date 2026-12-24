@@ -671,10 +671,11 @@ def remove_job(name: str, *, root: str | os.PathLike[str] | None = None) -> Path
         write_atomic(kept, json.dumps(job, indent=2, sort_keys=True) + "\n")
         del jobs_store(root)[name]
         _forget_state(name, root)
-        # its lock file too: one that waits on it finds it gone and locks the new one
-        _state_lock_path(name, root).unlink(missing_ok=True)
         with contextlib.suppress(OSError, *_DAMAGED):  # the job is gone all the same
             _end_retrying(name, but=None, detail=_REMOVED, root=root)
+        # its lock file last, when nothing of the job is left to write: one that waits on
+        # it finds it gone and locks the new one
+        _state_lock_path(name, root).unlink(missing_ok=True)
     return kept
 
 
@@ -1065,7 +1066,7 @@ def running(
     for path in paths[:20]:
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             continue
         if not _is_record(record):  # damaged: skipped, as iter_runs does
             continue
@@ -2694,7 +2695,9 @@ def _supersede_retries(name: str, *, but: str, root) -> None:
 
 def _end_retrying(name: str, *, but: str | None, detail: str, root) -> None:
     """End every record that says ``retrying``, except ``but``'s, each keeping its time.
-    For a caller that holds the job's state lock."""
+    For a caller that holds the job's state lock. One that cannot be written back keeps
+    none of the others from ending; its error is raised once they have."""
+    failed = None
     for record in iter_runs(name, root=root):
         if record.get("status") == "retrying" and record.get("occurrence") != but:
             try:
@@ -2703,13 +2706,18 @@ def _end_retrying(name: str, *, but: str | None, detail: str, root) -> None:
                 continue  # pruned since it was read: writing it would bring it back as new
             except OSError:
                 when = None  # it is there but cannot be dated: end it all the same, dated now
-            _write_record(
-                name,
-                record["occurrence"],
-                _superseded(record, detail=detail),
-                root=root,
-                mtime=when,
-            )
+            try:
+                _write_record(
+                    name,
+                    record["occurrence"],
+                    _superseded(record, detail=detail),
+                    root=root,
+                    mtime=when,
+                )
+            except (OSError, *_DAMAGED) as e:
+                failed = failed or e
+    if failed:
+        raise failed
 
 
 _NEWER = "a newer occurrence started before this one's retry ran"
@@ -3213,7 +3221,7 @@ def _fire(
 def _status_of(path: Path) -> str | None:
     try:
         return json.loads(path.read_text(encoding="utf-8")).get("status")
-    except (OSError, ValueError, AttributeError):
+    except (OSError, *_DAMAGED):
         return None
 
 
@@ -3382,7 +3390,7 @@ def clock_heartbeat(
     try:
         stamp = json.loads(path.read_text(encoding="utf-8"))
         last = triggers.instant(stamp["last_tick"])
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    except (OSError, *_DAMAGED):
         return {"last_tick": None, "stale": True, "tick_errors": []}
     age = ((now or utcnow()) - last).total_seconds()
     return {

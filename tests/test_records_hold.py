@@ -42,6 +42,7 @@ def outcome(monkeypatch):
 
 
 FAILED = ("failed", 1, "")
+NESTED = "[" * 200_000  # more than the reader of JSON goes down
 
 
 class NoClock:
@@ -979,7 +980,7 @@ def test_a_retry_moved_while_its_run_ends_is_still_its_own(root, outcome, monkey
     assert core.fire("j", occurrence="e1", root=root, now=NOW)["status"] == "retrying"
 
 
-@pytest.mark.parametrize("state", ["sound", "{", "null", "[]", "{}"])
+@pytest.mark.parametrize("state", ["sound", "{", "null", "[]", "{}", pytest.param(NESTED, id="nested")])
 def test_a_job_removed_while_its_retry_waits_leaves_no_record_retrying(
     root, outcome, state
 ):
@@ -990,6 +991,77 @@ def test_a_job_removed_while_its_retry_waits_leaves_no_record_retrying(
         (store.data_dir(root) / "state" / "j.json").write_text(state)
     core.remove_job("j", root=root)
     assert statuses(root) == ["failed"] and "removed" in newest(root)["detail"]
+    put(root, when={"every": "1h"}, **RETRY)  # and it can be made again
+    assert statuses(root) == ["failed"]
+
+
+def _retrying(root, *occurrences):
+    """Records that wait for a retry, as fires that failed leave them, oldest first."""
+    folder = core.runs_dir("j", root)
+    held = newest(root)
+    for age, occurrence in enumerate(reversed(occurrences), 1):
+        path = folder / f"{occurrence}.json"
+        path.write_text(json.dumps({**held, "occurrence": occurrence}))
+        os.utime(path, (NOW.timestamp() - age,) * 2)
+
+
+def test_the_records_of_a_removed_job_end_before_its_lock_goes(
+    root, outcome, monkeypatch
+):
+    outcome[:] = [FAILED]
+    put(root, when={"every": "1h"}, **RETRY)
+    tick(root, NOW + H)
+    lock, seen = core._state_lock_path("j", root), []
+    real = core._end_retrying
+
+    def end(*args, **more):
+        seen.append((lock.exists(), store.lock_held(lock)))
+        return real(*args, **more)
+
+    monkeypatch.setattr(core, "_end_retrying", end)
+    core.remove_job("j", root=root)
+    assert seen == [(True, True)] and not lock.exists()
+
+
+def test_a_record_that_cannot_be_written_keeps_no_other_from_ending(
+    root, outcome, monkeypatch
+):
+    outcome[:] = [FAILED]
+    put(root, when={"every": "1h"}, **RETRY)
+    tick(root, NOW + H)
+    _retrying(root, "older", "stuck")
+    real = core._write_record
+
+    def write(name, occurrence, record, **more):
+        if occurrence == "stuck":
+            raise PermissionError("not yours")
+        return real(name, occurrence, record, **more)
+
+    monkeypatch.setattr(core, "_write_record", write)
+    core.remove_job("j", root=root)
+    left = {r["occurrence"]: r["status"] for r in core.iter_runs("j", root=root)}
+    assert left.pop("stuck") == "retrying" and set(left.values()) == {"failed"}
+    assert len(left) == 2
+
+
+def test_a_record_nested_too_deep_is_passed_over(root):
+    put(root, when={"every": "1h"})
+    folder = core.runs_dir("j", root)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "deep.json").write_text(NESTED)
+    os.utime(folder / "deep.json", (NOW.timestamp() - 9,) * 2)
+    assert core.running("j", root=root) is None
+    core.fire("j", occurrence="e1", root=root, now=NOW)
+    core._prune("j", keep=1, root=root)
+    assert [r["occurrence"] for r in core.iter_runs("j", root=root)] == ["e1"]
+
+
+def test_a_state_nested_too_deep_is_kept_beside_the_new_one(tmp_path):
+    states = store.JsonFiles(tmp_path, keep_damaged=True)
+    (tmp_path / "j.json").write_text(NESTED)
+    assert states.get("j", "none") == "none"
+    states["j"] = {"x": 1}
+    assert states["j"] == {"x": 1} and (tmp_path / "j.damaged").read_text() == NESTED
 
 
 @pytest.mark.parametrize("where", ["jobs", "state", "clock"])
@@ -1000,7 +1072,9 @@ def test_a_file_nested_too_deep_stops_neither_status_nor_the_clock(root, where):
     beat = core.heartbeat_path(root)
     path = beat if where == "clock" else store.data_dir(root) / where / "j.json"
     path.parent.mkdir(exist_ok=True)
-    path.write_text("[" * 200_000)
+    path.write_text(NESTED)
+    before = tools.status(root=root, clock=NoClock())  # a stopped clock writes no other
+    assert before["ok"] is False
     tick(root, NOW + M)
     assert core.clock_heartbeat(root=root, now=NOW + M)["stale"] is False
     assert tools.status(root=root, clock=NoClock())["ok"] is False
