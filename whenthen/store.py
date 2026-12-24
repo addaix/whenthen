@@ -154,7 +154,7 @@ class JsonFiles(MutableMapping[str, Any]):
         """The record, or ``default`` when it is missing or cannot be decoded."""
         try:
             return self[key]
-        except (KeyError, ValueError, OSError):
+        except (KeyError, ValueError, RecursionError, OSError):  # nested too deep, too
             return default
 
     def __setitem__(self, key: str, value: Any) -> None:
@@ -169,7 +169,7 @@ class JsonFiles(MutableMapping[str, Any]):
             held = path.read_bytes()
             try:
                 json.loads(held.decode("utf-8"))
-            except ValueError:
+            except (ValueError, RecursionError):
                 if held.strip():
                     shutil.copy2(path, path.with_suffix(".damaged"))
 
