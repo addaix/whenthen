@@ -359,7 +359,7 @@
 </span><span id="line-154"><span class="w">        </span><span class="sd">"""The record, or ``default`` when it is missing or cannot be decoded."""</span>
 </span><span id="line-155">        <span class="k">try</span><span class="p">:</span>
 </span><span id="line-156">            <span class="k">return</span> <span class="bp">self</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
-</span><span id="line-157">        <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">):</span>
+</span><span id="line-157">        <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">RecursionError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">):</span>  <span class="c1"># nested too deep, too</span>
 </span><span id="line-158">            <span class="k">return</span> <span class="n">default</span></div>
 
 </span><span id="line-159">
@@ -375,7 +375,7 @@
 </span><span id="line-169">            <span class="n">held</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
 </span><span id="line-170">            <span class="k">try</span><span class="p">:</span>
 </span><span id="line-171">                <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">held</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span>
-</span><span id="line-172">            <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span id="line-172">            <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">RecursionError</span><span class="p">):</span>
 </span><span id="line-173">                <span class="k">if</span> <span class="n">held</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
 </span><span id="line-174">                    <span class="n">shutil</span><span class="o">.</span><span class="n">copy2</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">path</span><span class="o">.</span><span class="n">with_suffix</span><span class="p">(</span><span class="s2">".damaged"</span><span class="p">))</span>
 </span><span id="line-175">
@@ -509,7 +509,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=a01ea66b"></script>
+    <script src="../../_static/documentation_options.js?v=04662272"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
