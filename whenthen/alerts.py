@@ -180,7 +180,7 @@ def set_on_failure(
         if path.exists():
             try:
                 settings = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, ValueError) as e:
+            except (OSError, ValueError, RecursionError) as e:
                 raise core.JobError(
                     f"{path.name} in the data directory cannot be read ({e}); repair or remove it first"
                 ) from e
@@ -225,7 +225,7 @@ def set_section(
         if path.exists():
             try:
                 settings = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, ValueError) as e:
+            except (OSError, ValueError, RecursionError) as e:
                 raise core.JobError(
                     f"{path.name} in the data directory cannot be read ({e}); repair or remove it first"
                 ) from e

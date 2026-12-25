@@ -247,7 +247,7 @@ def _task_argv(
         record = _intents.get_intent(intent, root=root)
         return _intents.expand(record, params), record.get("cwd"), None
     if script:
-        name, *rest = _split(script, what="--script")
+        name, *rest = _split(script, what="--script") or [""]
         path = scripts_dir(root) / check_name(name, what="script name")
         if not path.is_file():
             raise core.JobError(
@@ -273,10 +273,14 @@ def _split(
         raise error(f"{what} must be text, not {type(text).__name__}")
     try:
         return shlex.split(text)
-    except ValueError as e:  # a quote nothing closes, or a backslash at the end
+    except ValueError as e:
+        fix = (
+            "remove the backslash at its end, or double it"
+            if "escaped" in str(e)
+            else "close the quote, or put a lone apostrophe between double quotes"
+        )
         raise error(
-            f"{what} cannot be split into words ({str(e).lower()}): close the quote, or "
-            "put a lone apostrophe between double quotes"
+            f"{what} cannot be split into words ({str(e).lower()}): {fix}"
         ) from e
 
 
@@ -684,8 +688,9 @@ def _but_what_waits(name: str, root) -> str:
 
 def _summary(job: dict[str, Any], *, root, now: datetime) -> dict[str, Any]:
     latest = core.runs(job["name"], limit=1, root=root)
-    nxt = core.next_run(job, root=root, now=now)
-    state = core.job_state(job, root=root, now=now)
+    stopped = core.stopped_by_state(job, root=root)
+    nxt = None if stopped else core.next_run(job, root=root, now=now)
+    state = "unreadable" if stopped else core.job_state(job, root=root, now=now)
     waiting = core.events_waiting(job["name"], root=root)
     return {
         "name": job["name"],
@@ -697,6 +702,11 @@ def _summary(job: dict[str, Any], *, root, now: datetime) -> dict[str, Any]:
         else None,
         "command": core.describe_task(job["task"]),
         **({"events_waiting": waiting} if waiting else {}),
+        **(
+            {"state_file": f"state/{job['name']}.json", "error": stopped}
+            if stopped
+            else {}
+        ),
         **(
             {"check": checks.summary(job, root=root)}
             if triggers.has_check(job["trigger"])
@@ -725,7 +735,8 @@ def show(name: str, *, root: str | None = None) -> dict[str, Any]:
     """One job in full: its record, its echo line, its next fire times and its latest runs."""
     now = _now()
     job = core.get_job(name, root=root)
-    nxt = core.next_run(job, root=root, now=now)
+    stopped = core.stopped_by_state(job, root=root)
+    nxt = None if stopped else core.next_run(job, root=root, now=now)
     upcoming = (
         [nxt, *triggers.upcoming(job["trigger"], after=max(nxt, now), count=2)]
         if nxt
@@ -859,7 +870,7 @@ def status(
     for job in jobs:  # one whose state stops it is in `unreadable`
         if problem := core.state_problem(job["name"], root=root):
             problems.append(
-                f"{job['name']}: its state file (state/{job['name']}.json in the data directory) is damaged ({problem}), so what it held is lost (the last occurrence, a retry that waited): the job runs on without it, and its next start writes the file afresh"
+                f"{job['name']}: its state file (state/{job['name']}.json in the data directory) is damaged ({problem}), so what it held is lost (the last occurrence, a retry or events that waited). This alone does not stop the job: the file is written afresh when it is next due"
             )
     for row in unreadable:
         if row.get("state_file"):

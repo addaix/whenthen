@@ -723,6 +723,7 @@ def set_paused(
         ):
             del resumed["retry"]
             _end_retry_record(name, retry, _MISSED_PAUSED, root=root)
+        _refuse_lost_count(name, root=root)
         jobs_store(root)[name] = job
         _forget_events(name, before, root)
         state[name] = resumed
@@ -1057,8 +1058,12 @@ def state_problem(
     """What is wrong with job ``name``'s state file, in words; ``None`` when it is fine or absent."""
     states = state_store(root)
     found = states.get(name)
+    if found is None and name in states:
+        found = states.get(name)  # it may have been written between the two looks
+        if found is None:
+            return _UNREADABLE
     if found is None:
-        return _UNREADABLE if name in states else None
+        return None
     if not isinstance(found, dict):
         return "it does not hold a JSON object"
     # (an unreadable ``claimed_at`` is not one: the tick reads it as no claim and runs
@@ -1086,6 +1091,15 @@ def stopped_by_state(
     if problem == _UNREADABLE and not job["policy"].get("count"):
         return None
     return problem
+
+
+def _refuse_lost_count(name: str, *, root) -> None:
+    """Raise when job ``name`` has a count and its state file holds nothing readable: a
+    state written over it would start the count again."""
+    job = jobs_store(root).get(name)
+    if isinstance(job, dict) and (job.get("policy") or {}).get("count"):
+        if (problem := state_problem(name, root=root)) == _UNREADABLE:
+            raise StateFileError(f"{name!r}: its state file is damaged: {problem}")
 
 
 def running(
@@ -1316,8 +1330,8 @@ def tick(
             # or state file is damaged will not run
             usable(name)
             triggers.check_settings(job["trigger"])
-        elif job["policy"].get("count"):
-            usable(name)  # what it has run already is there
+        else:
+            _refuse_lost_count(name, root=root)
         before = state.get(name)
         lost = unstarted(job, root=root, now=now)
         if lost and _queues(job) and _retry_owed(name, before, root=root):
@@ -1809,6 +1823,7 @@ def emit(
                 "status": "paused",
                 "detail": "the event was not kept: send it again",
             }
+        _refuse_lost_count(name, root=root)
         before = _state_of(state, name)
         if _ended_for_good(job, before, now=now) or _ended(job, before, when=happened):
             return {"status": "done"}
@@ -2667,6 +2682,7 @@ def _set_retry(name: str, pending: Mapping[str, Any] | None, *, root) -> None:
                 return
             current.pop("retry")
         else:
+            _refuse_lost_count(name, root=root)
             current["retry"] = dict(pending)
         states[name] = current
 

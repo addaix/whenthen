@@ -208,11 +208,12 @@ def _words(argv: list[str]) -> list[str]:
 
 
 def _split(text: str) -> list[str]:
-    """The words of ``text``; at its spaces alone when it holds a quote nothing closes."""
+    """The words of ``text``; when it holds a quote nothing closes, at its spaces, without
+    the quotes and backslashes."""
     try:
         return shlex.split(text)
     except ValueError:  # "it's done"
-        return text.split()
+        return re.sub(r"""['"\\]""", "", text).split()
 
 
 def _commands(argv: list[str]) -> Iterator[list[str]]:
@@ -269,7 +270,7 @@ def rules(root: str | os.PathLike[str] | None = None) -> dict[str, list[str]]:
         ) from e
     try:
         found = json.loads(text)
-    except ValueError as e:
+    except (ValueError, RecursionError) as e:
         raise RiskError(f"{path} is not valid JSON ({e}); fix or remove it") from e
     if not isinstance(found, dict) or not all(
         isinstance(found.get(k, []), list)

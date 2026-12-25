@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from whenthen import clocks as clock_module
-from whenthen import core, tools
+from whenthen import core, store, tools, vocabulary
 from whenthen.__main__ import main
 
 
@@ -899,6 +899,16 @@ def test_a_command_that_cannot_be_split_is_named_in_one_line(
     assert code not in (0, None) and "Traceback" not in said
     assert flag in said and ("close the quote" in said or "must be text" in said)
     assert not list(core.jobs_store(root))
+
+
+def test_what_is_wrong_with_the_words_is_said(root):
+    with pytest.raises(core.JobError, match="the backslash at its end"):
+        tools.add("a", command="echo hi \\", every="1h", root=root)
+    with pytest.raises(store.BadName, match="script name"):
+        tools.add("a", script="  ", every="1h", root=root)
+    for given in ({"command": OPEN}, {"text": json.dumps({"command": OPEN})}):
+        with pytest.raises(vocabulary.IntentError, match="close the quote"):
+            tools.intent_add("k", **given, root=root)
 
 
 def test_an_apostrophe_in_a_wrapped_argument_is_no_error(root):
