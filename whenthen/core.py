@@ -745,7 +745,9 @@ def _carried(state: Mapping[str, Any]) -> dict[str, Any]:
     """What a job's state keeps when it is written for an occurrence that does not run: how
     many runs were started (``--count``), and the retry that waits. Dropped with them, that
     retry would leave a record that says ``retrying`` for good."""
-    return {k: state[k] for k in ("fired", "retry") if state.get(k)}
+    kept = {k: state[k] for k in ("fired", "retry") if state.get(k)}
+    # one that is no number is kept too: without it the count would start again
+    return {"fired": state["fired"], **kept} if "fired" in state else kept
 
 
 def _since(job: Mapping[str, Any]) -> datetime:
@@ -1044,8 +1046,10 @@ def _state_of(states: Mapping[str, Any], name: str) -> dict[str, Any]:
     return dict(found) if isinstance(found, dict) else {}
 
 
-#: What :func:`state_problem` says of a file that is there and holds nothing readable.
+#: What :func:`state_problem` says of a file that is there and holds nothing readable, and
+#: of one that holds something else than a state: what the job has run already is in neither.
 _UNREADABLE = "it cannot be read as JSON, or is empty"
+_NO_OBJECT = "it does not hold a JSON object"
 
 
 class StateFileError(WhenthenError):
@@ -1065,7 +1069,7 @@ def state_problem(
     if found is None:
         return None
     if not isinstance(found, dict):
-        return "it does not hold a JSON object"
+        return _NO_OBJECT
     # (an unreadable ``claimed_at`` is not one: the tick reads it as no claim and runs
     # the job, which writes it afresh, #90)
     if found.get("last_occurrence") not in (None, "") and not _readable_instant(
@@ -1094,12 +1098,16 @@ def stopped_by_state(
 
 
 def _refuse_lost_count(name: str, *, root) -> None:
-    """Raise when job ``name`` has a count and its state file holds nothing readable: a
-    state written over it would start the count again."""
+    """Raise when job ``name`` has a count and its state file is there without a state in
+    it: one written over it would start the count again."""
     job = jobs_store(root).get(name)
     if isinstance(job, dict) and (job.get("policy") or {}).get("count"):
-        if (problem := state_problem(name, root=root)) == _UNREADABLE:
-            raise StateFileError(f"{name!r}: its state file is damaged: {problem}")
+        problem = state_problem(name, root=root)
+        if problem in (_UNREADABLE, _NO_OBJECT):
+            raise StateFileError(
+                f"{name!r}: its state file is damaged: {problem}. Remove state/{name}.json "
+                "in the data directory to start the job and its count afresh"
+            )
 
 
 def running(
@@ -3180,7 +3188,8 @@ def _fire(
                                 "key": key, "attempt": attempt + 1,
                                 "scheduled_for": scheduled_for, "at": stored_retry,
                             }, root=root)  # fmt: skip
-                except StateLockTimeout as e:  # nothing was stored: the failure stands
+                except (StateLockTimeout, StateFileError) as e:
+                    # nothing was stored: the failure stands
                     stored_retry = None
                     detail = f"{detail}; its retry could not be stored ({e})"
                     # the lock just stayed taken: waiting for it again only holds the

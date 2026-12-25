@@ -1108,37 +1108,52 @@ def test_a_job_with_a_count_does_not_start_over_when_its_state_is_lost(root, hel
     assert [f["job"] for f in tick(root, NOW + 3 * H)["fired"]] == ["j", "plain"]
 
 
-def _lose_the_state(root, held="{"):
+def _lose_the_state(root, held):
     path = store.data_dir(root) / "state" / "j.json"
     path.write_text(held)
     return path
 
 
+@pytest.mark.parametrize("held", ["{", "[]", '"x"', "0"])
 @pytest.mark.parametrize("way", ["an event", "a pause", "a retry"])
-def test_nothing_writes_over_the_lost_state_of_a_job_with_a_count(root, outcome, way):
+def test_nothing_writes_over_the_lost_state_of_a_job_with_a_count(root, outcome, way, held):
     when = {"on_event": "e.v"} if way == "an event" else {"every": "1h"}
     put(root, when=when, count=1, **(RETRY if way == "a retry" else {}))
     if way == "an event":
         core.emit("e.v", id="e1", root=root, now=NOW, spawn=never_starts)
     tick(root, NOW + H)
-    path = _lose_the_state(root)
+    path = _lose_the_state(root, held)
     ran = len(core.runs("j", root=root))
     if way == "an event":
         core.emit("e.v", id="e2", root=root, now=NOW + H, spawn=never_starts)
     elif way == "a pause":
         core.set_paused("j", True, root=root)
-        with pytest.raises(core.StateFileError):
+        with pytest.raises(core.StateFileError, match="Remove state/j.json"):
             core.set_paused("j", False, root=root, now=NOW + H)
         assert core.get_job("j", root=root)["paused"]
     else:
         outcome[:] = [FAILED]
-        assert core.fire("j", occurrence="by-hand", root=root, now=NOW + H)["status"] == "error"
+        done = core.fire("j", occurrence="by-hand", root=root, now=NOW + H)
+        assert done["status"] == "failed" and "could not be stored" in done["detail"]
         ran += 1
     for hours in (2, 3):
         tick(root, NOW + hours * H)
-    assert path.read_text() == "{" and len(core.runs("j", root=root)) == ran
+    assert path.read_text() == held and len(core.runs("j", root=root)) == ran
     shown = tools.show("j", root=root)
     assert (shown["state"], shown["next"]) == ("unreadable", None) and "JSON" in shown["error"]
+    assert "until that file is removed" in shown["echo"]
+
+
+def test_a_count_that_is_no_number_is_kept_through_a_pause(root, outcome):
+    put(root, when={"every": "1h"}, count=1)
+    tick(root, NOW + H)
+    states = core.state_store(root)
+    states["j"] = {**states["j"], "fired": None}
+    core.set_paused("j", True, root=root)
+    core.set_paused("j", False, root=root, now=NOW + H)
+    tick(root, NOW + 2 * H)
+    assert len(core.runs("j", root=root)) == 1
+    assert tools.show("j", root=root)["state"] == "unreadable"
 
 
 def test_the_retry_of_a_job_with_a_count_and_one_odd_field_still_runs(root, outcome):
@@ -1172,6 +1187,8 @@ def test_settings_nested_too_deep_keep_no_job_from_running(root, outcome):
     assert tools.fire("j", root=root)["status"] == "ok"
     with pytest.raises(core.JobError, match="repair or remove it"):
         tools.on_failure(command="true", root=root)
+    with pytest.raises(core.JobError, match="repair or remove it"):
+        alerts.set_section("other", {}, root=root)
 
 
 def test_a_record_that_cannot_be_written_for_another_reason_is_said(root, outcome, monkeypatch):

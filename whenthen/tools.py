@@ -168,9 +168,21 @@ def _event_flags(trigger: dict[str, Any]) -> str:
     return " ".join([str(trigger.get("event")), *only])
 
 
-def _echo(job: dict[str, Any], upcoming: list[datetime], now: datetime) -> str:
+def _echo(
+    job: dict[str, Any],
+    upcoming: list[datetime],
+    now: datetime,
+    *,
+    stopped: bool = False,
+) -> str:
     """The one line a person checks before trusting a job."""
     text = f"{job['name']}: runs `{core.describe_task(job['task'])}` "
+    if stopped:
+        return (
+            text
+            + triggers.describe(job["trigger"])
+            + "; its state file is damaged: it will not fire until that file is removed."
+        )
     polled = triggers.is_polled(job["trigger"])
     if not triggers.can_forecast(job["trigger"]) and not polled:
         return (
@@ -745,11 +757,13 @@ def show(name: str, *, root: str | None = None) -> dict[str, Any]:
     upcoming = core.within_end(
         job,
         upcoming,
-        fired=(core.state_store(root).get(name) or {}).get("fired", 0),
+        fired=0
+        if stopped
+        else (core.state_store(root).get(name) or {}).get("fired", 0),
     )
     return {
         **_summary(job, root=root, now=now),
-        "echo": _echo(job, upcoming, now),
+        "echo": _echo(job, upcoming, now, stopped=bool(stopped)),
         "job": _without_secrets(job),
         "runs": core.runs(name, limit=3, root=root),
     }

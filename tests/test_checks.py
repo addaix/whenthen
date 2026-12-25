@@ -744,6 +744,21 @@ def test_a_look_by_hand_keeps_a_state_file_that_is_not_json(world):
     assert list(core.state_store(world.root)) == ["job"]
 
 
+def test_an_answer_is_not_written_over_a_count_lost_while_the_check_ran(world, monkeypatch):
+    world.add(count=2)
+    path = core.data_dir(world.root) / "state" / "job.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    def ask(job):
+        path.write_text("{")
+        return True, ""
+
+    monkeypatch.setattr(checks, "ask", ask)
+    with pytest.raises(core.StateFileError):
+        checks.look("job", root=world.root, now=NOW)
+    assert path.read_text() == "{"
+
+
 def test_the_end_of_a_log_shorter_than_what_is_kept_is_all_of_it(tmp_path):
     """Its size was read when it was longer, and something else cut it since."""
     path = tmp_path / "log"

@@ -105,6 +105,7 @@ def look(
             ):
                 why = "the job was changed, paused or removed: not recorded"
                 return {**out, "detail": "; ".join(filter(None, (detail, why)))}
+            core._refuse_lost_count(name, root=root)  # it was fine before the check ran
             states = core.state_store(root)
             state = core._state_of(states, name)
             seen = triggers.seen_after(
