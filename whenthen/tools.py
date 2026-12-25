@@ -181,7 +181,7 @@ def _echo(
         return (
             text
             + triggers.describe(job["trigger"])
-            + "; its state file is damaged: it will not fire until that file is removed."
+            + "; its state file is damaged: `whenthen status` says what is wrong with it."
         )
     polled = triggers.is_polled(job["trigger"])
     if not triggers.can_forecast(job["trigger"]) and not polled:

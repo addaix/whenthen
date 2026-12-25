@@ -708,7 +708,7 @@ def set_paused(
         before = _state_of(state, name)
         resumed = {  # worked out first: a job that cannot be resumed stays paused
             **triggers.skip_to(job["trigger"], before, now),
-            **_carried(before),  # --count survives a pause
+            **_carried(job, before),  # --count survives a pause
             "note": "resumed",
         }
         retry = resumed.get("retry")
@@ -741,13 +741,16 @@ def _just_claimed(retry: Mapping[str, Any], now: datetime) -> bool:
     )
 
 
-def _carried(state: Mapping[str, Any]) -> dict[str, Any]:
+def _carried(job: Mapping[str, Any], state: Mapping[str, Any]) -> dict[str, Any]:
     """What a job's state keeps when it is written for an occurrence that does not run: how
     many runs were started (``--count``), and the retry that waits. Dropped with them, that
     retry would leave a record that says ``retrying`` for good."""
     kept = {k: state[k] for k in ("fired", "retry") if state.get(k)}
-    # one that is no number is kept too: without it the count would start again
-    return {"fired": state["fired"], **kept} if "fired" in state else kept
+    if job["policy"].get("count") and "fired" in state:
+        kept["fired"] = state[
+            "fired"
+        ]  # also no number: without it the count starts again
+    return kept
 
 
 def _since(job: Mapping[str, Any]) -> datetime:
@@ -1495,7 +1498,7 @@ def tick(
             # back, or a tick was cut short): not started, not counted, its record kept
             state[name] = {
                 **found.state,
-                **_carried(before or {}),
+                **_carried(job, before or {}),
                 "last_key": found.key,
                 # started again after all, should that run take its record back
                 **({"claimed_at": iso(now)} if going_on else {}),
@@ -1505,7 +1508,7 @@ def tick(
             # past its `until`: the occurrence is used up, not run, and says so once
             state[name] = {
                 **found.state,
-                **_carried(before or {}),
+                **_carried(job, before or {}),
                 "last_key": found.key,
                 "ended": True,
             }
@@ -1547,7 +1550,7 @@ def tick(
                 + (f"; so is every occurrence up to {iso(dropped_to)}, dropped with it" if dropped_to else ""),
             }, root=root)  # fmt: skip
             # what is missed is no run: it is not counted, and ends no retry
-            state[name] = {**claimed, **_carried(before or {})}
+            state[name] = {**claimed, **_carried(job, before or {})}
             _prune(name, keep=DFLT_KEEP_RUNS, root=root)
             result["missed"].append({"job": name, "occurrence": key})
             return None
