@@ -122,3 +122,17 @@ def test_a_reviewer_adds_to_the_floor_and_cannot_remove_it(tmp_path):
     assert risk.review(task, root=tmp_path, reviewer=lambda t: ["no"]) == ["deletes files (rm)", "no"]
     assert sys.executable  # the interpreter itself is not marked
     assert risk.review({"argv": [sys.executable, "-m", "mypkg"]}, root=tmp_path) == []
+
+
+def test_a_quote_that_nothing_closes_is_a_word_like_another():
+    for wrapper in (["env"], ["timeout", "60"], ["nice", "-n", "5"]):
+        assert not marked(*wrapper, "echo", "it's done")
+        assert marked(*wrapper, "rm", "it's done")
+    for text in ("rm -rf it's", "'rm' -rf x # it's", "r'm' x # \"", '"/bin/rm" x \''):
+        assert marked("env", "-S", text), text
+
+
+def test_rules_nested_too_deep_are_an_error_in_words(tmp_path):
+    (tmp_path / risk.RULES_FILE).write_text("[" * 200_000)
+    with pytest.raises(risk.RiskError, match="fix or remove it"):
+        risk.rules(tmp_path)

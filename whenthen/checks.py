@@ -83,7 +83,9 @@ def look(
         raise core.JobError(
             f"{name!r} has no check: only a job added with --when has one"
         )
-    if problem := core.state_problem(name, root=root):  # as the tick: it would not run
+    if problem := core.stopped_by_state(
+        job, root=root
+    ):  # as the tick: it would not run
         raise core.StateFileError(f"{name!r}: its state file is damaged: {problem}")
     out: dict[str, Any] = {"job": name, "answer": "unknown", "recorded": False}
     with file_lock(lock_path(root, f"check.{name}")) as mine:
@@ -103,6 +105,7 @@ def look(
             ):
                 why = "the job was changed, paused or removed: not recorded"
                 return {**out, "detail": "; ".join(filter(None, (detail, why)))}
+            core._refuse_lost_count(name, root=root)  # it was fine before the check ran
             states = core.state_store(root)
             state = core._state_of(states, name)
             seen = triggers.seen_after(

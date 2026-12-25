@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from whenthen import clocks as clock_module
-from whenthen import core, tools
+from whenthen import core, store, tools, vocabulary
 from whenthen.__main__ import main
 
 
@@ -864,6 +864,58 @@ def test_shell_syntax_in_a_command_is_pointed_out(root):
         ]
         == []
     )
+
+
+OPEN = "echo it's done"  # a quote that nothing closes
+
+
+@pytest.mark.parametrize(
+    "argv, flag",
+    [
+        (["add", "a", "--every", "1h", "--command", OPEN], "--command"),
+        (["add", "a", "--every", "1h", "--script", OPEN], "--script"),
+        (["add", "a", "--when", OPEN, "--command", "echo hi"], "--when"),
+        (
+            ["add", "a", "--every", "1h", "--command", "echo hi", "--on-failure-command", OPEN],
+            "--on-failure-command",
+        ),
+        (["on-failure", "--command", OPEN], "--command"),
+        (["intent-add", "k", "--command", OPEN], "--command"),
+        (["intent-add", json.dumps({"key": "k", "command": OPEN})], '"command"'),
+        (["intent-add", json.dumps({"key": "k", "command": None})], '"command"'),
+    ],
+)  # fmt: skip
+def test_a_command_that_cannot_be_split_is_named_in_one_line(
+    root, capsys, monkeypatch, argv, flag
+):
+    monkeypatch.setenv("WHENTHEN_DATA_DIR", str(root))
+    if argv[0] == "intent-add" and len(argv) == 2:
+        argv = ["intent-add", "--text", argv[1]]
+    try:
+        code = main(argv)
+    except SystemExit as stopped:
+        code = stopped.code
+    said = capsys.readouterr().err
+    assert code not in (0, None) and "Traceback" not in said
+    assert flag in said and ("close the quote" in said or "must be text" in said)
+    assert not list(core.jobs_store(root))
+
+
+def test_what_is_wrong_with_the_words_is_said(root):
+    with pytest.raises(core.JobError, match="the backslash at its end"):
+        tools.add("a", command="echo hi \\", every="1h", root=root)
+    with pytest.raises(store.BadName, match="script name"):
+        tools.add("a", script="  ", every="1h", root=root)
+    for given in ({"command": OPEN}, {"text": json.dumps({"command": OPEN})}):
+        with pytest.raises(vocabulary.IntentError, match="close the quote"):
+            tools.intent_add("k", **given, root=root)
+
+
+def test_an_apostrophe_in_a_wrapped_argument_is_no_error(root):
+    added = tools.add(
+        "said", command="""env A=1 echo "it's done" """, every="1h", dry_run=True, root=root
+    )
+    assert added["job"]["task"]["argv"][1:] == ["A=1", "echo", "it's done"]
 
 
 def test_a_function_is_checked_where_the_job_will_run(root, tmp_path, monkeypatch):

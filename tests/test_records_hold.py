@@ -1073,8 +1073,169 @@ def test_a_file_nested_too_deep_stops_neither_status_nor_the_clock(root, where):
     path = beat if where == "clock" else store.data_dir(root) / where / "j.json"
     path.parent.mkdir(exist_ok=True)
     path.write_text(NESTED)
-    before = tools.status(root=root, clock=NoClock())  # a stopped clock writes no other
-    assert before["ok"] is False
+    says = {"jobs": "j: this job's record cannot be read", "state": "j: its state file (state/j.json"}
+
+    def named():
+        found = tools.status(root=root, clock=NoClock())["problems"]
+        return [p for p in found if p.startswith(says.get(where, "?"))]
+
+    assert len(named()) == (where in says)  # a stopped clock writes no other heartbeat
     tick(root, NOW + M)
     assert core.clock_heartbeat(root=root, now=NOW + M)["stale"] is False
-    assert tools.status(root=root, clock=NoClock())["ok"] is False
+    assert len(named()) == (where in says)
+
+
+@pytest.mark.parametrize("held", ["{", "null", "", pytest.param(NESTED, id="nested")])
+def test_a_job_with_a_count_does_not_start_over_when_its_state_is_lost(root, held):
+    put(root, when={"every": "1h"}, count=1)
+    put(root, when={"every": "1h"}, name="plain")
+    tick(root, NOW + H)
+    folder = store.data_dir(root) / "state"
+    for name in ("j", "plain"):
+        (folder / f"{name}.json").write_text(held)
+    before = tools.status(root=root, clock=NoClock())["problems"]
+    (counted,) = [p for p in before if p.startswith("j: its state file")]
+    (plain,) = [p for p in before if p.startswith("plain: its state file")]
+    assert "will not run" in counted and "will not run" not in plain
+    assert [r["state"] for r in tools.ls(root=root) if r["name"] == "j"] == ["unreadable"]
+    done = tick(root, NOW + 2 * H)
+    assert [f["job"] for f in done["fired"]] == ["plain"]  # which goes on, afresh
+    assert [e["job"] for e in done["errors"]] == ["j"]
+    assert len(core.runs("j", root=root)) == 1
+    after = tools.status(root=root, clock=NoClock())["problems"]
+    assert [p.split(":")[0] for p in after if "its state file" in p] == ["j"]
+    (folder / "j.json").unlink()  # as status says
+    assert [f["job"] for f in tick(root, NOW + 3 * H)["fired"]] == ["j", "plain"]
+
+
+def _lose_the_state(root, held):
+    path = store.data_dir(root) / "state" / "j.json"
+    path.write_text(held)
+    return path
+
+
+@pytest.mark.parametrize("held", ["{", "[]", '"x"', "0"])
+@pytest.mark.parametrize("way", ["an event", "a pause", "a retry"])
+def test_nothing_writes_over_the_lost_state_of_a_job_with_a_count(root, outcome, way, held):
+    when = {"on_event": "e.v"} if way == "an event" else {"every": "1h"}
+    put(root, when=when, count=1, **(RETRY if way == "a retry" else {}))
+    if way == "an event":
+        core.emit("e.v", id="e1", root=root, now=NOW, spawn=never_starts)
+    tick(root, NOW + H)
+    path = _lose_the_state(root, held)
+    ran = len(core.runs("j", root=root))
+    if way == "an event":
+        core.emit("e.v", id="e2", root=root, now=NOW + H, spawn=never_starts)
+    elif way == "a pause":
+        core.set_paused("j", True, root=root)
+        with pytest.raises(core.StateFileError, match="Remove state/j.json"):
+            core.set_paused("j", False, root=root, now=NOW + H)
+        assert core.get_job("j", root=root)["paused"]
+    else:
+        outcome[:] = [FAILED]
+        done = core.fire("j", occurrence="by-hand", root=root, now=NOW + H)
+        assert done["status"] == "failed" and "could not be stored" in done["detail"]
+        ran += 1
+    for hours in (2, 3):
+        tick(root, NOW + hours * H)
+    assert path.read_text() == held and len(core.runs("j", root=root)) == ran
+    shown = tools.show("j", root=root)
+    assert (shown["state"], shown["next"]) == ("unreadable", None) and "JSON" in shown["error"]
+    assert "its state file is damaged" in shown["echo"]
+
+
+@pytest.mark.parametrize("more, runs", [({"count": 1}, 1), ({}, 2)])
+def test_a_count_that_is_no_number_is_kept_through_a_pause(root, outcome, more, runs):
+    """Only where there is one: any other job runs on."""
+    put(root, when={"every": "1h"}, **more)
+    tick(root, NOW + H)
+    states = core.state_store(root)
+    states["j"] = {**states["j"], "fired": None}
+    core.set_paused("j", True, root=root)
+    core.set_paused("j", False, root=root, now=NOW + H)
+    tick(root, NOW + 2 * H)
+    assert len(core.runs("j", root=root)) == runs
+    stopped = tools.show("j", root=root)["state"] == "unreadable"
+    assert stopped is bool(more)
+
+
+def test_the_retry_of_a_job_with_a_count_and_one_odd_field_still_runs(root, outcome):
+    outcome[:] = [FAILED, ("ok", 0, "")]
+    put(root, when={"every": "1h"}, count=3, **RETRY)
+    tick(root, NOW + H)
+    states = core.state_store(root)
+    states["j"] = {**states["j"], "last_occurrence": "garbage"}
+    tick(root, NOW + H + 11 * M)
+    assert statuses(root) == ["ok"]
+
+
+def test_a_state_written_between_two_looks_is_no_damage(root, monkeypatch):
+    put(root, when={"every": "1h"})
+    real, gone = store.JsonFiles.get, [True]
+
+    def get(self, key, default=None):
+        if gone and self.rootdir.name == "state":
+            gone.pop()
+            self[key] = {"fired": 1}
+            return default
+        return real(self, key, default)
+
+    monkeypatch.setattr(store.JsonFiles, "get", get)
+    assert core.state_problem("j", root=root) is None and not gone
+
+
+def test_settings_nested_too_deep_keep_no_job_from_running(root, outcome):
+    put(root, when={"every": "1h"})
+    (store.data_dir(root) / "settings.json").write_text(NESTED)
+    assert tools.fire("j", root=root)["status"] == "ok"
+    with pytest.raises(core.JobError, match="repair or remove it"):
+        tools.on_failure(command="true", root=root)
+    with pytest.raises(core.JobError, match="repair or remove it"):
+        alerts.set_section("other", {}, root=root)
+
+
+def test_a_record_that_cannot_be_written_for_another_reason_is_said(root, outcome, monkeypatch):
+    outcome[:] = [FAILED]
+    put(root, when={"every": "1h"}, **RETRY)
+    tick(root, NOW + H)
+    _retrying(root, "older", "deep")
+    why = {"deep": RecursionError("too deep"), "older": PermissionError("not yours")}
+
+    def write(name, occurrence, record, **more):
+        raise why.get(occurrence) or AssertionError(occurrence)
+
+    held = newest(root)["occurrence"]
+    monkeypatch.setattr(core, "_write_record", write)
+    with pytest.raises(PermissionError):
+        core._supersede_retries("j", but=held, root=root)
+
+
+def test_a_run_that_goes_on_is_known_by_any_name_of_this_machine(root):
+    put(root, when={"every": "1h"})
+    lock = core.run_lock_path(root, "j", "k")
+    with store.file_lock(lock) as mine:
+        assert mine
+        name = core.this_machine().partition(".")[0].upper() + ".example"
+        core._write_record("j", "k", {
+            "job": "j", "occurrence": "k", "status": "started", "started_at": core.iso(NOW),
+            "machine": name, "pid": os.getpid(),
+        }, root=root)  # fmt: skip
+        assert statuses(root) == ["started"] and core.running("j", root=root)
+    assert statuses(root) == ["interrupted"]
+
+
+def test_an_old_record_that_cannot_be_written_back_stops_no_new_run(root, outcome):
+    outcome[:] = [FAILED]
+    put(root, when={"every": "1h"}, **RETRY)
+    tick(root, NOW + H)
+    _retrying(root, "older", "deep")
+    deep = core.runs_dir("j", root) / "deep.json"
+    held = json.loads(deep.read_text())
+    deep.write_text(json.dumps(held)[:-1] + ', "more": ' + "[" * 3000 + "]" * 3000 + "}")
+    os.utime(deep, (NOW.timestamp() - 9,) * 2)
+    outcome[:] = [("ok", 0, "")]
+    assert core.fire("j", occurrence="new", root=root, now=NOW + 2 * H)["status"] == "ok"
+    left = {r["occurrence"]: r["status"] for r in core.iter_runs("j", root=root)}
+    # Python 3.10 cannot read a record that deep, and leaves it out
+    assert left.pop("deep", "retrying") == "retrying"
+    assert "retrying" not in left.values()

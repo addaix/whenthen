@@ -324,6 +324,21 @@ def test_a_run_that_was_killed_counts_and_is_seen_before_the_next_run(
     )
 
 
+def test_a_run_of_another_machine_is_not_called_interrupted(root, clock, tmp_path):
+    """Whether it still goes on is known there only: a shared data root shows it as started."""
+    command, _ = _recorder(tmp_path)
+    tools.on_failure(command=command, root=root)
+    _flaky_job("shared", tmp_path, root, clock)
+    _write_run(root, "shared", "k1", "started", age_s=-5, pid=1, machine="elsewhere")
+    assert [r["status"] for r in core.runs("shared", root=root)] == ["started"]
+    status = tools.status(root=root, clock=clock)
+    assert status["failing"] == [] and tools.tick(root=root)["reports"] == []
+    here = core.this_machine().partition(".")[0].upper() + ".local"
+    _write_run(root, "shared", "k2", "started", age_s=-9, pid=2**22 + 1, machine=here)
+    newest = core.runs("shared", root=root)[0]
+    assert (newest["occurrence"], newest["status"]) == ("k2", "interrupted")
+
+
 def test_skipped_runs_between_failures_do_not_hide_a_streak(root, clock, tmp_path):
     command, _ = _recorder(tmp_path)
     tools.on_failure(command=command, root=root)

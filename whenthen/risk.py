@@ -207,6 +207,15 @@ def _words(argv: list[str]) -> list[str]:
     return [a for a in argv[1:7] if not a.startswith("-")]
 
 
+def _split(text: str) -> list[str]:
+    """The words of ``text``; when it holds a quote nothing closes, at its spaces, without
+    the quotes and backslashes."""
+    try:
+        return shlex.split(text)
+    except ValueError:  # "it's done"
+        return re.sub(r"""['"\\]""", "", text).split()
+
+
 def _commands(argv: list[str]) -> Iterator[list[str]]:
     """The command, and each command it may be wrapping: every suffix after a wrapper.
 
@@ -218,9 +227,7 @@ def _commands(argv: list[str]) -> Iterator[list[str]]:
     program = _program(argv)
     if program in WRAPPERS:
         for i in range(1, len(argv)):
-            yield (
-                [*shlex.split(argv[i]), *argv[i + 1 :]] if " " in argv[i] else argv[i:]
-            )
+            yield ([*_split(argv[i]), *argv[i + 1 :]] if " " in argv[i] else argv[i:])
     if program == "find":
         for i, word in enumerate(argv):
             if word in ("-exec", "-execdir", "-ok", "-okdir"):
@@ -263,7 +270,7 @@ def rules(root: str | os.PathLike[str] | None = None) -> dict[str, list[str]]:
         ) from e
     try:
         found = json.loads(text)
-    except ValueError as e:
+    except (ValueError, RecursionError) as e:
         raise RiskError(f"{path} is not valid JSON ({e}); fix or remove it") from e
     if not isinstance(found, dict) or not all(
         isinstance(found.get(k, []), list)
