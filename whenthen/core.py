@@ -272,8 +272,13 @@ def belongs_here(job: Mapping[str, Any]) -> bool:
     machine = job.get("machine")
     if not machine or machine == ANY_MACHINE or not job.get("machine_bound"):
         return True
+    return _is_this_machine(machine)
+
+
+def _is_this_machine(name: Any) -> bool:
+    """Whether ``name``, as a job or a run record holds it, is this machine's."""
     here = {_host_key(socket.gethostname()), _host_key(this_machine())}
-    return _host_key(machine) in here
+    return isinstance(name, str) and _host_key(name) in here
 
 
 def utcnow() -> datetime:
@@ -931,11 +936,22 @@ def _in_flight(record: Mapping[str, Any], *, root) -> bool:
     """
     return (
         record.get("status") == "started"
-        and record.get("machine") in (this_machine(), socket.gethostname())
+        and _is_this_machine(record.get("machine"))
         and _alive(record.get("pid"))
         and lock_held(
             run_lock_path(root, record.get("job"), str(record.get("occurrence")))
         )
+    )
+
+
+def _cut_short(record: Mapping[str, Any], *, root) -> bool:
+    """Whether a record says ``started`` and its run is over. One that another machine
+    started is not said to be: only that machine can tell."""
+    machine = record.get("machine")
+    return (
+        record.get("status") == "started"
+        and (not machine or _is_this_machine(machine))
+        and not _in_flight(record, root=root)
     )
 
 
@@ -1027,6 +1043,10 @@ def _state_of(states: Mapping[str, Any], name: str) -> dict[str, Any]:
     return dict(found) if isinstance(found, dict) else {}
 
 
+#: What :func:`state_problem` says of a file that is there and holds nothing readable.
+_UNREADABLE = "it cannot be read as JSON, or is empty"
+
+
 class StateFileError(WhenthenError):
     """A job's state file holds something the scheduler cannot use."""
 
@@ -1035,9 +1055,10 @@ def state_problem(
     name: str, *, root: str | os.PathLike[str] | None = None
 ) -> str | None:
     """What is wrong with job ``name``'s state file, in words; ``None`` when it is fine or absent."""
-    found = state_store(root).get(name)
+    states = state_store(root)
+    found = states.get(name)
     if found is None:
-        return None
+        return _UNREADABLE if name in states else None
     if not isinstance(found, dict):
         return "it does not hold a JSON object"
     # (an unreadable ``claimed_at`` is not one: the tick reads it as no claim and runs
@@ -1051,6 +1072,20 @@ def state_problem(
     ):
         return "fired is not a number"
     return None
+
+
+def stopped_by_state(
+    job: Mapping[str, Any], *, root: str | os.PathLike[str] | None = None
+) -> str | None:
+    """What in ``job``'s state file keeps it from running, in words, or ``None``.
+
+    A file that holds nothing readable stops only a job with a count, which would start
+    over; any other job runs on, and its next start writes the file afresh.
+    """
+    problem = state_problem(job["name"], root=root)
+    if problem == _UNREADABLE and not job["policy"].get("count"):
+        return None
+    return problem
 
 
 def running(
@@ -1209,7 +1244,7 @@ def tick(
 
     def usable(name: str) -> None:
         """Raise when job ``name``'s state file is one the listing says it will not run with."""
-        if problem := state_problem(name, root=root):
+        if problem := stopped_by_state(jobs[name], root=root):
             raise StateFileError(problem)
 
     def claim_look(name: str) -> bool:
@@ -1281,6 +1316,8 @@ def tick(
             # or state file is damaged will not run
             usable(name)
             triggers.check_settings(job["trigger"])
+        elif job["policy"].get("count"):
+            usable(name)  # what it has run already is there
         before = state.get(name)
         lost = unstarted(job, root=root, now=now)
         if lost and _queues(job) and _retry_owed(name, before, root=root):
@@ -2690,7 +2727,8 @@ def _supersede_retries(name: str, *, but: str, root) -> None:
             _set_retry(name, None, root=root)
         elif "retry" in _state_of(states, name) and not isinstance(retry, dict):
             _set_retry(name, None, root=root)  # a retry that is not one cannot run
-        _end_retrying(name, but=but, detail=_NEWER, root=root)
+        with contextlib.suppress(RecursionError):  # one nested too deep to write back
+            _end_retrying(name, but=but, detail=_NEWER, root=root)
 
 
 def _end_retrying(name: str, *, but: str | None, detail: str, root) -> None:
@@ -2715,7 +2753,8 @@ def _end_retrying(name: str, *, but: str | None, detail: str, root) -> None:
                     mtime=when,
                 )
             except (OSError, *_DAMAGED) as e:
-                failed = failed or e
+                if failed is None or isinstance(failed, RecursionError):
+                    failed = e
     if failed:
         raise failed
 
@@ -3288,7 +3327,11 @@ def runs(
 def iter_runs(
     name: str, *, root: str | os.PathLike[str] | None = None
 ) -> Iterator[dict[str, Any]]:
-    """A job's run records, newest first, each read only when asked for."""
+    """A job's run records, newest first, each read only when asked for.
+
+    One that says ``started`` and whose run is over reads as ``interrupted``. One that
+    another machine started (a shared data root) stays ``started``: it cannot be known here.
+    """
     folder = runs_dir(name, root)
     paths = (
         sorted(folder.glob("*.json"), key=_mtime, reverse=True)
@@ -3302,7 +3345,7 @@ def iter_runs(
             continue
         if not _is_record(record):
             continue
-        if record.get("status") == "started" and not _in_flight(record, root=root):
+        if _cut_short(record, root=root):
             record["status"] = "interrupted"
             record["detail"] = (
                 "the run started and left no result: it was killed, or the machine went down"

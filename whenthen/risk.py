@@ -207,6 +207,14 @@ def _words(argv: list[str]) -> list[str]:
     return [a for a in argv[1:7] if not a.startswith("-")]
 
 
+def _split(text: str) -> list[str]:
+    """The words of ``text``; at its spaces alone when it holds a quote nothing closes."""
+    try:
+        return shlex.split(text)
+    except ValueError:  # "it's done"
+        return text.split()
+
+
 def _commands(argv: list[str]) -> Iterator[list[str]]:
     """The command, and each command it may be wrapping: every suffix after a wrapper.
 
@@ -218,9 +226,7 @@ def _commands(argv: list[str]) -> Iterator[list[str]]:
     program = _program(argv)
     if program in WRAPPERS:
         for i in range(1, len(argv)):
-            yield (
-                [*shlex.split(argv[i]), *argv[i + 1 :]] if " " in argv[i] else argv[i:]
-            )
+            yield ([*_split(argv[i]), *argv[i + 1 :]] if " " in argv[i] else argv[i:])
     if program == "find":
         for i, word in enumerate(argv):
             if word in ("-exec", "-execdir", "-ok", "-okdir"):

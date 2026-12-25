@@ -1073,8 +1073,57 @@ def test_a_file_nested_too_deep_stops_neither_status_nor_the_clock(root, where):
     path = beat if where == "clock" else store.data_dir(root) / where / "j.json"
     path.parent.mkdir(exist_ok=True)
     path.write_text(NESTED)
-    before = tools.status(root=root, clock=NoClock())  # a stopped clock writes no other
-    assert before["ok"] is False
+    says = {"jobs": "j: this job's record cannot be read", "state": "j: its state file (state/j.json"}
+
+    def named():
+        found = tools.status(root=root, clock=NoClock())["problems"]
+        return [p for p in found if p.startswith(says.get(where, "?"))]
+
+    assert len(named()) == (where in says)  # a stopped clock writes no other heartbeat
     tick(root, NOW + M)
     assert core.clock_heartbeat(root=root, now=NOW + M)["stale"] is False
-    assert tools.status(root=root, clock=NoClock())["ok"] is False
+    assert len(named()) == (where in says)
+
+
+@pytest.mark.parametrize("held", ["{", "null", "", pytest.param(NESTED, id="nested")])
+def test_a_job_with_a_count_does_not_start_over_when_its_state_is_lost(root, held):
+    put(root, when={"every": "1h"}, count=1)
+    put(root, when={"every": "1h"}, name="plain")
+    tick(root, NOW + H)
+    folder = store.data_dir(root) / "state"
+    for name in ("j", "plain"):
+        (folder / f"{name}.json").write_text(held)
+    before = tools.status(root=root, clock=NoClock())["problems"]
+    (counted,) = [p for p in before if p.startswith("j: its state file")]
+    (plain,) = [p for p in before if p.startswith("plain: its state file")]
+    assert "will not run" in counted and "will not run" not in plain
+    assert [r["state"] for r in tools.ls(root=root) if r["name"] == "j"] == ["unreadable"]
+    done = tick(root, NOW + 2 * H)
+    assert [f["job"] for f in done["fired"]] == ["plain"]  # which goes on, afresh
+    assert [e["job"] for e in done["errors"]] == ["j"]
+    assert len(core.runs("j", root=root)) == 1
+    after = tools.status(root=root, clock=NoClock())["problems"]
+    assert [p.split(":")[0] for p in after if "its state file" in p] == ["j"]
+    (folder / "j.json").unlink()  # as status says
+    assert [f["job"] for f in tick(root, NOW + 3 * H)["fired"]] == ["j", "plain"]
+
+
+def test_settings_nested_too_deep_keep_no_job_from_running(root, outcome):
+    put(root, when={"every": "1h"})
+    (store.data_dir(root) / "settings.json").write_text(NESTED)
+    assert tools.fire("j", root=root)["status"] == "ok"
+
+
+def test_an_old_record_that_cannot_be_written_back_stops_no_new_run(root, outcome):
+    outcome[:] = [FAILED]
+    put(root, when={"every": "1h"}, **RETRY)
+    tick(root, NOW + H)
+    _retrying(root, "older", "deep")
+    deep = core.runs_dir("j", root) / "deep.json"
+    held = json.loads(deep.read_text())
+    deep.write_text(json.dumps(held)[:-1] + ', "more": ' + "[" * 3000 + "]" * 3000 + "}")
+    os.utime(deep, (NOW.timestamp() - 9,) * 2)
+    outcome[:] = [("ok", 0, "")]
+    assert core.fire("j", occurrence="new", root=root, now=NOW + 2 * H)["status"] == "ok"
+    left = {r["occurrence"]: r["status"] for r in core.iter_runs("j", root=root)}
+    assert left.pop("deep") == "retrying" and "retrying" not in left.values()

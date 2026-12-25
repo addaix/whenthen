@@ -92,7 +92,7 @@ def read_settings(root: str | os.PathLike[str] | None = None) -> dict[str, Any]:
     """The installation's settings (``{}`` when there are none, or the file cannot be read)."""
     try:
         found = json.loads(settings_path(root).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):  # nested too deep, too
         return {}
     return found if isinstance(found, dict) else {}
 

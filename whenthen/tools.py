@@ -242,12 +242,12 @@ def _task_argv(
             "--param goes with --intent (its parameters) or --call (keyword arguments)"
         )
     if command:
-        return shlex.split(command), None, None
+        return _split(command, what="--command"), None, None
     if intent:
         record = _intents.get_intent(intent, root=root)
         return _intents.expand(record, params), record.get("cwd"), None
     if script:
-        name, *rest = shlex.split(script)
+        name, *rest = _split(script, what="--script")
         path = scripts_dir(root) / check_name(name, what="script name")
         if not path.is_file():
             raise core.JobError(
@@ -263,6 +263,21 @@ def _task_argv(
         None,
         None,
     )
+
+
+def _split(
+    text: Any, *, what: str, error: type[Exception] = core.JobError
+) -> list[str]:
+    """The words of a command line, as a shell splits it; ``error`` naming ``what`` when it cannot be."""
+    if not isinstance(text, str):
+        raise error(f"{what} must be text, not {type(text).__name__}")
+    try:
+        return shlex.split(text)
+    except ValueError as e:  # a quote nothing closes, or a backslash at the end
+        raise error(
+            f"{what} cannot be split into words ({str(e).lower()}): close the quote, or "
+            "put a lone apostrophe between double quotes"
+        ) from e
 
 
 def _shell_warnings(argv: list[str]) -> list[str]:
@@ -501,7 +516,7 @@ def add(
     check = None
     if when:
         check = core.command_task(
-            shlex.split(when), cwd=cwd or intent_cwd,
+            _split(when, what="--when"), cwd=cwd or intent_cwd,
             env=_pairs(env, what="--env"), env_file=env_file,
         )  # fmt: skip
         if guards.is_agent(check):
@@ -523,7 +538,7 @@ def add(
         failure_task = core.command_task(
             [
                 sys.executable if a == "{python}" else a
-                for a in shlex.split(on_failure_command)
+                for a in _split(on_failure_command, what="--on-failure-command")
             ],
             cwd=cwd,
         )
@@ -628,7 +643,7 @@ def _read_jobs(root) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         try:
             job = store[name]
             core.job_state(job, root=root)
-            if problem := core.state_problem(name, root=root):
+            if problem := core.stopped_by_state(job, root=root):
                 raise core.StateFileError(problem)
             core.describe_task(job["task"])
             triggers.describe(job["trigger"])
@@ -841,6 +856,11 @@ def status(
         problems.append(
             f"two clocks are installed ({', '.join(several)}), so the tick is woken twice a minute: `whenthen clock install --clock <one of them>` keeps that one"
         )
+    for job in jobs:  # one whose state stops it is in `unreadable`
+        if problem := core.state_problem(job["name"], root=root):
+            problems.append(
+                f"{job['name']}: its state file (state/{job['name']}.json in the data directory) is damaged ({problem}), so what it held is lost (the last occurrence, a retry that waited): the job runs on without it, and its next start writes the file afresh"
+            )
     for row in unreadable:
         if row.get("state_file"):
             problems.append(
@@ -1211,7 +1231,10 @@ def on_failure(
         alerts.set_on_failure(None, root=root)
     elif command is not None:
         # `{python}` is the interpreter whenthen itself runs in, as in a vocabulary entry
-        argv = [sys.executable if a == "{python}" else a for a in shlex.split(command)]
+        argv = [
+            sys.executable if a == "{python}" else a
+            for a in _split(command, what="--command")
+        ]
         task = core.command_task(
             argv, cwd=cwd, env=_pairs(env, what="--env"), env_file=env_file
         )
@@ -1379,7 +1402,10 @@ def intent_add(
             raise _intents.IntentError("the intent document must be a JSON object")
         record = _intents.make_intent(
             key or given.get("key", ""),
-            argv=given.get("argv") or shlex.split(given.get("command", "")),
+            argv=given.get("argv")
+            or _split(
+                given.get("command", ""), what='"command"', error=_intents.IntentError
+            ),
             phrases=given.get("phrases"),
             description=given.get("description", ""),
             cwd=given.get("cwd"),
@@ -1393,7 +1419,7 @@ def intent_add(
             )
         record = _intents.make_intent(
             key,
-            argv=shlex.split(command),
+            argv=_split(command, what="--command", error=_intents.IntentError),
             phrases=list(phrase or ()),
             description=description,
             cwd=cwd,
