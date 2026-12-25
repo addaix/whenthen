@@ -96,6 +96,7 @@ that embeds the tick; default a detached process).
 | [`state_problem`](#whenthen.core.state_problem)(name, \*[, root])                   | What is wrong with job `name`'s state file, in words; `None` when it is fine or absent.                                                                            |
 | [`state_store`](#whenthen.core.state_store)([root])                               | Per job, the last occurrence the tick handled.                                                                                                                     |
 | [`still_waits`](#whenthen.core.still_waits)(name, \*[, root])                     | Whether the tick would still start something of a job whose definition or state is damaged: a retry, or a claimed run that never came up.                          |
+| [`stopped_by_state`](#whenthen.core.stopped_by_state)(job, \*[, root])                 | What in `job`'s state file keeps it from running, in words, or `None`.                                                                                             |
 | [`tail`](#whenthen.core.tail)(path, \*[, limit, since])                    | The last non-empty line of a log written after byte `since`, read from its tail only.                                                                              |
 | [`task_environment`](#whenthen.core.task_environment)(task, \*, name, occurrence)      | The environment a task runs with: a small base, the task's own, the file's, ours.                                                                                  |
 | [`this_machine`](#whenthen.core.this_machine)()                                    | The name a new job is bound to: a stable one (on macOS the host name changes with the network).                                                                    |
@@ -395,6 +396,9 @@ An instant as ISO text in UTC, to the second.
 
 A job’s run records, newest first, each read only when asked for.
 
+One that says `started` and whose run is over reads as `interrupted`. One that
+another machine started (a shared data root) stays `started`: it cannot be known here.
+
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
@@ -621,6 +625,16 @@ damaged: a retry, or a claimed run that never came up. Not of one with a check, 
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### whenthen.core.stopped_by_state(job, `*`, root=None)
+
+What in `job`’s state file keeps it from running, in words, or `None`.
+
+A file that holds nothing readable stops only a job with a count, which would start
+over; any other job runs on, and its next start writes the file afresh.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.core.tail(path, `*`, limit=4096, since=0)
 

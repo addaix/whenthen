@@ -76,6 +76,7 @@ whenthen.core
       state_problem
       state_store
       still_waits
+      stopped_by_state
       tail
       task_environment
       this_machine

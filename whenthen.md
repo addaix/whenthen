@@ -1,4 +1,4 @@
-> built 2026-12-24 07:46 UTC from dc57c34 (main) · whenthen 0.0.85. Details: build_info.json
+> built 2026-12-25 23:23 UTC from c0125ab (main) · whenthen 0.0.86. Details: build_info.json
 
 # index.html.md
 
@@ -156,7 +156,7 @@ A job record and the JSON these commands print hold the machine’s name, absolu
 
 ## More than one machine
 
-A job belongs to the machine it was added on (`whenthen add --machine '*'` makes it belong to whichever machine ticks). Each machine’s tick runs only its own jobs, so a data root that a file synchroniser shares between machines does not run every job twice; the jobs of other machines are left alone, and `whenthen status` lists them under `jobs.on_other_machines` and says so when none of the jobs is this machine’s (a changed host name looks like that). On macOS a job is bound to the machine’s own name (`scutil --get LocalHostName`), which does not change with the network; elsewhere to its host name. Names are compared by their first label, ignoring case. A job added before whenthen 0.0.26 runs on whichever machine ticks. whenthen does not reach other machines: to schedule something on another one, run the same `whenthen add` there.
+A job belongs to the machine it was added on (`whenthen add --machine '*'` makes it belong to whichever machine ticks). Each machine’s tick runs only its own jobs, so a data root that a file synchroniser shares between machines does not run every job twice; the jobs of other machines are left alone, and `whenthen status` lists them under `jobs.on_other_machines` and says so when none of the jobs is this machine’s (a changed host name looks like that). On macOS a job is bound to the machine’s own name (`scutil --get LocalHostName`), which does not change with the network; elsewhere to its host name. Names are compared by their first label, ignoring case. A job added before whenthen 0.0.26 runs on whichever machine ticks. A run that another machine started shows as `started` until that machine writes its end: only there can it be known that it was cut short, so one that was killed on a machine that is gone, or has another name now, stays `started`. whenthen does not reach other machines: to schedule something on another one, run the same `whenthen add` there.
 
 ## Changing whenthen itself
 
@@ -1724,6 +1724,7 @@ that embeds the tick; default a detached process).
 | [`state_problem`](_autosummary/whenthen.core.html.md#whenthen.core.state_problem)(name, \*[, root])                   | What is wrong with job `name`'s state file, in words; `None` when it is fine or absent.                                                                            |
 | [`state_store`](_autosummary/whenthen.core.html.md#whenthen.core.state_store)([root])                               | Per job, the last occurrence the tick handled.                                                                                                                     |
 | [`still_waits`](_autosummary/whenthen.core.html.md#whenthen.core.still_waits)(name, \*[, root])                     | Whether the tick would still start something of a job whose definition or state is damaged: a retry, or a claimed run that never came up.                          |
+| [`stopped_by_state`](_autosummary/whenthen.core.html.md#whenthen.core.stopped_by_state)(job, \*[, root])                 | What in `job`'s state file keeps it from running, in words, or `None`.                                                                                             |
 | [`tail`](_autosummary/whenthen.core.html.md#whenthen.core.tail)(path, \*[, limit, since])                    | The last non-empty line of a log written after byte `since`, read from its tail only.                                                                              |
 | [`task_environment`](_autosummary/whenthen.core.html.md#whenthen.core.task_environment)(task, \*, name, occurrence)      | The environment a task runs with: a small base, the task's own, the file's, ours.                                                                                  |
 | [`this_machine`](_autosummary/whenthen.core.html.md#whenthen.core.this_machine)()                                    | The name a new job is bound to: a stable one (on macOS the host name changes with the network).                                                                    |
@@ -2023,6 +2024,9 @@ An instant as ISO text in UTC, to the second.
 
 A job’s run records, newest first, each read only when asked for.
 
+One that says `started` and whose run is over reads as `interrupted`. One that
+another machine started (a shared data root) stays `started`: it cannot be known here.
+
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
@@ -2249,6 +2253,16 @@ damaged: a retry, or a claimed run that never came up. Not of one with a check, 
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### whenthen.core.stopped_by_state(job, `*`, root=None)
+
+What in `job`’s state file keeps it from running, in words, or `None`.
+
+A file that holds nothing readable stops only a job with a count, which would start
+over; any other job runs on, and its next start writes the file afresh.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### whenthen.core.tail(path, `*`, limit=4096, since=0)
 
@@ -4296,7 +4310,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 07:46 UTC** from commit dc57c34 on branch main, for **whenthen 0.0.85** (from pyproject.toml).
+This documentation was built on **2026-12-25 23:23 UTC** from commit c0125ab on branch main, for **whenthen 0.0.86** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4305,7 +4319,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | dc57c3414ed60ab724652a69eed5fade2cc70ce9 |
+| Commit              | c0125ab08bdbd9c68fea6f7f1056e5a5ce847f1b |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4316,9 +4330,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/whenthen                                                               |
-| Run          | 51538648744                                                                   |
+| Run          | 51863442722                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | dc57c3414ed60ab724652a69eed5fade2cc70ce9 (in the history of the built commit) |
+| Event commit | c0125ab08bdbd9c68fea6f7f1056e5a5ce847f1b (in the history of the built commit) |
 
 ## Tools
 
@@ -4343,13 +4357,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.85, the same as the documented version.
+Latest release: 0.0.86, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout dc57c3414ed60ab724652a69eed5fade2cc70ce9
+git checkout c0125ab08bdbd9c68fea6f7f1056e5a5ce847f1b
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

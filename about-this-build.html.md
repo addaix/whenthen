@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-24 07:46 UTC** from commit dc57c34 on branch main, for **whenthen 0.0.85** (from pyproject.toml).
+This documentation was built on **2026-12-25 23:23 UTC** from commit c0125ab on branch main, for **whenthen 0.0.86** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,7 +9,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | dc57c3414ed60ab724652a69eed5fade2cc70ce9 |
+| Commit              | c0125ab08bdbd9c68fea6f7f1056e5a5ce847f1b |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,9 +20,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/whenthen                                                               |
-| Run          | 51538648744                                                                   |
+| Run          | 51863442722                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | dc57c3414ed60ab724652a69eed5fade2cc70ce9 (in the history of the built commit) |
+| Event commit | c0125ab08bdbd9c68fea6f7f1056e5a5ce847f1b (in the history of the built commit) |
 
 ## Tools
 
@@ -47,13 +47,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.85, the same as the documented version.
+Latest release: 0.0.86, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout dc57c3414ed60ab724652a69eed5fade2cc70ce9
+git checkout c0125ab08bdbd9c68fea6f7f1056e5a5ce847f1b
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
