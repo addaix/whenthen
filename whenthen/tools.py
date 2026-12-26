@@ -757,9 +757,7 @@ def show(name: str, *, root: str | None = None) -> dict[str, Any]:
     upcoming = core.within_end(
         job,
         upcoming,
-        fired=0
-        if stopped
-        else (core.state_store(root).get(name) or {}).get("fired", 0),
+        fired=0 if stopped else core.runs_counted(name, root=root),
     )
     return {
         **_summary(job, root=root, now=now),
@@ -884,7 +882,7 @@ def status(
     for job in jobs:  # one whose state stops it is in `unreadable`
         if problem := core.state_problem(job["name"], root=root):
             problems.append(
-                f"{job['name']}: its state file (state/{job['name']}.json in the data directory) is damaged ({problem}), so what it held is lost (the last occurrence, a retry or events that waited). This alone does not stop the job: the file is written afresh when it is next due"
+                f"{job['name']}: its state file (state/{job['name']}.json in the data directory) is damaged ({problem}), so what it held may be lost (the last occurrence, a retry or events that waited). This alone does not stop the job: the file is written afresh when it is next due"
             )
     for row in unreadable:
         if row.get("state_file"):
