@@ -1262,8 +1262,20 @@ def test_the_listing_says_what_the_tick_does_with_a_damaged_state(root, outcome,
     runs = bool(core.runs("j", root=root))
     assert ((shown["state"] != "unreadable"), (row["state"] != "unreadable")) == (runs, runs)
     assert ("damaged" in shown["echo"]) is not runs
+    assert shown.get("error") == row.get("error")
     (problem,) = problems
     assert ("does not stop the job" in problem) is runs and ("will not run" in problem) is not runs
+
+
+@pytest.mark.parametrize("more, runs", [({}, True), ({"count": 3}, False)])
+def test_a_count_of_any_size_is_read(root, outcome, more, runs):
+    put(root, when={"every": "1h"}, **more)
+    core.state_store(root)["j"] = {}
+    _lose_the_state(root, '{"last_occurrence": 0, "fired": 1%s}' % ("0" * 400))
+    shown, (row,) = tools.show("j", root=root), tools.ls(root=root, all=True)
+    assert shown["state"] == row["state"] == ("active" if runs else "done")
+    tick(root, NOW + H)
+    assert bool(core.runs("j", root=root)) is runs
 
 
 def test_a_retry_that_could_not_be_stored_is_all_there_is_to_say_of_a_silent_run(root, outcome):

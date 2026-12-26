@@ -658,9 +658,9 @@ def _read_jobs(root) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     for name in store:
         try:
             job = store[name]
-            core.job_state(job, root=root)
             if problem := core.stopped_by_state(job, root=root):
                 raise core.StateFileError(problem)
+            core.job_state(job, root=root)
             core.describe_task(job["task"])
             triggers.describe(job["trigger"])
             if triggers.has_check(

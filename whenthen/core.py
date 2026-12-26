@@ -1110,7 +1110,9 @@ def stopped_by_state(
 
     def counts_on(state: Mapping[str, Any]) -> bool:
         fired = state.get("fired", 0)
-        return isinstance(fired, (int, float)) and math.isfinite(fired)
+        return isinstance(fired, int) or (
+            isinstance(fired, float) and math.isfinite(fired)
+        )
 
     problem = state_problem(job["name"], root=root)
     counted = bool(job["policy"].get("count"))
