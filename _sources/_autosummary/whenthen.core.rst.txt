@@ -70,6 +70,7 @@ whenthen.core
       run_lock_path
       running
       runs
+      runs_counted
       runs_dir
       set_paused
       spawn_detached

@@ -90,6 +90,7 @@ that embeds the tick; default a detached process).
 | [`run_lock_path`](#whenthen.core.run_lock_path)(root, name, key)                    | The lock one run (a job's occurrence) holds from before its record is written until it ends.                                                                       |
 | [`running`](#whenthen.core.running)(name, \*[, root, not_pid])                | The record of a run of `name` that is going on right now, if there is one (not `not_pid`'s).                                                                       |
 | [`runs`](#whenthen.core.runs)(name, \*[, limit, root])                     | A job's latest run records, newest first.                                                                                                                          |
+| [`runs_counted`](#whenthen.core.runs_counted)(name, \*[, root])                    | How many runs job `name`'s state says it has started; 0 when it says nothing of it.                                                                                |
 | [`runs_dir`](#whenthen.core.runs_dir)(name[, root])                            | The folder of one job's run records and logs.                                                                                                                      |
 | [`set_paused`](#whenthen.core.set_paused)(name, paused, \*[, root, now])         | Pause or resume a job.                                                                                                                                             |
 | [`spawn_detached`](#whenthen.core.spawn_detached)(argv, \*, root)                    | Start `argv` in a session of its own, pointed at `root`; what it cannot say goes to the clock log.                                                                 |
@@ -580,6 +581,13 @@ A job’s latest run records, newest first.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
+### whenthen.core.runs_counted(name, `*`, root=None)
+
+How many runs job `name`’s state says it has started; 0 when it says nothing of it.
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
 ### whenthen.core.runs_dir(name, root=None)
 
 The folder of one job’s run records and logs.
@@ -631,7 +639,11 @@ damaged: a retry, or a claimed run that never came up. Not of one with a check, 
 What in `job`’s state file keeps it from running, in words, or `None`.
 
 A file that holds nothing readable stops only a job with a count, which would start
-over; any other job runs on, and its next start writes the file afresh.
+over; any other job runs on, and its next start writes the file afresh. A job with a
+condition to ask is stopped by anything else that is wrong. One without starts when the
+tick can go on from what the file holds: a `fired` that can still be counted from, an
+empty value that is no state or an empty occurrence, and, for an event’s job, any of
+these, for it does not look at them. A count needs a state to be in the file.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)

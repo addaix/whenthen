@@ -1,4 +1,4 @@
-> built 2026-12-25 23:23 UTC from c0125ab (main) · whenthen 0.0.86. Details: build_info.json
+> built 2026-12-26 04:12 UTC from 08a76d1 (main) · whenthen 0.0.87. Details: build_info.json
 
 # index.html.md
 
@@ -1718,6 +1718,7 @@ that embeds the tick; default a detached process).
 | [`run_lock_path`](_autosummary/whenthen.core.html.md#whenthen.core.run_lock_path)(root, name, key)                    | The lock one run (a job's occurrence) holds from before its record is written until it ends.                                                                       |
 | [`running`](_autosummary/whenthen.core.html.md#whenthen.core.running)(name, \*[, root, not_pid])                | The record of a run of `name` that is going on right now, if there is one (not `not_pid`'s).                                                                       |
 | [`runs`](_autosummary/whenthen.core.html.md#whenthen.core.runs)(name, \*[, limit, root])                     | A job's latest run records, newest first.                                                                                                                          |
+| [`runs_counted`](_autosummary/whenthen.core.html.md#whenthen.core.runs_counted)(name, \*[, root])                    | How many runs job `name`'s state says it has started; 0 when it says nothing of it.                                                                                |
 | [`runs_dir`](_autosummary/whenthen.core.html.md#whenthen.core.runs_dir)(name[, root])                            | The folder of one job's run records and logs.                                                                                                                      |
 | [`set_paused`](_autosummary/whenthen.core.html.md#whenthen.core.set_paused)(name, paused, \*[, root, now])         | Pause or resume a job.                                                                                                                                             |
 | [`spawn_detached`](_autosummary/whenthen.core.html.md#whenthen.core.spawn_detached)(argv, \*, root)                    | Start `argv` in a session of its own, pointed at `root`; what it cannot say goes to the clock log.                                                                 |
@@ -2208,6 +2209,13 @@ A job’s latest run records, newest first.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
+### whenthen.core.runs_counted(name, `*`, root=None)
+
+How many runs job `name`’s state says it has started; 0 when it says nothing of it.
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
 ### whenthen.core.runs_dir(name, root=None)
 
 The folder of one job’s run records and logs.
@@ -2259,7 +2267,11 @@ damaged: a retry, or a claimed run that never came up. Not of one with a check, 
 What in `job`’s state file keeps it from running, in words, or `None`.
 
 A file that holds nothing readable stops only a job with a count, which would start
-over; any other job runs on, and its next start writes the file afresh.
+over; any other job runs on, and its next start writes the file afresh. A job with a
+condition to ask is stopped by anything else that is wrong. One without starts when the
+tick can go on from what the file holds: a `fired` that can still be counted from, an
+empty value that is no state or an empty occurrence, and, for an event’s job, any of
+these, for it does not look at them. A count needs a state to be in the file.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -4310,7 +4322,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-25 23:23 UTC** from commit c0125ab on branch main, for **whenthen 0.0.86** (from pyproject.toml).
+This documentation was built on **2026-12-26 04:12 UTC** from commit 08a76d1 on branch main, for **whenthen 0.0.87** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4319,7 +4331,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | c0125ab08bdbd9c68fea6f7f1056e5a5ce847f1b |
+| Commit              | 08a76d1618e091882397b758f79f1940ceaa0a9e |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4330,9 +4342,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/whenthen                                                               |
-| Run          | 51863442722                                                                   |
+| Run          | 51894788683                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | c0125ab08bdbd9c68fea6f7f1056e5a5ce847f1b (in the history of the built commit) |
+| Event commit | 08a76d1618e091882397b758f79f1940ceaa0a9e (in the history of the built commit) |
 
 ## Tools
 
@@ -4357,13 +4369,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.86, the same as the documented version.
+Latest release: 0.0.87, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout c0125ab08bdbd9c68fea6f7f1056e5a5ce847f1b
+git checkout 08a76d1618e091882397b758f79f1940ceaa0a9e
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
