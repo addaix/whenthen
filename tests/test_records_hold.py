@@ -1243,7 +1243,10 @@ def test_an_old_record_that_cannot_be_written_back_stops_no_new_run(root, outcom
 
 @pytest.mark.parametrize("held", [
     "{", "[]", '""', "0", "false", '["x"]', '"x"', "7", '{"fired": false}', '{"fired": true}', '{"fired": 1.5}',
-    '{"fired": null}', '{"fired": "two"}', '{"fired": [1]}', '{"last_occurrence": "soon"}', '{"last_occurrence": 5}'])  # fmt: skip
+    '{"fired": null}', '{"fired": "two"}', '{"fired": [1]}', '{"last_occurrence": "soon"}', '{"last_occurrence": 5}',
+    '{"last_occurrence": 0}', '{"last_occurrence": []}', '{"last_occurrence": 0, "fired": null}',
+    '{"last_occurrence": "soon", "fired": null}', '{"last_occurrence": "soon", "fired": "two"}',
+    '{"last_occurrence": "soon", "fired": [1]}', '{"last_occurrence": "soon", "fired": 1}'])  # fmt: skip
 @pytest.mark.parametrize("more", [{}, {"count": 3}, {"catch_up": "all"}])
 @pytest.mark.parametrize("when", [{"every": "1h"}, {"at": "2026-12-02T10:30:00Z"}, {"on_event": "e.v"}])
 def test_the_listing_says_what_the_tick_does_with_a_damaged_state(root, outcome, when, more, held):

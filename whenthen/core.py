@@ -1104,25 +1104,28 @@ def stopped_by_state(
     over; any other job runs on, and its next start writes the file afresh. A job with a
     condition to ask is stopped by anything else that is wrong. One without starts when the
     tick can go on from what the file holds: a ``fired`` that can still be counted from, an
-    empty value that is no state (without a count), and, for an event's job, whatever is
-    wrong with the occurrence it does not look at.
+    empty value that is no state or an empty occurrence, and, for an event's job, any of
+    these, for it does not look at them. A count needs a state to be in the file.
     """
+
+    def counts_on(state: Mapping[str, Any]) -> bool:
+        fired = state.get("fired", 0)
+        return isinstance(fired, (int, float)) and math.isfinite(fired)
+
     problem = state_problem(job["name"], root=root)
     counted = bool(job["policy"].get("count"))
     if problem == _UNREADABLE:
         return problem if counted else None
     if problem is None or triggers.has_check(job["trigger"]):
         return problem
-    found = state_store(root).get(job["name"])
-    on_event = job["trigger"].get("kind") == "event"
+    states, on_event = state_store(root), job["trigger"].get("kind") == "event"
     if problem == _NO_OBJECT:
-        goes_on = not counted and (on_event or not found)
-    elif problem == _NO_INSTANT:
-        goes_on = on_event
-    else:
-        fired = found.get("fired") if isinstance(found, dict) else None
-        goes_on = isinstance(fired, (bool, float)) and math.isfinite(fired)
-    return None if goes_on else problem
+        goes_on = not counted and (on_event or not states.get(job["name"]))
+        return None if goes_on else problem
+    state = _state_of(states, job["name"])
+    if problem == _NO_INSTANT and state.get("last_occurrence") and not on_event:
+        return problem
+    return None if counts_on(state) else _FIRED_NO_NUMBER
 
 
 def _refuse_lost_count(name: str, *, root) -> None:
