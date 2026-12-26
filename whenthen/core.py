@@ -33,6 +33,7 @@ import functools
 import hashlib
 import itertools
 import json
+import math
 import os
 import re
 import secrets
@@ -781,7 +782,7 @@ def next_run(
 
 
 def within_end(
-    job: Mapping[str, Any], instants: Sequence[datetime], *, fired: int = 0
+    job: Mapping[str, Any], instants: Sequence[datetime], *, fired: float = 0
 ) -> list[datetime]:
     """The instants that fall inside the job's own end conditions (``until``, and ``count`` less ``fired``)."""
     policy = job.get("policy") or {}
@@ -789,7 +790,8 @@ def within_end(
     if policy.get("until"):
         found = [w for w in found if w <= triggers.instant(policy["until"])]
     if policy.get("count"):
-        found = found[: max(policy["count"] - fired, 0)]
+        # (a ``fired`` with a fraction, in a damaged file: the tick starts what is left of one)
+        found = found[: max(math.ceil(policy["count"] - fired), 0)]
     return found
 
 
@@ -1053,10 +1055,17 @@ def _state_of(states: Mapping[str, Any], name: str) -> dict[str, Any]:
 #: of one that holds something else than a state: what the job has run already is in neither.
 _UNREADABLE = "it cannot be read as JSON, or is empty"
 _NO_OBJECT = "it does not hold a JSON object"
+_NO_INSTANT = "last_occurrence is not an instant"
+_FIRED_NO_NUMBER = "fired is not a number"
 
 
 class StateFileError(WhenthenError):
     """A job's state file holds something the scheduler cannot use."""
+
+
+def runs_counted(name: str, *, root: str | os.PathLike[str] | None = None) -> float:
+    """How many runs job ``name``'s state says it has started; 0 when it says nothing of it."""
+    return _state_of(state_store(root), name).get("fired", 0)
 
 
 def state_problem(
@@ -1078,11 +1087,11 @@ def state_problem(
     if found.get("last_occurrence") not in (None, "") and not _readable_instant(
         found["last_occurrence"]
     ):
-        return "last_occurrence is not an instant"
+        return _NO_INSTANT
     if "fired" in found and (
         not isinstance(found["fired"], int) or isinstance(found["fired"], bool)
     ):
-        return "fired is not a number"
+        return _FIRED_NO_NUMBER
     return None
 
 
@@ -1092,12 +1101,33 @@ def stopped_by_state(
     """What in ``job``'s state file keeps it from running, in words, or ``None``.
 
     A file that holds nothing readable stops only a job with a count, which would start
-    over; any other job runs on, and its next start writes the file afresh.
+    over; any other job runs on, and its next start writes the file afresh. A job with a
+    condition to ask is stopped by anything else that is wrong. One without starts when the
+    tick can go on from what the file holds: a ``fired`` that can still be counted from, an
+    empty value that is no state or an empty occurrence, and, for an event's job, any of
+    these, for it does not look at them. A count needs a state to be in the file.
     """
+
+    def counts_on(state: Mapping[str, Any]) -> bool:
+        fired = state.get("fired", 0)
+        return isinstance(fired, int) or (
+            isinstance(fired, float) and math.isfinite(fired)
+        )
+
     problem = state_problem(job["name"], root=root)
-    if problem == _UNREADABLE and not job["policy"].get("count"):
-        return None
-    return problem
+    counted = bool(job["policy"].get("count"))
+    if problem == _UNREADABLE:
+        return problem if counted else None
+    if problem is None or triggers.has_check(job["trigger"]):
+        return problem
+    states, on_event = state_store(root), job["trigger"].get("kind") == "event"
+    if problem == _NO_OBJECT:
+        goes_on = not counted and (on_event or not states.get(job["name"]))
+        return None if goes_on else problem
+    state = _state_of(states, job["name"])
+    if problem == _NO_INSTANT and state.get("last_occurrence") and not on_event:
+        return problem
+    return None if counts_on(state) else _FIRED_NO_NUMBER
 
 
 def _refuse_lost_count(name: str, *, root) -> None:
@@ -3194,7 +3224,8 @@ def _fire(
                 except (StateLockTimeout, StateFileError) as e:
                     # nothing was stored: the failure stands
                     stored_retry = None
-                    detail = f"{detail}; its retry could not be stored ({e})"
+                    lost = f"its retry could not be stored ({e})"
+                    detail = f"{detail}; {lost}" if detail else lost
                     # the lock just stayed taken: waiting for it again only holds the
                     # job longer, and the tick drops this key's stale claim itself
                     record.pop("retry_at", None)
