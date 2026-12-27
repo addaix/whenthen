@@ -1,4 +1,4 @@
-> built 2026-12-26 04:12 UTC from 08a76d1 (main) · whenthen 0.0.87. Details: build_info.json
+> built 2026-12-27 05:27 UTC from d565594 (main) · whenthen 0.0.88. Details: build_info.json
 
 # index.html.md
 
@@ -4288,7 +4288,7 @@ Skills are folders holding a `SKILL.md` (the [Agent Skills](https://agentskills.
 
 ### `whenthen`
 
-Schedule a command to run later or on a recurring schedule with the `whenthen` command, so that it survives this session, a reboot and a sleeping laptop; and look after what is scheduled. Use when the owner says “do this in 10 hours”, “run X tomorrow at 7”, “every morning”, “every 30 minutes”, “every weekday at 6”, “on the 1st of the month”, “set up automatic updates”, “run the sync automatically”, “update correspondences every night”, “schedule this”, “make this recurring”, “add a cron job”, “what is scheduled”, “is my job still running”, “why didn’t X run”, “pause / stop / remove that job”. Turns the owner’s English into one exact command and one exact time rule, checks both before anything is stored, and reads the result back in one line. Not for a reminder to the owner (a push at a time: a reminder tool such as the openloops-remind skill, where installed), not for “tell me when this command finishes” (a notification, not a schedule), not for a wait or a poll inside this session that may die with it (/loop, ScheduleWakeup, CronCreate), and not for work on a GitHub repository that needs no local file (a cloud scheduled task).
+Schedule a command to run later or on a recurring schedule with the `whenthen` command, so that it survives this session, a reboot and a sleeping laptop; and look after what is scheduled. Use when the owner says “do this in 10 hours”, “run X tomorrow at 7”, “every morning”, “every 30 minutes”, “every weekday at 6”, “on the 1st of the month”, “set up automatic updates”, “run the sync automatically”, “update correspondences every night”, “schedule this”, “make this recurring”, “add a cron job”, “what is scheduled”, “is my job still running”, “why didn’t X run”, “pause / stop / remove that job”. Turns the owner’s English into one exact command and time rule, checks both before storing, and reads the result back. Not for a reminder to the owner (the openloops-remind skill, where installed), “tell me when this command finishes” (a notification), a wait or a poll that may die with this session (/loop, ScheduleWakeup, CronCreate), or work on a GitHub repository that needs no local file (a cloud scheduled task).
 
 ```bash
 gh skill install addaix/whenthen whenthen --agent claude-code
@@ -4322,7 +4322,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-26 04:12 UTC** from commit 08a76d1 on branch main, for **whenthen 0.0.87** (from pyproject.toml).
+This documentation was built on **2026-12-27 05:27 UTC** from commit d565594 on branch main, for **whenthen 0.0.88** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -4331,7 +4331,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 08a76d1618e091882397b758f79f1940ceaa0a9e |
+| Commit              | d565594a38d1f77e0c082ffdf972a828b6668861 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -4342,9 +4342,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/whenthen                                                               |
-| Run          | 51894788683                                                                   |
+| Run          | 52062458601                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 08a76d1618e091882397b758f79f1940ceaa0a9e (in the history of the built commit) |
+| Event commit | d565594a38d1f77e0c082ffdf972a828b6668861 (in the history of the built commit) |
 
 ## Tools
 
@@ -4369,13 +4369,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.87, the same as the documented version.
+Latest release: 0.0.88, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/whenthen && cd whenthen
-git checkout 08a76d1618e091882397b758f79f1940ceaa0a9e
+git checkout d565594a38d1f77e0c082ffdf972a828b6668861
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
